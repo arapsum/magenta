@@ -38,11 +38,11 @@ reachable. Restart Magenta after upgrading to refresh the model list.
 | [openai/mod.rs](src/openai/mod.rs) | Model catalog, chat streaming, request headers, HTTP error classification |
 | [openai/auth/mod.rs](src/openai/auth/mod.rs) | Browser login, loopback callback, credential restore, refresh and sign-out |
 | [openai/auth/claims.rs](src/openai/auth/claims.rs) | Account metadata extraction from authentication claims |
-| [openai/wire.rs](src/openai/wire.rs) | Request/response payloads, model metadata, attachments and continuation serialization |
+| [openai/wire/mod.rs](src/openai/wire/mod.rs) | Request/response payloads, model metadata, attachments and continuation serialization |
 | [openai/sse.rs](src/openai/sse.rs) | Server-sent-event framing and decoding |
-| [openai/agent.rs](src/openai/agent.rs) | Tool-call streams and provider-specific start/resume handling |
+| [openai/agent/mod.rs](src/openai/agent/mod.rs) | Tool-call streams and provider-specific start/resume handling |
 | [openai/http.rs](src/openai/http.rs) | HTTP construction, sending and bounded body reads |
-| [demo.rs](src/demo.rs), [contract.rs](src/contract.rs) | Deterministic provider and test contract helpers |
+| [demo/mod.rs](src/demo/mod.rs), [contract.rs](test/contract.rs) | Deterministic provider and test contract helpers |
 
 ## Authentication and streaming
 

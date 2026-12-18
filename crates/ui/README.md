@@ -29,7 +29,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
 | Search and projects | [app/finder](src/app/finder/mod.rs), [app/projects](src/app/projects/mod.rs): search/navigation and workspace selection |
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
-| Composer | [components/prompt_input](src/components/prompt_input/mod.rs): compact Chat input, Work project rail, attachments, commands, model/effort controls, inline errors |
+| Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, inline errors |
 | Conversation | [components/conversation](src/components/conversation/mod.rs): paged rendering, streaming, unified Thinking timeline, approvals and failures |
 | Workbench | [components/agent_workbench](src/components/agent_workbench/mod.rs): project tree, file tabs, read-only code/diff review |
 | Rich content | [markdown.rs](src/components/markdown.rs), [inline_code.rs](src/components/inline_code.rs), [math](src/components/math/mod.rs): text and RaTeX rendering |
@@ -46,8 +46,10 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   project, or reopened tab. Do blocking work through injected async workflows.
 - Conversation rendering retains at most 150 messages. Provider context comes
   from storage and must not be assembled from that visible slice. Terminal
-  saves happen separately from streaming text updates; a failed save retains
-  the message and blocks navigation until recovery.
+  saves happen separately from streaming text updates. Failed saves keep the
+  response in memory and block sends in that thread until recovery. The sidebar
+  marks unresolved saves and file reviews even after navigating elsewhere.
+  A normal window close waits for both.
 - The activity header uses an animated nine-pixel grid and a tenths-of-a-second
   elapsed timer. The animation follows GPUI's reduced-motion preference.
 - The expandable activity rail has Steps, Reasoning, Search, and Tools views.
@@ -59,8 +61,16 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   unless the user explicitly overrides it. Tab choices and detail disclosures
   survive live updates. Approval controls remain outside the rail and stay
   accessible while completed activity is collapsed.
-- Chat uses a compact composer for ordinary questions. Work expands the composer
-  with a project, Files, and Changes rail and keeps its draft separate from Chat.
+- Attaching, changing or detaching a project keeps the conversation and draft.
+  Files and Changes follow the selected folder. Project access is saved on
+  the next turn. Retry and Regenerate require matching saved and visible access.
+- When navigating between conversations, [drafts](src/components/prompt_input/state/drafts.rs)
+  keep unsent text, image paths, commands, folder and generation choices in
+  memory for this window. Cancel outstanding pickers and model retry targets
+  on a switch. Drop the draft when deleting its conversation.
+- Keep project review actions inline with their response, including after
+  Stop or a failed review check. Serialize review actions and prevent another
+  send or a project change in that thread until the review is resolved.
 - At widths below 520 px, the composer places its controls below the input.
   Start-screen suggestions populate an empty draft and focus it; they never
   submit a message or replace an existing draft.
@@ -109,8 +119,9 @@ cargo test --locked -p magenta-ui export_design_previews -- --ignored --nocaptur
 cargo test --locked -p magenta-ui export_activity_previews -- --ignored --nocapture
 ```
 
-The opt-in exporter writes light/dark Chat and Work landing screens,
-conversations, compact setup, and a split workbench to `target/design-preview/`.
+The opt-in exporter writes light and dark start screens with and without a
+project (`*-new-project.png` and `*-new-chat.png`), conversations, compact
+setup and a split workbench to `target/design-preview/`.
 The activity exporter adds loading and all four detail views in dark, light,
 and compact layouts. Its visual reference is [Beautiful UI](https://www.beautifului.dev/).
 Set `MAGENTA_PREVIEW_DIR` to choose another output directory. It uses example

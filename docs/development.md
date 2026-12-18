@@ -40,8 +40,8 @@ needed for sign-in persistence.
 Bubblewrap is optional for building and chatting. Install `bubblewrap` and
 enable the necessary user namespaces to exercise the sandbox adapter's tests.
 Desktop startup reports probe readiness, but commands remain disabled until
-the reviewed AgentFS overlay can be mounted inside the sandbox. The app runs
-Work with file tools. See [workspace documentation](../crates/workspace/README.md)
+the reviewed AgentFS overlay can be mounted inside the sandbox. Project file
+tools remain available. See [workspace documentation](../crates/workspace/README.md)
 and the [Alpha contract](alpha.md).
 
 ## Run and inspect
@@ -113,7 +113,12 @@ isolated example screens in both themes before a real-window review.
 
 Exercise the states affected by the change, including:
 
-- New Chat, a project landing page, and long conversations with paged history.
+- Ask a question, attach a disposable project for a follow-up, then detach
+  and ask about the earlier answer. Reopen the thread and verify the full
+  exchange. Check that Retry cannot give the first question access to files.
+- Switch conversations with an unsent image and command. Check that unrelated
+  threads open without them and the original draft returns with the same
+  folder, model and effort. Check long conversations with paged history.
 - Expanded/collapsed sidebar, narrow window, and open/closed code workbench.
   The titlebar must stay within the main panel, beside the full-height sidebar.
 - File tabs, duplicate filenames, explorer collapse, diff/file switching,
@@ -122,10 +127,12 @@ Exercise the states affected by the change, including:
   approval/denial. The unified Thinking timeline should show provider summaries
   and observable tool steps while active, keep command details bounded, and
   respect manual open/closed choices after completion.
-- Chat should retain its compact composer at comfortable widths and move its
-  controls below the input in narrow panes. Work should show the project,
-  Files, and Changes rail beside the composer and the code workbench when a
-  project is open.
+- Cancel the project picker, select a folder in the sidebar and switch folders
+  from the composer. Only the attached folder should appear in Files and
+  Changes. Resize the window until the controls move below the input.
+- Stop after staging edits. Check that the sidebar still leads to the review
+  and that closing waits for Apply or Discard. Test a nested file, an
+  executable script and an external edit between approval and Apply.
 - Keyboard navigation, visible focus, light/dark/system themes, and typography.
   Check long text and dense code, not only the empty screen.
 - The separate Settings window: open/close/minimize, reload valid and invalid

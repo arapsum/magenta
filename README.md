@@ -9,13 +9,12 @@ support target is Ubuntu 24.04 on Wayland and X11. Read
 [Alpha limitations and privacy](docs/alpha.md), [release notes](CHANGELOG.md),
 and [contribution guidance](CONTRIBUTING.md) alongside the [roadmap](ROADMAP.md).
 
-![Magenta Chat conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
+![Magenta conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
 
 It combines streaming conversations, local history, a Git-aware Changes panel,
 and an approval-controlled workspace agent in a native desktop window. Linux is
 the platform exercised by this repository. The production provider is OpenAI
-through ChatGPT browser sign-in; provider icons in the UI do not imply
-additional integrations.
+through ChatGPT browser sign-in. Additional provider icons are visual assets.
 
 ## Start here
 
@@ -28,45 +27,49 @@ Then run from the repository root:
 cargo run --locked
 ```
 
-The first empty conversation includes a compact setup panel for connecting your
-ChatGPT account and confirming a usable model. The same live readiness details
-remain available under **Settings → Setup & readiness**. **Chat** keeps the input
-compact for explanations and everyday questions; **Work** expands it with a
-project rail, Files, and Changes controls while preserving a separate draft. For
-Work mode, add a project or choose a workspace directory first. The current
-desktop build reports Bubblewrap readiness but keeps commands disabled until the
-reviewed AgentFS overlay can be mounted safely; file tools remain available.
+Use the setup panel in your first conversation to connect your ChatGPT account
+and confirm a usable model. You can also check **Settings → Setup & readiness**.
 
-The start screen offers prompts for exploring an idea, learning, or planning;
-Work offers project-oriented starting points. Selecting one fills the draft
-without sending it. The composer puts its controls below the text in narrow
-panes so the input stays readable alongside the workbench.
+Start with a question or an image. When you need files, choose **Attach project**
+below the prompt or select a project in the sidebar. **Files** opens the explorer
+and **Changes** shows Git changes. Use the folder name to switch projects or
+**Detach project** (×) to continue without file tools. Your prompt, images,
+selected command, and explicit model and effort choices stay in place.
+
+Magenta saves the conversation's project when you send the next message.
+Attaching a folder can include relevant project context even in a general
+question. Detaching it stops further access to the folder. Earlier messages,
+including any project details they contain, stay in context. Choose **New chat**
+to start with separate history.
+
+The start screen offers suggestions that fill an empty draft for you to review.
+In narrow panes, the controls move below the input.
 
 ## Current features
 
 - Streaming chat with cancellation, Markdown, syntax-highlighted code, inline
   code, copy actions, and inline/display math rendered with RaTeX.
-- Up to four local image attachments per Chat message, with validation and
+- Up to four local image attachments per message, with validation and
   managed copies so moving the original file does not break history.
 - Local Turso history with pins, rename, confirmed deletion, generated titles,
   text search, and navigation to matched messages. Pages contain up to
-  50 messages; the conversation view retains at most 150 rendered messages.
+  50 messages. The conversation view retains at most 150 rendered messages.
 - Model-aware context budgeting that selects recent whole turns independently
   of the visible page and indicates when older context was omitted.
-- Distinct Chat and Work composers with independent drafts, a unified model and
-  effort picker, and workspace controls that appear only for agentic work.
+- One composer with optional project access and a model and effort picker.
+  Unsent drafts stay with each conversation while the window is open.
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
   folding. Switching conversations closes and clears the workbench session.
 - File and unified-diff view modes for agent changes, change status, hunk
-  navigation, and a per-tab view selection. Diff review is read-only; approvals
-  remain in the conversation.
+  navigation, and a per-tab view selection. Review diffs in the read-only
+  workbench and approve changes in the conversation.
 - A Git-aware Changes panel with repository status, staged and unstaged groups,
   file diffs, per-file and bulk stage/unstage actions, and confirmed commits.
 - Workspace listing, literal/semantic search, bounded reads, file and directory
   creation, and patch previews. Approved edits are staged in AgentFS for a final
   Apply or Discard decision. Ordinary edits can be approved individually or for
-  the current run; protected reads still need individual approval.
+  the current run. Protected reads still need individual approval.
 - An animated pixel-grid loader and an expandable activity rail with Steps,
   Reasoning, Search, and Tools views, bounded details, real project search
   matches, and automatic collapse when the response reaches its final answer.
@@ -74,22 +77,17 @@ panes so the input stays readable alongside the workbench.
   preserved partial output, and copyable, allowlisted diagnostic details.
 - Provider-advertised `/plan`, `/review`, and `/explain` commands with a
   searchable, keyboard-accessible palette, one-turn command persistence, and
-  read-only Work tools for planning and review.
+  read-only project tools for planning and review.
 - Graphite dark and warm ivory light themes, restrained magenta accents, and
   separate UI, code, and math typography preferences in a TOML-backed settings
   window.
 
-The full-height sidebar remains separate from the main panel: **the titlebar
-must not extend over the sidebar**. This layout rule applies to future UI work
-as well as the current design.
-
-Chat and Work share the same reading column and composer language. Chat uses a
-compact prompt surface, while Work pairs the conversation with a workspace-aware
-code workbench and keeps activity, approvals, files, and diffs in one focused
-view.
+The sidebar spans the full height of the window. The titlebar stays within
+the main panel, beside the sidebar.
 
 [Dark start screen](assets/magenta-start-dark.png) ·
 [Light start screen](assets/magenta-start-light.png) ·
+[Project attached](assets/magenta-start-project.png) ·
 [Activity timeline](assets/magenta-activity.png)
 
 ![Magenta conversation beside the code workbench](assets/magenta-code-workbench.png)
@@ -110,7 +108,7 @@ verification commands. The package names below are also the names accepted by
 | [magenta-providers](crates/providers/README.md) | OpenAI authentication, model discovery, streaming; deterministic demo provider | core |
 | [magenta-storage](crates/storage/README.md) | Turso history and agent data, legacy SQLite, embeddings, attachments, TOML settings | core |
 | [magenta-workspace](crates/workspace/README.md) | Workspace access, AgentFS review, code indexing, repository operations, Bubblewrap commands | core |
-| [magenta-ui](crates/ui/README.md) | GPUI conversations, Chat/Work composers, workbench, Changes panel, themes and settings | application, core |
+| [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | application, core |
 | [magenta-desktop](crates/desktop/README.md) | `magenta` executable, adapter wiring, assets, windows and diagnostics | All six library crates |
 
 See also the [development guide](docs/development.md) and
@@ -141,14 +139,16 @@ SQLite. Application code uses ports rather than concrete adapters.
 
 Retry appends a new assistant attempt while retaining the failed response and
 excluding its partial text from request context. Regeneration replaces the
-addressed assistant response. Preparing an agent continuation puts a draft in
-the composer for review; it does not resume or replay tools automatically.
+addressed assistant response. Both require the same project access as the
+original response. After changing projects, send a new message instead.
+**Prepare continuation** fills a draft for you to review before sending.
 
 ## Local data and settings
 
 | Data | Location |
 | --- | --- |
 | Conversations, projects, assistant traces | `<platform-local-data>/magenta/magenta.db` |
+| History upgrade backups | `<platform-local-data>/magenta/app-db-backup-*/` |
 | Managed image copies | `<platform-local-data>/magenta/attachments/` |
 | Project memory, code index, cache and session records | `<platform-local-data>/magenta/projects/<root-hash>/agent.db` |
 | AgentFS review overlays | `<platform-local-data>/magenta/agentfs/` |
@@ -163,17 +163,19 @@ attachments, and activity records are local and unencrypted. Selected message
 context, attached images, and agent tool results are sent to the connected
 provider to perform the requested work. Diagnostics have no built-in upload.
 
-The application store enables foreign keys and a five-second busy timeout.
-Legacy SQLite history is retained separately and is not automatically imported.
-See the [Alpha data and backup contract](docs/alpha.md#local-data). On normal
-close, Magenta waits for a pending response save. On
-restart after an abrupt exit, streaming placeholders and running agent records
-recover as stopped; unsaved streamed text may be lost. A failed terminal save
-keeps the visible response and defers navigation until retry succeeds.
+Only one instance can own a history database at a time. Before upgrading
+history, Magenta saves a verified copy, including database sidecars. Older
+SQLite history is retained separately. See the
+[Alpha data and backup contract](docs/alpha.md#local-data).
 
-Deleting a conversation removes its database records and Magenta-managed image
-copies, not the original attachments or workspace files. Forgetting a project
-removes its registration, not its directory or conversations.
+On normal close, Magenta waits for pending saves and project reviews. After
+an abrupt exit, interrupted responses reopen as stopped and unsaved output
+may be lost. A failed save keeps the response visible for retry. Resolve it
+before sending again in that conversation.
+
+Deleting a conversation removes its live records and managed image copies.
+Original files, project files and any earlier backups remain. Forgetting a
+project removes its sidebar shortcut and keeps the folder and conversations.
 
 Settings apply across Magenta windows and persist without blocking the UI. A
 complete schema example is:
@@ -207,12 +209,13 @@ effort = "high"
 setup_acknowledged = false
 ```
 
-The `generation.chat` and `generation.work` tables are optional. Omitting either
-table selects **Automatic**, which uses the highest-priority live model and that
-model's provider-defined default effort. These defaults seed new conversations;
-existing conversations, retries, and regenerations keep their persisted
-provider, model, effort, and limits. Supported effort strings are `none`,
-`minimal`, `low`, `medium`, `high`, `xhigh`, and `max`; non-empty provider-specific
+The optional `generation.chat` and `generation.work` tables correspond to
+**Without a project** and **With a project** in Settings. They seed new
+conversations. Omitting a table selects **Automatic**, which uses the
+highest-priority live model and its provider-defined default effort.
+Attaching or detaching a project preserves an explicit choice or an existing
+conversation's saved configuration. Supported effort strings are `none`,
+`minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. Non-empty provider-specific
 strings are also retained as custom effort values.
 
 If a configured model, provider, or effort is unavailable, Magenta keeps the TOML
@@ -245,23 +248,24 @@ stored in this file.
 ### Typed commands
 
 Type `/` at the start of the composer to search the provider's command catalog.
-`/plan` and `/review` are Work-only; `/explain` works in Chat and Work. Select a
-command with Enter, Tab, or the mouse, then type its subject. `/review` may be
-submitted without a subject and uses the provider's “review the current
-workspace changes” fallback. `/plan` and `/explain` require a subject; in Chat,
-an attached image counts as `/explain`'s subject. Unknown slash-prefixed text
-remains a normal prompt. In Work, a prompt beginning with `/remember ` also
-stores the following text as an active project memory; it is not a command
-palette entry.
+Select a command with Enter, Tab, or the mouse. You can select a project
+command before attaching a folder. Send becomes available once its
+requirements are met.
 
-Commands apply to one submission. The selected command is saved on the user
-message, while assistant messages remain unchanged; retries and regenerations
-reuse that saved command and fail visibly if the provider no longer advertises
-it. Command-only turns display their command badge even when the user message
-has no body. The command palette and chip expose visible focus states and
-accessible labels, and Work command runs use only the advertised read-only tool
-allowlist (`list_files`, `search_text`, `search_code`, `read_file`,
-`repository_status`, and `repository_diff`).
+| Command | Project | Subject |
+| --- | --- | --- |
+| `/explain` | Optional | Text or an image |
+| `/plan` | Required | Text or an image |
+| `/review` | Required | Optional. Defaults to reviewing the current changes. |
+
+Each command applies to one submission. Retries and regenerations reuse the
+saved command and report when the provider no longer offers it. With a project
+attached these commands can use only read-only tools (`list_files`,
+`search_text`, `search_code`, `read_file`, `repository_status`, `repository_diff`).
+
+Unknown slash-prefixed text remains a normal prompt. With a project attached,
+a prompt beginning with `/remember ` also saves the following text as active
+project memory. This shortcut is separate from the command palette.
 
 ## Agent behavior and limits
 
@@ -274,6 +278,10 @@ need approval; protected file creation and patching are disallowed.
 patches only. It expires when the run ends and does not authorize protected
 reads or commands. Every file mutation still goes through a preview and commit
 check, including checking that an existing file has not changed since preview.
+
+The desktop build checks Bubblewrap availability and keeps commands disabled
+until the reviewed AgentFS overlay can be mounted inside the sandbox. File
+tools remain available.
 
 When command execution is enabled, Linux commands run through Bubblewrap with a
 writable workspace, read-only system/toolchain mounts, an isolated temporary
