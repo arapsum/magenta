@@ -24,6 +24,7 @@ thiserror.workspace = true
 [dev-dependencies]
 futures-util.workspace = true
 magenta-storage.workspace = true
+magenta-workspace.workspace = true
 tempfile.workspace = true
 
 [[test]]

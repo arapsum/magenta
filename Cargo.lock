@@ -5085,6 +5085,7 @@ dependencies = [
  "hex",
  "magenta-core",
  "magenta-storage",
+ "magenta-workspace",
  "serde_json",
  "sha2 0.11.1",
  "smol",
