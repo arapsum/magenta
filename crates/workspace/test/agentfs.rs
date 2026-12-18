@@ -387,3 +387,197 @@ fn apply_preflights_all_entries_before_writing_and_can_retry() {
         );
     });
 }
+
+#[test]
+fn protected_read_approval_cannot_authorize_mutations() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join(".env"), "TOKEN=example\n").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(".env", root.join("config.txt")).unwrap();
+        let overlay = AgentFsWorkspace::new(directory.path().join("sessions")).unwrap();
+        overlay
+            .start_session(root.clone(), "policy".into())
+            .await
+            .unwrap();
+        let workspaces: [&dyn WorkspaceAccess; 2] = [&crate::LocalWorkspace, &overlay];
+        for workspace in workspaces {
+            let read = WorkspaceOperation::ReadFile {
+                path: ".env".into(),
+                start_line: None,
+                line_count: None,
+            };
+            let blocked = workspace
+                .prepare(root.clone(), read.clone(), false)
+                .await
+                .unwrap();
+            assert!(blocked.protected && blocked.output.is_empty());
+            let approved = workspace.prepare(root.clone(), read, true).await.unwrap();
+            assert_eq!(approved.output, "TOKEN=example");
+
+            for operation in [
+                WorkspaceOperation::ApplyPatch {
+                    path: ".env".into(),
+                    unified_diff: "@@ -1,1 +1,1 @@\n-TOKEN=example\n+TOKEN=changed\n".into(),
+                },
+                WorkspaceOperation::CreateFile {
+                    path: ".env.local".into(),
+                    content: "TOKEN=changed\n".into(),
+                },
+                WorkspaceOperation::CreateDirectory {
+                    path: ".env.private/nested".into(),
+                },
+            ] {
+                assert!(
+                    workspace
+                        .prepare(root.clone(), operation, true)
+                        .await
+                        .is_err()
+                );
+            }
+            assert!(
+                workspace
+                    .commit(
+                        root.clone(),
+                        magenta_core::WorkspaceMutation {
+                            path: ".env".into(),
+                            expected_digest: Some(crate::operations::digest(b"TOKEN=example\n")),
+                            replacement: b"TOKEN=changed\n".to_vec(),
+                            creates_file: false,
+                            creates_directory: false,
+                        }
+                    )
+                    .await
+                    .is_err()
+            );
+            #[cfg(unix)]
+            {
+                let read = WorkspaceOperation::ReadFile {
+                    path: "config.txt".into(),
+                    start_line: None,
+                    line_count: None,
+                };
+                let blocked = workspace.prepare(root.clone(), read, false).await.unwrap();
+                assert!(blocked.protected && blocked.output.is_empty());
+                assert!(
+                    workspace
+                        .prepare(
+                            root.clone(),
+                            WorkspaceOperation::ApplyPatch {
+                                path: "config.txt".into(),
+                                unified_diff: "@@ -1,1 +1,1 @@\n-TOKEN=example\n+TOKEN=changed\n"
+                                    .into(),
+                            },
+                            true
+                        )
+                        .await
+                        .is_err()
+                );
+            }
+        }
+        assert!(
+            !overlay
+                .session_has_changes(root.clone(), "policy".into())
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join(".env")).unwrap(),
+            "TOKEN=example\n"
+        );
+    });
+}
+
+#[test]
+fn agentfs_and_local_workspace_enforce_the_same_file_limits() {
+    use crate::path::{MAX_FILE_BYTES_USIZE, MAX_PATCH_BYTES, MAX_READ_OUTPUT_BYTES};
+
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("max.txt"), "a".repeat(MAX_FILE_BYTES_USIZE)).unwrap();
+        std::fs::write(root.join("large.txt"), "a".repeat(MAX_FILE_BYTES_USIZE + 1)).unwrap();
+        std::fs::write(root.join("range.txt"), "a".repeat(MAX_READ_OUTPUT_BYTES)).unwrap();
+        let overlay = AgentFsWorkspace::new(directory.path().join("sessions")).unwrap();
+        overlay
+            .start_session(root.clone(), "limits".into())
+            .await
+            .unwrap();
+        let workspaces: [&dyn WorkspaceAccess; 2] = [&crate::LocalWorkspace, &overlay];
+        for workspace in workspaces {
+            for (path, expected_error) in [("max.txt", "256 KiB"), ("large.txt", "one MiB")] {
+                let result = workspace
+                    .prepare(
+                        root.clone(),
+                        WorkspaceOperation::ReadFile {
+                            path: path.into(),
+                            start_line: None,
+                            line_count: None,
+                        },
+                        false,
+                    )
+                    .await
+                    .unwrap_err();
+                assert!(result.source.to_string().contains(expected_error));
+            }
+            let bounded = workspace
+                .prepare(
+                    root.clone(),
+                    WorkspaceOperation::ReadFile {
+                        path: "range.txt".into(),
+                        start_line: None,
+                        line_count: None,
+                    },
+                    false,
+                )
+                .await
+                .unwrap();
+            assert_eq!(bounded.output.len(), MAX_READ_OUTPUT_BYTES);
+            for operation in [
+                WorkspaceOperation::CreateFile {
+                    path: "new.txt".into(),
+                    content: "a".repeat(MAX_FILE_BYTES_USIZE + 1),
+                },
+                WorkspaceOperation::ApplyPatch {
+                    path: "max.txt".into(),
+                    unified_diff: "a".repeat(MAX_PATCH_BYTES + 1),
+                },
+                WorkspaceOperation::ApplyPatch {
+                    path: "max.txt".into(),
+                    unified_diff: "@@ -1,0 +1,1 @@\n+new line\n".into(),
+                },
+            ] {
+                assert!(
+                    workspace
+                        .prepare(root.clone(), operation, false)
+                        .await
+                        .is_err()
+                );
+            }
+            assert!(
+                workspace
+                    .commit(
+                        root.clone(),
+                        magenta_core::WorkspaceMutation {
+                            path: "new.txt".into(),
+                            expected_digest: None,
+                            replacement: vec![b'a'; MAX_FILE_BYTES_USIZE + 1],
+                            creates_file: true,
+                            creates_directory: false,
+                        }
+                    )
+                    .await
+                    .is_err()
+            );
+        }
+        assert!(
+            !overlay
+                .session_has_changes(root, "limits".into())
+                .await
+                .unwrap()
+        );
+    });
+}

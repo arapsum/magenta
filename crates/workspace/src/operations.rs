@@ -1,5 +1,6 @@
 use std::{
-    fs, io,
+    fs,
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 
@@ -12,8 +13,6 @@ use magenta_core::{
 use sha2::{Digest, Sha256};
 
 use crate::{patch::apply_unified, path};
-
-const MAX_PATCH_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LocalWorkspace;
@@ -112,13 +111,7 @@ fn browse_directory(root: &Path, relative: &str) -> io::Result<Vec<WorkspaceEntr
 fn browse_document(root: &Path, relative: &str) -> io::Result<WorkspaceDocument> {
     let root = path::canonical_root(root)?;
     let file = path::safe_path(&root, relative, true)?;
-    if !file.is_file() {
-        return Err(invalid("workspace browser requires a regular file"));
-    }
-    if fs::metadata(&file)?.len() > path::MAX_FILE_BYTES {
-        return Err(invalid("file exceeds the one MiB read limit"));
-    }
-    let content = fs::read_to_string(file)
+    let content = String::from_utf8(read_bounded(&file)?)
         .map_err(|_| invalid("workspace browser only supports UTF-8 text files"))?;
     Ok(WorkspaceDocument {
         path: relative.to_owned(),
@@ -248,11 +241,12 @@ fn search_text(
         })
         .transpose()?;
     let mut results = Vec::new();
+    let mut output_bytes = 0;
     let walker = WalkBuilder::new(directory)
         .hidden(false)
         .standard_filters(true)
         .build();
-    for entry in walker {
+    'files: for entry in walker {
         let entry = entry.map_err(|error| invalid(&error.to_string()))?;
         let Some(kind) = entry.file_type() else {
             continue;
@@ -269,7 +263,7 @@ fn search_text(
         if matcher
             .as_ref()
             .is_some_and(|set| !set.is_match(&relative_path))
-            || path::protected(&relative_path)
+            || path::protected_target(root, &relative_path, entry.path())
         {
             continue;
         }
@@ -277,26 +271,20 @@ fn search_text(
         if metadata.len() > path::MAX_FILE_BYTES {
             continue;
         }
-        let content = fs::read_to_string(entry.path())
+        let content = String::from_utf8(read_bounded(entry.path())?)
             .map_err(|_| invalid("search only supports UTF-8 text files"))?;
         for (line_number, line) in content.lines().enumerate() {
             if line.contains(query) {
-                results.push(format!(
-                    "{relative_path}:{}:{}",
-                    line_number + 1,
-                    line.trim()
-                ));
-                if results.len() >= path::MAX_SEARCH_RESULTS
-                    || results.join("\n").len() >= path::MAX_SEARCH_OUTPUT_BYTES
-                {
-                    break;
+                let result = format!("{relative_path}:{}:{}", line_number + 1, line.trim());
+                output_bytes += result.len() + usize::from(!results.is_empty());
+                if output_bytes > path::MAX_SEARCH_OUTPUT_BYTES {
+                    break 'files;
+                }
+                results.push(result);
+                if results.len() >= path::MAX_SEARCH_RESULTS {
+                    break 'files;
                 }
             }
-        }
-        if results.len() >= path::MAX_SEARCH_RESULTS
-            || results.join("\n").len() >= path::MAX_SEARCH_OUTPUT_BYTES
-        {
-            break;
         }
     }
     Ok(WorkspacePreview {
@@ -320,37 +308,58 @@ fn read_file(
     if !file.is_file() {
         return Err(invalid("read_file requires a regular file"));
     }
-    let protected = path::protected(relative);
-    if protected && !allow_protected {
-        return Ok(WorkspacePreview {
-            path: relative.to_owned(),
-            summary: "protected file requires approval".to_owned(),
-            output: String::new(),
-            diff: None,
-            protected: true,
-            mutation: None,
-        });
+    if path::protected_target(root, relative, &file) && !allow_protected {
+        return Ok(protected_read(relative));
     }
-    let metadata = fs::metadata(&file)?;
-    if metadata.len() > path::MAX_FILE_BYTES {
-        return Err(invalid("file exceeds the one MiB read limit"));
+    read_preview(relative, read_bounded(&file)?, start_line, line_count)
+}
+
+pub(crate) fn protected_read(relative: &str) -> WorkspacePreview {
+    WorkspacePreview {
+        path: relative.to_owned(),
+        summary: "protected file requires approval".into(),
+        output: String::new(),
+        diff: None,
+        protected: true,
+        mutation: None,
     }
-    let content = fs::read_to_string(&file)
+}
+
+pub(crate) fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
+    if !fs::metadata(path)?.is_file() {
+        return Err(invalid("the path is not a regular file"));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(path::MAX_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    validate_file_size(bytes.len())?;
+    Ok(bytes)
+}
+
+pub(crate) fn read_preview(
+    relative: &str,
+    bytes: Vec<u8>,
+    start_line: Option<u32>,
+    line_count: Option<u32>,
+) -> io::Result<WorkspacePreview> {
+    let content = String::from_utf8(bytes)
         .map_err(|_| invalid("read_file only supports UTF-8 text files"))?;
     let first = usize::try_from(start_line.unwrap_or(1).max(1) - 1)
         .map_err(|_| invalid("invalid start line"))?;
     let count =
         usize::try_from(line_count.unwrap_or(1_000)).map_err(|_| invalid("invalid line count"))?;
-    let output = content
-        .lines()
-        .skip(first)
-        .take(count)
-        .collect::<Vec<_>>()
-        .join("\n");
-    if output.len() > 256 * 1024 {
-        return Err(invalid(
-            "requested file range exceeds the 256 KiB response limit",
-        ));
+    let mut output = String::new();
+    for (index, line) in content.lines().skip(first).take(count).enumerate() {
+        if output.len() + line.len() + usize::from(index > 0) > path::MAX_READ_OUTPUT_BYTES {
+            return Err(invalid(
+                "requested file range exceeds the 256 KiB response limit",
+            ));
+        }
+        if index > 0 {
+            output.push('\n');
+        }
+        output.push_str(line);
     }
     Ok(WorkspacePreview {
         path: relative.to_owned(),
@@ -363,19 +372,34 @@ fn read_file(
 }
 
 fn apply_patch(root: &Path, relative: &str, unified_diff: &str) -> io::Result<WorkspacePreview> {
-    if unified_diff.len() > MAX_PATCH_BYTES {
+    validate_patch_size(unified_diff)?;
+    let file = path::mutation_target(root, relative, true)?;
+    patch_preview(relative, read_bounded(&file)?, unified_diff)
+}
+
+pub(crate) fn validate_patch_size(unified_diff: &str) -> io::Result<()> {
+    if unified_diff.len() > path::MAX_PATCH_BYTES {
         return Err(invalid("patch exceeds the 256 KiB limit"));
     }
-    let file = path::safe_path(root, relative, true)?;
-    if !file.is_file() || path::protected(relative) {
-        return Err(invalid("patching this path is not allowed"));
+    Ok(())
+}
+
+pub(crate) fn validate_file_size(size: usize) -> io::Result<()> {
+    if size > path::MAX_FILE_BYTES_USIZE {
+        return Err(invalid("file exceeds the one MiB limit"));
     }
+    Ok(())
+}
+
+pub(crate) fn patch_preview(
+    relative: &str,
+    bytes: Vec<u8>,
+    unified_diff: &str,
+) -> io::Result<WorkspacePreview> {
     let source =
-        fs::read_to_string(&file).map_err(|_| invalid("patch only supports UTF-8 text files"))?;
+        String::from_utf8(bytes).map_err(|_| invalid("patch only supports UTF-8 text files"))?;
     let replacement = apply_unified(&source, unified_diff)?;
-    if replacement.len() > path::MAX_FILE_BYTES_USIZE {
-        return Err(invalid("patched file exceeds the one MiB limit"));
-    }
+    validate_file_size(replacement.len())?;
     let digest = digest(source.as_bytes());
     Ok(WorkspacePreview {
         path: relative.to_owned(),
@@ -394,12 +418,8 @@ fn apply_patch(root: &Path, relative: &str, unified_diff: &str) -> io::Result<Wo
 }
 
 fn create_file(root: &Path, relative: &str, content: &str) -> io::Result<WorkspacePreview> {
-    if path::protected(relative) || content.len() > path::MAX_FILE_BYTES_USIZE {
-        return Err(invalid(
-            "creating this file is not allowed or exceeds the one MiB limit",
-        ));
-    }
-    let file = path::safe_path(root, relative, false)?;
+    validate_file_size(content.len())?;
+    let file = path::mutation_target(root, relative, false)?;
     if file.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
@@ -423,10 +443,7 @@ fn create_file(root: &Path, relative: &str, content: &str) -> io::Result<Workspa
 }
 
 fn create_directory(root: &Path, relative: &str) -> io::Result<WorkspacePreview> {
-    if path::protected(relative) {
-        return Err(invalid("creating this directory is not allowed"));
-    }
-    let directory = path::safe_path(root, relative, false)?;
+    let directory = path::mutation_target(root, relative, false)?;
     if directory.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
@@ -451,7 +468,8 @@ fn create_directory(root: &Path, relative: &str) -> io::Result<WorkspacePreview>
 
 fn commit(root: &Path, mutation: &WorkspaceMutation) -> io::Result<String> {
     let root = path::canonical_root(root)?;
-    let mut file = path::safe_path(
+    validate_file_size(mutation.replacement.len())?;
+    let mut file = path::mutation_target(
         &root,
         &mutation.path,
         !mutation.creates_file && !mutation.creates_directory,
@@ -471,7 +489,7 @@ fn commit(root: &Path, mutation: &WorkspaceMutation) -> io::Result<String> {
             .parent()
             .ok_or_else(|| invalid("destination has no parent"))?;
         fs::create_dir_all(parent)?;
-        file = path::safe_path(&root, &mutation.path, false)?;
+        file = path::mutation_target(&root, &mutation.path, false)?;
         if file.exists() {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -479,7 +497,7 @@ fn commit(root: &Path, mutation: &WorkspaceMutation) -> io::Result<String> {
             ));
         }
     } else {
-        let current = fs::read(&file)?;
+        let current = read_bounded(&file)?;
         if mutation.expected_digest.as_deref() != Some(digest(&current).as_str()) {
             return Err(invalid("file changed after the proposal was prepared"));
         }
@@ -490,10 +508,13 @@ fn commit(root: &Path, mutation: &WorkspaceMutation) -> io::Result<String> {
     let temporary = tempfile::NamedTempFile::new_in(parent)?;
     fs::write(temporary.path(), &mutation.replacement)?;
     temporary.as_file().sync_all()?;
-    fs::rename(temporary.path(), &file)?;
     let action = if mutation.creates_file {
+        temporary
+            .persist_noclobber(&file)
+            .map_err(io::Error::from)?;
         "created"
     } else {
+        temporary.persist(&file).map_err(io::Error::from)?;
         "updated"
     };
     Ok(format!("{action} {}", mutation.path))

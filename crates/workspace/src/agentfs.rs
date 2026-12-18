@@ -16,8 +16,10 @@ use magenta_core::{
 use parking_lot::{Mutex, RwLock};
 
 use crate::{
-    operations::{LocalWorkspace, digest, display_diff},
-    patch::apply_unified,
+    operations::{
+        LocalWorkspace, digest, display_diff, patch_preview, protected_read, read_preview,
+        validate_file_size, validate_patch_size,
+    },
     path,
 };
 
@@ -304,20 +306,12 @@ fn prepare_overlay(
         apply::mutation_path(&session.root, operation.path())?
     } else {
         let relative = operation.path();
-        path::safe_path(&session.root, relative, false)?;
+        let target = path::safe_path(&session.root, relative, false)?;
+        if path::protected_target(&session.root, relative, &target) && !allow_protected {
+            return Ok(protected_read(relative));
+        }
         relative.to_owned()
     };
-
-    if path::protected(&relative) && !allow_protected {
-        return Ok(WorkspacePreview {
-            path: relative,
-            summary: "protected file requires approval".into(),
-            output: String::new(),
-            diff: None,
-            protected: true,
-            mutation: None,
-        });
-    }
 
     match operation {
         WorkspaceOperation::ReadFile {
@@ -329,53 +323,16 @@ fn prepare_overlay(
                 std::io::Error::new(std::io::ErrorKind::NotFound, "file does not exist")
             })?;
 
-            let content = String::from_utf8(bytes)
-                .map_err(|_| std::io::Error::other("read_file only supports UTF-8 text files"))?;
-
-            let first = usize::try_from(start_line.unwrap_or(1).max(1) - 1).unwrap_or(0);
-
-            let output = content
-                .lines()
-                .skip(first)
-                .take(usize::try_from(line_count.unwrap_or(1000)).unwrap_or(1000))
-                .collect::<Vec<_>>()
-                .join("\n");
-
-            Ok(WorkspacePreview {
-                path: relative.clone(),
-                summary: format!("read {relative}"),
-                output,
-                diff: None,
-                protected: false,
-                mutation: None,
-            })
+            read_preview(&relative, bytes, start_line, line_count)
         }
         WorkspaceOperation::ApplyPatch { unified_diff, .. } => {
-            let bytes = overlay_read(runtime, session, &relative)?.ok_or_else(|| {
-                std::io::Error::new(std::io::ErrorKind::NotFound, "file does not exist")
-            })?;
-
-            let source = String::from_utf8(bytes)
-                .map_err(|_| std::io::Error::other("patch only supports UTF-8 text files"))?;
-
-            let replacement = apply_unified(&source, &unified_diff)?;
-
-            Ok(WorkspacePreview {
-                path: relative.clone(),
-                summary: format!("proposed patch for {relative}"),
-                output: String::new(),
-                diff: Some(display_diff(&relative, &source, &replacement)),
-                protected: false,
-                mutation: Some(WorkspaceMutation {
-                    path: relative,
-                    expected_digest: Some(digest(source.as_bytes())),
-                    replacement: replacement.into_bytes(),
-                    creates_file: false,
-                    creates_directory: false,
-                }),
-            })
+            validate_patch_size(&unified_diff)?;
+            let bytes = overlay_read(runtime, session, &relative)?
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "file does not exist"))?;
+            patch_preview(&relative, bytes, &unified_diff)
         }
         WorkspaceOperation::CreateFile { content, .. } => {
+            validate_file_size(content.len())?;
             if overlay_kind(runtime, session, &relative)?.is_some() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::AlreadyExists,
@@ -441,6 +398,7 @@ fn commit_overlay(
     let mut state = session.state.lock();
     state.require_open()?;
     let relative = apply::mutation_path(&session.root, &mutation.path)?;
+    validate_file_size(mutation.replacement.len())?;
     let (parents, host_file) = apply::stage_host_entries(session, &relative, &state.changes)?;
     if mutation.creates_directory {
         if host_file.is_some() || overlay_kind(runtime, session, &relative)?.is_some() {

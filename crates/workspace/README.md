@@ -14,9 +14,11 @@ enforce their own authorization before committing mutations or running commands.
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation
   probe. On success it implements `WorkspaceCommandRunner`; on failure desktop
   composition omits the runner and exposes files-only Agent mode.
-- `AgentFsWorkspace` stages approved writes in a per-run AgentFS overlay. Final
-  Apply performs host digest checks and rollback; Discard never changes host
-  files. Missing sessions fail closed to read-only Work mode.
+- `AgentFsWorkspace` stages approved writes in a per-run AgentFS overlay. Before
+  applying, it verifies host file digests and the directories needed by the staged
+  changes. Apply preserves existing file permissions and reports incomplete
+  rollback if the host changes during recovery. Discard only closes the review.
+  Missing sessions leave Work mode read-only.
 - `WorkspaceCodeIndexer` scans ignored-aware Rust, JavaScript, TypeScript, and
   Python sources, skips unchanged hashes, and stores bounded symbol-aware chunks.
 
@@ -34,7 +36,9 @@ parent. Use `.` for the root in agent file/command tools.
 new-file creation, and patch preparation. Agent reads of protected files require
 the caller's explicit `allow_protected` decision. Protected names include `.env`
 variants, package credential files, SSH private-key names, and common key/cert
-extensions. Protected creates and patches are rejected. The human-facing
+extensions. Both file adapters reject mutations of protected paths, including
+credentials reached through aliases or protected parent directories. Read approval
+applies only to the requested read. The human-facing
 `WorkspaceBrowser` is a separate read-only path, without the agent approval
 flow; it still enforces root confinement, UTF-8, and the document size bound.
 
@@ -44,7 +48,7 @@ and the prior content digest before writing. New files must not already exist.
 [patch.rs](src/patch.rs) applies the supported unified patch format to one file;
 it is not a shell invocation or a repository-wide Git patch operation.
 
-Current file limits are defined in `path.rs` and `operations.rs`:
+Both workspace adapters use the file limits defined in `path.rs`.
 
 | Operation | Limit |
 | --- | --- |

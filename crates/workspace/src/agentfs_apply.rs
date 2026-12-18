@@ -96,7 +96,7 @@ enum AppliedChange<'a> {
 }
 
 pub(super) fn mutation_path(root: &Path, relative: &str) -> io::Result<String> {
-    path::safe_path(root, relative, false)?;
+    path::mutation_target(root, relative, false)?;
     let relative = Path::new(relative)
         .components()
         .filter_map(|part| match part {
@@ -186,6 +186,7 @@ fn preflight<'a>(
     let mut directories = Directories::from([(String::new(), session.root_identity)]);
     // Sorted paths place each parent before its children, including during preflight.
     for (relative, entry) in staged {
+        path::mutation_target(&session.root, relative, false)?;
         let target = session.root.join(relative);
         match entry {
             StagedEntry::Directory(expected) => {
