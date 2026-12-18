@@ -10,8 +10,8 @@ use magenta_core::{
 
 use crate::trace::traced_generation_stream;
 use crate::{
-    CommandResolutionError, SendMessageError, TitleConversationError, apply_provider_prompt,
-    conversation_title, resolve_normal, resolve_submission,
+    CommandResolution, CommandResolutionError, SendMessageError, TitleConversationError,
+    apply_provider_prompt, conversation_title, resolve_normal, resolve_submission,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,8 +27,55 @@ pub struct SendMessageInput {
     pub command_id: Option<CommandId>,
     pub attachments: Vec<AttachmentDraft>,
     pub generation: GenerationConfig,
-    pub mode: ConversationMode,
-    pub workspace_root: Option<std::path::PathBuf>,
+}
+
+impl SendMessageInput {
+    pub(super) fn into_turn(
+        self,
+        catalog: Option<&dyn CommandCatalog>,
+        workspace_root: Option<std::path::PathBuf>,
+    ) -> Result<(BeginTurn, CommandResolution), SendMessageError> {
+        let prompt = self.prompt.trim().to_owned();
+        if prompt.is_empty() && self.attachments.is_empty() && self.command_id.is_none() {
+            return Err(SendMessageError::EmptyPrompt);
+        }
+        let mode = if workspace_root.is_some() {
+            ConversationMode::Agent
+        } else {
+            ConversationMode::Chat
+        };
+        let command = match &self.command_id {
+            Some(command_id) => {
+                let catalog = catalog.ok_or_else(|| CommandResolutionError::Unavailable {
+                    command_id: command_id.clone(),
+                })?;
+                resolve_submission(
+                    catalog,
+                    &self.generation,
+                    &mode,
+                    Some(command_id),
+                    &prompt,
+                    !self.attachments.is_empty(),
+                )?
+            }
+            None => resolve_normal(&prompt),
+        };
+        let turn = BeginTurn {
+            conversation_id: match self.target {
+                SendTarget::New => None,
+                SendTarget::Existing(id) => Some(id),
+            },
+            title: title_from_prompt(&command.title_seed, &self.attachments),
+            prompt,
+            command_id: command.command_id.clone(),
+            attachments: self.attachments,
+            generation: self.generation,
+            mode,
+            workspace_root,
+            request_overhead_tokens: command.request_overhead_tokens,
+        };
+        Ok((turn, command))
+    }
 }
 
 pub struct PendingGeneration {
@@ -72,46 +119,8 @@ impl SendMessage {
         &self,
         input: SendMessageInput,
     ) -> Result<PendingGeneration, SendMessageError> {
-        let stored_prompt = input.prompt.trim().to_owned();
-        let resolution = match input.command_id.as_ref() {
-            Some(command_id) => {
-                let catalog = self.command_catalog.as_deref().ok_or_else(|| {
-                    SendMessageError::Command(CommandResolutionError::Unavailable {
-                        command_id: command_id.clone(),
-                    })
-                })?;
-                resolve_submission(
-                    catalog,
-                    &input.generation,
-                    &input.mode,
-                    Some(command_id),
-                    &stored_prompt,
-                    !input.attachments.is_empty(),
-                )?
-            }
-            None => resolve_normal(&stored_prompt),
-        };
-        if stored_prompt.is_empty() && input.attachments.is_empty() && input.command_id.is_none() {
-            return Err(SendMessageError::EmptyPrompt);
-        }
-        let title = title_from_prompt(&resolution.title_seed, &input.attachments);
-        let prepared = self
-            .store
-            .begin_turn(BeginTurn {
-                conversation_id: match input.target {
-                    SendTarget::New => None,
-                    SendTarget::Existing(id) => Some(id),
-                },
-                title,
-                prompt: stored_prompt,
-                command_id: resolution.command_id.clone(),
-                attachments: input.attachments,
-                generation: input.generation,
-                mode: input.mode,
-                workspace_root: input.workspace_root,
-                request_overhead_tokens: resolution.request_overhead_tokens,
-            })
-            .await?;
+        let (turn, resolution) = input.into_turn(self.command_catalog.as_deref(), None)?;
+        let prepared = self.store.begin_turn(turn).await?;
         let stream = traced_generation_stream(
             self.store.clone(),
             prepared.assistant_message.id,
@@ -196,7 +205,7 @@ impl SendMessage {
     }
 }
 
-pub fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
+fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
     let empty_title = attachments.first().map_or_else(
         || "New conversation".to_owned(),
         |attachment| format!("Image: {}", attachment.name),

@@ -3,8 +3,10 @@ mod operations;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
-use magenta_application::{SendMessageInput, SendTarget};
-use magenta_core::{AttachmentDraft, ConversationId, ConversationMode, ConversationSearchResult};
+use magenta_application::{
+    PendingAgentGeneration, PendingGeneration, SendMessageError, SendMessageInput, SendTarget,
+};
+use magenta_core::{AttachmentDraft, ConversationId, ConversationSearchResult};
 
 use super::{AccountState, CloseState, MainView, StorageState};
 use crate::{
@@ -27,6 +29,11 @@ pub(super) enum Navigation {
     New,
     Conversation(ConversationId),
     SearchResult(ConversationSearchResult),
+}
+
+enum PendingResponse {
+    Direct(PendingGeneration),
+    Project(PendingAgentGeneration),
 }
 
 impl MainView {
@@ -337,10 +344,7 @@ impl MainView {
         if !self.can_write(cx) {
             return;
         }
-        if request.workspace_root.is_some() {
-            self.submit_agent(request, window, cx);
-            return;
-        }
+        let agent = self.agent.clone();
         let workflow = self.send_message.clone();
         let should_generate_title = self.active_conversation.is_none();
         let submitted = request.clone();
@@ -352,24 +356,33 @@ impl MainView {
             command_id: request.command_id.clone(),
             attachments: request.attachment_drafts(),
             generation: request.generation.clone(),
-            mode: ConversationMode::Chat,
-            workspace_root: None,
         };
         self.operation = Operation::Preparing;
         self.update_composer_availability(cx);
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = workflow.execute(input).await;
+            let result = match (submitted.workspace_root.clone(), agent) {
+                (None, _) => workflow.execute(input).await.map(PendingResponse::Direct),
+                (Some(root), Some(agent)) => agent
+                    .execute(input, root)
+                    .await
+                    .map(PendingResponse::Project),
+                (Some(_), None) => Err(SendMessageError::WorkspaceUnavailable),
+            };
             _ = view.update_in(window, |main, window, cx| {
                 main.operation_task = None;
                 main.operation = Operation::Idle;
                 match result {
                     Ok(pending) => {
                         let title_details = should_generate_title.then(|| {
+                            let conversation = match &pending {
+                                PendingResponse::Direct(turn) => &turn.conversation,
+                                PendingResponse::Project(turn) => &turn.conversation,
+                            };
                             (
-                                pending.conversation.id,
+                                conversation.id,
                                 submitted.prompt.to_string(),
-                                pending.conversation.title.clone(),
-                                pending.conversation.generation.clone(),
+                                conversation.title.clone(),
+                                conversation.generation.clone(),
                             )
                         });
                         main.composer.update(cx, |composer, cx| {

@@ -1,108 +1,38 @@
 use gpui_kit::{Context, Window};
-use magenta_application::{
-    AgentSendTarget, PendingAgentGeneration, PendingGeneration, RegenerateMessageInput,
-    RetryMessageInput, RetryWorkspaceAgentInput, RunWorkspaceAgentInput,
-};
+use magenta_application::{RegenerateMessageInput, RetryMessageInput, RetryWorkspaceAgentInput};
 use magenta_core::{ConversationId, GenerationConfig, Message, MessageId};
 
-use super::{AccountState, MainView, Operation};
+use super::{AccountState, MainView, Operation, PendingResponse};
 use crate::{
     MagentaError,
     components::{agent_workbench::AgentWorkbench, prompt_input::PromptComposer},
 };
 
 impl MainView {
-    pub(super) fn submit_agent(
-        &mut self,
-        request: &crate::components::prompt_input::PromptRequest,
-        window: &Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        let Some(agent) = self.agent.clone() else {
-            self.present_composer_error(
-                &MagentaError::SendMessage {
-                    source: magenta_application::SendMessageError::WorkspaceUnavailable,
-                },
-                cx,
-            );
-            return;
-        };
-        let Some(workspace_root) = request.workspace_root.clone() else {
-            self.present_composer_error(
-                &MagentaError::SendMessage {
-                    source: magenta_application::SendMessageError::WorkspaceUnavailable,
-                },
-                cx,
-            );
-            return;
-        };
-
-        let should_generate_title = self.active_conversation.is_none();
-        let input = RunWorkspaceAgentInput {
-            target: self
-                .active_conversation
-                .map_or(AgentSendTarget::New, AgentSendTarget::Existing),
-            prompt: request.prompt.to_string(),
-            attachments: request.attachment_drafts(),
-            command_id: request.command_id.clone(),
-            generation: request.generation.clone(),
-            workspace_root,
-        };
-        let submitted = request.clone();
-
-        if let Some(workbench) = &self.workbench {
-            workbench.update(cx, AgentWorkbench::begin_agent_run);
-        }
-
-        self.operation = Operation::Preparing;
-        self.update_composer_availability(cx);
-        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = agent.execute(input).await;
-            _ = view.update_in(window, |main, window, cx| {
-                main.operation_task = None;
-                main.operation = Operation::Idle;
-                match result {
-                    Ok(pending) => {
-                        let title_details = should_generate_title.then(|| {
-                            (
-                                pending.conversation.id,
-                                submitted.prompt.to_string(),
-                                pending.conversation.title.clone(),
-                                pending.conversation.generation.clone(),
-                            )
-                        });
-                        main.composer.update(cx, |composer, cx| {
-                            composer.clear_submitted(&submitted, window, cx);
-                        });
-                        main.start_agent_pending(pending, window, cx);
-                        if let Some((id, prompt, current, generation)) = title_details {
-                            main.generate_conversation_title(
-                                id, prompt, current, generation, window, cx,
-                            );
-                        }
-                    }
-                    Err(source) => {
-                        main.present_composer_error(&MagentaError::SendMessage { source }, cx);
-                        main.continue_navigation(window, cx);
-                    }
-                }
-                main.update_composer_availability(cx);
-                cx.notify();
-            });
-        }));
-    }
-
     pub(super) fn start_pending(
         &mut self,
-        pending: PendingGeneration,
+        pending: PendingResponse,
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let id = pending.conversation.id;
-        let conversation = pending.conversation.clone();
+        let (conversation, assistant_id) = match pending {
+            PendingResponse::Direct(turn) => (
+                turn.conversation.clone(),
+                self.response_runs.start_chat(turn, window, cx),
+            ),
+            PendingResponse::Project(turn) => {
+                if let Some(workbench) = &self.workbench {
+                    workbench.update(cx, AgentWorkbench::begin_agent_run);
+                }
+                (
+                    turn.conversation.clone(),
+                    self.response_runs.start_agent(turn, window, cx),
+                )
+            }
+        };
+        let id = conversation.id;
         let show_run = self.active_conversation == Some(id)
             || (self.active_conversation.is_none() && self.deferred_navigation.is_none());
-        let assistant_id = self.response_runs.start_chat(pending, window, cx);
         if show_run {
             self.active_conversation = Some(id);
             self.sidebar
@@ -114,36 +44,6 @@ impl MainView {
             self.sync_settings_setup(cx);
             self.sync_run(assistant_id, cx);
         }
-        self.operation = Operation::Idle;
-        self.update_composer_availability(cx);
-        self.refresh_summaries(window, cx);
-        self.continue_navigation(window, cx);
-    }
-
-    pub(super) fn start_agent_pending(
-        &mut self,
-        pending: PendingAgentGeneration,
-        window: &Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        let id = pending.conversation.id;
-        let conversation = pending.conversation.clone();
-        let show_run = self.active_conversation == Some(id)
-            || (self.active_conversation.is_none() && self.deferred_navigation.is_none());
-        let assistant_id = self.response_runs.start_agent(pending, window, cx);
-        if show_run {
-            self.active_conversation = Some(id);
-            self.sidebar
-                .update(cx, |sidebar, cx| sidebar.set_active(Some(id), cx));
-            self.composer.update(cx, |composer, cx| {
-                composer.set_workspace(conversation.workspace_root.clone(), cx);
-                composer.set_configuration(&conversation.generation, cx);
-            });
-            self.sync_settings_setup(cx);
-            self.sync_run(assistant_id, cx);
-        }
-        self.operation = Operation::Idle;
-        self.update_composer_availability(cx);
         self.refresh_summaries(window, cx);
         self.continue_navigation(window, cx);
     }

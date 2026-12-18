@@ -1,18 +1,17 @@
 use super::{
     AgentApprovalController, AgentContentCache, AgentContextServices, AgentMemoryStore,
-    AgentProvider, AgentRequest, AgentReviewHandle, AgentSendTarget, AgentSession,
-    AgentSessionState, AgentSessionStore, AgentStreamContext, AgentToolDefinition, Arc,
-    AssistantTraceRecorder, BeginTurn, CodeIndex, CodeIndexMaintainer, CommandCatalog,
-    ConversationMode, ConversationStore, EmbeddingProvider, MemoryKind, MemoryState,
-    NewAgentMemory, PendingAgentGeneration, PreparedTurn, RepositoryAccess, RetrievedContextBlock,
-    RetrievedContextKind, RetryMessageError, RetryWorkspaceAgentInput, RunWorkspaceAgent,
-    RunWorkspaceAgentInput, SendMessageError, WorkspaceAccess, WorkspaceCommandRunner,
-    WorkspaceSessionAccess, agent_instructions, estimate_agent_overhead, instructions_with_context,
-    stream, title_from_prompt, tool,
+    AgentProvider, AgentRequest, AgentReviewHandle, AgentSession, AgentSessionState,
+    AgentSessionStore, AgentStreamContext, AgentToolDefinition, Arc, AssistantTraceRecorder,
+    CodeIndex, CodeIndexMaintainer, CommandCatalog, ConversationMode, ConversationStore,
+    EmbeddingProvider, MemoryKind, MemoryState, NewAgentMemory, PendingAgentGeneration,
+    PreparedTurn, RepositoryAccess, RetrievedContextBlock, RetrievedContextKind, RetryMessageError,
+    RetryWorkspaceAgentInput, RunWorkspaceAgent, SendMessageError, WorkspaceAccess,
+    WorkspaceCommandRunner, WorkspaceSessionAccess, agent_instructions, estimate_agent_overhead,
+    instructions_with_context, stream, tool,
 };
 use crate::{
-    CommandResolution, CommandResolutionError, RegenerateMessageInput, apply_provider_prompt,
-    resolve_normal, resolve_persisted, resolve_submission,
+    CommandResolution, CommandResolutionError, RegenerateMessageInput, SendMessageInput,
+    apply_provider_prompt, resolve_normal, resolve_persisted,
 };
 
 static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -95,51 +94,32 @@ impl RunWorkspaceAgent {
     /// Returns an error for an empty prompt, missing workspace, or persistence failure.
     pub async fn execute(
         &self,
-        input: RunWorkspaceAgentInput,
+        input: SendMessageInput,
+        workspace_root: std::path::PathBuf,
     ) -> Result<PendingAgentGeneration, SendMessageError> {
-        let stored_prompt = input.prompt.trim().to_owned();
-        let command = self.resolve_submission_command(&input, &stored_prompt)?;
-        let provider_prompt = command.prompt.clone();
-        if stored_prompt.is_empty() && input.attachments.is_empty() && command.command_id.is_none()
-        {
-            return Err(SendMessageError::EmptyPrompt);
-        }
-        if !input.workspace_root.is_dir() {
+        let (mut turn, command) = input.into_turn(
+            self.command_catalog.as_deref(),
+            Some(workspace_root.clone()),
+        )?;
+        if !workspace_root.is_dir() {
             return Err(SendMessageError::WorkspaceUnavailable);
         }
         if let Some((workspace, _)) = &self.workspace_sessions {
             workspace
-                .ensure_session_available(input.workspace_root.clone())
+                .ensure_session_available(workspace_root.clone())
                 .await
                 .map_err(SendMessageError::WorkspaceSession)?;
         }
 
         let (instructions, tools, retrieved_context) = self
-            .prepare_initial_request(&input.workspace_root, &provider_prompt, &command)
+            .prepare_initial_request(&workspace_root, &command.prompt, &command)
             .await;
 
-        let request_overhead_tokens = estimate_agent_overhead(&instructions, &tools)
+        turn.request_overhead_tokens = estimate_agent_overhead(&instructions, &tools)
             .saturating_add(command_extra_overhead(&command));
+        let prepared = self.store.begin_turn(turn).await?;
 
-        let prepared = self
-            .store
-            .begin_turn(BeginTurn {
-                conversation_id: match input.target {
-                    AgentSendTarget::New => None,
-                    AgentSendTarget::Existing(id) => Some(id),
-                },
-                title: title_from_prompt(&command.title_seed, &input.attachments),
-                prompt: stored_prompt,
-                command_id: command.command_id.clone(),
-                attachments: input.attachments,
-                generation: input.generation,
-                mode: ConversationMode::Agent,
-                workspace_root: Some(input.workspace_root.clone()),
-                request_overhead_tokens,
-            })
-            .await?;
-
-        let review = match self.start_review(&input.workspace_root, &prepared).await {
+        let review = match self.start_review(&workspace_root, &prepared).await {
             Ok(review) => review,
             Err(error) => {
                 let mut assistant = prepared.assistant_message.clone();
@@ -170,7 +150,7 @@ impl RunWorkspaceAgent {
                 command_runner: self.command_runner.clone(),
                 repository: self.repository.clone(),
                 tool_policy: command.tool_policy,
-                root: input.workspace_root,
+                root: workspace_root,
                 conversation: prepared.conversation.clone(),
                 trace: AssistantTraceRecorder::new(
                     self.store.clone(),
@@ -194,29 +174,6 @@ impl RunWorkspaceAgent {
             assistant_sequence: prepared.assistant_sequence,
             context_report: prepared.context_report,
         })
-    }
-
-    fn resolve_submission_command(
-        &self,
-        input: &RunWorkspaceAgentInput,
-        prompt: &str,
-    ) -> Result<CommandResolution, SendMessageError> {
-        let Some(command_id) = input.command_id.as_ref() else {
-            return Ok(resolve_normal(prompt));
-        };
-        let catalog = self.command_catalog.as_deref().ok_or_else(|| {
-            SendMessageError::Command(CommandResolutionError::Unavailable {
-                command_id: command_id.clone(),
-            })
-        })?;
-        Ok(resolve_submission(
-            catalog,
-            &input.generation,
-            &ConversationMode::Agent,
-            Some(command_id),
-            prompt,
-            !input.attachments.is_empty(),
-        )?)
     }
 
     fn resolve_existing_command(

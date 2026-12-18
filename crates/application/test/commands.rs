@@ -58,7 +58,7 @@ fn command_mode_is_validated_before_prompt_resolution() {
         "",
         false,
     )
-    .expect_err("review should be Work-only");
+    .expect_err("review should require a project");
 
     assert!(matches!(error, CommandResolutionError::WrongMode { .. }));
 }

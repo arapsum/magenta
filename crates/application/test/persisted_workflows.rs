@@ -2,9 +2,9 @@ use magenta_application::{
     RegenerateMessage, RegenerateMessageInput, SendMessage, SendMessageInput, SendTarget,
 };
 use magenta_core::{
-    ChatProvider, ConversationMode, ConversationStore, EffortLevel, FinishReason, GenerationConfig,
-    GenerationEvent, GenerationLimits, GenerationOutcome, GenerationRequest, GenerationStream,
-    MessageStatus, ModelId, ProviderId,
+    ChatProvider, ConversationStore, EffortLevel, FinishReason, GenerationConfig, GenerationEvent,
+    GenerationLimits, GenerationOutcome, GenerationRequest, GenerationStream, MessageStatus,
+    ModelId, ProviderId,
 };
 use magenta_storage::SqliteConversationStore;
 use std::sync::{Arc, Mutex};
@@ -47,8 +47,6 @@ fn input(target: SendTarget) -> SendMessageInput {
             ModelId::new("model"),
             EffortLevel::High,
         ),
-        mode: ConversationMode::Chat,
-        workspace_root: None,
     }
 }
 

@@ -12,7 +12,7 @@ use magenta_core::{
     GenerationOutcome, MessageStatus, ModelId, ProviderId, WorkspaceAccess, WorkspaceError,
     WorkspaceFuture, WorkspaceMutation, WorkspaceOperation, WorkspacePreview,
 };
-use magenta_storage::SqliteConversationStore;
+use magenta_storage::{SqliteConversationStore, TursoAppStore};
 
 #[derive(Default)]
 struct RecordingAgent(Mutex<Vec<AgentRequest>>);
@@ -123,9 +123,8 @@ fn work_regeneration_uses_agent_tools_and_can_finalize() {
 
 #[test]
 fn project_turns_accept_an_image_without_text_and_keep_the_managed_copy() {
-    use magenta_application::{AgentSendTarget, RunWorkspaceAgentInput};
+    use magenta_application::{SendMessageInput, SendTarget};
     use magenta_core::AttachmentDraft;
-    use magenta_storage::TursoAppStore;
     const PNG: &[u8] = &[
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
         0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
@@ -148,21 +147,23 @@ fn project_turns_accept_an_image_without_text_and_keep_the_managed_copy() {
             None,
         );
         let mut turn = agent
-            .execute(RunWorkspaceAgentInput {
-                target: AgentSendTarget::New,
-                prompt: String::new(),
-                attachments: vec![AttachmentDraft {
-                    name: "diagram.png".into(),
-                    source_path: source.clone(),
-                }],
-                command_id: None,
-                generation: GenerationConfig::new(
-                    ProviderId::new("test"),
-                    ModelId::new("model"),
-                    EffortLevel::Medium,
-                ),
-                workspace_root: dir.path().to_path_buf(),
-            })
+            .execute(
+                SendMessageInput {
+                    target: SendTarget::New,
+                    prompt: String::new(),
+                    attachments: vec![AttachmentDraft {
+                        name: "diagram.png".into(),
+                        source_path: source.clone(),
+                    }],
+                    command_id: None,
+                    generation: GenerationConfig::new(
+                        ProviderId::new("test"),
+                        ModelId::new("model"),
+                        EffortLevel::Medium,
+                    ),
+                },
+                dir.path().to_path_buf(),
+            )
             .await
             .unwrap();
         std::fs::remove_file(source).unwrap();
@@ -266,5 +267,142 @@ fn replaying_an_earlier_question_cannot_gain_tools_when_a_project_is_attached() 
         }
         assert!(provider.0.lock().unwrap().is_empty());
         assert_eq!(store.load(conversation_id).await.unwrap(), before);
+    });
+}
+
+#[derive(Default)]
+struct RecordingChat(Mutex<Vec<magenta_core::GenerationRequest>>);
+
+impl magenta_core::ChatProvider for RecordingChat {
+    fn stream(&self, request: magenta_core::GenerationRequest) -> magenta_core::GenerationStream {
+        self.0.lock().unwrap().push(request);
+        Box::pin(futures_util::stream::iter([Ok(
+            magenta_core::GenerationEvent::Completed(GenerationOutcome::new(
+                FinishReason::Stop,
+                None,
+            )),
+        )]))
+    }
+}
+
+fn assert_prior_answer(actual: &magenta_core::Message, expected: &magenta_core::Message) {
+    // Trace timing can change independently of the saved answer.
+    assert_eq!(actual.id, expected.id);
+    assert_eq!(actual.content, expected.content);
+    assert_eq!(actual.role, magenta_core::MessageRole::Assistant);
+    assert_eq!(actual.status, MessageStatus::Complete);
+}
+
+async fn reopen_after_trace_writes(path: PathBuf) -> TursoAppStore {
+    use std::time::{Duration, Instant};
+
+    // The asynchronous trace writers retain the lock through their final writes.
+    let store = TursoAppStore::new(path);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        match store.initialize().await {
+            Ok(()) => return store,
+            Err(error)
+                if error.kind == magenta_core::StorageErrorKind::Conflict
+                    && Instant::now() < deadline =>
+            {
+                smol::Timer::after(Duration::from_millis(5)).await;
+            }
+            Err(error) => panic!("Could not reopen history: {error}"),
+        }
+    }
+}
+
+#[test]
+fn one_conversation_keeps_its_context_across_attach_detach_and_reopen() {
+    use magenta_application::{SendMessage, SendMessageInput, SendTarget};
+
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.db");
+        let root = directory.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let store = Arc::new(TursoAppStore::new(path.clone()));
+        store.initialize().await.unwrap();
+        let chat_provider = Arc::new(RecordingChat::default());
+        let agent_provider = Arc::new(RecordingAgent::default());
+        let chat = SendMessage::new(chat_provider.clone(), store.clone());
+        let agent = RunWorkspaceAgent::new(
+            agent_provider.clone(),
+            store.clone(),
+            Arc::new(UnusedWorkspace),
+            None,
+        );
+        let input = |target, prompt: &str| SendMessageInput {
+            target,
+            prompt: prompt.into(),
+            attachments: Vec::new(),
+            command_id: None,
+            generation: GenerationConfig::new(
+                ProviderId::new("test"),
+                ModelId::new("model"),
+                EffortLevel::Medium,
+            ),
+        };
+
+        let mut first = chat
+            .execute(input(SendTarget::New, "What is a trait?"))
+            .await
+            .unwrap();
+        while let Some(event) = first.stream.next().await {
+            event.unwrap();
+        }
+        let id = first.conversation.id;
+        let original = first.conversation;
+        let mut answer = first.assistant_message;
+        answer.content = "A shared interface.".into();
+        answer.status = MessageStatus::Complete;
+        store.finalize(answer.clone()).await.unwrap();
+        let mut second = agent
+            .execute(
+                input(SendTarget::Existing(id), "Find an example here."),
+                root.clone(),
+            )
+            .await
+            .unwrap();
+        while let Some(event) = second.stream.next().await {
+            event.unwrap();
+        }
+        assert_prior_answer(&agent_provider.0.lock().unwrap()[0].messages[1], &answer);
+        assert_eq!(second.conversation.workspace_root, Some(root));
+        let mut example = second.assistant_message;
+        example.content = "See src/lib.rs.".into();
+        example.status = MessageStatus::Complete;
+        store.finalize(example.clone()).await.unwrap();
+
+        let mut third = chat
+            .execute(input(SendTarget::Existing(id), "Explain that example."))
+            .await
+            .unwrap();
+        while let Some(event) = third.stream.next().await {
+            event.unwrap();
+        }
+        assert_eq!(third.conversation, original);
+        assert_prior_answer(&chat_provider.0.lock().unwrap()[1].messages[3], &example);
+        let mut explanation = third.assistant_message;
+        explanation.status = MessageStatus::Complete;
+        explanation.content = "It defines shared behavior.".into();
+        store.finalize(explanation).await.unwrap();
+        drop((
+            first.stream,
+            second.stream,
+            third.stream,
+            agent,
+            chat,
+            store,
+        ));
+
+        let reopened = reopen_after_trace_writes(path).await;
+        let saved = reopened.load(id).await.unwrap();
+        assert_eq!(saved.conversation, original);
+        assert_eq!(saved.page.messages.len(), 6);
+        assert_prior_answer(&saved.page.messages[1].message, &answer);
+        assert_prior_answer(&saved.page.messages[3].message, &example);
+        assert_eq!(reopened.summaries().await.unwrap().len(), 1);
     });
 }

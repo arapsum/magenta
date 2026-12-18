@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use futures_channel::oneshot;
 use futures_util::FutureExt as _;
-use magenta_application::{AgentSendTarget, RunWorkspaceAgent, RunWorkspaceAgentInput};
+use magenta_application::{RunWorkspaceAgent, SendMessageInput, SendTarget};
 
 use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStatus};
 
@@ -171,14 +171,16 @@ fn start_review(
     )
     .with_workspace_sessions(workspace.clone(), workspace);
     let pending = agent
-        .execute(RunWorkspaceAgentInput {
-            target: AgentSendTarget::Existing(THREAD),
-            prompt: "Update the project".to_owned(),
-            command_id: None,
-            attachments: Vec::new(),
-            generation: conversation.generation,
+        .execute(
+            SendMessageInput {
+                target: SendTarget::Existing(THREAD),
+                prompt: "Update the project".to_owned(),
+                command_id: None,
+                attachments: Vec::new(),
+                generation: conversation.generation,
+            },
             workspace_root,
-        })
+        )
         .now_or_never()
         .unwrap()
         .unwrap();

@@ -15,34 +15,18 @@ use async_channel::Sender;
 use magenta_core::{
     AgentApprovalDecision, AgentContentCache, AgentMemoryStore, AgentProvider, AgentRequest,
     AgentRunStream, AgentSession, AgentSessionState, AgentSessionStore, AgentToolDefinition,
-    AgentToolPolicy, BeginTurn, CodeIndex, CodeIndexMaintainer, CommandCatalog, Conversation,
-    ConversationId, ConversationMode, ConversationStore, EmbeddingProvider, GenerationConfig,
-    MemoryKind, MemoryState, Message, NewAgentMemory, PreparedTurn, ProviderId, RepositoryAccess,
+    AgentToolPolicy, CodeIndex, CodeIndexMaintainer, CommandCatalog, Conversation, ConversationId,
+    ConversationMode, ConversationStore, EmbeddingProvider, GenerationConfig, MemoryKind,
+    MemoryState, Message, NewAgentMemory, PreparedTurn, ProviderId, RepositoryAccess,
     RetrievedContextBlock, RetrievedContextKind, WorkspaceAccess, WorkspaceCommandRunner,
     WorkspaceSessionAccess, estimate_agent_overhead,
 };
 
 use super::trace::AssistantTraceRecorder;
-use crate::{RetryMessageError, SendMessageError, send_message::title_from_prompt};
+use crate::{RetryMessageError, SendMessageError};
 
 const MAX_AGENT_ROUNDS: usize = 64;
 const MAX_AGENT_TOOL_CALLS: usize = 256;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AgentSendTarget {
-    New,
-    Existing(ConversationId),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RunWorkspaceAgentInput {
-    pub target: AgentSendTarget,
-    pub prompt: String,
-    pub attachments: Vec<magenta_core::AttachmentDraft>,
-    pub command_id: Option<magenta_core::CommandId>,
-    pub generation: GenerationConfig,
-    pub workspace_root: std::path::PathBuf,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RetryWorkspaceAgentInput {
@@ -106,7 +90,7 @@ impl AgentApprovalController {
             .is_some_and(|review| review.is_pending() && review.assistant_message_id == message_id)
     }
 
-    /// Closes an empty session after a failed or stopped Work run, or retains
+    /// Closes an empty session after a failed or stopped response, or retains
     /// staged changes for review.
     ///
     /// # Errors
@@ -288,14 +272,13 @@ fn agent_instructions(root: &std::path::Path) -> String {
             "non-interactive build, test, formatter, linter, or locally cached package ",
             "installation is available. Every command requires user approval, has no ",
             "network or stdin, and must use structured arguments rather than shell syntax. ",
-            "Never ",
-            "claim that you lack filesystem or command access when the corresponding tool ",
-            "is available. Paths and command working directories should be relative to the ",
+            "Never claim that you lack filesystem or command access when the corresponding ",
+            "tool is available. Paths and command working directories should be relative to the ",
             "workspace root. Keep the requested outcome in focus, reuse prior results, and ",
             "do not repeat an identical read or command unless a mutation changed its inputs. ",
             "Inspect existing files before editing them, but create explicitly requested new ",
             "files or directories directly. Use create_directory for requested folders and ",
-            "create_file for project files; do not substitute shell instructions when command ",
+            "create_file for project files. Do not substitute shell instructions when command ",
             "execution is unavailable. Each run has a guarded safety ceiling of 64 continuation rounds ",
             "and 256 requested tool calls. Never repeat an identical non-empty tool-call batch ",
             "without making progress. Do not request Git operations, deletion, renaming, ",
