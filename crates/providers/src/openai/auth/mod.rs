@@ -3,7 +3,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use async_lock::Mutex;
+use async_lock::{Mutex, MutexGuardArc};
 use async_net::{TcpListener, TcpStream};
 use base64::{
     Engine as _,
@@ -11,7 +11,6 @@ use base64::{
 };
 use futures_util::{
     FutureExt as _,
-    future::{Either, select},
     io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader},
 };
 use http_client::{HttpClient, Method};
@@ -185,8 +184,14 @@ impl CredentialStore for KeyringCredentialStore {
 pub struct OpenAiAuth {
     client: Arc<dyn HttpClient>,
     store: Arc<dyn CredentialStore>,
-    state: Arc<Mutex<Option<CredentialRecord>>>,
-    refresh_lock: Arc<Mutex<()>>,
+    state: Arc<Mutex<AuthState>>,
+}
+
+#[derive(Default)]
+struct AuthState {
+    record: Option<CredentialRecord>,
+    // Invalidates a browser callback if the account changed while waiting.
+    revision: u64,
 }
 
 impl OpenAiAuth {
@@ -198,12 +203,14 @@ impl OpenAiAuth {
         Self {
             client,
             store,
-            state: Arc::new(Mutex::new(None)),
-            refresh_lock: Arc::new(Mutex::new(())),
+            state: Arc::default(),
         }
     }
 
     pub(crate) async fn restore_inner(&self) -> Result<Option<ProviderAccount>, ProviderError> {
+        let mut state = self.state.lock_arc().await;
+        state.revision = state.revision.wrapping_add(1);
+        state.record = None;
         let store = Arc::clone(&self.store);
         let value = smol::unblock(move || store.load()).await.map_err(|error| {
             auth_error(
@@ -239,16 +246,20 @@ impl OpenAiAuth {
         )
         .map_err(|error| auth_error(ProviderErrorKind::Other, error))?;
 
-        let record = if record.needs_refresh() {
-            self.refresh_record(record)
+        if record.needs_refresh() {
+            let updated = self
+                .refresh_record(&record)
                 .await
-                .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?
+                .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?;
+            let account = updated.account();
+            self.persist(state, updated).await?;
+            Ok(Some(account))
         } else {
-            record
-        };
-        let account = record.account();
-        *self.state.lock().await = Some(record);
-        Ok(Some(account))
+            let account = record.account();
+            state.record = Some(record);
+            drop(state);
+            Ok(Some(account))
+        }
     }
 
     pub(crate) async fn begin_login_inner(&self) -> Result<AuthorizationSession, ProviderError> {
@@ -260,31 +271,27 @@ impl OpenAiAuth {
         let authorization_url = authorization_url(&state, &verifier)
             .map_err(|error| auth_error(ProviderErrorKind::Other, error))?;
 
-        let client = Arc::clone(&self.client);
-        let store = Arc::clone(&self.store);
-        let state_slot = Arc::clone(&self.state);
+        let auth = self.clone();
+        let revision = auth.state.lock().await.revision;
         let completion = async move {
-            let auth = Self {
-                client,
-                store,
-                state: state_slot,
-                refresh_lock: Arc::new(Mutex::new(())),
-            };
             let code = wait_for_callback(listener, &state)
                 .await
                 .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?;
+            let current = auth.state.lock_arc().await;
+            if current.revision != revision {
+                return Err(auth_error(
+                    ProviderErrorKind::AuthenticationRequired,
+                    OpenAiAuthError::AuthenticationRequired,
+                ));
+            }
             let token = auth
                 .exchange_code(&code, &verifier)
                 .await
                 .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?;
             let record = record_from_token_response(token, None)
                 .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?;
-            auth.persist(&record)
-                .await
-                .map_err(|error| auth_error(ProviderErrorKind::Other, error))?;
             let account = record.account();
-            *auth.state.lock().await = Some(record);
-            Ok(account)
+            auth.persist(current, record).await.map(|()| account)
         };
 
         Ok(AuthorizationSession {
@@ -294,27 +301,14 @@ impl OpenAiAuth {
     }
 
     pub(crate) async fn access_token(&self) -> Result<String, ProviderError> {
-        let record = self.state.lock().await.clone().ok_or_else(|| {
-            auth_error(
-                ProviderErrorKind::AuthenticationRequired,
-                OpenAiAuthError::AuthenticationRequired,
-            )
-        })?;
-
-        if !record.needs_refresh() {
-            return Ok(record.access_token);
-        }
-
-        self.refresh_record(record)
-            .await
-            .map(|record| record.access_token)
-            .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))
+        self.current_token(None).await
     }
 
     pub(crate) async fn account_id(&self) -> Option<String> {
         self.state
             .lock()
             .await
+            .record
             .as_ref()
             .and_then(|record| record.account_id.clone())
     }
@@ -323,50 +317,43 @@ impl OpenAiAuth {
         &self,
         failed_access_token: &str,
     ) -> Result<String, ProviderError> {
-        let _guard = self.refresh_lock.lock().await;
-        let current = self.state.lock().await.clone().ok_or_else(|| {
+        self.current_token(Some(failed_access_token)).await
+    }
+
+    async fn current_token(&self, rejected: Option<&str>) -> Result<String, ProviderError> {
+        // Serialize keyring writes with disconnect, including the network
+        // refresh that precedes persistence. A late 401 must recheck state.
+        let state = self.state.lock_arc().await;
+        let current = state.record.as_ref().ok_or_else(|| {
             auth_error(
                 ProviderErrorKind::AuthenticationRequired,
                 OpenAiAuthError::AuthenticationRequired,
             )
         })?;
-        if current.access_token != failed_access_token {
-            return Ok(current.access_token);
+        let refresh = rejected.map_or_else(
+            || current.needs_refresh(),
+            |failed| failed == current.access_token,
+        );
+        if !refresh {
+            return Ok(current.access_token.clone());
         }
-
-        self.refresh_record_locked(current)
+        let updated = self
+            .refresh_record(current)
             .await
-            .map(|record| record.access_token)
-            .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))
+            .map_err(|error| auth_error(ProviderErrorKind::AuthenticationRequired, error))?;
+        let token = updated.access_token.clone();
+        self.persist(state, updated).await.map(|()| token)
     }
 
     async fn refresh_record(
         &self,
-        stale: CredentialRecord,
+        stale: &CredentialRecord,
     ) -> Result<CredentialRecord, OpenAiAuthError> {
-        let _guard = self.refresh_lock.lock().await;
-        let current = self.state.lock().await.clone();
-        if let Some(current) = current
-            && current.access_token != stale.access_token
-            && !current.needs_refresh()
-        {
-            return Ok(current);
-        }
-        self.refresh_record_locked(stale).await
-    }
-
-    async fn refresh_record_locked(
-        &self,
-        stale: CredentialRecord,
-    ) -> Result<CredentialRecord, OpenAiAuthError> {
-        let Some(refresh_token) = stale.refresh_token.clone() else {
+        let Some(refresh_token) = &stale.refresh_token else {
             return Err(OpenAiAuthError::AuthenticationRequired);
         };
-        let token = self.exchange_refresh_token(&refresh_token).await?;
-        let record = record_from_token_response(token, Some(&stale))?;
-        self.persist(&record).await?;
-        *self.state.lock().await = Some(record.clone());
-        Ok(record)
+        let token = self.exchange_refresh_token(refresh_token).await?;
+        record_from_token_response(token, Some(stale))
     }
 
     async fn exchange_code(
@@ -426,27 +413,50 @@ impl OpenAiAuth {
             .map_err(|error| OpenAiAuthError::TokenExchange(error.to_string()))
     }
 
-    async fn persist(&self, record: &CredentialRecord) -> Result<(), OpenAiAuthError> {
-        let value = serde_json::to_string(record)
-            .map_err(|error| OpenAiAuthError::StoredCredentials(error.to_string()))?;
+    async fn persist(
+        &self,
+        mut state: MutexGuardArc<AuthState>,
+        record: CredentialRecord,
+    ) -> Result<(), ProviderError> {
+        let value = serde_json::to_string(&record).map_err(|error| {
+            auth_error(
+                ProviderErrorKind::Other,
+                OpenAiAuthError::StoredCredentials(error.to_string()),
+            )
+        })?;
         let store = Arc::clone(&self.store);
-        smol::unblock(move || store.save(&value))
-            .await
-            .map_err(OpenAiAuthError::CredentialStore)?;
-        Ok(())
+        // A dropped model request can leave a blocking keyring call running.
+        // Keep the lock in that call until its write and state update finish.
+        smol::unblock(move || {
+            store.save(&value).map_err(|error| {
+                auth_error(
+                    ProviderErrorKind::CredentialStore,
+                    OpenAiAuthError::CredentialStore(error),
+                )
+            })?;
+            state.revision = state.revision.wrapping_add(1);
+            state.record = Some(record);
+            Ok(())
+        })
+        .await
     }
 
     async fn sign_out_inner(&self) -> Result<(), ProviderError> {
-        *self.state.lock().await = None;
+        let mut state = self.state.lock_arc().await;
         let store = Arc::clone(&self.store);
-        smol::unblock(move || store.delete())
-            .await
-            .map_err(|error| {
+        smol::unblock(move || {
+            state.revision = state.revision.wrapping_add(1);
+            state.record = None;
+            let result = store.delete();
+            drop(state);
+            result.map_err(|error| {
                 auth_error(
-                    ProviderErrorKind::Other,
+                    ProviderErrorKind::CredentialStore,
                     OpenAiAuthError::CredentialStore(error),
                 )
             })
+        })
+        .await
     }
 }
 
@@ -477,25 +487,21 @@ async fn wait_for_callback(
     listener: TcpListener,
     expected_state: &str,
 ) -> Result<String, OpenAiAuthError> {
-    loop {
-        let timeout =
-            smol::Timer::after(CALLBACK_TIMEOUT).map(|_| Err(OpenAiAuthError::CallbackTimeout));
-        futures_util::pin_mut!(timeout);
-        let accept_listener = listener.clone();
-        let accept = accept_listener.accept();
-        futures_util::pin_mut!(accept);
-
-        match select(accept, timeout).await {
-            Either::Right((result, _)) => return result,
-            Either::Left((result, _timeout)) => {
-                let (stream, _address) =
-                    result.map_err(|error| OpenAiAuthError::CallbackRejected(error.to_string()))?;
-                if let Some(code) = callback_request(stream, expected_state).await? {
-                    return Ok(code);
-                }
+    // One deadline covers stray requests and clients that connect but
+    // never finish sending the request line.
+    let callback = async {
+        loop {
+            let (stream, _) = listener
+                .accept()
+                .await
+                .map_err(|error| OpenAiAuthError::CallbackRejected(error.to_string()))?;
+            if let Some(code) = callback_request(stream, expected_state).await? {
+                return Ok(code);
             }
         }
-    }
+    };
+    let timeout = smol::Timer::after(CALLBACK_TIMEOUT).map(|_| Err(OpenAiAuthError::CallbackTimeout));
+    smol::future::or(timeout, callback).await
 }
 
 async fn callback_request(
@@ -556,7 +562,7 @@ async fn callback_request(
     write_callback_response(
         &mut stream,
         "200 OK",
-        "Magenta is signed in. You can close this window.",
+        "Response received. Return to Magenta to check your sign-in.",
     )
     .await?;
     Ok(Some(code.as_ref().to_owned()))
@@ -580,6 +586,7 @@ async fn write_callback_response(
             "HTTP/1.1 {}\r\n",
             "Content-Type: text/html; charset=utf-8\r\n",
             "Content-Length: {}\r\n",
+            "Cache-Control: no-store\r\n",
             "Connection: close\r\n",
             "\r\n",
             "{}"

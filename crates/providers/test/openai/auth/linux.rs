@@ -132,7 +132,15 @@ fn run_phase(phase: &str) {
                     provider.auth.access_token().await.unwrap(),
                     "refreshed-access"
                 );
+                let pending = provider.begin_login().await.unwrap();
+                let url = Url::parse(&pending.authorization_url).unwrap();
+                let state = url.query_pairs().find(|(key, _)| key == "state").unwrap().1;
                 provider.sign_out().await.unwrap();
+                let (result, ()) = smol::future::zip(pending.completion, callback(&state)).await;
+                assert_eq!(
+                    result.unwrap_err().kind,
+                    ProviderErrorKind::AuthenticationRequired
+                );
                 assert!(provider.auth.access_token().await.is_err());
             }
             "signed-out" => {
@@ -155,6 +163,8 @@ async fn callback(state: &str) {
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
     assert!(response.starts_with("HTTP/1.1 200"));
+    assert!(response.contains("Cache-Control: no-store"));
+    assert!(response.contains("Return to Magenta to check your sign-in"));
 }
 
 async fn mock_http(

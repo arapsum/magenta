@@ -1,5 +1,6 @@
 use super::*;
 
+mod lifecycle;
 #[cfg(target_os = "linux")]
 mod linux;
 
