@@ -62,6 +62,14 @@ AgentFS sessions close automatically. If edits remain after completion, failure
 or cancellation, the controller keeps them available for Apply or Discard.
 A failed review check can be retried in the conversation.
 
+After history initialization, `RunWorkspaceAgent::recover_workspace_reviews`
+matches unfinished sessions to saved assistant runs. The recovered controller
+has no tool approval channel. It only previews verified paths and resolves
+the review. Verification failures allow a retry or a decision to discard.
+After a successful file operation, a failed decision write can only retry
+persistence. Project turns check for unresolved reviews before creating
+another response.
+
 Tool calls, approval requests, and results are recorded through the store, while
 change and command-output events drive the UI. Expected tool failures become
 tool results the provider can respond to. Orchestration/provider failures end

@@ -28,6 +28,9 @@ it in a catch-all string merely to make propagation compile.
 | Terminal response save | Keep visible text and offer Retry. Block new sends in that thread and defer close until the save succeeds. |
 | Project changed on replay | Keep the original response. Ask for a new message or a return to the saved project. |
 | Review check, apply or discard | Keep the review in the conversation, mark its sidebar entry and offer retry or discard. Defer close until resolved. |
+| Project session database unreadable | Offer Retry in the affected conversations. Keep other history available and block deletion and sends in those threads. |
+| Recovered edits cannot be verified | Offer Retry review or Discard changes. Keep Apply unavailable. Check project files manually if Apply was interrupted. |
+| Decision save failed after Apply or Discard | Offer only Retry save. Retry the database write without repeating the file operation. |
 | Provider generation | Persistent error on the assistant message, partial output, relevant action and collapsed technical details |
 | Account/model discovery | Safe account/settings status with reconnect or reload guidance |
 | File/tree load | Workbench failure state with Retry; distinguish missing, inaccessible, oversized and unsupported documents |

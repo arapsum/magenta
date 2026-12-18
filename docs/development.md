@@ -133,6 +133,13 @@ Exercise the states affected by the change, including:
 - Stop after staging edits. Check that the sidebar still leads to the review
   and that closing waits for Apply or Discard. Test a nested file, an
   executable script and an external edit between approval and Apply.
+- Run `cargo test --locked -p magenta-application --test recovery` for
+  subprocess tests using temporary projects and a scripted provider. The
+  harness runs the ignored staging helper in a child process that exits
+  while the session and storage connections are still open.
+  For a desktop check, interrupt a disposable run after staging, reopen the
+  marked conversation and preview each diff. Verify the files stay unchanged
+  until Apply. Repeat with Discard and check the next launch has no review.
 - Keyboard navigation, visible focus, light/dark/system themes, and typography.
   Check long text and dense code, not only the empty screen.
 - The separate Settings window: open/close/minimize, reload valid and invalid

@@ -71,6 +71,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - Keep project review actions inline with their response, including after
   Stop or a failed review check. Serialize review actions and prevent another
   send or a project change in that thread until the review is resolved.
+  On startup, show recovered reviews on the original response. Open the
+  matching history page from the sidebar and load each verified diff on
+  demand. Clear staged previews after Apply or Discard.
 - At widths below 520 px, the composer places its controls below the input.
   Start-screen suggestions populate an empty draft and focus it; they never
   submit a message or replace an existing draft.
