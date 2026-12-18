@@ -49,6 +49,8 @@ const OAUTH_SCOPE: &str =
 const JWT_AUTH_CLAIM: &str = "https://api.openai.com/auth";
 const JWT_PROFILE_CLAIM: &str = "https://api.openai.com/profile";
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
+const CALLBACK_REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
+const MAX_CALLBACK_LINE: u64 = 8192;
 const REFRESH_WINDOW: Duration = Duration::from_secs(300);
 #[cfg(not(test))]
 const KEYRING_SERVICE: &str = "dev.magenta.desktop";
@@ -495,7 +497,12 @@ async fn wait_for_callback(
                 .accept()
                 .await
                 .map_err(|error| OpenAiAuthError::CallbackRejected(error.to_string()))?;
-            if let Some(code) = callback_request(stream, expected_state).await? {
+            // A browser may open a speculative socket before sending the
+            // redirect on another connection. Bound its share of the deadline.
+            let idle = smol::Timer::after(CALLBACK_REQUEST_TIMEOUT).map(|_| Ok(None));
+            if let Some(code) =
+                smol::future::or(callback_request(stream, expected_state), idle).await?
+            {
                 return Ok(code);
             }
         }
@@ -506,24 +513,25 @@ async fn wait_for_callback(
 }
 
 async fn callback_request(
-    stream: TcpStream,
+    mut stream: TcpStream,
     expected_state: &str,
 ) -> Result<Option<String>, OpenAiAuthError> {
-    let mut reader = BufReader::new(stream);
+    use futures_util::io::AsyncReadExt as _;
+
     let mut line = String::new();
-    reader
-        .read_line(&mut line)
-        .await
-        .map_err(|error| OpenAiAuthError::CallbackRejected(error.to_string()))?;
-    let mut stream = reader.into_inner();
-    let target = line
-        .split_whitespace()
-        .nth(1)
-        .ok_or_else(|| OpenAiAuthError::CallbackRejected("malformed HTTP request".to_owned()))?;
-    let url = Url::parse(&format!("http://localhost{target}"))
-        .map_err(|error| OpenAiAuthError::CallbackRejected(error.to_string()))?;
+    let mut reader = BufReader::new((&mut stream).take(MAX_CALLBACK_LINE));
+    if reader.read_line(&mut line).await.is_err() || !line.ends_with('\n') {
+        return Ok(None);
+    }
+    let mut fields = line.split_ascii_whitespace();
+    let (Some("GET"), Some(target)) = (fields.next(), fields.next()) else {
+        return Ok(None);
+    };
+    let Ok(url) = Url::parse(&format!("http://localhost{target}")) else {
+        return Ok(None);
+    };
     if url.path() != CALLBACK_PATH {
-        write_callback_response(&mut stream, "404 Not Found", "Not found.").await?;
+        let _ = write_callback_response(&mut stream, "404 Not Found", "Not found.").await;
         return Ok(None);
     }
 
@@ -534,25 +542,21 @@ async fn callback_request(
         .get("state")
         .is_none_or(|callback_state| callback_state != expected_state)
     {
-        write_callback_response(
+        // A tab from a previous attempt must not cancel the current login.
+        let _ = write_callback_response(
             &mut stream,
             "400 Bad Request",
-            "The sign-in request was rejected.",
+            "This sign-in link is no longer active. Use the latest tab opened by Magenta.",
         )
-        .await?;
-        return Err(OpenAiAuthError::CallbackRejected(
-            "state did not match".to_owned(),
-        ));
+        .await;
+        return Ok(None);
     }
-    if let Some(error) = query.get("error") {
-        let description = query
-            .get("error_description")
-            .map_or("authorization was denied", |value| value.as_ref());
+    if query.contains_key("error") {
         write_callback_response(&mut stream, "400 Bad Request", "Sign-in was not completed.")
             .await?;
-        return Err(OpenAiAuthError::CallbackRejected(format!(
-            "{error}: {description}"
-        )));
+        return Err(OpenAiAuthError::CallbackRejected(
+            "authorization was denied".to_owned(),
+        ));
     }
     let code = query
         .get("code")

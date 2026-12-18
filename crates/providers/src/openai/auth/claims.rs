@@ -159,6 +159,7 @@ pub(super) fn oauth_error_message(status: u16, body: &[u8]) -> String {
 
 pub(super) fn auth_error(kind: ProviderErrorKind, error: OpenAiAuthError) -> ProviderError {
     let kind = match error {
+        OpenAiAuthError::CallbackTimeout => ProviderErrorKind::AuthenticationTimeout,
         OpenAiAuthError::CredentialStore(_) => ProviderErrorKind::CredentialStore,
         OpenAiAuthError::StoredCredentials(_) => ProviderErrorKind::AuthenticationRequired,
         _ => kind,

@@ -5,6 +5,9 @@ use super::identifiers::ProviderId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderErrorKind {
     AuthenticationRequired,
+    /// The local sign-in deadline expired before authorization returned.
+    AuthenticationTimeout,
+    /// The system credential store could not read, save or delete an entry.
     CredentialStore,
     PermissionDenied,
     RateLimited,

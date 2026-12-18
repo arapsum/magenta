@@ -173,6 +173,16 @@ fn run_phase(phase: &str, runtime: &Path) {
 }
 
 async fn callback(state: &str) {
+    let rejected = send_callback("previous-attempt").await;
+    assert!(rejected.starts_with("HTTP/1.1 400"));
+    assert!(rejected.contains("no longer active"));
+    let response = send_callback(state).await;
+    assert!(response.starts_with("HTTP/1.1 200"));
+    assert!(response.contains("Cache-Control: no-store"));
+    assert!(response.contains("Return to Magenta to check your sign-in"));
+}
+
+async fn send_callback(state: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", CALLBACK_PORT))
         .await
         .unwrap();
@@ -181,9 +191,7 @@ async fn callback(state: &str) {
     ).await.unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
-    assert!(response.starts_with("HTTP/1.1 200"));
-    assert!(response.contains("Cache-Control: no-store"));
-    assert!(response.contains("Return to Magenta to check your sign-in"));
+    response
 }
 
 async fn mock_http(

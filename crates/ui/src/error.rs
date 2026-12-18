@@ -284,6 +284,12 @@ pub const fn provider_error_presentation(
     kind: magenta_core::ProviderErrorKind,
 ) -> ErrorPresentation {
     match kind {
+        magenta_core::ProviderErrorKind::AuthenticationTimeout => ErrorPresentation {
+            code: "MAG-ACCOUNT-TIMEOUT",
+            severity: ErrorSeverity::Warning,
+            title: "Sign-in timed out",
+            message: "Choose Connect ChatGPT again and finish in the new browser tab within five minutes.",
+        },
         magenta_core::ProviderErrorKind::CredentialStore => ErrorPresentation {
             code: "MAG-ACCOUNT-KEYRING",
             severity: ErrorSeverity::Error,

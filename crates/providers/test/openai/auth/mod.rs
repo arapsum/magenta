@@ -89,3 +89,12 @@ fn saved_credentials_without_a_name_remain_compatible() {
         Some("person@example.com")
     );
 }
+
+#[test]
+fn an_expired_browser_callback_has_a_specific_recovery_reason() {
+    let error = auth_error(
+        ProviderErrorKind::AuthenticationRequired,
+        OpenAiAuthError::CallbackTimeout,
+    );
+    assert_eq!(error.kind, ProviderErrorKind::AuthenticationTimeout);
+}
