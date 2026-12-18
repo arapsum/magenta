@@ -9,10 +9,14 @@ use std::{
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
-use agentfs_sdk::filesystem::Stats;
+use agentfs_sdk::filesystem::{FileSystem, Stats};
+use magenta_core::{AgentWorkspaceChange, WorkspaceChangeKind, WorkspaceChangeState};
 use serde::{Deserialize, Serialize};
 
-use crate::{operations::digest, path};
+use crate::{
+    operations::{digest, display_diff},
+    path,
+};
 
 use super::{Session, io_other};
 
@@ -197,10 +201,7 @@ fn preflight<'a>(
                 original,
                 replacement,
             } => {
-                let current = host_file(&target)?;
-                if current.as_ref().map(|file| &file.state.digest) != original.as_ref() {
-                    return Err(conflict(relative));
-                }
+                let current = approved_host_file(&session.root, relative, original.as_deref())?;
                 let bytes = read_delta_file(runtime, session, relative)?;
                 let bytes = bytes
                     .filter(|bytes| digest(bytes) == *replacement)
@@ -214,6 +215,94 @@ fn preflight<'a>(
         }
     }
     Ok((plan, directories))
+}
+
+pub(super) fn preview_change(
+    runtime: &tokio::runtime::Runtime,
+    session: &Session,
+    staged: &StagedChanges,
+    relative: &str,
+) -> io::Result<Option<AgentWorkspaceChange>> {
+    if EntryIdentity::directory(&session.root)? != session.root_identity {
+        return Err(conflict("workspace root"));
+    }
+    path::mutation_target(&session.root, relative, false)?;
+    let entry = staged.get(relative).ok_or_else(|| unapproved(relative))?;
+    for parent in ancestors(relative) {
+        let actual = host_directory(&session.root.join(parent))?;
+        if !matches!(staged.get(parent), Some(StagedEntry::Directory(expected)) if *expected == actual)
+        {
+            return Err(conflict(parent));
+        }
+    }
+
+    super::approval::check_delta_shape(runtime, session, staged.len())?;
+    let stats = runtime.block_on(delta_entry(session, relative))?;
+    match entry {
+        StagedEntry::Directory(None) if stats.is_directory() => {
+            if host_directory(&session.root.join(relative))?.is_some() {
+                return Err(conflict(relative));
+            }
+            Ok(None)
+        }
+        StagedEntry::File {
+            original,
+            replacement,
+        } if stats.is_file() && stats.nlink == 1 => {
+            let host = approved_host_file(&session.root, relative, original.as_deref())?;
+            let before = host.map_or_else(Vec::new, |file| file.bytes);
+            let bytes = runtime.block_on(read_delta_bytes(session, &stats))?;
+            if digest(&bytes) != *replacement {
+                return Err(unapproved(relative));
+            }
+            let before = String::from_utf8(before).map_err(io_other)?;
+            let content = String::from_utf8(bytes).map_err(io_other)?;
+            Ok(Some(AgentWorkspaceChange {
+                call_id: String::new(),
+                path: relative.to_owned(),
+                kind: if original.is_some() {
+                    WorkspaceChangeKind::Modify
+                } else {
+                    WorkspaceChangeKind::Create
+                },
+                diff: display_diff(relative, &before, &content),
+                content,
+                state: WorkspaceChangeState::Staged,
+                error: None,
+            }))
+        }
+        _ => Err(unapproved(relative)),
+    }
+}
+
+async fn delta_entry(session: &Session, relative: &str) -> io::Result<Stats> {
+    let delta = &session.filesystem.fs;
+    let (parent, name) = relative.rsplit_once('/').unwrap_or(("", relative));
+    let mut inode = 1;
+    for component in parent.split('/').filter(|component| !component.is_empty()) {
+        let stats = delta.lookup(inode, component).await.map_err(io_other)?;
+        inode = stats
+            .filter(Stats::is_directory)
+            .ok_or_else(|| unapproved(relative))?
+            .ino;
+    }
+    delta
+        .lookup(inode, name)
+        .await
+        .map_err(io_other)?
+        .ok_or_else(|| unapproved(relative))
+}
+
+fn approved_host_file(
+    root: &Path,
+    relative: &str,
+    original: Option<&str>,
+) -> io::Result<Option<HostFile>> {
+    let current = host_file(&root.join(relative))?;
+    if current.as_ref().map(|file| file.state.digest.as_str()) != original {
+        return Err(conflict(relative));
+    }
+    Ok(current)
 }
 
 fn apply_plan<'a>(
@@ -401,18 +490,14 @@ pub(super) fn read_delta_file(
 ) -> io::Result<Option<Vec<u8>>> {
     runtime.block_on(async {
         let fs = &session.filesystem.fs;
-        let Some(stats) = fs.stat(relative).await.map_err(io_other)? else {
+        let Some(stats) = fs.lstat(relative).await.map_err(io_other)? else {
             return Ok(None);
         };
-        read_delta_bytes(session, relative, &stats).await.map(Some)
+        read_delta_bytes(session, &stats).await.map(Some)
     })
 }
 
-pub(super) async fn read_delta_bytes(
-    session: &Session,
-    relative: &str,
-    stats: &Stats,
-) -> io::Result<Vec<u8>> {
+pub(super) async fn read_delta_bytes(session: &Session, stats: &Stats) -> io::Result<Vec<u8>> {
     if !stats.is_file() {
         return Err(io::Error::other("the path is not a regular file"));
     }
@@ -420,16 +505,14 @@ pub(super) async fn read_delta_bytes(
     if size > path::MAX_FILE_BYTES {
         return Err(io::Error::other("file exceeds the one MiB limit"));
     }
-    let bytes = session
-        .filesystem
-        .fs
-        .pread(relative, 0, size)
+    let handle = FileSystem::open(&session.filesystem.fs, stats.ino, libc::O_RDONLY)
         .await
         .map_err(io_other)?;
-    match bytes {
-        Some(bytes) if bytes.len() as u64 == size => Ok(bytes),
-        _ => Err(io::Error::other("the staged file changed while reading")),
+    let bytes = handle.pread(0, size).await.map_err(io_other)?;
+    if bytes.len() as u64 != size {
+        return Err(io::Error::other("the staged file changed while reading"));
     }
+    Ok(bytes)
 }
 
 fn host_file(target: &Path) -> io::Result<Option<HostFile>> {

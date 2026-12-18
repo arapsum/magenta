@@ -1,6 +1,9 @@
 use std::{fs, path::Path};
 
-use magenta_core::{WorkspaceAccess, WorkspaceOperation, WorkspaceSessionAccess};
+use magenta_core::{
+    WorkspaceAccess, WorkspaceChangeKind, WorkspaceChangeState, WorkspaceOperation,
+    WorkspaceSessionAccess,
+};
 
 use super::{AgentFsWorkspace, Phase, Session, approval, overlay_write};
 
@@ -492,5 +495,131 @@ fn interrupted_staging_or_apply_and_damaged_approval_fail_closed() {
         assert!(!root.join("staged.txt").exists());
         assert!(!root.join("extra.txt").exists());
         assert!(!root.with_file_name("outside.txt").exists());
+    });
+}
+
+#[test]
+fn previews_reproduce_create_and_modify_diffs_from_reopened_reviews() {
+    smol::block_on(async {
+        let project = Project::new();
+        let root = &project.root;
+        fs::write(root.join("edited.txt"), "original\n").unwrap();
+        let workspace = project.workspace();
+        let review = "review".to_owned();
+        workspace
+            .start_session(root.clone(), review.clone())
+            .await
+            .unwrap();
+        stage(
+            &workspace,
+            root,
+            patch("edited.txt", "original", "approved"),
+        )
+        .await;
+        stage(&workspace, root, new_file("nested/new.txt")).await;
+        drop(workspace);
+
+        let workspace = project.workspace();
+        workspace
+            .restore_session(root.clone(), review.clone())
+            .await
+            .unwrap();
+        let preview = |relative: &str| {
+            workspace.preview_session_change(root.clone(), review.clone(), relative.into())
+        };
+        let modified = preview("edited.txt").await.unwrap().unwrap();
+        assert_eq!(modified.path, "edited.txt");
+        assert_eq!(modified.kind, WorkspaceChangeKind::Modify);
+        assert_eq!(modified.state, WorkspaceChangeState::Staged);
+        assert_eq!(modified.content, "approved\n");
+        assert_eq!(
+            modified.diff,
+            "--- a/edited.txt\n+++ b/edited.txt\n@@\n-original\n+approved\n"
+        );
+        let created = preview("nested/new.txt").await.unwrap().unwrap();
+        assert_eq!(created.kind, WorkspaceChangeKind::Create);
+        assert_eq!(created.state, WorkspaceChangeState::Staged);
+        assert_eq!(
+            created.diff,
+            "--- a/nested/new.txt\n+++ b/nested/new.txt\n@@\n+approved\n"
+        );
+        assert_eq!(preview("nested").await.unwrap(), None);
+        assert!(!root.join("nested").exists());
+        assert_eq!(
+            fs::read_to_string(root.join("edited.txt")).unwrap(),
+            "original\n"
+        );
+    });
+}
+
+#[test]
+fn a_reopened_preview_rechecks_the_session_path_host_and_overlay() {
+    smol::block_on(async {
+        let project = Project::new();
+        let root = &project.root;
+        let original = root.join("edited.txt");
+        fs::write(&original, "original\n").unwrap();
+        let workspace = project.workspace();
+        let review = "review".to_owned();
+        workspace
+            .start_session(root.clone(), review.clone())
+            .await
+            .unwrap();
+        stage(
+            &workspace,
+            root,
+            patch("edited.txt", "original", "approved"),
+        )
+        .await;
+        stage(&workspace, root, new_file("nested/new.txt")).await;
+        drop(workspace);
+
+        let workspace = project.workspace();
+        workspace
+            .restore_session(root.clone(), review.clone())
+            .await
+            .unwrap();
+        let preview = |relative: &str| {
+            workspace.preview_session_change(root.clone(), review.clone(), relative.into())
+        };
+        for invalid in [
+            "./edited.txt",
+            "../edited.txt",
+            "unknown.txt",
+            ".env",
+            ".git/config",
+        ] {
+            assert!(preview(invalid).await.is_err());
+        }
+        assert!(
+            workspace
+                .preview_session_change(root.clone(), "wrong-session".into(), "edited.txt".into())
+                .await
+                .is_err()
+        );
+        fs::write(&original, "external edit\n").unwrap();
+        assert!(
+            preview("edited.txt")
+                .await
+                .unwrap_err()
+                .source
+                .to_string()
+                .contains("changed after approval")
+        );
+        // An unrelated conflict does not prevent inspecting the new file.
+        assert!(preview("nested/new.txt").await.unwrap().is_some());
+        let session = workspace.session(root).unwrap();
+        overlay_write(
+            &workspace.runtime,
+            &session,
+            "nested/new.txt",
+            b"modified overlay",
+        )
+        .unwrap();
+        drop(session);
+        assert!(preview("nested/new.txt").await.is_err());
+        let moved = root.with_file_name("moved");
+        fs::rename(root, moved).unwrap();
+        assert!(preview("nested").await.is_err());
     });
 }

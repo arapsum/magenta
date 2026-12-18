@@ -11,8 +11,8 @@ use agentfs_sdk::{
     filesystem::{FileSystem, OverlayFS},
 };
 use magenta_core::{
-    WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation,
-    WorkspacePreview, WorkspaceSessionAccess,
+    AgentWorkspaceChange, WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation,
+    WorkspaceOperation, WorkspacePreview, WorkspaceSessionAccess,
 };
 use parking_lot::{Mutex, RwLock};
 
@@ -178,6 +178,31 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
         let this = self.clone();
         Box::pin(smol::unblock(move || {
             this.restore(root, session_id).map_err(WorkspaceError::new)
+        }))
+    }
+
+    fn preview_session_change(
+        &self,
+        root: PathBuf,
+        session_id: String,
+        path: String,
+    ) -> WorkspaceFuture<Option<AgentWorkspaceChange>> {
+        let this = self.clone();
+        Box::pin(smol::unblock(move || {
+            let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
+            let session = this.review_session(&root, &session_id)?;
+            let state = session.state.lock();
+            let result = state.require_open().and_then(|()| {
+                if root != session.root {
+                    return Err(io::Error::other(
+                        "the AgentFS database does not match this project",
+                    ));
+                }
+                approval::require_current(&this.runtime, &session, &state.changes)?;
+                apply::preview_change(&this.runtime, &session, &state.changes, &path)
+            });
+            drop(state);
+            result.map_err(WorkspaceError::new)
         }))
     }
 

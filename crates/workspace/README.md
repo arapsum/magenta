@@ -69,10 +69,12 @@ implemented separately.
 Each session database stores a versioned approval record with its original
 project and directory identities, original host file digests, and approved
 replacement digests. Restart recovery verifies the existing database and delta
-before reopening it for Apply or Discard. A missing, replaced, or inconsistent
-database requires recovery through the application. Legacy overlays with staged
-edits lack the original approvals and cannot reopen. An interrupted Apply may
-have changed project files, so its session cannot be replayed after restart.
+before reopening it for Apply or Discard. A file preview checks the original
+host digest and staged replacement again before it builds the diff. A missing,
+replaced, or inconsistent database requires recovery through the application.
+Legacy overlays with staged edits lack the original approvals and cannot reopen.
+An interrupted Apply may have changed project files, so its session cannot be
+replayed after restart.
 
 Desktop command tools are currently disabled. They can be re-enabled once an
 AgentFS FUSE mount is bound into bubblewrap at `/workspace`; binding the host

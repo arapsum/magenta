@@ -223,9 +223,10 @@ pub(super) fn validate_delta(
                     Some(StagedEntry::Directory(_)) if entry.stats.is_directory() => {
                         directories.push((entry.stats.ino, relative));
                     }
-                    Some(StagedEntry::File { replacement, .. }) if entry.stats.is_file() => {
-                        let bytes =
-                            apply::read_delta_bytes(session, &relative, &entry.stats).await?;
+                    Some(StagedEntry::File { replacement, .. })
+                        if entry.stats.is_file() && entry.stats.nlink == 1 =>
+                    {
+                        let bytes = apply::read_delta_bytes(session, &entry.stats).await?;
                         if digest(&bytes) != *replacement {
                             return Err(apply::unapproved(&relative));
                         }
@@ -266,6 +267,17 @@ async fn delta_complete(session: &Session, count: usize) -> io::Result<bool> {
     drop(rows);
     drop(conn);
     Ok(usize::try_from(entries) == Ok(count) && whiteouts == 0)
+}
+
+pub(super) fn check_delta_shape(
+    runtime: &Runtime,
+    session: &Session,
+    count: usize,
+) -> io::Result<()> {
+    if !runtime.block_on(delta_complete(session, count))? {
+        return Err(invalid_approval());
+    }
+    Ok(())
 }
 
 fn valid_digest(digest: &str) -> bool {
