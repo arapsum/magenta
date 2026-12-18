@@ -524,3 +524,64 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
         assert!(!main.workbench_open);
     });
 }
+
+#[gpui_kit::test]
+fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports.summaries.lock().push(summary(7, "Draft"));
+    for id in [7, 8, 7] {
+        ports
+            .loads
+            .lock()
+            .push_back(Box::pin(async move { Ok(page(id)) }));
+    }
+    let (window, view) = setup_with_projects(cx, ports);
+    cx.run_until_parked();
+    let root = std::path::PathBuf::from("/example/project");
+    for (index, id) in [7, 8, 7].into_iter().enumerate() {
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    main.navigate(Some(ConversationId(id)), window, cx);
+                });
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    if index == 0 {
+                        main.activate_project(
+                            Project {
+                                name: "Project".into(),
+                                root: root.clone(),
+                                added_at: Timestamp(1),
+                                last_opened_at: Timestamp(1),
+                            },
+                            window,
+                            cx,
+                        );
+                        main.composer.update(cx, |composer, cx| {
+                            composer.prepare_continuation("Unsent", window, cx);
+                        });
+                    }
+                    let expected = (id == 7).then(|| root.clone());
+                    assert_eq!(main.composer.read(cx).has_draft(cx), id == 7);
+                    assert_eq!(main.composer.read(cx).workspace_root(), expected);
+                    assert_eq!(main.sidebar.read(cx).active_project(), expected);
+                    if index == 2 {
+                        main.confirm_delete_conversation(ConversationId(7), window, cx);
+                        main.confirm_pending_deletion(window, cx);
+                    }
+                });
+            })
+            .unwrap();
+    }
+    cx.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.active_conversation, None);
+        assert!(!main.composer.read(cx).has_draft(cx));
+        assert!(main.composer.read(cx).workspace_root().is_none());
+        assert!(main.sidebar.read(cx).active_project().is_none());
+    });
+}

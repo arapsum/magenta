@@ -1,5 +1,5 @@
 use std::{
-    collections::hash_map::DefaultHasher,
+    collections::{HashMap, hash_map::DefaultHasher},
     hash::{Hash, Hasher},
     path::PathBuf,
     sync::Arc,
@@ -16,12 +16,13 @@ use gpui_kit::{
     SharedString, Subscription, Task, Window,
 };
 use magenta_core::{
-    CommandCatalog, CommandId, ConversationMode, EffortLevel, GenerationConfig, GenerationSettings,
-    MessageId, ModelDescriptor,
+    CommandCatalog, CommandId, ConversationId, ConversationMode, EffortLevel, GenerationConfig,
+    GenerationSettings, MessageId, ModelDescriptor,
 };
 
 use crate::{ErrorPresentation, MagentaError, components::code_fence};
 
+mod drafts;
 mod generation;
 mod lifecycle;
 mod submission;
@@ -160,6 +161,7 @@ impl AgentCapability {
 }
 
 pub struct PromptComposer {
+    drafts: HashMap<Option<ConversationId>, drafts::Draft>,
     pub(super) narrow_layout: bool,
     pub(super) input: Entity<TextareaState>,
     pub(super) preview: Entity<TextViewState>,

@@ -9,6 +9,7 @@ use magenta_core::{
 
 use super::{AgentCapability, PromptComposer, PromptComposerEvent, is_supported_image};
 
+mod drafts;
 mod model_picker;
 
 fn model(id: &str, default_effort: EffortLevel) -> ModelDescriptor {

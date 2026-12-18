@@ -6,7 +6,7 @@ use gpui_kit::{Context, Window};
 use magenta_application::{
     PendingAgentGeneration, PendingGeneration, SendMessageError, SendMessageInput, SendTarget,
 };
-use magenta_core::{AttachmentDraft, ConversationId, ConversationSearchResult};
+use magenta_core::{AttachmentDraft, Conversation, ConversationId, ConversationSearchResult};
 
 use super::{AccountState, CloseState, MainView, StorageState};
 use crate::{
@@ -104,7 +104,7 @@ impl MainView {
     pub(super) fn navigate(
         &mut self,
         id: Option<ConversationId>,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         if !self.storage_ready.is_ready() {
@@ -127,7 +127,7 @@ impl MainView {
     pub(super) fn navigate_to_search_result(
         &mut self,
         result: ConversationSearchResult,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         if !self.storage_ready.is_ready() {
@@ -151,8 +151,41 @@ impl MainView {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
-    pub(crate) fn continue_navigation(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+    fn activate_thread(
+        &mut self,
+        next: Option<&Conversation>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let root = self.composer.update(cx, |composer, cx| {
+            composer.switch_conversation(self.active_conversation, next, window, cx);
+            composer.workspace_root()
+        });
+        self.active_conversation = next.map(|conversation| conversation.id);
+        let project = root
+            .as_ref()
+            .map(|path| self.project_for_history(path.clone(), cx));
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.set_active(self.active_conversation, cx);
+            sidebar.set_active_project(root, cx);
+        });
+        if let Some(workbench) = &self.workbench {
+            workbench.update(cx, |workbench, cx| {
+                workbench.set_project(project, window, cx);
+            });
+        }
+        self.sync_settings_setup(cx);
+    }
+
+    fn show_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.conversation.update(cx, super::ConversationView::clear);
+        self.workbench_open = false;
+        self.activate_thread(None, window, cx);
+        self.update_composer_availability(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn continue_navigation(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if self.operation != Operation::Idle {
             return;
         }
@@ -160,26 +193,7 @@ impl MainView {
             return;
         };
         if matches!(id, Navigation::New) {
-            self.active_conversation = None;
-            self.conversation.update(cx, super::ConversationView::clear);
-            self.composer.update(cx, |composer, cx| {
-                composer.set_generating(false, cx);
-                composer.reset_for_new_conversation(cx);
-                composer.set_workspace(None, cx);
-            });
-            self.sidebar.update(cx, |sidebar, cx| {
-                sidebar.set_active(None, cx);
-                sidebar.set_active_project(None, cx);
-            });
-            self.workbench_open = false;
-            if let Some(workbench) = &self.workbench {
-                workbench.update(cx, |workbench, cx| {
-                    workbench.set_project(None, window, cx);
-                });
-            }
-            self.update_composer_availability(cx);
-            self.sync_settings_setup(cx);
-            cx.notify();
+            self.show_new_chat(window, cx);
             return;
         }
         let (id, target) = match id {
@@ -209,16 +223,8 @@ impl MainView {
                 match result {
                     Ok(loaded) => {
                         let loaded = main.response_runs.overlay_page(loaded);
-                        main.active_conversation = Some(id);
                         main.history_error = None;
-                        let workspace_root = loaded.conversation.workspace_root.clone();
-                        let project = workspace_root.map(|root| main.project_for_history(root, cx));
-                        main.composer.update(cx, |composer, cx| {
-                            composer.set_generating(false, cx);
-                            composer.set_workspace(loaded.conversation.workspace_root.clone(), cx);
-                            composer.set_configuration(&loaded.conversation.generation, cx);
-                        });
-                        main.sync_settings_setup(cx);
+                        main.activate_thread(Some(&loaded.conversation), window, cx);
                         main.conversation
                             .update(cx, |view, cx| view.load_page(loaded, cx));
                         if let Some(run) = main
@@ -231,18 +237,6 @@ impl MainView {
                         if let Some((_, message_id)) = target {
                             main.conversation.update(cx, |view, cx| {
                                 view.scroll_to_message(message_id, cx);
-                            });
-                        }
-                        main.sidebar.update(cx, |sidebar, cx| {
-                            sidebar.set_active(Some(id), cx);
-                            sidebar.set_active_project(
-                                project.as_ref().map(|project| project.root.clone()),
-                                cx,
-                            );
-                        });
-                        if let Some(workbench) = &main.workbench {
-                            workbench.update(cx, |workbench, cx| {
-                                workbench.set_project(project, window, cx);
                             });
                         }
                     }

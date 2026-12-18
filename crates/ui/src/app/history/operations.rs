@@ -12,7 +12,7 @@ impl MainView {
     pub(super) fn start_pending(
         &mut self,
         pending: PendingResponse,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         let (conversation, assistant_id) = match pending {
