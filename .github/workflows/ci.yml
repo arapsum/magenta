@@ -114,6 +114,7 @@ jobs:
             clang \
             cmake \
             dbus-daemon \
+            git \
             gnome-keyring \
             libasound2-dev \
             libdbus-1-dev \

@@ -29,14 +29,15 @@ sudo apt-get install --yes \
   build-essential clang cmake libasound2-dev libdbus-1-dev \
   libfontconfig-dev libgit2-dev libglib2.0-dev libsqlite3-dev libssl-dev \
   libva-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-  libzstd-dev lld pkg-config dbus-daemon gnome-keyring libglib2.0-bin
+  libzstd-dev lld pkg-config dbus-daemon git gnome-keyring libglib2.0-bin
 ```
 
 Package names differ across distributions. Running the app also needs a usable
 Wayland or X11 desktop and graphics drivers. On Linux, provider credentials use
 the desktop Secret Service through the `zbus` keyring store. A working, unlocked
 service is needed for sign-in persistence. The Test job also uses
-`dbus-run-session`, `gnome-keyring-daemon` and `gdbus`.
+`dbus-run-session`, `gnome-keyring-daemon` and `gdbus`. Repository tests
+invoke the Git executable to stage, diff and commit in a temporary project.
 
 Bubblewrap is optional for building and chatting. Install `bubblewrap` and
 enable the necessary user namespaces to exercise the sandbox adapter's tests.
