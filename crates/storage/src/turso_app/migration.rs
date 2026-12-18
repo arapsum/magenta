@@ -81,9 +81,20 @@ async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
     let staged_path = staging.path().join("magenta.db");
     turso_schema::copy_database(&backup_path, &staged_path, false)?;
     repair_legacy_message_index(&staged_path)?;
+    TursoAppStore::connect_path(&staged_path)
+        .await?
+        .execute_batch(SCHEMA)
+        .await
+        .map_err(db)?;
+    if version < 4 {
+        let mut staged = SqliteConnection::open(&staged_path).map_err(database_error)?;
+        // SQLite preserves the existing UNIQUE constraint when it adds the column.
+        let transaction = staged.transaction().map_err(database_error)?;
+        crate::migrations::backfill_agent_workspace(&transaction)?;
+        transaction.commit().map_err(database_error)?;
+    }
     {
         let mut connection = TursoAppStore::connect_path(&staged_path).await?;
-        connection.execute_batch(SCHEMA).await.map_err(db)?;
         if version == 1 {
             migrate_v1_to_v2(&mut connection).await?;
         }
@@ -385,15 +396,16 @@ async fn rebuild_v1_message_graph(connection: &Connection) -> Result<()> {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
                 assistant_message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                workspace_root BLOB,
                 status TEXT NOT NULL,
                 started_at INTEGER NOT NULL,
                 finished_at INTEGER
             );
 
             INSERT INTO agent_runs(
-                id, conversation_id, assistant_message_id, status, started_at, finished_at
+                id, conversation_id, assistant_message_id, workspace_root, status, started_at, finished_at
             )
-            SELECT id, conversation_id, assistant_message_id, status, started_at, finished_at
+            SELECT id, conversation_id, assistant_message_id, workspace_root, status, started_at, finished_at
             FROM agent_runs_v1;
 
             CREATE TABLE assistant_traces (

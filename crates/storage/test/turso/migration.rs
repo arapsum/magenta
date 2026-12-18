@@ -85,7 +85,7 @@ fn newer_app_schema_in_wal_leaves_database_and_sidecars_untouched() {
     make_wal_fixture(
         &path,
         "CREATE TABLE _magenta_schema(component TEXT PRIMARY KEY, version INTEGER NOT NULL);
-         INSERT INTO _magenta_schema VALUES ('app', 4);
+         INSERT INTO _magenta_schema VALUES ('app', 5);
          CREATE TABLE conversations(id INTEGER PRIMARY KEY, updated_at INTEGER NOT NULL);
          CREATE INDEX conversation_recency ON conversations(updated_at);",
     );
@@ -159,7 +159,7 @@ fn migration_publishes_verified_schema_and_keeps_a_readable_wal_backup() {
     assert_eq!(database_files(backup), before);
     assert_eq!(read_version(backup, "app"), 2);
     assert!(index_exists(backup, "conversation_recency"));
-    assert_eq!(read_version(&path, "app"), 3);
+    assert_eq!(read_version(&path, "app"), 4);
     assert!(!index_exists(&path, "conversation_recency"));
     let read_message = |path: &Path| {
         Connection::open(path)

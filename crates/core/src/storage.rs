@@ -93,6 +93,7 @@ pub enum StorageErrorKind {
     UnsupportedVersion,
     NotFound,
     Conflict,
+    ProjectChanged,
     TooManyAttachments,
     AttachmentUnreadable,
     UnsupportedAttachment,
@@ -148,6 +149,9 @@ pub trait ConversationStore: Send + Sync {
         generation: GenerationConfig,
         request_overhead_tokens: u64,
     ) -> StorageFuture<PreparedTurn>;
+    /// Resolves the command for a replayable assistant response. Returns
+    /// [`StorageErrorKind::ProjectChanged`] when the response belongs to
+    /// a different project or conversation mode.
     fn command_for_response(
         &self,
         conversation_id: ConversationId,

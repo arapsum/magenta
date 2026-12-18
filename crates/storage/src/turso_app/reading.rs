@@ -5,6 +5,31 @@ use super::{
     Timestamp, as_i64, as_u64, db, decode_optional_path, params, parse_mode, parse_role,
     parse_status, scalar_i64,
 };
+use crate::records::{REPLAY_TARGET, ReplayTarget};
+
+pub(super) async fn read_replay_target(
+    connection: &Connection,
+    conversation: ConversationId,
+    target: MessageId,
+) -> Result<ReplayTarget> {
+    let mut statement = connection.prepare(REPLAY_TARGET).await.map_err(db)?;
+    let mut rows = statement
+        .query(params![as_i64(conversation.0)?, as_i64(target.0)?])
+        .await
+        .map_err(db)?;
+    let row = rows
+        .next()
+        .await
+        .map_err(db)?
+        .ok_or_else(|| super::failure(StorageErrorKind::NotFound, "message does not exist"))?;
+    ReplayTarget::checked(
+        row.get(0).map_err(db)?,
+        &row.get::<String>(1).map_err(db)?,
+        row.get(2).map_err(db)?,
+        row.get(3).map_err(db)?,
+        row.get::<i64>(4).map_err(db)? != 0,
+    )
+}
 
 pub(super) async fn ensure_idle(connection: &Connection, id: ConversationId) -> Result<()> {
     let active = scalar_i64(

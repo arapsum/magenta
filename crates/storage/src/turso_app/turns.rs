@@ -1,4 +1,4 @@
-use super::reading::{ensure_idle, read_context, read_conversation};
+use super::reading::{ensure_idle, read_context, read_conversation, read_replay_target};
 use super::{
     AgentRunId, AssistantTrace, Attachment, BeginTurn, CommandId, Connection, ContextBudgetReport,
     Conversation, ConversationId, ConversationMode, GenerationConfig, Message, MessageId,
@@ -189,7 +189,6 @@ async fn begin_turn_conversation(
 }
 
 struct RegenerationContext {
-    sequence: i64,
     user_message: Message,
     context: Vec<Message>,
     context_report: ContextBudgetReport,
@@ -197,41 +196,11 @@ struct RegenerationContext {
 
 async fn read_regeneration_context(
     transaction: &Transaction<'_>,
-    id: ConversationId,
-    target: MessageId,
     conversation: &Conversation,
+    sequence: i64,
     overhead: u64,
 ) -> Result<RegenerationContext> {
-    let mut statement = transaction
-        .prepare("SELECT sequence,role FROM messages WHERE conversation_id=?1 AND id=?2")
-        .await
-        .map_err(db)?;
-
-    let mut rows = statement
-        .query(params![as_i64(id.0)?, as_i64(target.0)?])
-        .await
-        .map_err(db)?;
-
-    let Some(row) = rows.next().await.map_err(db)? else {
-        return Err(super::failure(
-            StorageErrorKind::NotFound,
-            "message does not exist",
-        ));
-    };
-
-    let sequence: i64 = row.get(0).map_err(db)?;
-
-    if row.get::<String>(1).map_err(db)? != "assistant" {
-        return Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "regeneration target is not an assistant",
-        ));
-    }
-
-    drop(rows);
-    drop(statement);
-
-    let previous = read_context(transaction, id, sequence).await?;
+    let previous = read_context(transaction, conversation.id, sequence).await?;
     let user_message = previous
         .iter()
         .rev()
@@ -244,7 +213,6 @@ async fn read_regeneration_context(
             .map_err(|error| StorageError::new(StorageErrorKind::ContextTooLarge, error))?;
 
     Ok(RegenerationContext {
-        sequence,
         user_message,
         context,
         context_report,
@@ -262,16 +230,16 @@ pub(super) async fn regenerate(
         .await
         .map_err(db)?;
 
+    let sequence = read_replay_target(&transaction, id, target).await?.sequence;
     ensure_idle(&transaction, id).await?;
 
     let conversation = read_conversation(&transaction, id).await?;
 
     let RegenerationContext {
-        sequence,
         user_message,
         context,
         context_report,
-    } = read_regeneration_context(&transaction, id, target, &conversation, overhead).await?;
+    } = read_regeneration_context(&transaction, &conversation, sequence, overhead).await?;
 
     let generation = serde_json::to_string(&conversation.generation).map_err(super::invalid)?;
 
@@ -355,42 +323,17 @@ pub(super) async fn retry(
         .await
         .map_err(db)?;
 
+    let target = read_replay_target(&transaction, id, target).await?;
     ensure_idle(&transaction, id).await?;
-
-    let mut conversation = read_conversation(&transaction, id).await?;
-
-    let mut statement = transaction
-        .prepare("SELECT sequence,role,status FROM messages WHERE conversation_id=?1 AND id=?2")
-        .await
-        .map_err(db)?;
-
-    let mut rows = statement
-        .query(params![as_i64(id.0)?, as_i64(target.0)?])
-        .await
-        .map_err(db)?;
-
-    let Some(row) = rows.next().await.map_err(db)? else {
-        return Err(super::failure(
-            StorageErrorKind::NotFound,
-            "message does not exist",
-        ));
-    };
-
-    let target_sequence: i64 = row.get(0).map_err(db)?;
-
-    if row.get::<String>(1).map_err(db)? != "assistant"
-        || row.get::<String>(2).map_err(db)? != "failed"
-    {
+    if target.status != "failed" {
         return Err(super::failure(
             StorageErrorKind::InvalidData,
             "retry target is not a failed assistant",
         ));
     }
 
-    drop(rows);
-    drop(statement);
-
-    let previous = read_context(&transaction, id, target_sequence).await?;
+    let mut conversation = read_conversation(&transaction, id).await?;
+    let previous = read_context(&transaction, id, target.sequence).await?;
     let user_message = previous
         .iter()
         .rev()
@@ -570,11 +513,15 @@ async fn insert_agent_run(
     connection
         .execute(
             "INSERT INTO agent_runs( \
-             conversation_id,assistant_message_id,status,started_at \
-             ) VALUES (?1,?2,'running',?3)",
+             conversation_id,assistant_message_id,workspace_root,status,started_at \
+             ) VALUES (?1,?2,?3,'running',?4)",
             params![
                 as_i64(conversation.id.0)?,
                 as_i64(assistant.id.0)?,
+                conversation
+                    .workspace_root
+                    .as_deref()
+                    .map(super::records::encode_path),
                 timestamp,
             ],
         )

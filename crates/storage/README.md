@@ -27,7 +27,7 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **3**. Immediate
+persistence with local Turso and `_magenta_schema` version **4**. Immediate
 transactions retain the existing atomic turn lifecycle. Search currently uses
 portable `LIKE` queries; FTS is not enabled in the application adapter.
 
@@ -38,6 +38,11 @@ database and its pending journal files in a sibling `app-db-backup-*`
 directory. Magenta upgrades a separate copy and installs it in a single
 database transaction after verifying its integrity. A failed upgrade leaves
 the original history and backup available.
+
+Each agent run records the project root supplied when its assistant response is
+created. Retry and regeneration require that the response belongs to the
+conversation's current mode and project. Older runs inherit the conversation's
+saved project when their database is upgraded.
 
 [agent_database](src/agent_database/mod.rs) creates `agent.db` beneath
 `projects/<root-hash>/`. It stores reviewed/candidate memories, hybrid lexical
@@ -76,11 +81,12 @@ prevents a generated title from replacing a concurrent manual rename.
 
 ## Schema and attachments
 
-[schema.sql](src/schema.sql) defines legacy SQLite schema version **9**.
-[migrations](src/migrations/mod.rs) upgrade versions 1–8 transactionally:
+[schema.sql](src/schema.sql) defines legacy SQLite schema version **10**.
+[migrations](src/migrations/mod.rs) upgrade versions 1–9 transactionally:
 managed-attachment metadata (v2), agent runs/activity (v3), projects (v4), FTS
 search (v5), omitted-context counts (v6), structured response failures (v7),
-unified assistant traces and thinking duration (v8), and typed commands (v9).
+unified assistant traces and thinking duration (v8), typed commands (v9), and
+project roots recorded on agent runs (v10).
 Unknown schema versions are rejected. Update both fresh schema and migrations
 when changing persisted fields.
 

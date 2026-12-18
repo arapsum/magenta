@@ -1,11 +1,63 @@
 use magenta_core::{
     AssistantTrace, AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Attachment,
     CommandId, Conversation, ConversationId, ConversationMode, Message, MessageId, MessagePage,
-    MessageRole, MessageSequence, MessageStatus, StoredMessage, Timestamp,
+    MessageRole, MessageSequence, MessageStatus, StorageErrorKind, StoredMessage, Timestamp,
 };
 use rusqlite::{Connection, params};
 
 use crate::{Result, database_error, failure, invalid};
+
+pub const REPLAY_TARGET: &str = "
+    SELECT assistant.sequence, assistant.role, assistant.status,
+           (SELECT user.command_id FROM messages user
+            WHERE user.conversation_id=conversation.id AND user.role='user'
+              AND user.sequence<assistant.sequence
+            ORDER BY user.sequence DESC LIMIT 1),
+           CASE conversation.mode
+               WHEN 'agent' THEN agent.id IS NOT NULL AND agent.workspace_root IS conversation.workspace_root
+               WHEN 'chat' THEN agent.id IS NULL
+               ELSE FALSE
+           END
+    FROM messages assistant
+    JOIN conversations conversation ON conversation.id=assistant.conversation_id
+    LEFT JOIN agent_runs agent ON agent.assistant_message_id=assistant.id
+                              AND agent.conversation_id=conversation.id
+    WHERE conversation.id=?1 AND assistant.id=?2
+";
+
+pub struct ReplayTarget {
+    pub sequence: i64,
+    pub status: String,
+    pub command_id: Option<CommandId>,
+}
+
+impl ReplayTarget {
+    pub fn checked(
+        sequence: i64,
+        role: &str,
+        status: String,
+        command_id: Option<String>,
+        project_matches: bool,
+    ) -> Result<Self> {
+        if role != "assistant" {
+            return Err(failure(
+                StorageErrorKind::InvalidData,
+                "replay target is not an assistant",
+            ));
+        }
+        if !project_matches {
+            return Err(failure(
+                StorageErrorKind::ProjectChanged,
+                "assistant response belongs to a different project or conversation mode",
+            ));
+        }
+        Ok(Self {
+            sequence,
+            status,
+            command_id: command_id.map(CommandId::new),
+        })
+    }
+}
 
 pub fn conversation(connection: &Connection, id: ConversationId) -> Result<Conversation> {
     let (title, generation, mode, workspace_root): (String, String, String, Option<Vec<u8>>) =

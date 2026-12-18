@@ -25,7 +25,7 @@ mod trace;
 mod turns;
 
 type Result<T> = std::result::Result<T, StorageError>;
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 const PAGE_SIZE: usize = 50;
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -56,6 +56,7 @@ DROP INDEX IF EXISTS project_recency;
 CREATE TABLE IF NOT EXISTS agent_runs (
  id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
  assistant_message_id INTEGER NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,
+ workspace_root BLOB,
  status TEXT NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS assistant_traces (

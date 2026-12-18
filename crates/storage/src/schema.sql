@@ -45,6 +45,7 @@ CREATE TABLE agent_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     assistant_message_id INTEGER NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,
+    workspace_root BLOB,
     status TEXT NOT NULL CHECK (status IN ('running', 'completed', 'stopped', 'failed')),
     started_at INTEGER NOT NULL,
     finished_at INTEGER
@@ -126,4 +127,4 @@ CREATE TRIGGER message_fts_update AFTER UPDATE OF content ON messages BEGIN
     INSERT INTO message_fts(rowid, content) VALUES (new.id, new.content);
 END;
 
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;

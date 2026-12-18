@@ -6,6 +6,9 @@ mod v5_to_v6;
 mod v6_to_v7;
 mod v7_to_v8;
 mod v8_to_v9;
+mod v9_to_v10;
+
+pub use v9_to_v10::backfill_agent_workspace;
 
 use magenta_core::StorageErrorKind;
 use rusqlite::Transaction;
@@ -65,9 +68,11 @@ pub fn apply(version: i64, transaction: &Transaction<'_>) -> Result<()> {
         }
         8 => v8_to_v9::apply(transaction),
         9 => Ok(()),
+        10 => return Ok(()),
         _ => Err(failure(
             StorageErrorKind::UnsupportedVersion,
             "unsupported database schema version",
         )),
-    }
+    }?;
+    v9_to_v10::apply(transaction)
 }

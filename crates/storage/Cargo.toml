@@ -40,5 +40,9 @@ name = "persistence"
 path = "test/persistence/mod.rs"
 
 [[test]]
+name = "project_replay"
+path = "test/project_replay.rs"
+
+[[test]]
 name = "turso"
 path = "test/turso.rs"

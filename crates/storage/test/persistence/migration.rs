@@ -89,6 +89,6 @@ fn version_eight_migration_adds_nullable_command_ids() {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
     });
 }

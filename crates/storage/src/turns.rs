@@ -5,8 +5,9 @@ use magenta_core::{
     ConversationMode, GenerationConfig, Message, MessageId, MessageRole, MessageSequence,
     MessageStatus, PreparedTurn, StorageErrorKind, select_context,
 };
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
+use crate::records::{REPLAY_TARGET, ReplayTarget};
 use crate::{Result, database_error, failure, invalid, now, records};
 
 pub fn begin(
@@ -196,11 +197,19 @@ fn insert_agent_run(
         .execute(
             r"
                 INSERT INTO agent_runs(
-                    conversation_id, assistant_message_id, status, started_at
+                    conversation_id, assistant_message_id, workspace_root, status, started_at
                 )
-                VALUES (?1, ?2, 'running', ?3)
+                VALUES (?1, ?2, ?3, 'running', ?4)
             ",
-            params![conversation.id.0, assistant_message.id.0, timestamp],
+            params![
+                conversation.id.0,
+                assistant_message.id.0,
+                conversation
+                    .workspace_root
+                    .as_deref()
+                    .map(records::encode_path),
+                timestamp,
+            ],
         )
         .map_err(database_error)?;
     Ok(Some(AgentRunId(
@@ -334,25 +343,9 @@ pub fn regenerate(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
 
-    let conversation = records::conversation(&transaction, id)?;
-
+    let sequence = replay_target(&transaction, id, target)?.sequence;
     ensure_idle(&transaction, id)?;
-
-    let (sequence, role): (i64, String) = transaction
-        .query_row(
-            "SELECT sequence, role FROM messages WHERE conversation_id = ?1 AND id = ?2",
-            params![id.0, target.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .map_err(database_error)?;
-
-    if role != "assistant" {
-        return Err(failure(
-            StorageErrorKind::InvalidData,
-            "regeneration target is not an assistant",
-        ));
-    }
-
+    let conversation = records::conversation(&transaction, id)?;
     let context = records::context(&transaction, id, sequence)?;
     let user_message = context
         .iter()
@@ -451,24 +444,18 @@ pub fn retry(
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
-    let mut conversation = records::conversation(&transaction, id)?;
+    let target = replay_target(&transaction, id, target)?;
     ensure_idle(&transaction, id)?;
 
-    let (target_sequence, role, status): (i64, String, String) = transaction
-        .query_row(
-            "SELECT sequence, role, status FROM messages WHERE conversation_id = ?1 AND id = ?2",
-            params![id.0, target.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
-        .map_err(database_error)?;
-    if role != "assistant" || status != "failed" {
+    if target.status != "failed" {
         return Err(failure(
             StorageErrorKind::InvalidData,
             "retry target is not a failed assistant",
         ));
     }
 
-    let previous_context = records::context(&transaction, id, target_sequence)?;
+    let mut conversation = records::conversation(&transaction, id)?;
+    let previous_context = records::context(&transaction, id, target.sequence)?;
     let user_message = previous_context
         .iter()
         .rev()
@@ -534,22 +521,32 @@ pub fn command_for_response(
     conversation_id: ConversationId,
     assistant_message_id: MessageId,
 ) -> Result<Option<CommandId>> {
-    let assistant_sequence: i64 = connection
-        .query_row(
-            "SELECT sequence FROM messages WHERE conversation_id = ?1 AND id = ?2 AND role = 'assistant'",
-            params![conversation_id.0, assistant_message_id.0],
-            |row| row.get(0),
-        )
+    Ok(replay_target(connection, conversation_id, assistant_message_id)?.command_id)
+}
+
+fn replay_target(
+    connection: &Connection,
+    conversation_id: ConversationId,
+    target: MessageId,
+) -> Result<ReplayTarget> {
+    let (sequence, role, status, command_id, project_matches): (
+        i64,
+        String,
+        String,
+        Option<String>,
+        bool,
+    ) = connection
+        .query_row(REPLAY_TARGET, params![conversation_id.0, target.0], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })
         .map_err(database_error)?;
-    let command_id: Option<Option<String>> = connection
-        .query_row(
-            "SELECT command_id FROM messages WHERE conversation_id = ?1 AND role = 'user' AND sequence < ?2 ORDER BY sequence DESC LIMIT 1",
-            params![conversation_id.0, assistant_sequence],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .optional()
-        .map_err(database_error)?;
-    Ok(command_id.flatten().map(CommandId::new))
+    ReplayTarget::checked(sequence, &role, status, command_id, project_matches)
 }
 
 fn insert_retry_assistant_message(
