@@ -303,7 +303,7 @@ impl CrashFixture {
     async fn recover(&self, host: &TestHost, status: MessageStatus) -> RecoveredWorkspaceReview {
         let summaries = host.store.summaries().await.unwrap();
         let mut recovered = host.agent.recover_workspace_reviews(&summaries).await;
-        assert!(recovered.unavailable_projects.is_empty());
+        assert_eq!(recovered.unavailable_projects, Vec::<PathBuf>::new());
         assert_eq!(recovered.reviews.len(), 1);
         let review = recovered.reviews.pop().unwrap();
         assert_eq!(review.conversation.id, self.conversation_id);
@@ -324,7 +324,7 @@ impl CrashFixture {
         let host = TestHost::open(self.directory.path(), NoReplay).await;
         let summaries = host.store.summaries().await.unwrap();
         let recovered = host.agent.recover_workspace_reviews(&summaries).await;
-        assert!(recovered.unavailable_projects.is_empty());
+        assert_eq!(recovered.unavailable_projects, Vec::<PathBuf>::new());
         assert!(recovered.reviews.is_empty());
         let session = host
             .sessions
