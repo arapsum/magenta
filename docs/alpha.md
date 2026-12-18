@@ -16,9 +16,16 @@ The reviewed source toolchain is Rust **1.99.1**, selected by
 listed in the [development guide](development.md).
 
 OpenAI through ChatGPT browser sign-in is the sole production provider. Sign-in
-uses a loopback callback on port 1455; account credentials are kept in the OS
-keyring. Available models depend on the live catalog and account access.
-Additional provider icons are visual assets.
+uses a loopback callback on port 1455. Finish in the newest browser tab
+within five minutes. Available models depend on the live catalog and account
+access. Additional provider icons are visual assets.
+
+Magenta saves credentials in the OS keyring. If the service starts late or is
+locked, start or unlock it and select **Retry keyring** from the account menu
+or Settings. A failed disconnect clears the active account and models, but
+the saved entry may remain. Unlock the keyring and **Retry disconnect** before
+restarting to avoid restoring that entry. Disconnecting Magenta leaves your
+browser session signed in.
 
 Bubblewrap is optional for conversations and file tools. The desktop probes its
 availability, but currently disables **all agent commands**, including when

@@ -40,6 +40,11 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Fixed
 
+- Retry a failed keyring lookup or disconnect in place. A canceled refresh
+  or late browser redirect can no longer restore a signed-out account.
+- Explain expired browser sign-ins, ignore stale callbacks and offer
+  reconnection when model discovery rejects an expired credential.
+
 - Prevent a second instance from marking an active response as stopped.
   Reject newer database schemas before changes and keep verified backups
   when upgrading or repairing history.

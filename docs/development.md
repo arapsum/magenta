@@ -29,13 +29,14 @@ sudo apt-get install --yes \
   build-essential clang cmake libasound2-dev libdbus-1-dev \
   libfontconfig-dev libgit2-dev libglib2.0-dev libsqlite3-dev libssl-dev \
   libva-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-  libzstd-dev lld pkg-config
+  libzstd-dev lld pkg-config dbus-daemon gnome-keyring libglib2.0-bin
 ```
 
 Package names differ across distributions. Running the app also needs a usable
 Wayland or X11 desktop and graphics drivers. On Linux, provider credentials use
-the desktop Secret Service through `keyring`; a working, unlocked service is
-needed for sign-in persistence.
+the desktop Secret Service through the `zbus` keyring store. A working, unlocked
+service is needed for sign-in persistence. The Test job also uses
+`dbus-run-session`, `gnome-keyring-daemon` and `gdbus`.
 
 Bubblewrap is optional for building and chatting. Install `bubblewrap` and
 enable the necessary user namespaces to exercise the sandbox adapter's tests.
@@ -90,6 +91,55 @@ The crate READMEs list focused tests. GPUI tests use the kit's test-support
 feature. Real command-isolation tests in `magenta-workspace` return early when
 Bubblewrap or its isolation probe is unavailable; a passing run on such a host
 does not establish that command execution works there.
+
+## Verify sign-in and keyring recovery
+
+The Ubuntu Test job runs the following additional check after the regular
+workspace suite. It requires a free loopback port 1455. The test starts four
+processes with separate private D-Bus sessions and a shared temporary home.
+Each process first checks the failure with no Secret Service and then starts
+a disposable GNOME Keyring. The browser callback uses a real loopback socket.
+The token and model endpoints return scripted responses.
+
+```bash
+cargo test --workspace --locked --all-features --lib linux_keyring_lifecycle -- --ignored --nocapture
+```
+
+This covers a stale browser tab, sign-in, restart, forced refresh after an HTTP
+401, persistence of the replacement credential and a late callback after
+disconnect. The last process verifies that the saved entry is gone.
+
+### Optional live account check
+
+Run this separately on a desktop with `xdg-open`, a browser and access to
+ChatGPT. Finish authorization in the newest tab within five minutes. Keep the
+browser URL and authorization codes private.
+
+```bash
+MAGENTA_LIVE_AUTH=1 cargo test --locked -p magenta-providers --lib linux_live_sign_in -- --ignored --nocapture
+```
+
+The live check uses the same isolated keyring harness and real provider HTTP
+requests. It fetches models twice, once after sign-in and once after restarting,
+then disconnects and verifies an empty fourth launch. It sends no conversation
+or project content. Disconnect removes the temporary Magenta entry. Your
+browser session and any existing Magenta sign-in are separate. This check is
+excluded from CI.
+
+### Desktop qualification
+
+Repeat these checks on both Wayland and X11 with a disposable OS user or VM.
+Changing `HOME` alone can still reach the user's normal Secret Service.
+
+1. Start Magenta with Secret Service unavailable. Start and unlock the service,
+   then select **Retry keyring**. Check for a saved account or a connect action.
+2. Sign in, verify model discovery, close the app and reopen it. Confirm that
+   the same account loads without browser authorization.
+3. In a temporary project, request a small edit. Inspect the staged diff,
+   approve it and verify the file. Reopen the conversation after restart.
+4. Make Secret Service unavailable and choose **Disconnect**. Confirm that the
+   model list clears and a warning appears. Restore access and choose
+   **Retry disconnect**. Verify that the next launch stays signed out.
 
 ## Documentation
 

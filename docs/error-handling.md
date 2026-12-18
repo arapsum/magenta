@@ -46,6 +46,23 @@ Do not display a raw `Display`/`Debug` source as normal recovery copy. Intention
 file paths in the explorer, command output, or project selection are different
 from accidentally exposing technical error payloads.
 
+## Account recovery
+
+Setup, the sidebar account menu and Settings share a single account state.
+Account restoration, model discovery and disconnect log the operation and
+provider error kind. Browser redirects, stored credentials and raw provider
+responses stay out of these diagnostics.
+
+| Reference | Meaning | Recovery |
+| --- | --- | --- |
+| `MAG-ACCOUNT-KEYRING` | A credential lookup or save failed | Start or unlock Secret Service, then choose **Retry keyring**. A failed save may require a fresh sign-in. |
+| `MAG-ACCOUNT-DISCONNECT` | The saved entry may remain after local disconnect | Restore keyring access and choose **Retry disconnect** before relaunching. |
+| `MAG-ACCOUNT-TIMEOUT` | The five-minute callback window closed | Choose **Connect ChatGPT** and complete authorization in the newest tab. |
+| `MAG-ACCOUNT-AUTH` | The stored sign-in is invalid or the provider rejected it | Reconnect to load models. |
+
+A model service failure keeps the account connected and offers **Retry models**.
+A rejected sign-in after token refresh offers **Connect ChatGPT**.
+
 ## Durable generation failures
 
 [`MessageFailure`](../crates/core/src/message.rs) stores a category, stable

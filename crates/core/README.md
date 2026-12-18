@@ -25,6 +25,11 @@ adapter. Storage owns durable IDs and message sequences. Generation streams
 carry start, text-delta, and completion events; failures use `ProviderError`.
 Agent continuations keep provider-specific state in opaque bytes.
 
+Account recovery distinguishes an expired browser callback
+(`AuthenticationTimeout`), a failed keyring operation (`CredentialStore`) and
+a rejected sign-in (`AuthenticationRequired`). All three retain the existing
+authentication category in stored generation failures.
+
 ## Context selection
 
 [context.rs](src/context.rs) implements `select_context`, `estimate_text_tokens`,

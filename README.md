@@ -29,6 +29,10 @@ cargo run --locked
 
 Use the setup panel in your first conversation to connect your ChatGPT account
 and confirm a usable model. You can also check **Settings → Setup & readiness**.
+Finish sign-in in the newest browser tab within five minutes. If your keyring
+is unavailable, unlock it and choose **Retry keyring**. If **Disconnect**
+fails, choose **Retry disconnect** after unlocking it. The saved account
+may otherwise return when you restart.
 
 Start with a question or an image. When you need files, choose **Attach project**
 below the prompt or select a project in the sidebar. **Files** opens the explorer

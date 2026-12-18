@@ -27,9 +27,15 @@ platform support.
   Users can preview verified edits and explicitly apply or discard them.
   Subprocess tests cover intact, externally edited and moved projects,
   plus a temporarily unavailable overlay.
-- **Next priority** is live provider and keyring verification on Ubuntu 24.04
-  under Wayland and X11. Exercise sign-in, restart, an approved project edit,
-  sign-out and a failed credential lookup with a disposable profile.
+- [Keyring checks](docs/development.md#verify-sign-in-and-keyring-recovery)
+  cover a late Secret Service start, browser redirects, token refresh and
+  sign-out across restarts. Live ChatGPT sign-in and model discovery passed
+  on Ubuntu 26.04 with a disposable keyring. Isolated Ubuntu 24.04 Wayland
+  and X11 desktop checks used synthetic credentials. Both recovered from a
+  failed lookup and a failed disconnect, then launched signed out.
+- **Next priority** is an end-to-end [desktop qualification](docs/development.md#desktop-qualification)
+  on Ubuntu 24.04 under both display backends. Combine live sign-in, restart,
+  an approved project edit and disconnect in the same disposable profile.
 - Remaining release work includes a security review, diagnostics,
   accessibility and performance evidence, packaging and rollback rehearsals.
 

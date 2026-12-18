@@ -49,8 +49,15 @@ reachable. Restart Magenta after upgrading to refresh the model list.
 `begin_login` returns an `AuthorizationSession`: the UI opens its browser URL
 and waits for its completion future. The adapter uses PKCE and validates the
 callback state. The current loopback callback uses port 1455 and a five-minute
-timeout. Credentials use the OS keyring under service `dev.magenta.desktop`
-and account `openai-codex`, not the settings TOML or history database.
+deadline. A stale callback gets an HTTP 400 and leaves the current sign-in
+pending. The browser acknowledges receipt. Magenta reports success only after
+exchanging the code and saving the credential.
+
+Credentials use the OS keyring under service `dev.magenta.desktop` and account
+`openai-codex`. Linux opens a fresh Secret Service session per operation so a
+failed first connection can recover. Account changes share a lock through the
+blocking save or delete, including when the requesting UI task is canceled.
+A revision check rejects callbacks that arrive after disconnect.
 
 The adapter restores accounts, refreshes expiring credentials, and retries an
 unauthorized responses request once after forced refresh. Wire and transport
@@ -75,10 +82,12 @@ cargo test --locked -p magenta-providers
 cargo doc --locked -p magenta-providers --no-deps
 ```
 
-Tests cover deterministic stream contracts, SSE parsing, authentication with
-test doubles, wire payloads, and failure classification. They do not establish
-live account access or remote service availability. Real sign-in, discovery,
-and streaming need a manual check with a connected account.
+Tests cover deterministic stream contracts, SSE parsing, authentication,
+wire payloads and failure classification. The [Linux keyring checks](../../docs/development.md#verify-sign-in-and-keyring-recovery)
+use a private D-Bus, a temporary home and the separate service name
+`dev.magenta.desktop.test`. CI runs the scripted provider check. The opt-in
+interactive test verifies real sign-in and model discovery across restarts.
+Streaming requires a separate connected-account check.
 
 A new provider should implement the needed core ports, map its failures and
 completion metadata, and add stream/wire tests. Wire it in the desktop crate;

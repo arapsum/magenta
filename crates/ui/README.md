@@ -44,6 +44,10 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - Keep GPUI `Task` handles with their owning view. Replaceable loads use
   generation checks so stale responses cannot overwrite a new conversation,
   project, or reopened tab. Do blocking work through injected async workflows.
+- Setup, Settings and the sidebar use the same [account state](src/app/account/state.rs).
+  Dispatch only the currently offered action. A pending disconnect clears
+  the model list immediately. A failed delete offers a retry and warns that
+  the saved entry could restore on restart.
 - Conversation rendering retains at most 150 messages. Provider context comes
   from storage and must not be assembled from that visible slice. Terminal
   saves happen separately from streaming text updates. Failed saves keep the
