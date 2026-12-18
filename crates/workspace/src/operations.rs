@@ -314,7 +314,7 @@ fn read_file(
     read_preview(relative, read_bounded(&file)?, start_line, line_count)
 }
 
-pub(crate) fn protected_read(relative: &str) -> WorkspacePreview {
+pub fn protected_read(relative: &str) -> WorkspacePreview {
     WorkspacePreview {
         path: relative.to_owned(),
         summary: "protected file requires approval".into(),
@@ -325,7 +325,7 @@ pub(crate) fn protected_read(relative: &str) -> WorkspacePreview {
     }
 }
 
-pub(crate) fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
+fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
     if !fs::metadata(path)?.is_file() {
         return Err(invalid("the path is not a regular file"));
     }
@@ -337,7 +337,7 @@ pub(crate) fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(crate) fn read_preview(
+pub fn read_preview(
     relative: &str,
     bytes: Vec<u8>,
     start_line: Option<u32>,
@@ -377,21 +377,21 @@ fn apply_patch(root: &Path, relative: &str, unified_diff: &str) -> io::Result<Wo
     patch_preview(relative, read_bounded(&file)?, unified_diff)
 }
 
-pub(crate) fn validate_patch_size(unified_diff: &str) -> io::Result<()> {
+pub fn validate_patch_size(unified_diff: &str) -> io::Result<()> {
     if unified_diff.len() > path::MAX_PATCH_BYTES {
         return Err(invalid("patch exceeds the 256 KiB limit"));
     }
     Ok(())
 }
 
-pub(crate) fn validate_file_size(size: usize) -> io::Result<()> {
+pub fn validate_file_size(size: usize) -> io::Result<()> {
     if size > path::MAX_FILE_BYTES_USIZE {
         return Err(invalid("file exceeds the one MiB limit"));
     }
     Ok(())
 }
 
-pub(crate) fn patch_preview(
+pub fn patch_preview(
     relative: &str,
     bytes: Vec<u8>,
     unified_diff: &str,

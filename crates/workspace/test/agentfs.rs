@@ -581,3 +581,56 @@ fn agentfs_and_local_workspace_enforce_the_same_file_limits() {
         );
     });
 }
+
+#[test]
+fn discard_releases_a_review_after_the_project_is_moved() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("project");
+        let moved = directory.path().join("moved-project");
+        std::fs::create_dir(&root).unwrap();
+        let workspace = AgentFsWorkspace::new(directory.path().join("sessions")).unwrap();
+        workspace
+            .start_session(root.clone(), "moved".into())
+            .await
+            .unwrap();
+        let preview = workspace
+            .prepare(
+                root.clone(),
+                WorkspaceOperation::CreateFile {
+                    path: "staged.txt".into(),
+                    content: "staged\n".into(),
+                },
+                false,
+            )
+            .await
+            .unwrap();
+        workspace
+            .commit(root.clone(), preview.mutation.unwrap())
+            .await
+            .unwrap();
+        std::fs::rename(&root, &moved).unwrap();
+
+        assert!(
+            workspace
+                .session_has_changes(root.clone(), "moved".into())
+                .await
+                .unwrap()
+        );
+        assert!(
+            workspace
+                .discard_session(root.clone(), "other".into())
+                .await
+                .is_err()
+        );
+        workspace
+            .discard_session(root.clone(), "moved".into())
+            .await
+            .unwrap();
+        assert!(!moved.join("staged.txt").exists());
+        assert!(!root.exists());
+
+        std::fs::rename(moved, &root).unwrap();
+        workspace.start_session(root, "next".into()).await.unwrap();
+    });
+}

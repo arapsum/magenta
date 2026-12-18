@@ -30,6 +30,7 @@ use apply::{EntryIdentity, StagedChanges, StagedEntry};
 
 struct Session {
     root: PathBuf,
+    requested_root: PathBuf,
     root_identity: EntryIdentity,
     id: String,
     database_path: PathBuf,
@@ -89,6 +90,25 @@ impl AgentFsWorkspace {
 
         self.sessions.read().get(&root).cloned()
     }
+
+    fn review_session(
+        &self,
+        root: &Path,
+        session_id: &str,
+    ) -> Result<Arc<Session>, WorkspaceError> {
+        let canonical = root.canonicalize().ok();
+        self.sessions
+            .read()
+            .values()
+            .find(|session| {
+                session.id == session_id
+                    && (session.root == root
+                        || session.requested_root == root
+                        || canonical.as_ref() == Some(&session.root))
+            })
+            .cloned()
+            .ok_or_else(|| WorkspaceError::new(io::Error::other("no matching AgentFS session")))
+    }
 }
 
 impl WorkspaceSessionAccess for AgentFsWorkspace {
@@ -117,7 +137,8 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
     fn start_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<PathBuf> {
         let this = self.clone();
         Box::pin(smol::unblock(move || {
-            let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
+            let requested_root = root;
+            let root = path::canonical_root(&requested_root).map_err(WorkspaceError::new)?;
 
             let mut sessions = this.sessions.write();
             if let Some(previous) = sessions.get(&root) {
@@ -157,6 +178,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 root.clone(),
                 Arc::new(Session {
                     root,
+                    requested_root,
                     root_identity,
                     id: session_id,
                     database_path: database_path.clone(),
@@ -165,6 +187,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                     state: Mutex::default(),
                 }),
             );
+            drop(sessions);
             Ok(database_path)
         }))
     }
@@ -172,22 +195,12 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
     fn session_has_changes(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<bool> {
         let this = self.clone();
         Box::pin(smol::unblock(move || {
-            let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
-            let session = this.sessions.read().get(&root).cloned().ok_or_else(|| {
-                WorkspaceError::new(std::io::Error::other("no active AgentFS session"))
-            })?;
-            if session.id != session_id {
-                return Err(WorkspaceError::new(std::io::Error::other(
-                    "AgentFS session does not match",
-                )));
-            }
+            let session = this.review_session(&root, &session_id)?;
             let state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
-            Ok(!this
-                .runtime
-                .block_on(session.filesystem.get_delta_paths())
-                .map_err(WorkspaceError::new)?
-                .is_empty())
+            let paths = this.runtime.block_on(session.filesystem.get_delta_paths());
+            drop(state);
+            Ok(!paths.map_err(WorkspaceError::new)?.is_empty())
         }))
     }
 
@@ -212,6 +225,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 .map_err(WorkspaceError::new)?;
 
             state.closed = true;
+            drop(state);
             this.sessions.write().remove(&root);
 
             Ok(changes)
@@ -221,22 +235,12 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
     fn discard_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<()> {
         let this = self.clone();
         Box::pin(smol::unblock(move || {
-            let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
-
-            let session = this.sessions.read().get(&root).cloned().ok_or_else(|| {
-                WorkspaceError::new(std::io::Error::other("no active AgentFS session"))
-            })?;
-
-            if session.id != session_id {
-                return Err(WorkspaceError::new(std::io::Error::other(
-                    "AgentFS session does not match",
-                )));
-            }
-
+            let session = this.review_session(&root, &session_id)?;
             let mut state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
             state.closed = true;
-            this.sessions.write().remove(&root);
+            drop(state);
+            this.sessions.write().remove(&session.root);
             let _audit_path = &session.database_path;
             Ok(())
         }))
@@ -275,8 +279,9 @@ impl WorkspaceAccess for AgentFsWorkspace {
         Box::pin(smol::unblock(move || {
             let state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
-            prepare_overlay(runtime.as_ref(), &session, operation, allow_protected)
-                .map_err(WorkspaceError::new)
+            let preview = prepare_overlay(runtime.as_ref(), &session, operation, allow_protected);
+            drop(state);
+            preview.map_err(WorkspaceError::new)
         }))
     }
 
@@ -412,6 +417,7 @@ fn commit_overlay(
         state
             .changes
             .insert(relative.clone(), StagedEntry::Directory(None));
+        drop(state);
         return Ok(format!("staged directory {relative} in AgentFS"));
     }
 
@@ -441,6 +447,7 @@ fn commit_overlay(
             replacement: digest(&mutation.replacement),
         },
     );
+    drop(state);
     Ok(format!("staged {relative} in AgentFS"))
 }
 
@@ -452,10 +459,8 @@ fn overlay_read(
     let target = path::safe_path(&session.root, relative, false)?;
     // The SDK's OverlayFS::open copies base files into the delta even for
     // O_RDONLY. A read or an unapproved preview must leave the delta untouched.
-    match apply::read_delta_file(runtime, session, relative)? {
-        Some(bytes) => Ok(Some(bytes)),
-        None => apply::read_host_file(&target),
-    }
+    apply::read_delta_file(runtime, session, relative)?
+        .map_or_else(|| apply::read_host_file(&target), |bytes| Ok(Some(bytes)))
 }
 
 fn overlay_kind(
