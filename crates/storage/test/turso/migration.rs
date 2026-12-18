@@ -96,7 +96,7 @@ fn newer_app_schema_in_wal_leaves_database_and_sidecars_untouched() {
 
     assert_eq!(error.kind, StorageErrorKind::UnsupportedVersion);
     assert_eq!(database_files(&path), before);
-    assert!(backups(directory.path()).is_empty());
+    assert_eq!(backups(directory.path()), [] as [PathBuf; 0]);
     assert!(index_exists(&path, "conversation_recency"));
 }
 

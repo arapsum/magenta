@@ -164,6 +164,7 @@ impl TursoAgentDatabase {
             transaction.commit().await.map_err(database_error)?;
         }
         initialized.insert(path);
+        drop(initialized);
         Ok(connection)
     }
 

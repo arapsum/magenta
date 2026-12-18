@@ -11,10 +11,7 @@ use crate::{Result, database_error, failure, unavailable};
 
 const SIDECARS: &[&str] = &["-wal", "-journal"];
 
-pub(crate) fn inspect<T>(
-    path: &Path,
-    read: impl FnOnce(&Connection) -> Result<T>,
-) -> Result<Option<T>> {
+pub fn inspect<T>(path: &Path, read: impl FnOnce(&Connection) -> Result<T>) -> Result<Option<T>> {
     match fs::metadata(path) {
         Ok(metadata) if metadata.len() == 0 => return Ok(None),
         Ok(_) => {}
@@ -58,7 +55,7 @@ pub(crate) fn inspect<T>(
     }
 }
 
-pub(crate) fn version(connection: &Connection, component: &str) -> Result<i64> {
+pub fn version(connection: &Connection, component: &str) -> Result<i64> {
     // Allow inspection of the older messages schema with an orphaned autoindex.
     connection
         .pragma_update(None, "writable_schema", true)
@@ -81,11 +78,11 @@ pub(crate) fn version(connection: &Connection, component: &str) -> Result<i64> {
             |row| row.get(0),
         )
         .optional()
-        .map(|version| version.unwrap_or_default())
+        .map(Option::unwrap_or_default)
         .map_err(database_error)
 }
 
-pub(crate) fn copy_database(source: &Path, destination: &Path, verify: bool) -> Result<()> {
+pub fn copy_database(source: &Path, destination: &Path, verify: bool) -> Result<()> {
     copy_file(source, destination, verify).map_err(unavailable)?;
     for suffix in SIDECARS {
         let source = sidecar(source, suffix);
@@ -137,16 +134,114 @@ fn verify_copy(source: &Path, copy: &Path) -> std::io::Result<()> {
     }
 }
 
-pub(crate) fn verify_integrity(connection: &Connection) -> Result<()> {
-    let result: String = connection
-        .pragma_query_value(None, "integrity_check", |row| row.get(0))
+pub fn verify_integrity(connection: &Connection) -> Result<()> {
+    let issues = integrity_check(connection)?;
+    if issues.as_slice() == ["ok"] {
+        return Ok(());
+    }
+
+    // The original legacy-index repair deleted the schema entry and leaked its
+    // b-tree pages. Compact the staged copy if those are the only errors.
+    let mut details = issues
+        .iter()
+        .flat_map(|issue| issue.lines())
+        .filter(|line| *line != "*** in database main ***")
+        .peekable();
+    if details.peek().is_some()
+        && details.all(|line| {
+            line.strip_prefix("Page ")
+                .and_then(|page| page.strip_suffix(": never used"))
+                .is_some_and(|page| page.parse::<u32>().is_ok())
+        })
+    {
+        connection.execute_batch("VACUUM").map_err(database_error)?;
+        if integrity_check(connection)?.as_slice() == ["ok"] {
+            return Ok(());
+        }
+    }
+    Err(failure(
+        StorageErrorKind::InvalidData,
+        "database integrity verification failed",
+    ))
+}
+
+fn integrity_check(connection: &Connection) -> Result<Vec<String>> {
+    let mut statement = connection
+        .prepare("PRAGMA main.integrity_check")
         .map_err(database_error)?;
-    if result == "ok" {
-        Ok(())
-    } else {
-        Err(failure(
-            StorageErrorKind::InvalidData,
-            "database integrity verification failed",
-        ))
+    statement
+        .query_map((), |row| row.get(0))
+        .map_err(database_error)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(database_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repairs_unused_pages_left_by_the_old_autoindex_repair() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("staged.db");
+        let connection = Connection::open(&path).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE messages (
+                    id INTEGER PRIMARY KEY,
+                    conversation_id INTEGER NOT NULL,
+                    sequence INTEGER NOT NULL,
+                    UNIQUE(conversation_id, sequence)
+                );
+                INSERT INTO messages VALUES (9, 2, 1);
+                PRAGMA writable_schema=ON;
+                UPDATE sqlite_schema SET sql='CREATE TABLE messages(
+                    id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL, sequence INTEGER NOT NULL
+                )' WHERE name='messages';
+                DELETE FROM sqlite_schema WHERE name='sqlite_autoindex_messages_1';
+                PRAGMA schema_version=2;",
+            )
+            .unwrap();
+        drop(connection);
+
+        let connection = Connection::open(path).unwrap();
+        connection
+            .execute_batch(
+                "CREATE UNIQUE INDEX message_conversation_sequence ON messages(conversation_id, sequence)",
+            )
+            .unwrap();
+        assert!(
+            integrity_check(&connection)
+                .unwrap()
+                .iter()
+                .any(|issue| issue.contains(": never used"))
+        );
+        verify_integrity(&connection).unwrap();
+        let id: i64 = connection
+            .query_row("SELECT id FROM messages", (), |row| row.get(0))
+            .unwrap();
+        assert_eq!(id, 9);
+        assert!(
+            connection
+                .execute("INSERT INTO messages VALUES (10, 2, 1)", ())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn rejects_integrity_errors_other_than_unused_pages() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE messages(id INTEGER CHECK(id>0));
+                 PRAGMA ignore_check_constraints=ON;
+                 INSERT INTO messages VALUES (-1);
+                 PRAGMA ignore_check_constraints=OFF;",
+            )
+            .unwrap();
+        assert_eq!(
+            verify_integrity(&connection).unwrap_err().kind,
+            StorageErrorKind::InvalidData
+        );
     }
 }
