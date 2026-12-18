@@ -162,7 +162,7 @@ fn empty_review_session_does_not_block_the_next_run() {
                 root.clone(),
                 WorkspaceOperation::ApplyPatch {
                     path: "README.md".into(),
-                    unified_diff: "@@ -1,1 +1,1 @@\n-original\n-proposed\n".into(),
+                    unified_diff: "@@ -1,1 +1,1 @@\n-original\n+proposed\n".into(),
                 },
                 false,
             )
@@ -320,7 +320,7 @@ fn apply_preflights_all_entries_before_writing_and_can_retry() {
             },
             WorkspaceOperation::ApplyPatch {
                 path: "z-edit.txt".into(),
-                unified_diff: "@@ -1,1 +1,1 @@\n-original\n-approved\n".into(),
+                unified_diff: "@@ -1,1 +1,1 @@\n-original\n+approved\n".into(),
             },
         ] {
             let preview = workspace
