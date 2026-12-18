@@ -174,6 +174,11 @@ pub trait AgentSessionStore: Send + Sync {
         state: AgentSessionState,
     ) -> AgentDataFuture<()>;
     fn session(&self, project_root: PathBuf, id: String) -> AgentDataFuture<Option<AgentSession>>;
+    /// Lists sessions eligible for review recovery in this project, newest first.
+    fn pending_sessions(&self, project_root: PathBuf) -> AgentDataFuture<Vec<AgentSession>> {
+        drop(project_root);
+        Box::pin(async { Ok(Vec::new()) })
+    }
 }
 
 pub trait EmbeddingProvider: Send + Sync {

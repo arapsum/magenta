@@ -160,6 +160,15 @@ pub trait ConversationStore: Send + Sync {
         let _ = (conversation_id, assistant_message_id);
         Box::pin(async { Ok(None) })
     }
+    /// Finds a finished assistant response and its conversation for workspace review recovery.
+    fn workspace_review_target(
+        &self,
+        conversation_id: ConversationId,
+        assistant_message_id: MessageId,
+    ) -> StorageFuture<Option<(Conversation, StoredMessage)>> {
+        let _ = (conversation_id, assistant_message_id);
+        Box::pin(async { Ok(None) })
+    }
     fn finalize(&self, message: Message) -> StorageFuture<()>;
     fn delete(&self, id: ConversationId) -> StorageFuture<()>;
     fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()>;

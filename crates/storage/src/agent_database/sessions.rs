@@ -1,7 +1,9 @@
+use std::{io::ErrorKind, path::Path};
+
 use super::{
     AgentDataFuture, AgentSession, AgentSessionState, AgentSessionStore, ConversationId, PathBuf,
-    StorageErrorKind, Timestamp, TursoAgentDatabase, database_error, params, parse_session_state,
-    session_state,
+    SCHEMA_VERSION, StorageErrorKind, Timestamp, TursoAgentDatabase, database_error, params,
+    parse_session_state, session_state,
 };
 
 impl AgentSessionStore for TursoAgentDatabase {
@@ -92,4 +94,67 @@ impl AgentSessionStore for TursoAgentDatabase {
             }))
         })
     }
+
+    fn pending_sessions(&self, project_root: PathBuf) -> AgentDataFuture<Vec<AgentSession>> {
+        let path = self.database_path(&project_root);
+        Box::pin(smol::unblock(move || read_pending_sessions(&path)))
+    }
+}
+
+fn read_pending_sessions(path: &Path) -> crate::Result<Vec<AgentSession>> {
+    match std::fs::metadata(path) {
+        Ok(metadata) if metadata.is_file() && metadata.len() > 0 => {}
+        Ok(_) => {
+            return Err(crate::failure(
+                StorageErrorKind::InvalidData,
+                "invalid agent database file",
+            ));
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(crate::unavailable(error)),
+    }
+
+    crate::turso_schema::inspect(path, |connection| {
+        match crate::turso_schema::version(connection, "agent")? {
+            SCHEMA_VERSION => {}
+            version if version > SCHEMA_VERSION => {
+                return Err(crate::failure(
+                    StorageErrorKind::UnsupportedVersion,
+                    "agent database was created by a newer Magenta",
+                ));
+            }
+            _ => {
+                return Err(crate::failure(
+                    StorageErrorKind::InvalidData,
+                    "invalid agent database schema version",
+                ));
+            }
+        }
+
+        let mut statement = connection
+            .prepare(
+                "SELECT id, conversation_id, agentfs_path, state, created_at, updated_at \
+                 FROM agent_sessions WHERE state IN ('running', 'awaiting-review') \
+                 ORDER BY updated_at DESC, created_at DESC, id DESC",
+            )
+            .map_err(crate::invalid)?;
+        let mut rows = statement.query(()).map_err(crate::database_error)?;
+        let mut sessions = Vec::new();
+        while let Some(row) = rows.next().map_err(crate::database_error)? {
+            sessions.push(AgentSession {
+                id: row.get(0).map_err(crate::database_error)?,
+                conversation_id: ConversationId(row.get(1).map_err(crate::database_error)?),
+                agentfs_path: crate::records::decode_path(
+                    row.get(2).map_err(crate::database_error)?,
+                )?,
+                state: parse_session_state(
+                    &row.get::<_, String>(3).map_err(crate::database_error)?,
+                )?,
+                created_at: Timestamp(row.get(4).map_err(crate::database_error)?),
+                updated_at: Timestamp(row.get(5).map_err(crate::database_error)?),
+            });
+        }
+        Ok(sessions)
+    })
+    .map(Option::unwrap_or_default)
 }

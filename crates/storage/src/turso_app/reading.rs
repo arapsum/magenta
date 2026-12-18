@@ -31,6 +31,47 @@ pub(super) async fn read_replay_target(
     )
 }
 
+pub(super) async fn read_workspace_review_target(
+    connection: &Connection,
+    id: ConversationId,
+    target: MessageId,
+) -> Result<Option<(Conversation, StoredMessage)>> {
+    let (Ok(conversation_id), Ok(message_id)) = (i64::try_from(id.0), i64::try_from(target.0))
+    else {
+        return Ok(None);
+    };
+    let (conversation, raw) = {
+        let mut statement = connection
+            .prepare(
+                "SELECT m.id,m.sequence,m.role,m.content,m.status,m.generation,m.outcome,m.failure, \
+                 m.thinking_duration_ms,m.created_at,m.omitted_context_messages,m.command_id, \
+                 c.title,c.generation,c.mode,c.workspace_root \
+                 FROM messages m \
+                 JOIN conversations c ON c.id=m.conversation_id \
+                 JOIN agent_runs a ON a.assistant_message_id=m.id AND a.conversation_id=c.id \
+                 WHERE c.id=?1 AND m.id=?2 AND c.mode='agent' AND m.role='assistant' \
+                   AND c.workspace_root IS NOT NULL AND a.workspace_root=c.workspace_root \
+                   AND m.status IN ('complete', 'stopped', 'failed') AND a.finished_at IS NOT NULL \
+                   AND a.status=CASE m.status WHEN 'complete' THEN 'completed' ELSE m.status END",
+            )
+            .await
+            .map_err(db)?;
+        let mut rows = statement
+            .query(params![conversation_id, message_id])
+            .await
+            .map_err(db)?;
+        let Some(row) = rows.next().await.map_err(db)? else {
+            return Ok(None);
+        };
+        // Finish the unique-row query so Turso leaves the read transaction open.
+        rows.next().await.map_err(db)?;
+        (conversation_from_row(&row, id, 12)?, raw_message(&row)?)
+    };
+
+    let assistant = hydrate_message(connection, id, raw).await?;
+    Ok(Some((conversation, assistant)))
+}
+
 pub(super) async fn ensure_idle(connection: &Connection, id: ConversationId) -> Result<()> {
     let active = scalar_i64(
         connection,
@@ -66,14 +107,18 @@ pub(super) async fn read_conversation(
             "conversation does not exist",
         ));
     };
-    let generation: String = row.get(1).map_err(db)?;
+    conversation_from_row(&row, id, 0)
+}
+
+fn conversation_from_row(row: &Row, id: ConversationId, offset: usize) -> Result<Conversation> {
+    let generation: String = row.get(offset + 1).map_err(db)?;
 
     Ok(Conversation {
         id,
-        title: row.get(0).map_err(db)?,
+        title: row.get(offset).map_err(db)?,
         generation: serde_json::from_str(&generation).map_err(super::invalid)?,
-        mode: parse_mode(&row.get::<String>(2).map_err(db)?)?,
-        workspace_root: decode_optional_path(row.get(3).map_err(db)?)?,
+        mode: parse_mode(&row.get::<String>(offset + 2).map_err(db)?)?,
+        workspace_root: decode_optional_path(row.get(offset + 3).map_err(db)?)?,
     })
 }
 

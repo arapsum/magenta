@@ -1,10 +1,10 @@
 use super::{
-    Arc, AssistantTrace, BeginTurn, ConversationId, ConversationPage, ConversationSearchResult,
-    ConversationStore, ConversationSummary, GenerationConfig, Message, MessageId, MessagePage,
-    MessageRole, MessageSequence, MessageStatus, PreparedTurn, Result, StorageErrorKind,
-    StorageFuture, Timestamp, TransactionBehavior, TursoAppStore, as_i64, as_u64, db,
-    decode_optional_path, highlights, migration, params, parse_mode, reading, run_status,
-    status_name, trace, turns,
+    Arc, AssistantTrace, BeginTurn, Conversation, ConversationId, ConversationPage,
+    ConversationSearchResult, ConversationStore, ConversationSummary, GenerationConfig, Message,
+    MessageId, MessagePage, MessageRole, MessageSequence, MessageStatus, PreparedTurn, Result,
+    StorageErrorKind, StorageFuture, StoredMessage, Timestamp, TransactionBehavior, TursoAppStore,
+    as_i64, as_u64, db, decode_optional_path, highlights, migration, params, parse_mode, reading,
+    run_status, status_name, trace, turns,
 };
 
 // A sibling lock stays valid across migrations that replace the database file.
@@ -261,6 +261,24 @@ impl ConversationStore for TursoAppStore {
                     .await?
                     .command_id,
             )
+        })
+    }
+
+    fn workspace_review_target(
+        &self,
+        conversation_id: ConversationId,
+        assistant_message_id: MessageId,
+    ) -> StorageFuture<Option<(Conversation, StoredMessage)>> {
+        self.run(async move |mut connection| {
+            let transaction = connection.transaction().await.map_err(db)?;
+            let target = reading::read_workspace_review_target(
+                &transaction,
+                conversation_id,
+                assistant_message_id,
+            )
+            .await?;
+            transaction.commit().await.map_err(db)?;
+            Ok(target)
         })
     }
 

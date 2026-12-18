@@ -56,6 +56,12 @@ and cosine retrieval data, incremental code chunks, bounded content-cache
 versions, and AgentFS session state. Cache retention is three versions per path
 and 256 MiB per project database.
 
+Workspace review recovery lists running and awaiting-review sessions in
+existing agent databases, ordered by most recent update. The application
+store looks up the exact terminal assistant response and checks its saved agent
+run against the conversation's current project. Discovery does not create
+agent databases or change stored session or message records.
+
 ## Legacy SQLite turn lifecycle
 
 [src/lib.rs](src/lib.rs) implements the ports. Connections enable foreign keys,
