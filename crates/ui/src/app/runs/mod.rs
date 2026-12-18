@@ -24,6 +24,7 @@ pub enum RunIndicator {
 
 #[derive(Default)]
 pub struct ResponseRunCoordinator {
+    preview_task: Option<Task<()>>,
     unavailable_reviews: HashSet<ConversationId>,
     queued_reviews:
         HashMap<ConversationId, VecDeque<magenta_application::RecoveredWorkspaceReview>>,

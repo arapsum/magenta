@@ -171,6 +171,7 @@ pub enum ConversationViewEvent {
     StopGeneration(MessageId),
     AgentApproval(MessageId, magenta_core::AgentApprovalDecision),
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
+    PreviewWorkspaceChange(MessageId, String),
     LoadEarlier,
     LoadNewer,
     ReturnToLatest,

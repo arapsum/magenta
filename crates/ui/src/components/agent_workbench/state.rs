@@ -265,6 +265,27 @@ impl AgentWorkbench {
         cx.notify();
     }
 
+    /// The read-only staged diff becomes stale as soon as a review ends.
+    /// Leave ordinary file tabs and repository diffs alone.
+    pub(crate) fn finish_review(&mut self, discarded: bool, cx: &mut Context<'_, Self>) {
+        let paths = self
+            .tabs
+            .iter()
+            .filter(|tab| {
+                tab.diff
+                    .as_ref()
+                    .is_some_and(|diff| diff.state == WorkspaceChangeState::Staged)
+            })
+            .map(|tab| tab.path.clone())
+            .collect::<Vec<_>>();
+        for path in paths {
+            self.close_tab(&path, cx);
+        }
+        if discarded {
+            self.run_changes.clear();
+        }
+    }
+
     pub fn mark_workspace_invalidated(
         &mut self,
         visible: bool,

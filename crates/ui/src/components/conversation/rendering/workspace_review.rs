@@ -21,7 +21,10 @@ impl ConversationView {
         }
 
         let busy = matches!(status, Some(Running(_)));
-        let (primary_action, primary_label) = if !pending && matches!(status, Some(Failed(_))) {
+        let decision = controller.unsaved_review_decision();
+        let (primary_action, primary_label) = if decision.is_some() {
+            (Finish, "Retry save")
+        } else if !pending && matches!(status, Some(Failed(_))) {
             (Finish, "Retry review")
         } else if status == Some(Failed(Apply)) {
             (Apply, "Retry apply")
@@ -42,7 +45,13 @@ impl ConversationView {
                     crate::components::visual::SurfaceLevel::Raised,
                     cx,
                 ))
-                .child(review_heading(status, cx))
+                .child(review_heading(status, controller, cx))
+                .when_some(
+                    controller
+                        .recovered_workspace_paths()
+                        .filter(|_| pending && !busy),
+                    |this, paths| this.child(recovered_paths(message_id, &paths, view, cx)),
+                )
                 .child(
                     h_flex()
                         .p(px(10.))
@@ -50,44 +59,50 @@ impl ConversationView {
                         .border_color(cx.theme().border.opacity(0.48))
                         .justify_end()
                         .gap(px(6.))
+                        .when(decision.is_none(), |this| {
+                            this.child(
+                                div()
+                                    .debug_selector(|| "workspace-review-discard".into())
+                                    .child(
+                                        Button::new(("discard-agentfs", message_id.0))
+                                            .outline()
+                                            .small()
+                                            .disabled(busy)
+                                            .label(if status == Some(Failed(Discard)) {
+                                                "Retry discard"
+                                            } else {
+                                                "Discard changes"
+                                            })
+                                            .on_click(move |_, window, cx| {
+                                                discard_view.update(cx, |view, cx| {
+                                                    view.resolve_workspace_review(
+                                                        message_id, Discard, window, cx,
+                                                    );
+                                                });
+                                            }),
+                                    ),
+                            )
+                        })
                         .child(
                             div()
-                                .debug_selector(|| "workspace-review-discard".into())
+                                .debug_selector(|| "workspace-review-primary".into())
                                 .child(
-                                    Button::new(("discard-agentfs", message_id.0))
-                                        .outline()
+                                    Button::new(("apply-agentfs", message_id.0))
+                                        .primary()
                                         .small()
                                         .disabled(busy)
-                                        .label(if status == Some(Failed(Discard)) {
-                                            "Retry discard"
-                                        } else {
-                                            "Discard changes"
-                                        })
+                                        .label(primary_label)
                                         .on_click(move |_, window, cx| {
-                                            discard_view.update(cx, |view, cx| {
+                                            primary_view.update(cx, |view, cx| {
                                                 view.resolve_workspace_review(
-                                                    message_id, Discard, window, cx,
+                                                    message_id,
+                                                    primary_action,
+                                                    window,
+                                                    cx,
                                                 );
                                             });
                                         }),
                                 ),
-                        )
-                        .child(
-                            Button::new(("apply-agentfs", message_id.0))
-                                .primary()
-                                .small()
-                                .disabled(busy)
-                                .label(primary_label)
-                                .on_click(move |_, window, cx| {
-                                    primary_view.update(cx, |view, cx| {
-                                        view.resolve_workspace_review(
-                                            message_id,
-                                            primary_action,
-                                            window,
-                                            cx,
-                                        );
-                                    });
-                                }),
                         ),
                 )
                 .into_any_element(),
@@ -95,10 +110,68 @@ impl ConversationView {
     }
 }
 
-fn review_heading(status: Option<WorkspaceReviewStatus>, cx: &App) -> gpui_kit::Div {
+fn recovered_paths(
+    message_id: MessageId,
+    paths: &[String],
+    view: &Entity<ConversationView>,
+    cx: &App,
+) -> impl IntoElement {
+    div()
+        .id(("review-files", message_id.0))
+        .max_h(px(132.))
+        .w_full()
+        .overflow_y_scrollbar()
+        .child(
+            v_flex()
+                .px(px(10.))
+                .pb(px(8.))
+                .gap(px(2.))
+                .children(paths.iter().enumerate().map(|(index, path)| {
+                    let path = path.clone();
+                    let view = view.clone();
+                    div()
+                        .debug_selector(move || format!("review-file-{index}"))
+                        .child(
+                            Button::new(format!("preview-review-{}-{index}", message_id.0))
+                                .ghost()
+                                .small()
+                                .w_full()
+                                .accessibility_label(format!("Preview {path}"))
+                                .tooltip(format!("Preview {path}"))
+                                .child(
+                                    h_flex()
+                                        .w_full()
+                                        .gap(px(6.))
+                                        .child(
+                                            div().min_w_0().flex_1().truncate().child(path.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_color(cx.theme().muted_foreground)
+                                                .child("Preview"),
+                                        ),
+                                )
+                                .on_click(move |_, _, cx| {
+                                    view.update(cx, |_, cx| {
+                                        cx.emit(ConversationViewEvent::PreviewWorkspaceChange(
+                                            message_id,
+                                            path.clone(),
+                                        ));
+                                    });
+                                }),
+                        )
+                })),
+        )
+}
+
+fn review_heading(
+    status: Option<WorkspaceReviewStatus>,
+    controller: &AgentApprovalController,
+    cx: &App,
+) -> gpui_kit::Div {
     use WorkspaceReviewStatus::{Failed, Running};
 
-    let (title, description) = review_copy(status);
+    let (title, description) = review_copy(status, controller);
     h_flex()
         .p(px(13.))
         .items_start()
@@ -142,13 +215,38 @@ fn review_heading(status: Option<WorkspaceReviewStatus>, cx: &App) -> gpui_kit::
         )
 }
 
-const fn review_copy(
+fn review_copy(
     status: Option<WorkspaceReviewStatus>,
+    controller: &AgentApprovalController,
 ) -> (&'static str, Option<&'static str>) {
     use WorkspaceReviewAction::{Apply, Discard, Finish};
     use WorkspaceReviewStatus::{Failed, Running};
 
+    if let Some(decision) = controller.unsaved_review_decision() {
+        let title = if decision == magenta_core::AgentSessionState::Applied {
+            "Edits applied, but the decision wasn’t saved"
+        } else {
+            "Edits discarded, but the decision wasn’t saved"
+        };
+        return (
+            title,
+            Some("Retry saving to finish the review. Project files won’t change."),
+        );
+    }
+
     match status {
+        None if controller.is_recovered_review() => (
+            "Recovered project edits",
+            Some(
+                "Preview the edits saved before Magenta closed. Apply them to the project or discard them.",
+            ),
+        ),
+        Some(Failed(Finish)) if controller.is_recovered_review() => (
+            "Couldn’t verify the recovered edits",
+            Some(
+                "Check the original project and its files. Retry the review or discard it without changing project files.",
+            ),
+        ),
         Some(Running(Finish)) => ("Checking workspace changes…", None),
         Some(Running(Apply)) => ("Applying workspace changes…", None),
         Some(Running(Discard)) => ("Discarding workspace changes…", None),

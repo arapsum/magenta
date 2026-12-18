@@ -35,6 +35,8 @@ struct ReviewWorkspace {
     staged_changes: bool,
     recovering: bool,
     unreadable: AtomicBool,
+    fail_decision: AtomicBool,
+    previews: Mutex<Vec<String>>,
     restores: AtomicUsize,
     failed_checks: usize,
     checks: AtomicUsize,
@@ -77,6 +79,26 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
             } else {
                 Ok(vec!["src/main.rs".to_owned()])
             }
+        })
+    }
+
+    fn preview_session_change(
+        &self,
+        _: PathBuf,
+        _: String,
+        path: String,
+    ) -> WorkspaceFuture<Option<AgentWorkspaceChange>> {
+        self.previews.lock().push(path.clone());
+        Box::pin(async move {
+            Ok(Some(AgentWorkspaceChange {
+                call_id: String::new(),
+                path,
+                kind: WorkspaceChangeKind::Modify,
+                content: "fn main() {}".to_owned(),
+                diff: "@@ -1 +1 @@\n-fn old() {}\n+fn main() {}".to_owned(),
+                state: WorkspaceChangeState::Staged,
+                error: None,
+            }))
         })
     }
 
@@ -143,6 +165,9 @@ impl AgentSessionStore for ReviewWorkspace {
         _: String,
         state: AgentSessionState,
     ) -> AgentDataFuture<()> {
+        if state == AgentSessionState::Applied && self.fail_decision.swap(false, Ordering::SeqCst) {
+            return failure();
+        }
         self.states.lock().push(state);
         Box::pin(async { Ok(()) })
     }
@@ -524,4 +549,50 @@ fn an_unreadable_review_store_only_blocks_affected_history_and_can_retry(cx: &mu
         .unwrap();
     cx.run_until_parked();
     assert_eq!(workspace.restores.load(Ordering::SeqCst), 1);
+}
+
+#[gpui_kit::test]
+fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppContext) {
+    let workspace = Arc::new(ReviewWorkspace {
+        recovering: true,
+        fail_decision: AtomicBool::new(true),
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = reopen(cx, workspace.clone());
+    assert!(workspace.previews.lock().is_empty());
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let preview = visual.debug_bounds("review-file-0").unwrap();
+    visual.simulate_click(preview.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(*workspace.previews.lock(), ["src/main.rs"]);
+    view.read_with(cx, |main, cx| {
+        assert!(main.workbench_open);
+        assert_eq!(main.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
+    });
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let apply = visual.debug_bounds("workspace-review-primary").unwrap();
+    visual.simulate_click(apply.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(*workspace.decisions.lock(), [WorkspaceReviewAction::Apply]);
+    assert!(visual.debug_bounds("workspace-review-failed").is_some());
+    assert!(visual.debug_bounds("workspace-review-discard").is_none());
+    let retry = visual.debug_bounds("workspace-review-primary").unwrap();
+    visual.simulate_click(retry.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workspace-review-failed").is_none());
+    assert_eq!(*workspace.decisions.lock(), [WorkspaceReviewAction::Apply]);
+    assert_eq!(
+        *workspace.states.lock(),
+        [
+            AgentSessionState::AwaitingReview,
+            AgentSessionState::Applied
+        ]
+    );
+    assert!(ports.saves.lock().is_empty());
+    view.read_with(cx, |main, cx| {
+        assert!(!main.response_runs.blocks_deletion(THREAD));
+        assert_eq!(main.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
+    });
 }

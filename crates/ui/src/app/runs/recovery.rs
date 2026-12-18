@@ -1,5 +1,9 @@
 use std::collections::HashMap;
 
+use gpui_kit::component::{
+    WindowExt as _,
+    notification::{Notification, NotificationType},
+};
 use gpui_kit::{Context, Window};
 use magenta_application::{RecoveredWorkspaceReview, WorkspaceReviewRecovery};
 use magenta_core::{ConversationId, ConversationSummary, MessageId, MessageSequence};
@@ -13,6 +17,63 @@ use crate::{
 };
 
 impl MainView {
+    pub(in crate::app) fn preview_workspace_change(
+        &mut self,
+        id: MessageId,
+        path: String,
+        window: &Window,
+        cx: &Context<'_, Self>,
+    ) {
+        let Some(run) = self.response_runs.run_for_message(id) else {
+            return;
+        };
+        let Some(controller) = run.controller.clone() else {
+            return;
+        };
+        let conversation = run.conversation.id;
+        if self.active_conversation != Some(conversation) || !controller.is_workspace_review_for(id)
+        {
+            return;
+        }
+        let generation = self.load_generation;
+        self.response_runs.preview_task = Some(cx.spawn_in(window, async move |view, window| {
+            let result = controller.preview_workspace_change(path).await;
+            _ = view.update_in(window, |main, window, cx| {
+                main.response_runs.preview_task = None;
+                if main.load_generation != generation
+                    || main.active_conversation != Some(conversation)
+                    || main.response_runs.control_tasks.contains_key(&id)
+                    || !controller.is_workspace_review_for(id)
+                {
+                    return;
+                }
+                match result {
+                    Ok(Some(change)) => main.show_workspace_change(change, window, cx),
+                    Ok(None) => {
+                        window.push_notification(
+                            Notification::new()
+                                .title("New directory")
+                                .message("This staged directory has no file contents to preview.")
+                                .autohide(true),
+                            cx,
+                        );
+                    }
+                    Err(_) => {
+                        window.push_notification(
+                            Notification::new()
+                                .title("Couldn’t preview this edit")
+                                .message("Check whether the project or the file has changed.")
+                                .with_type(NotificationType::Warning)
+                                .autohide(true),
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     pub(in crate::app) fn install_recovered_reviews(
         &mut self,
         summaries: Vec<ConversationSummary>,

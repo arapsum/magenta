@@ -164,7 +164,7 @@ impl MainView {
         }
 
         let conversation_id = run.conversation.id;
-        let saving_decision = controller.unsaved_review_decision().is_some();
+        let saving_decision = controller.unsaved_review_decision();
         run.workspace_review_status = Some(WorkspaceReviewStatus::Running(action));
         let task = cx.spawn_in(window, async move |view, window| {
             let result = action.execute(&controller).await;
@@ -186,8 +186,15 @@ impl MainView {
                             main.response_runs.remove_run(message_id);
                             main.show_next_review(conversation_id, window, cx);
                         }
-                        if (action != WorkspaceReviewAction::Finish || saving_decision)
+                        if (action != WorkspaceReviewAction::Finish || saving_decision.is_some())
                             && main.active_conversation == Some(conversation_id) {
+                            if let Some(workbench) = &main.workbench {
+                                let discarded = action == WorkspaceReviewAction::Discard
+                                    || saving_decision == Some(magenta_core::AgentSessionState::Discarded);
+                                workbench.update(cx, |workbench, cx| {
+                                    workbench.finish_review(discarded, cx);
+                                });
+                            }
                             main.invalidate_workspace(message_id, window, cx);
                         }
                         main.close_if_run_work_done(window);

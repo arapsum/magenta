@@ -558,6 +558,9 @@ impl MainView {
                 ConversationViewEvent::ResolveWorkspaceReview(message_id, action) => {
                     main.resolve_workspace_review(*message_id, *action, window, cx);
                 }
+                ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
+                    main.preview_workspace_change(*message_id, path.clone(), window, cx);
+                }
                 ConversationViewEvent::LoadEarlier => main.load_earlier(window, cx),
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),
                 ConversationViewEvent::ReturnToLatest => {
