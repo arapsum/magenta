@@ -22,6 +22,7 @@ ignore.workspace = true
 libc = "0.2.191"
 magenta-core.workspace = true
 parking_lot.workspace = true
+serde.workspace = true
 sha2.workspace = true
 smol.workspace = true
 tempfile.workspace = true
