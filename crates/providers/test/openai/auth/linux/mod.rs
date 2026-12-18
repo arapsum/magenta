@@ -1,5 +1,8 @@
+mod live;
+
 use std::{
     io::Write as _,
+    os::unix::fs::PermissionsExt as _,
     path::Path,
     process::{Command, Stdio},
 };
@@ -29,21 +32,39 @@ const PRIVATE_BUS: &str = r#"<busconfig>
 #[test]
 #[ignore = "requires Linux D-Bus, GNOME Keyring and loopback sockets"]
 fn linux_keyring_lifecycle() {
+    run_isolated(TEST, run_phase);
+}
+
+fn run_isolated(test: &str, run: fn(&str, &Path)) {
     if let Ok(phase) = std::env::var(PHASE) {
-        run_phase(&phase);
+        let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+        let runtime = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap());
+        assert_eq!(
+            std::fs::read_to_string(home.join("private.conf")).unwrap(),
+            PRIVATE_BUS
+        );
+        assert_eq!(runtime.parent(), Some(home.as_path()));
+        run(&phase, &runtime);
+        std::fs::write(home.join(phase), b"ok").unwrap();
         return;
     }
-
-    let profile = tempfile::tempdir().unwrap();
+    let password = random_urlsafe(32);
+    let profile = tempfile::Builder::new()
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .unwrap();
     let config = profile.path().join("private.conf");
     std::fs::write(&config, PRIVATE_BUS).unwrap();
     for phase in ["login", "restore", "disconnect", "signed-out"] {
         let runtime = tempfile::tempdir_in(profile.path()).unwrap();
-        let status = Command::new("dbus-run-session")
+        let browser =
+            (test == live::TEST && phase == "login").then(|| live::browser_socket(runtime.path()));
+        let timeout = if browser.is_some() { "400s" } else { "90s" };
+        let mut child = Command::new("dbus-run-session")
             .arg(format!("--config-file={}", config.display()))
-            .args(["--", "timeout", "40s"])
+            .args(["--", "timeout", timeout])
             .arg(std::env::current_exe().unwrap())
-            .args(["--exact", TEST, "--ignored", "--nocapture"])
+            .args(["--exact", test, "--ignored", "--nocapture"])
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", profile.path())
@@ -51,8 +72,19 @@ fn linux_keyring_lifecycle() {
             .env("XDG_DATA_HOME", profile.path().join("data"))
             .env("XDG_RUNTIME_DIR", runtime.path())
             .env(PHASE, phase)
-            .status()
+            .stdin(Stdio::piped())
+            .spawn()
             .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(password.as_bytes())
+            .unwrap();
+        if let Some(socket) = browser {
+            live::open_browser(&socket);
+        }
+        let status = child.wait().unwrap();
         assert!(status.success(), "{phase} exited with {status}");
         assert!(
             profile.path().join(phase).is_file(),
@@ -62,20 +94,15 @@ fn linux_keyring_lifecycle() {
 }
 
 fn start_keyring(runtime: &Path) {
-    let mut daemon = Command::new("gnome-keyring-daemon")
+    // The parent supplies one random unlock password over a private pipe.
+    let status = Command::new("gnome-keyring-daemon")
         .args(["--unlock", "--components=secrets", "--control-directory"])
         .arg(runtime.join("keyring"))
-        .stdin(Stdio::piped())
+        .stdin(Stdio::inherit())
         .stdout(Stdio::null())
-        .spawn()
+        .status()
         .unwrap();
-    daemon
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"disposable-test")
-        .unwrap();
-    assert!(daemon.wait().unwrap().success());
+    assert!(status.success());
     assert!(
         Command::new("gdbus")
             .args([
@@ -90,14 +117,7 @@ fn start_keyring(runtime: &Path) {
     );
 }
 
-fn run_phase(phase: &str) {
-    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
-    let runtime = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap());
-    assert_eq!(
-        std::fs::read_to_string(home.join("private.conf")).unwrap(),
-        PRIVATE_BUS
-    );
-    assert_eq!(runtime.parent(), Some(home.as_path()));
+fn run_phase(phase: &str, runtime: &Path) {
     let provider =
         OpenAiProvider::with_client(http_client::FakeHttpClient::create(|request| async move {
             Ok(mock_http(request).await)
@@ -106,7 +126,7 @@ fn run_phase(phase: &str) {
         smol::block_on(provider.restore()).unwrap_err().kind,
         ProviderErrorKind::CredentialStore
     );
-    start_keyring(&runtime);
+    start_keyring(runtime);
     smol::block_on(async {
         match phase {
             "login" => {
@@ -150,7 +170,6 @@ fn run_phase(phase: &str) {
             _ => unreachable!(),
         }
     });
-    std::fs::write(home.join(phase), b"ok").unwrap();
 }
 
 async fn callback(state: &str) {
