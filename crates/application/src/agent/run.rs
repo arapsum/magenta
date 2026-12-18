@@ -130,10 +130,7 @@ impl RunWorkspaceAgent {
         };
         let (sender, receiver) = async_channel::unbounded();
 
-        let controller = AgentApprovalController {
-            sender,
-            review: review.clone(),
-        };
+        let controller = AgentApprovalController::live(sender, review.clone());
 
         let request = AgentRequest {
             generation: prepared.conversation.generation.clone(),
@@ -397,10 +394,7 @@ impl RunWorkspaceAgent {
         };
         let (sender, receiver) = async_channel::unbounded();
 
-        let controller = AgentApprovalController {
-            sender,
-            review: review.clone(),
-        };
+        let controller = AgentApprovalController::live(sender, review.clone());
 
         let request = AgentRequest {
             generation: prepared.conversation.generation.clone(),
@@ -567,14 +561,13 @@ impl RunWorkspaceAgent {
             return Err(magenta_core::WorkspaceError::new(error));
         }
 
-        Ok(Some(AgentReviewHandle {
-            workspace: workspace.clone(),
-            store: store.clone(),
-            root: root.to_path_buf(),
+        Ok(Some(AgentReviewHandle::new(
+            workspace.clone(),
+            store.clone(),
+            root.to_path_buf(),
             session_id,
-            assistant_message_id: prepared.assistant_message.id,
-            pending: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        }))
+            prepared.assistant_message.id,
+        )))
     }
 }
 

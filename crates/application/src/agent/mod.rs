@@ -1,3 +1,4 @@
+mod review;
 mod run;
 mod stream;
 mod tool;
@@ -6,12 +7,8 @@ mod tool;
 #[path = "../../test/agent/review.rs"]
 mod review_tests;
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Arc;
 
-use async_channel::Sender;
 use magenta_core::{
     AgentApprovalDecision, AgentContentCache, AgentMemoryStore, AgentProvider, AgentRequest,
     AgentRunStream, AgentSession, AgentSessionState, AgentSessionStore, AgentToolDefinition,
@@ -21,6 +18,7 @@ use magenta_core::{
     RetrievedContextBlock, RetrievedContextKind, WorkspaceAccess, WorkspaceCommandRunner,
     WorkspaceSessionAccess, estimate_agent_overhead,
 };
+pub use review::{AgentApprovalController, AgentReviewHandle};
 
 use super::trace::AssistantTraceRecorder;
 use crate::{RetryMessageError, SendMessageError};
@@ -58,156 +56,6 @@ pub struct AgentStreamContext {
     pub trace: AssistantTraceRecorder,
     pub review: Option<AgentReviewHandle>,
     context_services: Option<AgentContextServices>,
-}
-
-#[derive(Clone)]
-pub struct AgentApprovalController {
-    sender: Sender<ApprovalResponse>,
-    review: Option<AgentReviewHandle>,
-}
-
-impl AgentApprovalController {
-    pub fn decide(&self, request_id: impl Into<String>, decision: AgentApprovalDecision) -> bool {
-        self.sender
-            .try_send(ApprovalResponse {
-                request_id: request_id.into(),
-                decision,
-            })
-            .is_ok()
-    }
-
-    #[must_use]
-    pub fn has_pending_workspace_review(&self) -> bool {
-        self.review
-            .as_ref()
-            .is_some_and(AgentReviewHandle::is_pending)
-    }
-
-    #[must_use]
-    pub fn is_workspace_review_for(&self, message_id: magenta_core::MessageId) -> bool {
-        self.review
-            .as_ref()
-            .is_some_and(|review| review.is_pending() && review.assistant_message_id == message_id)
-    }
-
-    /// Closes an empty session after a failed or stopped response, or retains
-    /// staged changes for review.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the `AgentFS` session cannot be inspected or closed.
-    pub async fn finish_workspace_review(&self) -> Result<(), magenta_core::WorkspaceError> {
-        if let Some(review) = &self.review {
-            review.finish().await?;
-        }
-        Ok(())
-    }
-
-    /// Applies all staged changes in the pending workspace review.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when there is no pending review or the workspace
-    /// cannot apply the review session.
-    pub async fn apply_workspace_changes(
-        &self,
-    ) -> Result<Vec<String>, magenta_core::WorkspaceError> {
-        let review = self.review.as_ref().ok_or_else(|| {
-            magenta_core::WorkspaceError::new(std::io::Error::other("no pending workspace review"))
-        })?;
-
-        let changes = review
-            .workspace
-            .apply_session(review.root.clone(), review.session_id.clone())
-            .await?;
-        review.pending.store(false, Ordering::Release);
-
-        let _ = review
-            .store
-            .set_session_state(
-                review.root.clone(),
-                review.session_id.clone(),
-                AgentSessionState::Applied,
-            )
-            .await;
-        Ok(changes)
-    }
-
-    /// Discards all staged changes in the pending workspace review.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when there is no pending review or the workspace
-    /// cannot discard the review session.
-    pub async fn discard_workspace_changes(&self) -> Result<(), magenta_core::WorkspaceError> {
-        let review = self.review.as_ref().ok_or_else(|| {
-            magenta_core::WorkspaceError::new(std::io::Error::other("no pending workspace review"))
-        })?;
-
-        review
-            .workspace
-            .discard_session(review.root.clone(), review.session_id.clone())
-            .await?;
-        review.pending.store(false, Ordering::Release);
-
-        let _ = review
-            .store
-            .set_session_state(
-                review.root.clone(),
-                review.session_id.clone(),
-                AgentSessionState::Discarded,
-            )
-            .await;
-        Ok(())
-    }
-}
-
-#[derive(Clone)]
-pub struct AgentReviewHandle {
-    workspace: Arc<dyn WorkspaceSessionAccess>,
-    store: Arc<dyn AgentSessionStore>,
-    root: std::path::PathBuf,
-    session_id: String,
-    assistant_message_id: magenta_core::MessageId,
-    pending: Arc<AtomicBool>,
-}
-
-impl AgentReviewHandle {
-    fn is_pending(&self) -> bool {
-        self.pending.load(Ordering::Acquire)
-    }
-
-    pub(crate) async fn finish(&self) -> Result<(), magenta_core::WorkspaceError> {
-        if !self
-            .workspace
-            .session_has_changes(self.root.clone(), self.session_id.clone())
-            .await?
-        {
-            self.workspace
-                .discard_session(self.root.clone(), self.session_id.clone())
-                .await?;
-            self.pending.store(false, Ordering::Release);
-            let _ = self
-                .store
-                .set_session_state(
-                    self.root.clone(),
-                    self.session_id.clone(),
-                    AgentSessionState::Discarded,
-                )
-                .await;
-            return Ok(());
-        }
-        let _ = self
-            .store
-            .set_session_state(
-                self.root.clone(),
-                self.session_id.clone(),
-                AgentSessionState::AwaitingReview,
-            )
-            .await;
-        self.pending.store(true, Ordering::Release);
-        Ok(())
-    }
 }
 
 pub struct ApprovalResponse {

@@ -55,6 +55,7 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
 #[derive(Default)]
 struct ReviewStore {
     states: Mutex<Vec<AgentSessionState>>,
+    fail_write: std::sync::atomic::AtomicBool,
 }
 
 impl AgentSessionStore for ReviewStore {
@@ -68,6 +69,17 @@ impl AgentSessionStore for ReviewStore {
         _: String,
         state: AgentSessionState,
     ) -> AgentDataFuture<()> {
+        if self
+            .fail_write
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Box::pin(async {
+                Err(magenta_core::StorageError::new(
+                    magenta_core::StorageErrorKind::Unavailable,
+                    std::io::Error::other("write failed"),
+                ))
+            });
+        }
         self.states.lock().unwrap().push(state);
         Box::pin(async { Ok(()) })
     }
@@ -79,23 +91,15 @@ impl AgentSessionStore for ReviewStore {
 
 fn controller(has_changes: bool) -> (AgentApprovalController, Arc<ReviewStore>) {
     let store = Arc::new(ReviewStore::default());
-    let review = AgentReviewHandle {
-        workspace: Arc::new(ReviewWorkspace { has_changes }),
-        store: store.clone(),
-        root: PathBuf::from("workspace"),
-        session_id: "session".to_owned(),
-        assistant_message_id: MessageId::new(7),
-        pending: Arc::new(AtomicBool::new(false)),
-    };
+    let review = AgentReviewHandle::new(
+        Arc::new(ReviewWorkspace { has_changes }),
+        store.clone(),
+        PathBuf::from("workspace"),
+        "session".to_owned(),
+        MessageId::new(7),
+    );
     let (sender, _receiver) = async_channel::unbounded();
-
-    (
-        AgentApprovalController {
-            sender,
-            review: Some(review),
-        },
-        store,
-    )
+    (AgentApprovalController::live(sender, Some(review)), store)
 }
 
 #[test]
@@ -123,6 +127,37 @@ fn an_empty_review_session_is_discarded_without_prompting() {
         assert_eq!(
             *store.states.lock().unwrap(),
             vec![AgentSessionState::Discarded]
+        );
+    });
+}
+
+#[test]
+fn a_failed_decision_write_can_only_retry_persistence() {
+    smol::block_on(async {
+        let (controller, store) = controller(true);
+        assert!(controller.apply_workspace_changes().await.is_err());
+        controller.finish_workspace_review().await.unwrap();
+        store
+            .fail_write
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(controller.apply_workspace_changes().await.is_err());
+        assert_eq!(
+            controller.unsaved_review_decision(),
+            Some(AgentSessionState::Applied)
+        );
+        assert!(controller.apply_workspace_changes().await.is_err());
+        assert!(controller.discard_workspace_changes().await.is_err());
+
+        controller.finish_workspace_review().await.unwrap();
+        assert_eq!(controller.unsaved_review_decision(), None);
+        assert!(!controller.has_pending_workspace_review());
+        assert!(controller.apply_workspace_changes().await.is_err());
+        assert_eq!(
+            *store.states.lock().unwrap(),
+            vec![
+                AgentSessionState::AwaitingReview,
+                AgentSessionState::Applied
+            ]
         );
     });
 }
