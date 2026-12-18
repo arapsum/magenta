@@ -189,52 +189,25 @@ impl ConversationView {
 
 const TRACE_VIEWPORT_MAX_HEIGHT: gpui_kit::Rems = rems(16.25);
 
-fn trace_header_label(
-    message: &Message,
-    active: bool,
-    elapsed: Option<Duration>,
-    mode: &ConversationMode,
-) -> String {
+fn trace_header_label(message: &Message, elapsed: Option<Duration>) -> String {
     match message.status {
-        MessageStatus::Stopped => "Work stopped".to_owned(),
-        MessageStatus::Failed => "Work failed".to_owned(),
-        _ if active => trace_activity_summary(message).unwrap_or_else(|| {
-            elapsed.map_or_else(
-                || {
-                    if *mode == ConversationMode::Chat {
-                        "Thinking".to_owned()
-                    } else {
-                        "Working".to_owned()
-                    }
-                },
-                |elapsed| {
-                    if *mode == ConversationMode::Chat {
-                        format!("Thinking for {}", format_elapsed(elapsed))
-                    } else {
-                        format!("Working for {}", format_elapsed(elapsed))
-                    }
-                },
-            )
-        }),
-        _ => elapsed.map_or_else(
-            || {
-                trace_activity_summary(message).unwrap_or_else(|| {
-                    if *mode == ConversationMode::Chat {
-                        "Thought process".to_owned()
-                    } else {
-                        "Work details".to_owned()
-                    }
-                })
-            },
-            |elapsed| {
-                if *mode == ConversationMode::Chat {
-                    format!("Thought for {}", format_elapsed(elapsed))
-                } else {
-                    format!("Worked for {}", format_elapsed(elapsed))
-                }
-            },
-        ),
+        MessageStatus::Stopped => return "Response stopped".to_owned(),
+        MessageStatus::Failed => return "Response failed".to_owned(),
+        _ => {}
     }
+
+    // A thread can include both direct answers and project operations.
+    // Describe the work on this response, even after the project changes.
+    let Some(elapsed) = elapsed else {
+        return trace_activity_summary(message).unwrap_or_else(|| "Thought process".to_owned());
+    };
+    let used_tools = message
+        .assistant_trace
+        .entries
+        .iter()
+        .any(|entry| entry.kind == AssistantTraceKind::Tool);
+    let verb = if used_tools { "Worked" } else { "Thought" };
+    format!("{verb} for {}", format_elapsed(elapsed))
 }
 
 fn trace_activity_summary(message: &Message) -> Option<String> {

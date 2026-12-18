@@ -135,17 +135,19 @@ fn active_trace_entries_keep_the_timeline_open_by_default() {
 #[test]
 fn completed_trace_headers_use_elapsed_work_language() {
     let message = message(AssistantTrace {
-        entries: Vec::new(),
+        entries: vec![trace_entry(
+            "tool:read",
+            0,
+            AssistantTraceKind::Tool,
+            AssistantTraceStatus::Completed,
+            "read_file",
+            Some("read_file"),
+        )],
         thinking_duration_ms: Some(123_000),
     });
 
     assert_eq!(
-        trace_header_label(
-            &message,
-            false,
-            Some(Duration::from_secs(123)),
-            &ConversationMode::Agent,
-        ),
+        trace_header_label(&message, Some(Duration::from_secs(123))),
         "Worked for 2m 03s"
     );
 }
@@ -158,18 +160,13 @@ fn completed_chat_trace_headers_use_thought_language() {
     });
 
     assert_eq!(
-        trace_header_label(
-            &message,
-            false,
-            Some(Duration::from_secs(26)),
-            &ConversationMode::Chat,
-        ),
+        trace_header_label(&message, Some(Duration::from_secs(26))),
         "Thought for 26s"
     );
 }
 
 #[test]
-fn active_tool_summaries_group_common_activity() {
+fn tool_summaries_group_common_activity() {
     let message = message(AssistantTrace {
         entries: vec![
             trace_entry(
@@ -201,7 +198,7 @@ fn active_tool_summaries_group_common_activity() {
     });
 
     assert_eq!(
-        trace_header_label(&message, true, None, &ConversationMode::Agent),
+        trace_header_label(&message, None),
         "Loaded tools, read files, ran commands"
     );
 }
@@ -237,12 +234,7 @@ fn failed_messages_do_not_leave_the_trace_running() {
 
     assert!(!ConversationView::trace_is_active(&message));
     assert_eq!(
-        trace_header_label(
-            &message,
-            false,
-            Some(Duration::from_secs(26)),
-            &ConversationMode::Agent,
-        ),
-        "Work failed"
+        trace_header_label(&message, Some(Duration::from_secs(26))),
+        "Response failed"
     );
 }

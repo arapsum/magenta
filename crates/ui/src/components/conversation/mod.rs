@@ -34,9 +34,9 @@ use gpui_kit::{
 use magenta_application::AgentApprovalController;
 use magenta_core::{
     AgentApprovalRequest, AgentApprovalSubject, AgentWorkspaceChange, AssistantTextPhase,
-    AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Conversation, ConversationMode,
-    GenerationConfig, GenerationEvent, GenerationOutcome, GenerationStream, Message, MessageId,
-    MessageRole, MessageStatus, ProviderError, ProviderId, Timestamp, WorkspaceCommandResult,
+    AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Conversation, GenerationConfig,
+    GenerationEvent, GenerationOutcome, GenerationStream, Message, MessageId, MessageRole,
+    MessageStatus, ProviderError, ProviderId, Timestamp, WorkspaceCommandResult,
     WorkspaceCommandStatus,
 };
 
@@ -67,7 +67,7 @@ const LIST_OVERDRAW: gpui_kit::Pixels = px(640.);
 const GENERATION_CLOCK_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_RENDERED_MESSAGES: usize = 150;
 
-fn polished_conversation_title(title: &str) -> String {
+pub(crate) fn polished_conversation_title(title: &str) -> String {
     let Some(prefix) = title.strip_suffix("...") else {
         return title.to_owned();
     };
@@ -377,49 +377,6 @@ fn trace_generation_terminal(progress: &GenerationProgress, status: &'static str
 }
 
 impl ConversationView {
-    fn render_thread_header(&self, cx: &Context<'_, Self>) -> AnyElement {
-        let Some(conversation) = self.conversation.as_ref() else {
-            return div().into_any_element();
-        };
-        if conversation.mode == ConversationMode::Chat {
-            return div().into_any_element();
-        }
-        let display_title = polished_conversation_title(&conversation.title);
-
-        h_flex()
-            .flex_none()
-            .w_full()
-            .h(px(48.))
-            .items_center()
-            .border_b_1()
-            .border_color(cx.theme().border.opacity(0.48))
-            .bg(cx.theme().tokens.background.background)
-            .px(px(20.))
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        Icon::new(IconName::FolderOpen)
-                            .xsmall()
-                            .text_color(cx.theme().muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(14.))
-                            .font_medium()
-                            .child(display_title),
-                    ),
-            )
-            .into_any_element()
-    }
-
     fn is_scrolled_up(&self) -> bool {
         self.list_state.max_offset_for_scrollbar().y > px(0.)
             && !self.list_state.is_scrolled_to_end().unwrap_or(false)
@@ -523,7 +480,6 @@ impl Render for ConversationView {
             .min_w_0()
             .bg(cx.theme().tokens.background.background)
             .text_color(cx.theme().foreground)
-            .child(self.render_thread_header(cx))
             .when(self.has_older, |this| {
                 this.child(
                     Button::new("load-earlier-messages")

@@ -18,6 +18,7 @@ impl MainView {
         let title = self
             .active_conversation
             .and_then(|id| self.sidebar.read(cx).title_for(id))
+            .map(|title| crate::components::conversation::polished_conversation_title(&title))
             .unwrap_or_else(|| "New conversation".to_owned());
 
         h_flex()

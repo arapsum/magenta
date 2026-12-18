@@ -216,11 +216,7 @@ fn header_label(
             }
         }
     }
-    let mode = conversation
-        .conversation
-        .as_ref()
-        .map_or(&ConversationMode::Chat, |conversation| &conversation.mode);
-    trace_header_label(message, false, conversation.trace_elapsed(message), mode)
+    trace_header_label(message, conversation.trace_elapsed(message))
 }
 
 fn tabs(
