@@ -24,8 +24,10 @@ it in a catch-all string merely to make propagation compile.
 | Failure | Presentation and recovery |
 | --- | --- |
 | Invalid prompt, attachment, or oversized newest turn | Inline composer error; retain input for correction |
-| History initialization/load | Contextual unavailable/retry state; retain prior usable content where possible |
-| Terminal response save | Keep visible text and offer Retry; defer navigation/close until the save succeeds |
+| History initialization/load | Retain usable content and offer retry. A live owner must release history first. A newer schema needs a compatible build. |
+| Terminal response save | Keep visible text and offer Retry. Block new sends in that thread and defer close until the save succeeds. |
+| Project changed on replay | Keep the original response. Ask for a new message or a return to the saved project. |
+| Review check, apply or discard | Keep the review in the conversation, mark its sidebar entry and offer retry or discard. Defer close until resolved. |
 | Provider generation | Persistent error on the assistant message, partial output, relevant action and collapsed technical details |
 | Account/model discovery | Safe account/settings status with reconnect or reload guidance |
 | File/tree load | Workbench failure state with Retry; distinguish missing, inaccessible, oversized and unsupported documents |
@@ -36,7 +38,7 @@ it in a catch-all string merely to make propagation compile.
 
 Use `MagentaError::presentation` and `provider_error_presentation` for UI-boundary
 failures. Generation failure cards are mapped separately in
-[conversation rendering](../crates/ui/src/components/conversation/rendering.rs).
+[conversation rendering](../crates/ui/src/components/conversation/rendering/mod.rs).
 Do not display a raw `Display`/`Debug` source as normal recovery copy. Intentional
 file paths in the explorer, command output, or project selection are different
 from accidentally exposing technical error payloads.
@@ -84,6 +86,11 @@ Account failures use `MAG-ACCOUNT-*`; storage setup/read/write use
 - **Prepare continuation** fills the composer with a draft asking the agent to
   inspect the current state and continue completed work. The user reviews and
   sends it. It neither resumes saved tool protocol state nor grants new approvals.
+
+For both replay paths, check the visible project against the saved
+conversation first. Storage checks the target response's recorded project
+before preparing context or changing any message. If the project differs,
+report `ProjectChanged` and leave the conversation untouched.
 
 UI recovery uses recorded `create_file`, `apply_patch`, and `run_command`
 activity as evidence that work may have changed the workspace. The response

@@ -20,28 +20,46 @@ uses a loopback callback on port 1455; account credentials are kept in the OS
 keyring. Available models depend on the live catalog and account access.
 Additional provider icons are visual assets.
 
-Bubblewrap is optional for Chat and file-only Work. The desktop probes its
+Bubblewrap is optional for conversations and file tools. The desktop probes its
 availability, but currently disables **all agent commands**, including when
 Bubblewrap is installed, until commands can run against the reviewed AgentFS
 overlay. Installing Bubblewrap alone does not enable commands in this candidate.
 
-## Work and recovery boundaries
+## Projects and recovery
+
+**Attach project** and the sidebar project shortcuts select a folder for the
+current conversation. Use **Detach project** (×) to remove file access. The
+next saved turn records the selection. Switching or detaching folders keeps
+earlier messages in context, including any project details they contain.
+Choose **New chat** for a separate history. Unsent drafts live in memory
+until you send them, delete their conversation or close the window.
+
+Retry and Regenerate require the original response, saved conversation and
+visible selection to agree on project access. Older project responses inherit
+the conversation's saved folder during upgrade. Send a new message to use a
+different folder.
 
 File tools stay beneath the selected workspace root and reject parent traversal,
-escaping symlinks, and `.git` access. Protected reads require individual
-approval; protected writes are rejected. Run-wide edit approval expires with
-that run and does not authorize commands or protected reads.
+escaping symlinks and `.git` access. Protected reads require individual approval.
+Protected writes are rejected. Run-wide edit approval expires with that run
+and excludes commands and protected reads.
 
-Approved file and directory changes are staged in AgentFS. Final **Apply to
-project** checks the original host content before writing; **Discard changes**
-leaves the host files unchanged. The code workbench is read-only. Git staging,
-unstaging, and confirmed commits are separate user actions in Changes.
+Approved edits are staged in AgentFS. A sidebar indicator leads back to any
+pending review, including after a failed or stopped response. Use **Retry
+review** if inspection failed. **Apply to project** checks host content and
+directories before writing and preserves existing file permissions. If a
+write fails, Magenta tries to undo its earlier writes. Avoid editing the same
+files concurrently. Another process can change a file between the final check
+and replacement, and rollback can be incomplete. Check the project after a
+failed apply. **Discard changes** drops the pending edits even if the project
+has moved. The code workbench is read-only. Git staging, unstaging and confirmed
+commits are separate user actions in Changes.
 
-Interrupted responses recover as stopped, but text streamed since turn creation
-may be lost before terminal save. Failed saves retain visible output for retry.
-Agent overlays and session records are retained locally; reopening an interrupted
-review session after restart is not implemented. Back up important project files
-and review staged changes before applying them.
+Normal window close waits for pending saves and reviews. Failed saves retain
+visible output for retry. After an abrupt exit, interrupted responses reopen
+as stopped and unsaved text may be lost. Agent overlays and session records
+remain local. Reopening an interrupted review after restart is still unsupported.
+Back up important project files before applying changes.
 
 History context uses approximate token counts and recent whole turns. It does
 not summarize old conversations or automatically compact in-run tool continuations.
@@ -55,6 +73,8 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | Data | Location beneath the platform directory |
 | --- | --- |
 | Conversations, projects, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
+| History ownership lock | Local data: `magenta/magenta.db.lock` |
+| History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
 | AgentFS overlays | Local data: `magenta/agentfs/` |
@@ -63,26 +83,27 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | Appearance, generation, onboarding preferences | Configuration: `magenta/settings.toml` |
 | Provider credentials | OS keyring service `dev.magenta.desktop`, account `openai-codex` |
 
-History, attachments, project context, overlays, and diagnostics are local and
-unencrypted. Traces and caches can contain tool inputs, outputs, and source code.
-The desktop uses Turso; an old `conversations.sqlite3` is not automatically
-imported or removed. Preserve it if upgrading from a legacy build.
+History, backups, attachments, project context, overlays and diagnostics are
+local and unencrypted. Traces and caches can contain tool inputs, outputs
+and source code. The desktop uses Turso. It leaves an old
+`conversations.sqlite3` untouched. Preserve it if upgrading from a legacy build.
 
-Deleting a conversation removes its records and managed image copies, while
-original image files and workspace files remain. Forgetting a project removes
-its registration; it does not erase its project database, memory, overlays, or
-workspace. There is no general local-data clearing or portable export workflow
-yet. Do not interpret a sidebar action as erasure of all related local data.
+Deleting a conversation removes its live records and managed image copies.
+Earlier backups may still contain the conversation. Original image files and
+project files remain. Forgetting a project removes its sidebar registration.
+Its database, memories, overlays and workspace remain on disk. Magenta
+has no general local-data clearing or portable export workflow yet.
 
 ## Network and diagnostics
 
 Selected message context, attached images, retrieved project memory/code, and
 agent tool results are sent to the connected provider to perform the request.
-Before a Work run, supported source files can be indexed locally. The first
-semantic operation downloads the embedding model to the local model cache;
-later operations can reuse it offline. If embedding initialization fails,
-retrieval falls back to lexical matching. Native inference runtime binaries
-can also be downloaded while building dependencies.
+Even a general question with a project attached may include retrieved code
+and memories. Magenta can index supported source files locally before the
+response. The first semantic operation downloads the embedding model to the
+local cache. Later operations can reuse it offline. If embedding initialization
+fails, retrieval falls back to lexical matching. Native inference runtime
+binaries can also be downloaded while building dependencies.
 
 There is no built-in telemetry or automatic diagnostic upload. Logs are local,
 but technical error chains may include local details. Increasing `RUST_LOG`
@@ -91,14 +112,24 @@ only structured response-failure details have an explicit allowlist.
 
 ## Backups and release gates
 
-Close Magenta before backing up its complete local-data `magenta/` directory
-and configuration directory, including database sidecars, attachments, project
-databases, and overlays. Keyring credentials require the OS's own backup process.
-Keep an untouched copy before an upgrade. A database changed by a newer build
-may not be readable by an older build; downgrading the binary alone is not a
-data rollback. Restore a matching closed-app backup when reverting versions.
+One process owns the history database at a time. If another instance owns it,
+close that instance and retry. The lock file remains on disk after exit. The
+operating system releases the lock automatically. Leave the file in place.
 
-Automated migration backups, conversation export, a full security review,
-performance/accessibility evidence, and installation/rollback rehearsals remain
-release work. A known data-loss, authentication, sandbox-escape, or
-crash-on-launch defect blocks release, regardless of other completed milestones.
+Before a history upgrade or legacy index repair, Magenta verifies and retains
+a copy of the database and journal files in `app-db-backup-*/`. It upgrades a
+separate copy and checks integrity before publishing the changes in one
+transaction. A failed upgrade leaves the original history available. A newer
+schema requires a newer build. Keep the backup private. It excludes image
+files, configuration, project databases and overlays.
+
+For a complete backup, close Magenta and copy its local-data and configuration
+directories, including database sidecars, attachments, project databases and
+overlays. Use the OS backup process for keyring credentials. Keep an untouched
+copy before upgrading. To downgrade, restore a matching closed-app backup
+with the old build.
+
+Conversation export, a full security review, performance and accessibility
+evidence, and installation and rollback rehearsals remain release work.
+A known data-loss, authentication, sandbox-escape or crash-on-launch defect
+blocks release regardless of other completed milestones.
