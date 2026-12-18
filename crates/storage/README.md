@@ -31,6 +31,12 @@ persistence with local Turso and `_magenta_schema` version **4**. Immediate
 transactions retain the existing atomic turn lifecycle. Search currently uses
 portable `LIKE` queries; FTS is not enabled in the application adapter.
 
+The desktop store takes an exclusive OS lock on a sibling `magenta.db.lock`
+before migration or interrupted-response recovery. Its clones and in-flight
+writes keep ownership until they finish. A second owner gets `Conflict`.
+The file remains on disk after exit so all opens use the same lock. Never
+delete it to bypass a live owner.
+
 Both Turso adapters check the schema version before the first write. A database
 created by a newer Magenta returns `UnsupportedVersion`. Before a history
 upgrade or legacy index repair, Magenta verifies and retains a copy of the

@@ -62,7 +62,9 @@ Chat streams emit start, text deltas, and one terminal outcome, or a typed
 failure. Agent streams additionally return tool calls and opaque continuation
 payloads. The application executes the tools and supplies their results on
 `resume`; the adapter does not grant approvals or access the workspace itself.
-Images are serialized from validated local attachments for supported requests.
+Both paths encode managed image attachments on a blocking worker. With a
+project attached the provider can answer directly or request available tools.
+Attaching a project does not force a tool call.
 
 ## Verify and extend
 

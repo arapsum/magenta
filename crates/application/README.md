@@ -24,10 +24,18 @@ Construct workflows with `Arc<dyn ...>` implementations of core ports. Await
 The pending value includes the persisted message identity and context report.
 The caller owns stream consumption, cancellation, and terminal-message saving.
 
+Use `SendMessage::execute(input)` for a question without a project and
+`RunWorkspaceAgent::execute(input, root)` when a project is attached. Both
+take `SendMessageInput`, with the same draft, attachments, command, generation
+settings and `SendTarget`. Reuse `SendTarget::Existing(id)` across project
+changes. A saved turn updates the conversation's project and keeps its history.
+
 Preparation must finish before provider invocation. If validation, attachment
 import, or context selection fails, no provider request should start. Retry
-selects context before the failed assistant and retains that original record;
-it is different from replacement-style regeneration.
+selects context before the failed assistant and retains the original record.
+Regeneration replaces the selected response. Both reject a change in project
+access before invoking the provider. Project replays check the saved root
+before indexing and again when preparing a turn in storage.
 
 ## Agent loop and approvals
 
@@ -49,9 +57,10 @@ File operations prepare a preview before staging. The stream emits proposed
 changes and approval requests; `AgentApprovalController::decide` answers the
 matching request ID. `ApproveWorkspaceEditsForRun` covers eligible, unprotected
 creates and patches for that stream only. Protected reads and commands retain
-individual approval. Permission state is not saved or reused for a retry. Once
-the run completes, its AgentFS session becomes `awaiting-review`; the controller
-and conversation UI expose final Apply and Discard operations.
+individual approval. Permission state expires at the end of the run. Empty
+AgentFS sessions close automatically. If edits remain after completion, failure
+or cancellation, the controller keeps them available for Apply or Discard.
+A failed review check can be retried in the conversation.
 
 Tool calls, approval requests, and results are recorded through the store, while
 change and command-output events drive the UI. Expected tool failures become
@@ -69,11 +78,12 @@ From the repository root:
 
 ```bash
 cargo test --locked -p magenta-application
-cargo test --locked -p magenta-application --test persisted_workflows
+cargo test --locked -p magenta-application --test persisted_workflows --test work_regeneration
 cargo doc --locked -p magenta-application --no-deps
 ```
 
-[Integration tests](tests/persisted_workflows.rs) exercise workflows against
-SQLite and fake providers. Agent unit tests cover approvals, command/tool
+[Persistence tests](test/persisted_workflows.rs) and
+[project tests](test/work_regeneration.rs) exercise SQLite and Turso with
+fake providers. Agent unit tests cover approvals, command/tool
 behavior, batch accounting, and repeated-call detection. Changes to workflow
 failure categories should also update [error handling](../../docs/error-handling.md).
