@@ -83,6 +83,7 @@ impl MainView {
                 }
                 main.continue_navigation(window, cx);
                 main.update_composer_availability(cx);
+                main.close_if_run_work_done(window);
             });
         }));
     }
@@ -94,9 +95,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let root = project.as_ref().map(|project| project.root.clone());
-        self.retry_target = None;
         self.composer.update(cx, |composer, cx| {
-            composer.clear_model_retry(cx);
             composer.set_workspace(root.clone(), cx);
         });
         self.sidebar

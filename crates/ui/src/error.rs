@@ -125,6 +125,19 @@ impl MagentaError {
                     message: "Use the other Magenta window, or close it and retry here.",
                 }
             }
+            Self::StorageInitialize { source }
+                if matches!(
+                    source.kind,
+                    magenta_core::StorageErrorKind::UnsupportedVersion
+                ) =>
+            {
+                ErrorPresentation {
+                    code: "MAG-STORAGE-NEWER",
+                    severity: ErrorSeverity::Error,
+                    title: "History needs a newer Magenta",
+                    message: "Open this history with the version that created it or a newer version.",
+                }
+            }
             Self::StorageInitialize { .. } => ErrorPresentation {
                 code: "MAG-STORAGE-INIT",
                 severity: ErrorSeverity::Error,
@@ -212,6 +225,7 @@ impl MagentaError {
             Self::SendMessage { source } => send_message_presentation(source),
             Self::RegenerateMessage { source } => match source {
                 RegenerateMessageError::Storage(error) => match error.kind {
+                    magenta_core::StorageErrorKind::ProjectChanged => PROJECT_CHANGED,
                     magenta_core::StorageErrorKind::ContextTooLarge => {
                         context_too_large_presentation()
                     }
@@ -229,6 +243,7 @@ impl MagentaError {
             },
             Self::RetryMessage { source } => match source {
                 RetryMessageError::Storage(error) => match error.kind {
+                    magenta_core::StorageErrorKind::ProjectChanged => PROJECT_CHANGED,
                     magenta_core::StorageErrorKind::ContextTooLarge => {
                         context_too_large_presentation()
                     }
@@ -395,6 +410,13 @@ const fn command_error_presentation(error: &CommandResolutionError) -> ErrorPres
         },
     }
 }
+
+pub const PROJECT_CHANGED: ErrorPresentation = ErrorPresentation {
+    code: "MAG-REPLAY-PROJECT",
+    severity: ErrorSeverity::Warning,
+    title: "Project selection changed",
+    message: "This response used a different project selection. Send a new message to use the current selection.",
+};
 
 const fn context_too_large_presentation() -> ErrorPresentation {
     ErrorPresentation {

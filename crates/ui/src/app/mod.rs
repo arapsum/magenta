@@ -33,8 +33,8 @@ use magenta_application::{
     ConversationHistory, ProjectCatalog, RegenerateMessage, RunWorkspaceAgent, SendMessage,
 };
 use magenta_core::{
-    CommandCatalog, ConversationId, ConversationSearchResult, MessageId, ModelCatalog,
-    ModelDescriptor, ProviderAccount, ProviderAuthenticator, RepositoryAccess, SettingsStore,
+    CommandCatalog, ConversationId, ConversationSearchResult, ModelCatalog, ModelDescriptor,
+    ProviderAccount, ProviderAuthenticator, RepositoryAccess, SettingsStore,
 };
 
 use self::settings_window::{
@@ -90,7 +90,6 @@ pub struct MainView {
     send_message: SendMessage,
     agent: Option<RunWorkspaceAgent>,
     regenerate_message: RegenerateMessage,
-    retry_target: Option<MessageId>,
     authenticator: Arc<dyn ProviderAuthenticator>,
     model_catalog: Arc<dyn ModelCatalog>,
     models: Vec<ModelDescriptor>,
@@ -336,7 +335,6 @@ impl MainView {
             send_message,
             agent: services.agent,
             regenerate_message,
-            retry_target: None,
             authenticator: services.authenticator,
             model_catalog: services.model_catalog,
             models: Vec::new(),
@@ -417,7 +415,7 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::Submit(request) => {
-                        if let Some(target) = main.retry_target.take() {
+                        if let Some(target) = request.retry_target {
                             main.retry_response(
                                 target,
                                 Some(request.generation.clone()),
@@ -577,7 +575,9 @@ impl MainView {
                     main.prepare_continuation(*message_id, window, cx);
                 }
                 ConversationViewEvent::ChooseModelForRetry(message_id) => {
-                    main.retry_target = Some(*message_id);
+                    if !main.replay_project_matches(cx) {
+                        return;
+                    }
                     main.composer.update(cx, |composer, cx| {
                         composer.prepare_model_retry(*message_id, window, cx);
                     });

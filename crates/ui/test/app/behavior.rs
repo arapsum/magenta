@@ -487,6 +487,11 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
+                assert!(!main.replay_project_matches(cx));
+                assert_eq!(
+                    main.composer.read(cx).inline_error(),
+                    Some(crate::error::PROJECT_CHANGED)
+                );
                 main.activate_project(
                     Project {
                         name: "Another".into(),
@@ -502,8 +507,10 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
                     Some("/example/another".into())
                 );
                 main.workbench_open = true;
-                main.composer
-                    .update(cx, |composer, cx| composer.detach_project(cx));
+                main.composer.update(cx, |composer, cx| {
+                    composer.prepare_model_retry(MessageId(41), window, cx);
+                    composer.detach_project(cx);
+                });
             });
         })
         .unwrap();
@@ -511,6 +518,8 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
     view.read_with(cx, |main, cx| {
         assert_eq!(main.active_conversation, Some(ConversationId(7)));
         assert_eq!(main.composer.read(cx).workspace_root(), None);
+        assert!(!main.composer.read(cx).is_model_retry());
+        assert!(main.composer.read(cx).inline_error().is_none());
         assert_eq!(main.sidebar.read(cx).active_project(), None);
         assert!(!main.workbench_open);
     });

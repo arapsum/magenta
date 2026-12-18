@@ -413,6 +413,8 @@ impl PromptComposer {
                     })
                     .tooltip(if generating {
                         "Stop response"
+                    } else if self.is_model_retry() {
+                        "Retry response"
                     } else if ready {
                         "Send message"
                     } else {

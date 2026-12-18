@@ -67,7 +67,7 @@ const LIST_OVERDRAW: gpui_kit::Pixels = px(640.);
 const GENERATION_CLOCK_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_RENDERED_MESSAGES: usize = 150;
 
-pub(crate) fn polished_conversation_title(title: &str) -> String {
+pub fn polished_conversation_title(title: &str) -> String {
     let Some(prefix) = title.strip_suffix("...") else {
         return title.to_owned();
     };

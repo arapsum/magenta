@@ -61,6 +61,7 @@ impl PromptComposer {
                 .await;
 
             _ = composer.update_in(window, |composer, window, cx| {
+                composer.clear_model_retry(cx);
                 composer.add_attachments(paths, window, cx);
                 composer.attachment_task = None;
             });

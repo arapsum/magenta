@@ -42,12 +42,21 @@ impl PromptComposer {
                 )
             })
             .when(self.is_model_retry(), |this| {
+                let cancel = view.clone();
                 this.child(
-                    div()
+                    h_flex()
+                        .gap(px(8.))
                         .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
+                        .child("Choose a model to retry the original message.")
                         .child(
-                            "Choose a model above, then press Retry to try this response again.",
+                            Button::new("cancel-model-retry")
+                                .ghost()
+                                .compact()
+                                .label("Cancel retry")
+                                .on_click(move |_, _, cx| {
+                                    cancel.update(cx, Self::clear_model_retry);
+                                }),
                         ),
                 )
             })

@@ -125,3 +125,21 @@ fn repeated_errors_replace_their_existing_notification(cx: &mut TestAppContext) 
         })
         .expect("the test window should remain open");
 }
+
+#[test]
+fn newer_history_and_mixed_project_replays_have_specific_guidance() {
+    use magenta_core::{StorageError, StorageErrorKind};
+    let failure = |kind| StorageError::new(kind, std::io::Error::other("private path"));
+    let history = MagentaError::StorageInitialize {
+        source: failure(StorageErrorKind::UnsupportedVersion),
+    };
+    assert_eq!(history.presentation().code, "MAG-STORAGE-NEWER");
+    let retry = MagentaError::RetryMessage {
+        source: RetryMessageError::Storage(failure(StorageErrorKind::ProjectChanged)),
+    };
+    let regenerate = MagentaError::RegenerateMessage {
+        source: RegenerateMessageError::Storage(failure(StorageErrorKind::ProjectChanged)),
+    };
+    assert_eq!(retry.presentation(), PROJECT_CHANGED);
+    assert_eq!(regenerate.presentation(), PROJECT_CHANGED);
+}

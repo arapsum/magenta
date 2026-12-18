@@ -51,6 +51,7 @@ impl ReferenceImage {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PromptRequest {
+    pub retry_target: Option<MessageId>,
     pub prompt: SharedString,
     pub command_id: Option<CommandId>,
     pub generation: GenerationConfig,

@@ -148,6 +148,22 @@ impl MainView {
         self.continue_navigation(window, cx);
     }
 
+    // An attachment takes effect on the next send. Until then, never replay
+    // against the last saved project behind a different visible selection.
+    pub(in crate::app) fn replay_project_matches(&self, cx: &mut Context<'_, Self>) -> bool {
+        let Some(saved) = self.conversation.read(cx).conversation_details() else {
+            return false;
+        };
+        if self.composer.read(cx).workspace_root() != saved.workspace_root {
+            self.composer.update(cx, |composer, cx| {
+                composer.clear_model_retry(cx);
+                composer.set_inline_error(crate::error::PROJECT_CHANGED, cx);
+            });
+            return false;
+        }
+        self.composer.read(cx).can_change_project()
+    }
+
     pub(crate) fn regenerate(
         &mut self,
         target: MessageId,
@@ -160,6 +176,9 @@ impl MainView {
         let Some(id) = self.active_conversation else {
             return;
         };
+        if !self.replay_project_matches(cx) {
+            return;
+        }
         if self.conversation.read(cx).is_agent_conversation() {
             self.regenerate_agent_response(target, id, window, cx);
             return;
@@ -262,6 +281,9 @@ impl MainView {
         let Some(id) = self.active_conversation else {
             return;
         };
+        if !self.replay_project_matches(cx) {
+            return;
+        }
         if self.conversation.read(cx).is_agent_conversation() {
             self.retry_agent_response(target, generation_override, id, window, cx);
             return;
@@ -299,7 +321,8 @@ impl MainView {
                             window,
                             cx,
                         );
-                        main.retry_target = Some(target);
+                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.continue_navigation(window, cx);
                     }
                 }
                 main.update_composer_availability(cx);
@@ -351,7 +374,8 @@ impl MainView {
                             window,
                             cx,
                         );
-                        main.retry_target = Some(target);
+                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.continue_navigation(window, cx);
                     }
                 }
                 main.update_composer_availability(cx);
@@ -360,13 +384,12 @@ impl MainView {
     }
 
     pub(crate) fn prepare_continuation(
-        &mut self,
+        &self,
         target: MessageId,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         let prompt = "Continue from the completed work above. Do not repeat operations that already succeeded; inspect the current state first.";
-        self.retry_target = None;
         self.composer.update(cx, |composer, cx| {
             composer.prepare_continuation(prompt, window, cx);
         });

@@ -195,7 +195,7 @@ impl MainView {
         self.sync_run(message_id, cx);
     }
 
-    fn close_if_run_work_done(&self, window: &mut Window) {
+    pub(in crate::app) fn close_if_run_work_done(&self, window: &mut Window) {
         if self.close_requested.is_requested()
             && self.operation == super::super::history::Operation::Idle
             && self.operation_task.is_none()

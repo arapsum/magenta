@@ -101,6 +101,7 @@ impl PromptComposer {
                 .with_limits(model.limits)
         });
         Some(PromptRequest {
+            retry_target: self.retry_target,
             prompt: self.input.read(cx).value().trim().to_owned().into(),
             command_id: self.selected_command.clone(),
             generation,

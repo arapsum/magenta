@@ -17,6 +17,7 @@ impl PromptComposer {
             |composer, _, event: &InputEvent, window, cx| match event {
                 InputEvent::Change => {
                     composer.inline_error = None;
+                    composer.retry_target = None;
                     composer.schedule_code_preview(window, cx);
                     composer.sync_command_input(window, cx);
                 }
@@ -136,6 +137,8 @@ impl PromptComposer {
 
     pub(crate) fn set_workspace(&mut self, root: Option<PathBuf>, cx: &mut Context<'_, Self>) {
         self.workspace_task.take();
+        self.retry_target = None;
+        self.inline_error = None;
         if self.workspace_root != root {
             self.workspace_root = root;
             self.refresh_generation();
