@@ -116,6 +116,18 @@ pub trait WorkspaceAccess: Send + Sync {
 pub trait WorkspaceSessionAccess: WorkspaceAccess {
     fn ensure_session_available(&self, root: PathBuf) -> WorkspaceFuture<()>;
     fn start_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<PathBuf>;
+    /// Reopens a previously staged review without granting any new approvals.
+    /// Returns the verified changed paths, or an empty list for an empty session.
+    /// A failed restore must leave the adapter free to retry the same session.
+    fn restore_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<Vec<String>> {
+        let _ = (root, session_id);
+        Box::pin(async {
+            Err(WorkspaceError::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "workspace session recovery is unavailable",
+            )))
+        })
+    }
     fn session_has_changes(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<bool>;
     fn apply_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<Vec<String>>;
     fn discard_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<()>;
