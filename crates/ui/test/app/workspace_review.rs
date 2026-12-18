@@ -573,6 +573,8 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let apply = visual.debug_bounds("workspace-review-primary").unwrap();
+    let composer = visual.debug_bounds("prompt-input-content").unwrap();
+    assert!(apply.bottom() < composer.top());
     visual.simulate_click(apply.center(), gpui_kit::Modifiers::default());
     visual.run_until_parked();
     assert_eq!(*workspace.decisions.lock(), [WorkspaceReviewAction::Apply]);

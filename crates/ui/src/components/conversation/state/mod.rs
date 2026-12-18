@@ -182,7 +182,9 @@ impl ConversationView {
             return;
         };
         if index + 1 == self.messages.len() {
-            self.list_state.scroll_to_end();
+            // The composer may reflow again at the compact breakpoint.
+            // Follow the bottom until the user scrolls or a new snapshot arrives.
+            self.list_state.set_follow_mode(FollowMode::Tail);
         } else if let Some(bounds) = self.list_state.bounds_for_item(index) {
             let overflow = bounds.bottom() - self.list_state.viewport_bounds().bottom();
             self.list_state.scroll_by(overflow.max(px(0.)));
