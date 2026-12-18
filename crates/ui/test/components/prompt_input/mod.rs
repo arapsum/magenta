@@ -1,9 +1,6 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
-use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
-    TestAppContext, Window, div, size,
-};
+use gpui_kit::{TestAppContext, size};
 use magenta_core::{
     AgentToolPolicy, CommandCatalog, CommandDescriptor, CommandId, CommandPromptRequirement,
     ConversationMode, EffortLevel, GenerationConfig, GenerationLimits, GenerationPreference,
@@ -13,25 +10,6 @@ use magenta_core::{
 use super::{AgentCapability, PromptComposer, PromptComposerEvent, is_supported_image};
 
 mod model_picker;
-
-struct ModeSelectorHarness {
-    composer: Entity<PromptComposer>,
-}
-
-impl Render for ModeSelectorHarness {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                self.composer
-                    .read(cx)
-                    .mode_selector(self.composer.clone(), cx),
-            )
-    }
-}
 
 fn model(id: &str, default_effort: EffortLevel) -> ModelDescriptor {
     ModelDescriptor {
@@ -57,15 +35,28 @@ fn preference(provider: &str, model: &str, effort: EffortLevel) -> GenerationPre
 fn command_catalog() -> Arc<dyn CommandCatalog> {
     Arc::new(StaticCommandCatalog::new(HashMap::from([(
         ProviderId::new("openai"),
-        vec![CommandDescriptor {
-            id: CommandId::new("plan"),
-            label: "Plan".to_owned(),
-            description: "Create an implementation plan".to_owned(),
-            supported_modes: vec![ConversationMode::Agent],
-            prompt_requirement: CommandPromptRequirement::Required,
-            response_instructions: "Use plan sections".to_owned(),
-            agent_tool_policy: AgentToolPolicy::ReadOnly,
-        }],
+        vec![
+            CommandDescriptor {
+                id: CommandId::new("review"),
+                label: "Review".to_owned(),
+                description: "Review changes".to_owned(),
+                supported_modes: vec![ConversationMode::Agent],
+                prompt_requirement: CommandPromptRequirement::Optional {
+                    fallback_prompt: "Review changes".into(),
+                },
+                response_instructions: String::new(),
+                agent_tool_policy: AgentToolPolicy::ReadOnly,
+            },
+            CommandDescriptor {
+                id: CommandId::new("plan"),
+                label: "Plan".to_owned(),
+                description: "Create an implementation plan".to_owned(),
+                supported_modes: vec![ConversationMode::Agent],
+                prompt_requirement: CommandPromptRequirement::Required,
+                response_instructions: "Use plan sections".to_owned(),
+                agent_tool_policy: AgentToolPolicy::ReadOnly,
+            },
+        ],
     )])))
 }
 
@@ -107,7 +98,7 @@ fn pending_storage_blocks_submit_and_preserves_newer_draft(cx: &mut TestAppConte
     );
     window
         .update(cx, |composer, window, cx| {
-            composer.select_model(model("model", EffortLevel::Medium), cx);
+            composer.set_models(vec![model("model", EffortLevel::Medium)], cx);
             composer
                 .input
                 .update(cx, |input, cx| input.set_value("First draft", window, cx));
@@ -137,7 +128,7 @@ fn supported_image_extensions_are_case_insensitive() {
 }
 
 #[gpui_kit::test]
-fn generation_defaults_arrive_in_either_order_and_stay_independent(cx: &mut TestAppContext) {
+fn new_draft_uses_configured_defaults_for_the_attached_project(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
@@ -151,7 +142,7 @@ fn generation_defaults_arrive_in_either_order_and_stay_independent(cx: &mut Test
     };
 
     window
-        .update(cx, |composer, window, cx| {
+        .update(cx, |composer, _, cx| {
             composer.set_models(vec![chat.clone(), work.clone()], cx);
             composer.set_generation_settings(settings.clone(), cx);
             assert_eq!(
@@ -160,14 +151,14 @@ fn generation_defaults_arrive_in_either_order_and_stay_independent(cx: &mut Test
             );
 
             composer.set_agent_capability(AgentCapability::Commands, cx);
-            composer.select_mode(ConversationMode::Agent, window, cx);
+            composer.set_workspace(Some(std::env::temp_dir()), cx);
             assert_eq!(
                 composer.model.as_ref().map(|model| model.id.0.as_str()),
                 Some("work-model")
             );
             assert_eq!(composer.effort, Some(EffortLevel::High));
 
-            composer.select_mode(ConversationMode::Chat, window, cx);
+            composer.set_workspace(None, cx);
             assert_eq!(
                 composer.model.as_ref().map(|model| model.id.0.as_str()),
                 Some("chat-model")
@@ -178,7 +169,7 @@ fn generation_defaults_arrive_in_either_order_and_stay_independent(cx: &mut Test
 }
 
 #[gpui_kit::test]
-fn manual_mode_selections_survive_mode_switches_and_new_chat_resets(cx: &mut TestAppContext) {
+fn manual_selection_survives_project_changes_until_a_new_chat(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
@@ -192,15 +183,16 @@ fn manual_mode_selections_survive_mode_switches_and_new_chat_resets(cx: &mut Tes
     };
 
     window
-        .update(cx, |composer, window, cx| {
+        .update(cx, |composer, _, cx| {
             composer.set_models(vec![chat.clone(), work.clone()], cx);
             composer.set_generation_settings(settings, cx);
             composer.set_agent_capability(AgentCapability::Commands, cx);
             composer.select_model(chat.clone(), cx);
             composer.select_effort(EffortLevel::Low, cx);
-            composer.select_mode(ConversationMode::Agent, window, cx);
-            composer.select_model(work.clone(), cx);
-            composer.select_mode(ConversationMode::Chat, window, cx);
+            composer.set_workspace(Some(std::env::temp_dir()), cx);
+            assert_eq!(composer.model.as_ref(), Some(&chat));
+            assert_eq!(composer.effort, Some(EffortLevel::Low));
+            composer.set_workspace(None, cx);
 
             assert_eq!(
                 composer.model.as_ref().map(|model| model.id.0.as_str()),
@@ -274,82 +266,73 @@ fn persisted_configuration_keeps_limits_and_shows_missing_models(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn chat_and_work_keep_independent_drafts(cx: &mut TestAppContext) {
+fn attaching_and_detaching_keeps_one_draft_with_images(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
         PromptComposer::new,
     );
-
     window
         .update(cx, |composer, window, cx| {
-            composer.set_agent_capability(AgentCapability::Commands, cx);
-            composer.input.update(cx, |input, cx| {
-                input.set_value("Chat draft", window, cx);
-            });
-
-            composer.select_mode(ConversationMode::Agent, window, cx);
-            assert!(composer.input.read(cx).value().is_empty());
-
-            composer.input.update(cx, |input, cx| {
-                input.set_value("Work draft", window, cx);
-            });
-            composer.select_mode(ConversationMode::Chat, window, cx);
-            assert_eq!(composer.input.read(cx).value().as_ref(), "Chat draft");
-
-            composer.select_mode(ConversationMode::Agent, window, cx);
-            assert_eq!(composer.input.read(cx).value().as_ref(), "Work draft");
+            composer.set_agent_capability(AgentCapability::Files, cx);
+            composer.set_models(vec![model("example", EffortLevel::High)], cx);
+            composer
+                .input
+                .update(cx, |input, cx| input.set_value("Explain this", window, cx));
+            composer
+                .attachments
+                .push(super::state::ReferenceImage::new("reference.png".into()));
+            let original = composer.request(cx).unwrap();
+            assert!(original.workspace_root.is_none());
+            let root = std::env::temp_dir();
+            composer.set_workspace(Some(root.clone()), cx);
+            let attached = composer.request(cx).unwrap();
+            assert_eq!(attached.workspace_root, Some(root));
+            assert_eq!(attached.prompt, original.prompt);
+            assert_eq!(attached.attachments, original.attachments);
+            composer.set_agent_capability(AgentCapability::Unavailable, cx);
+            assert!(composer.request(cx).is_none());
+            composer.set_workspace(None, cx);
+            assert_eq!(composer.request(cx).unwrap(), original);
         })
-        .expect("the composer test window should remain open");
+        .unwrap();
 }
 
 #[gpui_kit::test]
-fn chat_and_work_segments_switch_in_both_directions(cx: &mut TestAppContext) {
+fn project_controls_allow_detaching_only_while_idle(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
-        size(gpui_kit::px(720.), gpui_kit::px(420.)),
-        |window, cx| {
-            let composer = cx.new(|cx| PromptComposer::new(window, cx));
-
-            ModeSelectorHarness { composer }
-        },
+        size(gpui_kit::px(460.), gpui_kit::px(420.)),
+        PromptComposer::new,
     );
-    window
-        .update(cx, |harness, _, cx| {
-            harness.composer.update(cx, |composer, cx| {
-                composer.set_agent_capability(AgentCapability::Commands, cx);
+    let events = Rc::new(RefCell::new(0));
+    let observed = events.clone();
+    let _subscription = window
+        .update(cx, |composer, _, cx| {
+            composer.set_agent_capability(AgentCapability::Files, cx);
+            composer.set_workspace(
+                Some("/project/with-a-very-long-name-for-narrow-windows".into()),
+                cx,
+            );
+            let subscription = cx.subscribe(&cx.entity(), move |_, _, event, _| {
+                if matches!(event, PromptComposerEvent::WorkspaceChanged(None)) {
+                    *observed.borrow_mut() += 1;
+                }
             });
+            composer.set_submission_ready(false, cx);
+            composer.detach_project(cx);
+            composer.set_submission_ready(true, cx);
+            subscription
         })
         .unwrap();
-
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    let selector = visual
-        .debug_bounds("prompt-mode-selector")
-        .expect("the mode selector should be visible");
-    visual.simulate_click(
-        gpui_kit::point(
-            selector.origin.x + selector.size.width - gpui_kit::px(4.),
-            selector.center().y,
-        ),
-        gpui_kit::Modifiers::default(),
-    );
-    window
-        .update(cx, |harness, _, cx| {
-            assert_eq!(harness.composer.read(cx).mode, ConversationMode::Agent);
-        })
-        .unwrap();
-
-    let selector = visual.debug_bounds("prompt-mode-selector").unwrap();
-    visual.simulate_click(
-        gpui_kit::point(selector.origin.x + gpui_kit::px(4.), selector.center().y),
-        gpui_kit::Modifiers::default(),
-    );
-    window
-        .update(cx, |harness, _, cx| {
-            assert_eq!(harness.composer.read(cx).mode, ConversationMode::Chat);
-        })
-        .unwrap();
+    assert_eq!(*events.borrow(), 0);
+    assert!(visual.debug_bounds("prompt-workspace").is_some());
+    let button = visual.debug_bounds("prompt-detach-project").unwrap();
+    visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(*events.borrow(), 1);
 }
 
 #[gpui_kit::test]
@@ -370,7 +353,7 @@ fn chat_add_menu_uses_the_full_composer_surface(cx: &mut TestAppContext) {
 
     let surface = visual
         .debug_bounds("prompt-add-menu-surface")
-        .expect("chat mode should open the rich add menu");
+        .expect("the composer should open the rich add menu");
     assert!(surface.size.width >= gpui_kit::px(300.));
 }
 
@@ -475,7 +458,7 @@ fn composer_requires_content_model_and_effort(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn work_mode_remains_ready_when_submission_availability_recovers(cx: &mut TestAppContext) {
+fn project_submission_recovers_when_storage_is_ready(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
@@ -487,12 +470,7 @@ fn work_mode_remains_ready_when_submission_availability_recovers(cx: &mut TestAp
             composer.set_agent_capability(AgentCapability::Commands, cx);
             composer.set_storage_ready(true, cx);
             composer.set_models(vec![model("gpt-5.4", EffortLevel::Medium)], cx);
-            composer.set_conversation_context(
-                ConversationMode::Agent,
-                Some(std::env::temp_dir()),
-                cx,
-            );
-            composer.select_mode(ConversationMode::Agent, window, cx);
+            composer.set_workspace(Some(std::env::temp_dir()), cx);
             composer.input.update(cx, |input, cx| {
                 input.set_value("Create a workspace", window, cx);
             });
@@ -505,7 +483,7 @@ fn work_mode_remains_ready_when_submission_availability_recovers(cx: &mut TestAp
             composer.set_submission_ready(true, cx);
             assert!(composer.is_ready(cx));
         })
-        .expect("the work-mode composer test window should remain open");
+        .expect("the project composer test window should remain open");
 }
 
 #[gpui_kit::test]
@@ -543,7 +521,7 @@ fn request_trims_prompt_and_preserves_configuration(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn typed_commands_extract_subjects_and_survive_mode_switches(cx: &mut TestAppContext) {
+fn project_commands_keep_the_subject_until_a_project_is_attached(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
@@ -554,7 +532,7 @@ fn typed_commands_extract_subjects_and_survive_mode_switches(cx: &mut TestAppCon
         .update(cx, |composer, window, cx| {
             composer.set_agent_capability(AgentCapability::Files, cx);
             composer.set_command_catalog(command_catalog(), cx);
-            composer.select_mode(ConversationMode::Agent, window, cx);
+            composer.set_models(vec![model("example", EffortLevel::High)], cx);
             composer.input.update(cx, |input, cx| {
                 input.set_value("/plan refactor storage", window, cx);
             });
@@ -562,13 +540,23 @@ fn typed_commands_extract_subjects_and_survive_mode_switches(cx: &mut TestAppCon
 
             assert_eq!(composer.selected_command, Some(CommandId::new("plan")));
             assert_eq!(composer.input.read(cx).value().as_ref(), "refactor storage");
-            assert!(composer.command_submission_ready(cx));
-
-            composer.select_mode(ConversationMode::Chat, window, cx);
-            assert_eq!(composer.selected_command, None);
-            composer.select_mode(ConversationMode::Agent, window, cx);
+            assert!(composer.request(cx).is_none());
+            composer.set_workspace(Some(std::env::temp_dir()), cx);
+            assert!(composer.request(cx).is_some());
+            composer.set_workspace(None, cx);
+            assert!(composer.request(cx).is_none());
+            composer.set_workspace(Some(std::env::temp_dir()), cx);
             assert_eq!(composer.selected_command, Some(CommandId::new("plan")));
             assert_eq!(composer.input.read(cx).value().as_ref(), "refactor storage");
+            composer.remove_selected_command(window, cx);
+            composer.select_command_by_id("plan", window, cx);
+            assert_eq!(composer.input.read(cx).value().as_ref(), "refactor storage");
+            composer.clear_after_submit(window, cx);
+            composer.select_command_by_id("review", window, cx);
+            assert_eq!(
+                composer.request(cx).unwrap().command_id,
+                Some(CommandId::new("review"))
+            );
         })
         .expect("the command composer test window should remain open");
 }

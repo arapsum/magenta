@@ -38,11 +38,10 @@ impl PromptComposer {
             model_catalog_state: ModelCatalogState::NotLoaded,
             model: None,
             effort: None,
-            chat_generation: ModeGenerationState::default(),
-            work_generation: ModeGenerationState::default(),
+            selection: GenerationSelection::Default,
+            model_available: false,
+            effort_available: false,
             generation_settings: GenerationSettings::default(),
-            mode: ConversationMode::Chat,
-            input_mode: ConversationMode::Chat,
             thread_state: ComposerThreadState::New,
             workspace_root: None,
             agent_capability: AgentCapability::Unavailable,
@@ -50,8 +49,6 @@ impl PromptComposer {
             storage_status: ComposerReadiness::Ready,
             submission_status: ComposerReadiness::Ready,
             attachments: Vec::new(),
-            chat_draft: ModeDraft::default(),
-            work_draft: ModeDraft::default(),
             retry_target: None,
             inline_error: None,
             blocking_error: None,
@@ -126,9 +123,6 @@ impl PromptComposer {
         cx: &mut Context<'_, Self>,
     ) {
         self.agent_capability = capability;
-        if !capability.available() && self.mode == ConversationMode::Agent {
-            self.mode = ConversationMode::Chat;
-        }
         cx.notify();
     }
 
@@ -140,27 +134,13 @@ impl PromptComposer {
         self.workspace_root.clone()
     }
 
-    pub(crate) fn set_conversation_context(
-        &mut self,
-        mode: ConversationMode,
-        workspace_root: Option<PathBuf>,
-        cx: &mut Context<'_, Self>,
-    ) {
-        self.mode = if mode == ConversationMode::Agent && !self.agent_capability.available() {
-            ConversationMode::Chat
-        } else {
-            mode
-        };
-        self.workspace_root = workspace_root;
-        cx.notify();
-    }
-
-    pub(crate) fn activate_workspace(&mut self, root: PathBuf, cx: &mut Context<'_, Self>) {
-        if self.agent_capability.available() {
-            self.mode = ConversationMode::Agent;
-            self.workspace_root = Some(root);
-            cx.notify();
+    pub(crate) fn set_workspace(&mut self, root: Option<PathBuf>, cx: &mut Context<'_, Self>) {
+        self.workspace_task.take();
+        if self.workspace_root != root {
+            self.workspace_root = root;
+            self.refresh_generation();
         }
+        cx.notify();
     }
 
     pub(crate) fn set_storage_ready(&mut self, ready: bool, cx: &mut Context<'_, Self>) {
@@ -258,8 +238,6 @@ impl PromptComposer {
         self.clear_code_preview(cx);
         self.attachments.clear();
         self.selected_command = None;
-        self.chat_draft.command_id = None;
-        self.work_draft.command_id = None;
         self.inline_error = None;
         cx.notify();
     }
@@ -276,7 +254,8 @@ impl PromptComposer {
             .iter()
             .map(|image| &image.path)
             .eq(submitted.attachments.iter());
-        if same_prompt && same_attachments {
+        let same_command = self.selected_command == submitted.command_id;
+        if same_prompt && same_attachments && same_command {
             self.clear_after_submit(window, cx);
         }
     }

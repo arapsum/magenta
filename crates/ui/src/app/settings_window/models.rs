@@ -20,9 +20,7 @@ pub(super) fn models_page(
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::component::IconName::Settings,
         ))
-        .description(
-            "Choose independent Chat and Work defaults. Automatic follows the live catalog.",
-        )
+        .description("Choose defaults for new conversations. Automatic follows the live catalog.")
         .groups([
             generation_group(
                 view,
@@ -30,7 +28,7 @@ pub(super) fn models_page(
                 model_catalog_loaded,
                 &current,
                 &ConversationMode::Chat,
-                "Chat",
+                "Without a project",
             ),
             generation_group(
                 view,
@@ -38,7 +36,7 @@ pub(super) fn models_page(
                 model_catalog_loaded,
                 &current,
                 &ConversationMode::Agent,
-                "Work",
+                "With a project",
             ),
         ])
 }
@@ -55,13 +53,10 @@ fn generation_group(
     let effort_options = effort_options(models, settings, mode);
     let automatic = current_preference(settings, mode).is_none();
 
-    SettingGroup::new()
-        .title(title)
-        .description("These values seed new conversations in this mode.")
-        .items([
-            model_item(view, models, mode, model_options),
-            effort_item(view, models, mode, effort_options, automatic),
-        ])
+    SettingGroup::new().title(title).items([
+        model_item(view, models, mode, model_options),
+        effort_item(view, models, mode, effort_options, automatic),
+    ])
 }
 
 fn model_item(

@@ -50,6 +50,17 @@ pub enum MagentaError {
         source: std::io::Error,
     },
 
+    #[error("failed to open the project picker")]
+    ProjectPicker {
+        #[source]
+        source: anyhow::Error,
+    },
+    #[error("failed to attach the selected project")]
+    ProjectSelection {
+        #[source]
+        source: magenta_application::ProjectCatalogError,
+    },
+
     #[error("failed to open the reference image picker")]
     AttachmentPicker {
         #[source]
@@ -168,6 +179,18 @@ impl MagentaError {
                     "Diagnostics will be written to the console instead."
                 ),
             },
+            Self::ProjectPicker { .. } => ErrorPresentation {
+                code: "MAG-PROJECT-PICKER",
+                severity: ErrorSeverity::Warning,
+                title: "Could not open the folder picker",
+                message: "Try selecting a project from the sidebar.",
+            },
+            Self::ProjectSelection { .. } => ErrorPresentation {
+                code: "MAG-PROJECT-SELECT",
+                severity: ErrorSeverity::Warning,
+                title: "Could not attach the project",
+                message: "Check access to the folder and try again.",
+            },
             Self::AttachmentPicker { .. } => ErrorPresentation {
                 code: "MAG-ATTACHMENT-PICKER",
                 severity: ErrorSeverity::Warning,
@@ -233,7 +256,7 @@ impl MagentaError {
                     code: "MAG-RETRY-AGENT-SESSION",
                     severity: ErrorSeverity::Warning,
                     title: "Workspace is busy",
-                    message: "Finish the current Work run, or apply or discard its staged changes, before retrying.",
+                    message: "Wait for the response to finish and review any staged changes before retrying.",
                 },
             },
         }
@@ -300,13 +323,13 @@ const fn send_message_presentation(source: &SendMessageError) -> ErrorPresentati
             code: "MAG-WORKSPACE-UNAVAILABLE",
             severity: ErrorSeverity::Warning,
             title: "Workspace unavailable",
-            message: "Choose an existing workspace directory before starting agent mode.",
+            message: "Attach an existing project folder or detach the current project to continue.",
         },
         SendMessageError::WorkspaceSession(_) => ErrorPresentation {
             code: "MAG-WORKSPACE-SESSION",
             severity: ErrorSeverity::Warning,
             title: "Workspace is busy",
-            message: "Finish the current Work run, or apply or discard its staged changes, before sending another Work message.",
+            message: "Wait for the response to finish and review any staged changes before sending another message.",
         },
         SendMessageError::Storage(error) => match error.kind {
             StorageErrorKind::TooManyAttachments => ErrorPresentation {
@@ -361,8 +384,8 @@ const fn command_error_presentation(error: &CommandResolutionError) -> ErrorPres
         CommandResolutionError::WrongMode { .. } => ErrorPresentation {
             code: "MAG-COMMAND-MODE",
             severity: ErrorSeverity::Warning,
-            title: "Command unavailable in this mode",
-            message: "Switch modes explicitly to use this command.",
+            title: "Command needs a project",
+            message: "Attach a project to use this command.",
         },
         CommandResolutionError::MissingSubject { .. } => ErrorPresentation {
             code: "MAG-COMMAND-SUBJECT",

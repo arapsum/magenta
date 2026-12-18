@@ -36,7 +36,11 @@ fn matching_command<'a>(
         .find(|command| command.id.as_str().eq_ignore_ascii_case(token))
 }
 
-fn command_items(commands: &[CommandDescriptor], mode: &ConversationMode) -> Vec<CommandItem> {
+fn command_items(
+    commands: &[CommandDescriptor],
+    mode: &ConversationMode,
+    project_tools: bool,
+) -> Vec<CommandItem> {
     commands
         .iter()
         .map(|command| {
@@ -99,11 +103,14 @@ fn command_items(commands: &[CommandDescriptor], mode: &ConversationMode) -> Vec
                                     .py(px(2.))
                                     .text_size(px(10.))
                                     .text_color(cx.theme().muted_foreground)
-                                    .child("Work only"),
+                                    .child("Needs project"),
                             )
                         })
                 })
-                .disabled(!is_supported)
+                .disabled(
+                    !(is_supported
+                        || project_tools && command.supports_mode(&ConversationMode::Agent)),
+                )
         })
         .collect()
 }
@@ -115,7 +122,7 @@ impl PromptComposer {
             .map(|model| model.provider.clone())
             .or_else(|| {
                 self.generation_settings
-                    .for_mode(self.mode.clone())
+                    .for_mode(self.mode())
                     .map(|preference| preference.provider.clone())
             })
             .or_else(|| self.models.first().map(|model| model.provider.clone()))
@@ -128,6 +135,12 @@ impl PromptComposer {
             .map_or_else(Vec::new, |catalog| {
                 catalog.commands(&self.command_provider())
             })
+    }
+
+    pub(crate) fn can_select_command(&self, command: &CommandDescriptor) -> bool {
+        command.supports_mode(&self.mode())
+            || (self.agent_capability.available()
+                && command.supports_mode(&ConversationMode::Agent))
     }
 
     pub(crate) fn sync_command_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -143,9 +156,7 @@ impl PromptComposer {
         };
 
         let commands = self.command_descriptors();
-        if let Some(command) = matching_command(&commands, &parsed.token)
-            && command.supports_mode(&self.mode)
-        {
+        if let Some(command) = matching_command(&commands, &parsed.token) {
             self.select_command(command.clone(), parsed.subject, window, cx);
             return;
         }
@@ -155,12 +166,17 @@ impl PromptComposer {
 
     pub(crate) fn command_submission_ready(&self, cx: &App) -> bool {
         let Some(command_id) = self.selected_command.as_ref() else {
-            return true;
+            return parse_slash_input(&self.input.read(cx).value()).is_none_or(|parsed| {
+                matching_command(&self.command_descriptors(), &parsed.token).is_none()
+            });
         };
         let commands = self.command_descriptors();
         let Some(command) = matching_command(&commands, command_id.as_str()) else {
-            return true;
+            return false;
         };
+        if !command.supports_mode(&self.mode()) {
+            return false;
+        }
 
         match command.prompt_requirement {
             CommandPromptRequirement::Required => {
@@ -209,7 +225,7 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !command.supports_mode(&self.mode) {
+        if !self.can_select_command(&command) {
             return;
         }
 
@@ -230,12 +246,13 @@ impl PromptComposer {
         let Some(command) = self
             .command_descriptors()
             .into_iter()
-            .find(|command| command.id.as_str() == id && command.supports_mode(&self.mode))
+            .find(|command| command.id.as_str() == id && self.can_select_command(command))
         else {
             return;
         };
 
-        self.select_command(command, String::new(), window, cx);
+        let subject = self.input.read(cx).value().to_string();
+        self.select_command(command, subject, window, cx);
     }
 
     pub(crate) fn remove_selected_command(
@@ -252,7 +269,15 @@ impl PromptComposer {
         let Some(command_id) = self.selected_command.as_ref() else {
             return div().into_any_element();
         };
-        let label = format!("/{}", command_id.as_str());
+        let label = match matching_command(&self.command_descriptors(), command_id.as_str()) {
+            Some(command) if command.supports_mode(&self.mode()) => {
+                format!("/{}", command_id.as_str())
+            }
+            Some(command) if self.can_select_command(command) => {
+                format!("/{} · Attach a project", command_id.as_str())
+            }
+            _ => format!("/{} · Unavailable", command_id.as_str()),
+        };
         let remove_view = view.clone();
 
         h_flex()
@@ -298,14 +323,14 @@ impl PromptComposer {
         }
 
         let commands = self.command_descriptors();
-        let mode = self.mode.clone();
+        let mode = self.mode();
         let confirm_view = view.clone();
         let cancel_view = view.clone();
         let query_view = view.clone();
         let tab_commands = commands.clone();
         let tab_state = self.command_palette.clone();
         let tab_view = view.clone();
-        let items = command_items(&commands, &mode);
+        let items = command_items(&commands, &mode, self.agent_capability.available());
 
         let palette = Command::new(&self.command_palette)
             .items(items)

@@ -63,7 +63,10 @@ impl PromptComposer {
     fn workspace_controls(&self, view: Entity<Self>, cx: &Context<'_, Self>) -> AnyElement {
         let files_view = view.clone();
         let changes_view = view.clone();
-        let enabled = self.workspace_root.is_some();
+        if self.workspace_root.is_none() {
+            return self.workspace_button(view, cx);
+        }
+        let narrow = self.narrow_layout;
         let utility_button = |id: &'static str, icon, label| {
             Button::new(id)
                 .ghost()
@@ -75,31 +78,47 @@ impl PromptComposer {
                 .border_color(cx.theme().transparent)
                 .bg(cx.theme().transparent)
                 .icon(icon)
-                .label(label)
+                .tooltip(label)
+                .when(!narrow, |button| button.label(label))
         };
 
         h_flex()
             .min_w_0()
             .items_center()
             .gap(px(6.))
-            .child(self.workspace_button(view, cx))
+            .child(self.workspace_button(view.clone(), cx))
             .child(
-                utility_button("prompt-open-files", IconName::FolderOpen, "Files")
-                    .disabled(!enabled)
+                Button::new("prompt-detach-project")
+                    .ghost()
+                    .compact()
+                    .size(px(24.))
+                    .p_0()
+                    .icon(IconName::CircleX)
+                    .debug_selector(|| "prompt-detach-project".into())
+                    .accessibility_label("Detach project")
+                    .tooltip("Detach project")
+                    .disabled(!self.can_change_project())
                     .on_click(move |_, _, cx| {
-                        files_view.update(cx, |composer, cx| {
-                            composer.open_workspace_panel(PromptWorkspacePanel::Files, cx);
-                        });
+                        view.update(cx, |composer, cx| composer.detach_project(cx));
                     }),
             )
             .child(
-                utility_button("prompt-open-changes", IconName::File, "Changes")
-                    .disabled(!enabled)
-                    .on_click(move |_, _, cx| {
+                utility_button("prompt-open-files", IconName::FolderOpen, "Files").on_click(
+                    move |_, _, cx| {
+                        files_view.update(cx, |composer, cx| {
+                            composer.open_workspace_panel(PromptWorkspacePanel::Files, cx);
+                        });
+                    },
+                ),
+            )
+            .child(
+                utility_button("prompt-open-changes", IconName::File, "Changes").on_click(
+                    move |_, _, cx| {
                         changes_view.update(cx, |composer, cx| {
                             composer.open_workspace_panel(PromptWorkspacePanel::Changes, cx);
                         });
-                    }),
+                    },
+                ),
             )
             .into_any_element()
     }
@@ -118,7 +137,7 @@ impl PromptComposer {
             .into_any_element()
     }
 
-    pub(super) fn compact_chat_row(
+    pub(super) fn compact_row(
         &self,
         view: Entity<Self>,
         generating: bool,
@@ -171,11 +190,11 @@ impl PromptComposer {
         can_add_attachment: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let mode = self.mode.clone();
+        let can_choose_project = self.agent_capability.available() && self.can_change_project();
         let commands = self
             .command_descriptors()
             .into_iter()
-            .filter(|command| command.supports_mode(&mode))
+            .filter(|command| self.can_select_command(command))
             .map(|command| {
                 (
                     command.id.as_str().to_owned(),
@@ -184,12 +203,6 @@ impl PromptComposer {
                 )
             })
             .collect::<Vec<_>>();
-        let popover_id = if mode == ConversationMode::Agent {
-            "prompt-add-menu-popover-work"
-        } else {
-            "prompt-add-menu-popover-chat"
-        };
-
         let trigger = Button::new("prompt-add-menu")
             .ghost()
             .accessibility_id("prompt-add-menu")
@@ -203,14 +216,14 @@ impl PromptComposer {
             .bg(cx.theme().secondary)
             .icon(IconName::Plus);
 
-        Popover::new(popover_id)
+        Popover::new("prompt-add-menu")
             .anchor(Anchor::BottomLeft)
             .trigger(trigger)
             .appearance(false)
             .content(move |_, window, popover_cx| {
                 Self::add_menu_content(
                     &view,
-                    &mode,
+                    can_choose_project,
                     can_add_attachment,
                     &commands,
                     window,
@@ -222,7 +235,7 @@ impl PromptComposer {
 
     fn add_menu_content(
         view: &Entity<Self>,
-        mode: &ConversationMode,
+        can_choose_project: bool,
         can_add_attachment: bool,
         commands: &[(String, String, String)],
         window: &Window,
@@ -266,14 +279,14 @@ impl PromptComposer {
             );
         }
 
-        if *mode == ConversationMode::Agent {
+        if can_choose_project {
             let dismiss = popover.clone();
             content = content.child(
                 Self::add_menu_row(
                     "prompt-choose-project-menu",
                     IconName::FolderOpen,
                     "Project",
-                    "Choose the workspace for this chat",
+                    "Attach or change the project folder",
                     cx,
                 )
                 .on_click(window.listener_for(

@@ -108,11 +108,7 @@ impl MainView {
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.set_active(Some(id), cx));
             self.composer.update(cx, |composer, cx| {
-                composer.set_conversation_context(
-                    conversation.mode.clone(),
-                    conversation.workspace_root.clone(),
-                    cx,
-                );
+                composer.set_workspace(conversation.workspace_root.clone(), cx);
                 composer.set_configuration(&conversation.generation, cx);
             });
             self.sync_settings_setup(cx);
@@ -140,11 +136,7 @@ impl MainView {
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.set_active(Some(id), cx));
             self.composer.update(cx, |composer, cx| {
-                composer.set_conversation_context(
-                    conversation.mode.clone(),
-                    conversation.workspace_root.clone(),
-                    cx,
-                );
+                composer.set_workspace(conversation.workspace_root.clone(), cx);
                 composer.set_configuration(&conversation.generation, cx);
             });
             self.sync_settings_setup(cx);

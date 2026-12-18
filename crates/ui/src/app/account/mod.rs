@@ -278,7 +278,7 @@ impl MainView {
                         }
                         SettingsWindowEvent::ReloadModels => main.load_models(window, cx),
                         SettingsWindowEvent::ChooseWorkspace => {
-                            main.choose_setup_workspace(window, cx);
+                            main.choose_project(window, cx);
                         }
                         SettingsWindowEvent::ShowSetupOnNewChat => {
                             main.show_setup_on_new_chat(window, cx);

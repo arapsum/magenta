@@ -438,3 +438,80 @@ fn delete_confirmation_removes_the_thread_and_clears_the_active_view(cx: &mut Te
         assert_eq!(main.operation, Operation::Idle);
     });
 }
+
+#[gpui_kit::test]
+fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &mut TestAppContext) {
+    use crate::components::prompt_input::AgentCapability;
+    use std::path::PathBuf;
+
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async { Ok(page(7)) }));
+    let (window, view) = setup_with_projects(cx, ports);
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.navigate(Some(ConversationId(7)), window, cx);
+                main.composer.update(cx, |composer, cx| {
+                    composer.set_agent_capability(AgentCapability::Files, cx);
+                });
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+
+    let root = PathBuf::from("/example/project");
+    for selection in [Some(vec![root.clone()]), None] {
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| main.choose_project(window, cx));
+            })
+            .unwrap();
+        assert!(cx.did_prompt_for_paths());
+        cx.simulate_path_prompt_response(|options| {
+            assert!(options.directories && !options.files && !options.multiple);
+            selection
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |main, cx| {
+            assert_eq!(main.active_conversation, Some(ConversationId(7)));
+            assert_eq!(main.composer.read(cx).workspace_root(), Some(root.clone()));
+            assert_eq!(main.sidebar.read(cx).active_project(), Some(root.clone()));
+            assert!(main.composer.read(cx).can_change_project());
+        });
+    }
+
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.activate_project(
+                    Project {
+                        name: "Another".into(),
+                        root: "/example/another".into(),
+                        added_at: Timestamp(1),
+                        last_opened_at: Timestamp(1),
+                    },
+                    window,
+                    cx,
+                );
+                assert_eq!(
+                    main.composer.read(cx).workspace_root(),
+                    Some("/example/another".into())
+                );
+                main.workbench_open = true;
+                main.composer
+                    .update(cx, |composer, cx| composer.detach_project(cx));
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.active_conversation, Some(ConversationId(7)));
+        assert_eq!(main.composer.read(cx).workspace_root(), None);
+        assert_eq!(main.sidebar.read(cx).active_project(), None);
+        assert!(!main.workbench_open);
+    });
+}

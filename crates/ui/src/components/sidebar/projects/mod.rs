@@ -214,6 +214,10 @@ impl SidebarView {
         let project_for_click = project.clone();
         let view = view.clone();
         Button::new(format!("project-{}", project.root.display()))
+            .tooltip(format!(
+                "Attach {} to this conversation",
+                project.root.display()
+            ))
             .ghost()
             .flex_1()
             .min_w_0()

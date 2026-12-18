@@ -76,8 +76,8 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
     );
 
     SettingGroup::new()
-        .title("Work")
-        .description("Work setup is optional and does not affect Chat readiness.")
+        .title("Project tools")
+        .description("Attach a project whenever you need access to files.")
         .items([
             status_setting(workspace, Some(choose), view),
             status_setting(file_tools, None, view),

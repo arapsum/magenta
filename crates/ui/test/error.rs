@@ -65,6 +65,14 @@ fn every_error_variant_has_a_stable_distinct_code() {
         MagentaError::AttachmentPicker {
             source: anyhow::anyhow!("portal unavailable"),
         },
+        MagentaError::ProjectPicker {
+            source: anyhow::anyhow!("portal unavailable"),
+        },
+        MagentaError::ProjectSelection {
+            source: magenta_application::ProjectCatalogError::Workspace(
+                magenta_core::WorkspaceError::new(std::io::Error::other("missing project")),
+            ),
+        },
         MagentaError::ProviderGeneration {
             provider: ProviderId::new("anthropic"),
             source: ProviderError::new(

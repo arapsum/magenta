@@ -156,8 +156,9 @@ impl MainView {
             self.active_conversation = None;
             self.conversation.update(cx, super::ConversationView::clear);
             self.composer.update(cx, |composer, cx| {
+                composer.set_generating(false, cx);
                 composer.reset_for_new_conversation(cx);
-                composer.set_conversation_context(ConversationMode::Chat, None, cx);
+                composer.set_workspace(None, cx);
             });
             self.sidebar.update(cx, |sidebar, cx| {
                 sidebar.set_active(None, cx);
@@ -204,15 +205,10 @@ impl MainView {
                         main.active_conversation = Some(id);
                         main.history_error = None;
                         let workspace_root = loaded.conversation.workspace_root.clone();
-                        let project = workspace_root
-                            .as_deref()
-                            .and_then(|root| main.sidebar.read(cx).project_for_root(root));
+                        let project = workspace_root.map(|root| main.project_for_history(root, cx));
                         main.composer.update(cx, |composer, cx| {
-                            composer.set_conversation_context(
-                                loaded.conversation.mode.clone(),
-                                loaded.conversation.workspace_root.clone(),
-                                cx,
-                            );
+                            composer.set_generating(false, cx);
+                            composer.set_workspace(loaded.conversation.workspace_root.clone(), cx);
                             composer.set_configuration(&loaded.conversation.generation, cx);
                         });
                         main.sync_settings_setup(cx);
@@ -341,7 +337,7 @@ impl MainView {
         if !self.can_write(cx) {
             return;
         }
-        if request.mode == ConversationMode::Agent {
+        if request.workspace_root.is_some() {
             self.submit_agent(request, window, cx);
             return;
         }
@@ -397,7 +393,7 @@ impl MainView {
         }));
     }
 
-    fn can_write(&self, cx: &Context<'_, Self>) -> bool {
+    pub(super) fn can_write(&self, cx: &Context<'_, Self>) -> bool {
         self.storage_ready.is_ready()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()
@@ -405,6 +401,9 @@ impl MainView {
             && !self
                 .response_runs
                 .has_unfinalized_for(self.active_conversation)
+            && !self
+                .response_runs
+                .has_workspace_review_for(self.active_conversation)
             && !self.conversation.read(cx).is_streaming()
             && !self.conversation.read(cx).is_viewing_older_messages()
     }

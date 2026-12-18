@@ -3,6 +3,7 @@
 mod activity;
 
 use super::*;
+use crate::components::prompt_input::AgentCapability;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AssetSource, HeadlessAppContext, SharedString};
 use std::{borrow::Cow, path::PathBuf};
@@ -108,6 +109,14 @@ fn preview(
         .expect("open the preview window");
     cx.run_until_parked();
     let view = slot.borrow().clone().unwrap();
+    cx.update_window(handle.into(), |_, _, cx| {
+        view.update(cx, |main, cx| {
+            main.composer.update(cx, |composer, cx| {
+                composer.set_agent_capability(AgentCapability::Files, cx);
+            });
+        });
+    })
+    .unwrap();
     (cx, handle, view)
 }
 
@@ -186,27 +195,19 @@ fn export_design_previews() {
     ] {
         let (mut cx, handle, view) = preview(appearance, (1180., 800.), false);
         save(&mut cx, handle, &format!("{name}-new-chat"));
-        cx.update_window(handle.into(), |_, window, cx| {
-            view.update(cx, |main, cx| {
-                main.composer.update(cx, |composer, cx| {
-                    composer.set_agent_capability(
-                        crate::components::prompt_input::AgentCapability::Files,
-                        cx,
-                    );
-                    composer.select_mode(ConversationMode::Agent, window, cx);
+        for root in [Some(PathBuf::from("/workspace/magenta")), None] {
+            let attached = root.is_some();
+            cx.update_window(handle.into(), |_, _, cx| {
+                view.update(cx, |main, cx| {
+                    main.composer
+                        .update(cx, |composer, cx| composer.set_workspace(root, cx));
                 });
-            });
-        })
-        .unwrap();
-        save(&mut cx, handle, &format!("{name}-new-work"));
-        cx.update_window(handle.into(), |_, window, cx| {
-            view.update(cx, |main, cx| {
-                main.composer.update(cx, |composer, cx| {
-                    composer.select_mode(ConversationMode::Chat, window, cx);
-                });
-            });
-        })
-        .unwrap();
+            })
+            .unwrap();
+            if attached {
+                save(&mut cx, handle, &format!("{name}-new-project"));
+            }
+        }
         populate_conversation(&mut cx, &view);
         save(&mut cx, handle, &format!("{name}-conversation"));
     }
@@ -224,6 +225,7 @@ fn export_design_previews() {
                 added_at: Timestamp(0),
                 last_opened_at: Timestamp(0),
             };
+            main.composer.update(cx, |composer, cx| composer.set_workspace(Some(project.root.clone()), cx));
             main.sidebar.update(cx, |sidebar, cx| sidebar.set_projects(vec![project.clone()], cx));
             main.workbench.as_ref().unwrap().update(cx, |workbench, cx| {
                 workbench.set_project(Some(project), window, cx);

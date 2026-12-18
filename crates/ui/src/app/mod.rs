@@ -429,10 +429,8 @@ impl MainView {
                         }
                     }
                     PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
-                    PromptComposerEvent::ModeChanged => cx.notify(),
-                    PromptComposerEvent::WorkspaceSelected(root) => {
-                        main.register_project(root.clone(), window, cx);
-                        main.sync_settings_setup(cx);
+                    PromptComposerEvent::WorkspaceChanged(root) => {
+                        main.change_project(root.clone(), window, cx);
                     }
                     PromptComposerEvent::OpenWorkspacePanel(panel) => {
                         let section = match panel {

@@ -88,12 +88,12 @@ impl MainView {
             models,
             workspace: workspace.map_or_else(
                 || SetupItem {
-                    title: "Workspace",
-                    detail: "Choose a project when you switch to Work.".to_owned(),
-                    state: SetupItemState::Attention,
+                    title: "Project folder",
+                    detail: "Choose a folder to read files and review edits.".to_owned(),
+                    state: SetupItemState::Unavailable,
                 },
                 |root| SetupItem {
-                    title: "Workspace",
+                    title: "Project folder",
                     detail: root.display().to_string(),
                     state: SetupItemState::Ready,
                 },
@@ -101,7 +101,7 @@ impl MainView {
             file_tools: match capability {
                 AgentCapability::Unavailable => SetupItem {
                     title: "File tools",
-                    detail: "Work tools are unavailable in this build.".to_owned(),
+                    detail: "Project tools are unavailable in this build.".to_owned(),
                     state: SetupItemState::Unavailable,
                 },
                 AgentCapability::Files | AgentCapability::Commands => SetupItem {
@@ -124,7 +124,7 @@ impl MainView {
                 },
                 AgentCapability::Unavailable => SetupItem {
                     title: "Commands",
-                    detail: "Work tools are unavailable in this build.".to_owned(),
+                    detail: "Project tools are unavailable in this build.".to_owned(),
                     state: SetupItemState::Unavailable,
                 },
             },
@@ -143,19 +143,6 @@ impl MainView {
             saving: self.setup_save_task.is_some(),
             error: self.setup_error,
         }
-    }
-
-    // The entity-update callback needs the mutable window for composer actions.
-    #[allow(clippy::needless_pass_by_ref_mut)]
-    pub(crate) fn choose_setup_workspace(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        self.composer.update(cx, |composer, cx| {
-            composer.select_mode(ConversationMode::Agent, window, cx);
-            composer.choose_workspace(window, cx);
-        });
     }
 
     pub(crate) fn sync_settings_setup(&self, cx: &mut Context<'_, Self>) {
@@ -266,12 +253,12 @@ fn model_item(
 ) -> SetupItem {
     match state {
         ModelCatalogState::NotLoaded => SetupItem {
-            title: "Chat model",
+            title: "Default model",
             detail: "Models load after your account is connected.".to_owned(),
             state: SetupItemState::Unavailable,
         },
         ModelCatalogState::Loading => SetupItem {
-            title: "Chat model",
+            title: "Default model",
             detail: "Loading available models…".to_owned(),
             state: SetupItemState::Loading,
         },
@@ -280,12 +267,12 @@ fn model_item(
                 resolve_generation_defaults(ConversationMode::Chat, &settings.generation, models);
             resolution.config.map_or_else(
                 || SetupItem {
-                    title: "Chat model",
+                    title: "Default model",
                     detail: "No usable models are available for this account.".to_owned(),
                     state: SetupItemState::Attention,
                 },
                 |configuration| SetupItem {
-                    title: "Chat model",
+                    title: "Default model",
                     detail: format!(
                         "{} · {} effort",
                         configuration.model.0,
@@ -296,7 +283,7 @@ fn model_item(
             )
         }
         ModelCatalogState::Failed(error) => SetupItem {
-            title: "Chat model",
+            title: "Default model",
             detail: format!("{} Reference: {}", error.message, error.code),
             state: SetupItemState::Attention,
         },

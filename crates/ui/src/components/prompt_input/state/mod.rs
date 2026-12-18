@@ -24,7 +24,7 @@ use crate::{ErrorPresentation, MagentaError, components::code_fence};
 
 mod generation;
 mod lifecycle;
-mod modes;
+mod submission;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ReferenceImage {
@@ -55,7 +55,6 @@ pub struct PromptRequest {
     pub command_id: Option<CommandId>,
     pub generation: GenerationConfig,
     pub attachments: Vec<PathBuf>,
-    pub mode: ConversationMode,
     pub workspace_root: Option<PathBuf>,
 }
 
@@ -63,8 +62,7 @@ pub struct PromptRequest {
 pub enum PromptComposerEvent {
     Submit(PromptRequest),
     Cancel,
-    ModeChanged,
-    WorkspaceSelected(PathBuf),
+    WorkspaceChanged(Option<PathBuf>),
     OpenWorkspacePanel(PromptWorkspacePanel),
 }
 
@@ -72,13 +70,6 @@ pub enum PromptComposerEvent {
 pub enum PromptWorkspacePanel {
     Files,
     Changes,
-}
-
-#[derive(Clone, Debug, Default)]
-struct ModeDraft {
-    prompt: String,
-    attachments: Vec<ReferenceImage>,
-    command_id: Option<CommandId>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -89,12 +80,12 @@ pub enum AgentCapability {
     Commands,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum GenerationSelectionOrigin {
-    Automatic,
-    ConfiguredDefault,
-    Manual,
-    PersistedConversation,
+#[derive(Clone, Debug, Default)]
+enum GenerationSelection {
+    #[default]
+    Default,
+    Manual(GenerationConfig),
+    Persisted(GenerationConfig),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -161,36 +152,9 @@ impl ComposerReadiness {
     }
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct ModeGenerationState {
-    pub(super) model: Option<ModelDescriptor>,
-    pub(super) effort: Option<EffortLevel>,
-    pub(super) origin: GenerationSelectionOrigin,
-    pub(super) model_available: bool,
-    pub(super) effort_available: bool,
-    pub(super) persisted: Option<GenerationConfig>,
-}
-
-impl Default for ModeGenerationState {
-    fn default() -> Self {
-        Self {
-            model: None,
-            effort: None,
-            origin: GenerationSelectionOrigin::Automatic,
-            model_available: false,
-            effort_available: false,
-            persisted: None,
-        }
-    }
-}
-
 impl AgentCapability {
-    pub(super) const fn available(self) -> bool {
+    pub(crate) const fn available(self) -> bool {
         !matches!(self, Self::Unavailable)
-    }
-
-    pub(super) const fn commands(self) -> bool {
-        matches!(self, Self::Commands)
     }
 }
 
@@ -204,11 +168,10 @@ pub struct PromptComposer {
     pub(super) model_catalog_state: ModelCatalogState,
     pub(super) model: Option<ModelDescriptor>,
     pub(super) effort: Option<EffortLevel>,
-    pub(super) chat_generation: ModeGenerationState,
-    pub(super) work_generation: ModeGenerationState,
+    selection: GenerationSelection,
+    model_available: bool,
+    effort_available: bool,
     pub(super) generation_settings: GenerationSettings,
-    pub(super) mode: ConversationMode,
-    input_mode: ConversationMode,
     pub(super) thread_state: ComposerThreadState,
     pub(super) workspace_root: Option<PathBuf>,
     pub(super) agent_capability: AgentCapability,
@@ -216,8 +179,6 @@ pub struct PromptComposer {
     storage_status: ComposerReadiness,
     submission_status: ComposerReadiness,
     pub(super) attachments: Vec<ReferenceImage>,
-    chat_draft: ModeDraft,
-    work_draft: ModeDraft,
     retry_target: Option<MessageId>,
     pub(super) inline_error: Option<ErrorPresentation>,
     blocking_error: Option<ErrorPresentation>,

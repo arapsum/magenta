@@ -1,7 +1,7 @@
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, ElementExt as _, Icon, IconName, Sizable as _,
     StyledExt as _,
-    button::{Button, ButtonVariants, Toggle, ToggleGroup},
+    button::{Button, ButtonVariants},
     clipboard::Clipboard,
     h_flex,
     input::Textarea,
@@ -14,7 +14,7 @@ use gpui_kit::{
     ObjectFit, ParentElement as _, Render, SharedString, Styled as _, StyledImage as _, Window,
     div, img, prelude::FluentBuilder as _, px, rems,
 };
-use magenta_core::{ConversationMode, EffortLevel, ModelDescriptor, ProviderId};
+use magenta_core::{EffortLevel, ModelDescriptor, ProviderId};
 
 use crate::components::provider_icon;
 
@@ -27,38 +27,31 @@ mod workspace;
 impl Render for PromptComposer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let _ = &self.subscriptions;
-        self.synchronize_input_mode(window, cx);
 
         let palette_open = self.command_palette_state.is_open();
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window) || palette_open;
         let ready = self.is_ready(cx) && !self.is_generating();
         let submit_view = cx.entity();
         let generating = self.is_generating();
-        let is_work = self.mode == ConversationMode::Agent;
+        let show_project = self.agent_capability.available() || self.workspace_root.is_some();
         let can_add_attachment = self.attachments.len() < MAX_ATTACHMENTS;
-        let rich_chat = self.inline_error().is_some()
+        let has_extras = self.inline_error().is_some()
             || self.blocking_error().is_some()
             || self.is_model_retry()
             || self.selected_command.is_some()
             || !self.attachments.is_empty()
             || !self.preview_source.is_empty();
-        let has_chat_draft = !is_work && !self.input.read(cx).value().is_empty();
+        let has_text = !self.input.read(cx).value().is_empty();
         let narrow_layout = self.narrow_layout;
         let layout_view = cx.entity();
-        let expanded_chat = rich_chat || has_chat_draft || narrow_layout;
-        let max_width = if is_work {
-            px(760.)
-        } else if self.thread_is_active() {
+        let expanded = has_extras || has_text || narrow_layout;
+        let max_width = if self.thread_is_active() {
             px(736.)
         } else {
             px(660.)
         };
         let surface_radius = px(18.);
-        let surface_padding = if is_work || expanded_chat {
-            px(14.)
-        } else {
-            px(10.)
-        };
+        let surface_padding = if expanded { px(14.) } else { px(10.) };
         let border_color = if focused && !generating {
             cx.theme().ring.opacity(0.65)
         } else {
@@ -95,8 +88,8 @@ impl Render for PromptComposer {
                         cx,
                     ))
                     .shadow(super::super::visual::floating_shadow(cx))
-                    .when(!is_work && !expanded_chat, |this| {
-                        this.child(self.compact_chat_row(
+                    .when(!expanded, |this| {
+                        this.child(self.compact_row(
                             submit_view.clone(),
                             generating,
                             ready,
@@ -104,11 +97,11 @@ impl Render for PromptComposer {
                             cx,
                         ))
                     })
-                    .when(is_work || expanded_chat, |this| {
+                    .when(expanded, |this| {
                         this.child(
                             v_flex()
                                 .w_full()
-                                .min_h(if is_work { px(96.) } else { px(80.) })
+                                .min_h(px(80.))
                                 .gap(px(12.))
                                 .justify_between()
                                 .child(self.render_input_content(cx))
@@ -122,7 +115,7 @@ impl Render for PromptComposer {
                         )
                     }),
             )
-            .when(is_work, |this| {
+            .when(show_project, |this| {
                 this.child(self.workspace_rail(submit_view.clone(), cx))
             })
             .when_some(palette, |this, palette| {

@@ -19,13 +19,6 @@ use crate::components::{prompt_input::PromptComposer, sidebar::SidebarView};
 
 mod starters;
 
-const fn landing_heading(mode: &ConversationMode) -> &'static str {
-    match mode {
-        ConversationMode::Chat => "What’s on your mind?",
-        ConversationMode::Agent => "What should we work on?",
-    }
-}
-
 fn render_landing_content(
     mode: &ConversationMode,
     composer: &Entity<PromptComposer>,
@@ -33,11 +26,6 @@ fn render_landing_content(
     compact_setup: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
-    let content_width = if *mode == ConversationMode::Agent {
-        px(760.)
-    } else {
-        px(660.)
-    };
     let show_starters = setup.is_none() && !composer.read(cx).has_draft(cx);
     let has_setup = setup.is_some();
 
@@ -45,7 +33,7 @@ fn render_landing_content(
         .id("new-chat-start-content")
         .debug_selector(|| "new-chat-start-content".into())
         .w_full()
-        .max_w(content_width)
+        .max_w(px(660.))
         .gap(px(if has_setup { 16. } else { 24. }))
         .child(
             v_flex()
@@ -57,7 +45,7 @@ fn render_landing_content(
                         .line_height(px(42.))
                         .font_medium()
                         .text_color(cx.theme().foreground)
-                        .child(landing_heading(mode)),
+                        .child("What’s on your mind?"),
                 )
                 .when(!compact_setup, |this| {
                     this.child(
@@ -66,9 +54,9 @@ fn render_landing_content(
                             .line_height(px(21.))
                             .text_color(cx.theme().muted_foreground)
                             .child(if *mode == ConversationMode::Agent {
-                                "Bring a project. We’ll work through the details together."
+                                "Ask a question or request a change. You can review edits before applying them."
                             } else {
-                                "A question, an idea, a fresh way to see things. Start anywhere."
+                                "Ask a question, share an image, or attach a project to work with files."
                             }),
                     )
                 }),
@@ -91,7 +79,6 @@ fn render_setup_panel(
     let primary = primary_setup_action(setup, cx);
     let dismiss_view = cx.entity();
     let workspace_view = dismiss_view.clone();
-    let compact_work = compact_work_item(&setup.file_tools);
     let checks = v_flex()
         .w_full()
         .rounded(px(10.))
@@ -109,15 +96,11 @@ fn render_setup_panel(
                 .text_size(px(10.))
                 .font_medium()
                 .text_color(cx.theme().muted_foreground)
-                .child("WORK · OPTIONAL"),
+                .child("PROJECT TOOLS · OPTIONAL"),
         )
         .child(render_setup_item(
             "setup-workspace",
-            if compact {
-                &compact_work
-            } else {
-                &setup.workspace
-            },
+            &setup.workspace,
             Some(
                 Button::new("setup-choose-workspace")
                     .ghost()
@@ -125,7 +108,7 @@ fn render_setup_panel(
                     .label("Choose…")
                     .on_click(move |_, window, cx| {
                         workspace_view.update(cx, |main, cx| {
-                            main.choose_setup_workspace(window, cx);
+                            main.choose_project(window, cx);
                         });
                     })
                     .into_any_element(),
@@ -205,18 +188,6 @@ fn render_setup_intro(ready: bool, cx: &gpui_kit::App) -> AnyElement {
                 }),
         )
         .into_any_element()
-}
-
-fn compact_work_item(file_tools: &SetupItem) -> SetupItem {
-    SetupItem {
-        title: "Project tools",
-        detail: if file_tools.state == SetupItemState::Ready {
-            "File tools are ready; commands are unavailable in this build.".to_owned()
-        } else {
-            "Work tools are unavailable in this build.".to_owned()
-        },
-        state: file_tools.state,
-    }
 }
 
 fn render_setup_actions(saving: bool, primary: AnyElement, view: Entity<MainView>) -> AnyElement {
@@ -311,26 +282,13 @@ fn render_setup_item(
         .into_any_element()
 }
 
-fn render_landing_shell(
-    mode_selector: AnyElement,
-    content: AnyElement,
-    cx: &Context<'_, MainView>,
-) -> AnyElement {
+fn render_landing_shell(content: AnyElement, cx: &Context<'_, MainView>) -> AnyElement {
     v_flex()
         .flex_1()
         .min_h_0()
         .min_w_0()
         .bg(cx.theme().tokens.background.background)
         .text_color(cx.theme().foreground)
-        .child(
-            h_flex()
-                .flex_none()
-                .w_full()
-                .h(px(58.))
-                .items_center()
-                .justify_center()
-                .child(mode_selector),
-        )
         .child(
             div()
                 .flex_1()
@@ -360,10 +318,8 @@ pub fn render(
     compact_setup: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
-    let composer_state = composer.read(cx);
-    let mode = composer_state.mode().clone();
-    let mode_selector = composer_state.mode_selector(composer.clone(), cx);
+    let mode = composer.read(cx).mode();
     let content = render_landing_content(&mode, composer, setup, compact_setup, cx);
 
-    render_landing_shell(mode_selector, content, cx)
+    render_landing_shell(content, cx)
 }

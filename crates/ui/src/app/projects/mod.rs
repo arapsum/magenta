@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Window};
-use magenta_core::{ConversationMode, Project};
+use magenta_core::{Project, Timestamp};
 
-use super::MainView;
+use super::{MainView, history::Operation};
+use crate::MagentaError;
 
 impl MainView {
     pub(super) fn refresh_projects(&self, cx: &Context<'_, Self>) {
@@ -19,56 +20,97 @@ impl MainView {
         .detach();
     }
 
-    pub(super) fn choose_project(&self, window: &Window, cx: &Context<'_, Self>) {
-        let Some(catalog) = self.projects.clone() else {
-            return;
-        };
-        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some("Add project".into()),
-        });
-        let sidebar = self.sidebar.clone();
-        let workbench = self.workbench.clone();
-        cx.spawn_in(window, async move |_, window| {
-            let Ok(Ok(paths)) = picker.await else {
-                return;
-            };
-            let Some(paths) = paths else {
-                return;
-            };
-            let Some(root) = paths.into_iter().next() else {
-                return;
-            };
-            let Ok(project) = catalog.add(root).await else {
-                return;
-            };
-            if let Ok(projects) = catalog.list().await {
-                _ = sidebar.update_in(window, |sidebar, _, cx| sidebar.set_projects(projects, cx));
-            }
-            if let Some(workbench) = workbench {
-                _ = workbench.update_in(window, |workbench, window, cx| {
-                    workbench.set_project(Some(project), window, cx);
-                });
-            }
-        })
-        .detach();
+    pub(crate) fn choose_project(&self, window: &Window, cx: &mut Context<'_, Self>) {
+        self.composer
+            .update(cx, |composer, cx| composer.choose_workspace(window, cx));
     }
 
-    pub(super) fn register_project(&self, root: PathBuf, window: &Window, cx: &Context<'_, Self>) {
+    // A saved project can be opened before the sidebar catalog finishes loading,
+    // or after the user has removed its shortcut.
+    pub(super) fn project_for_history(&self, root: PathBuf, cx: &Context<'_, Self>) -> Project {
+        self.sidebar
+            .read(cx)
+            .project_for_root(&root)
+            .unwrap_or_else(|| Project {
+                name: root
+                    .file_name()
+                    .unwrap_or(root.as_os_str())
+                    .to_string_lossy()
+                    .into_owned(),
+                root,
+                added_at: Timestamp(0),
+                last_opened_at: Timestamp(0),
+            })
+    }
+
+    pub(super) fn change_project(
+        &mut self,
+        root: Option<PathBuf>,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.can_write(cx) {
+            return;
+        }
+        let Some(root) = root else {
+            self.set_project(None, window, cx);
+            return;
+        };
         let Some(catalog) = self.projects.clone() else {
             return;
         };
-        let sidebar = self.sidebar.clone();
-        cx.spawn_in(window, async move |_, window| {
-            if catalog.add(root).await.is_ok()
-                && let Ok(projects) = catalog.list().await
-            {
-                _ = sidebar.update_in(window, |sidebar, _, cx| sidebar.set_projects(projects, cx));
-            }
-        })
-        .detach();
+        // Canonicalize before exposing the folder to tools. During the lookup
+        // the old selection stays visible and no turn can be submitted.
+        let generation = self.load_generation;
+        self.operation = Operation::Preparing;
+        self.update_composer_availability(cx);
+        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
+            let result = catalog.add(root).await;
+            _ = view.update_in(window, |main, window, cx| {
+                main.operation_task = None;
+                main.operation = Operation::Idle;
+                match result {
+                    Ok(project) => {
+                        main.refresh_projects(cx);
+                        if generation == main.load_generation {
+                            main.set_project(Some(project), window, cx);
+                        }
+                    }
+                    Err(source) if generation == main.load_generation => {
+                        main.present_composer_error(&MagentaError::ProjectSelection { source }, cx);
+                    }
+                    Err(_) => {}
+                }
+                main.continue_navigation(window, cx);
+                main.update_composer_availability(cx);
+            });
+        }));
+    }
+
+    fn set_project(
+        &mut self,
+        project: Option<Project>,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let root = project.as_ref().map(|project| project.root.clone());
+        self.retry_target = None;
+        self.composer.update(cx, |composer, cx| {
+            composer.clear_model_retry(cx);
+            composer.set_workspace(root.clone(), cx);
+        });
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.set_active_project(root, cx));
+        if project.is_none() {
+            self.workbench_open = false;
+        }
+        if let Some(workbench) = &self.workbench {
+            workbench.update(cx, |workbench, cx| {
+                workbench.set_project(project, window, cx);
+            });
+        }
+        self.sync_settings_setup(cx);
+        cx.notify();
     }
 
     pub(super) fn activate_project(
@@ -77,24 +119,10 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.storage_ready.is_ready() {
+        if !self.can_write(cx) || !self.composer.read(cx).can_change_project() {
             return;
         }
-        self.clear_workbench_session(cx);
-        self.active_conversation = None;
-        self.conversation.update(cx, super::ConversationView::clear);
-        self.composer.update(cx, |composer, cx| {
-            composer.activate_workspace(project.root.clone(), cx);
-        });
-        self.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_active(None, cx);
-            sidebar.set_active_project(Some(project.root.clone()), cx);
-        });
-        if let Some(workbench) = &self.workbench {
-            workbench.update(cx, |workbench, cx| {
-                workbench.set_project(Some(project.clone()), window, cx);
-            });
-        }
+        self.set_project(Some(project.clone()), window, cx);
         if let Some(catalog) = self.projects.clone() {
             let sidebar = self.sidebar.clone();
             cx.spawn_in(window, async move |_, window| {
@@ -106,13 +134,10 @@ impl MainView {
             })
             .detach();
         }
-        self.update_composer_availability(cx);
-        self.sync_settings_setup(cx);
-        cx.notify();
     }
 
     pub(super) fn forget_project(
-        &self,
+        &mut self,
         root: PathBuf,
         window: &Window,
         cx: &mut Context<'_, Self>,
@@ -120,13 +145,11 @@ impl MainView {
         let Some(catalog) = self.projects.clone() else {
             return;
         };
-        if self.sidebar.read(cx).active_project() == Some(root.clone()) {
-            self.sidebar
-                .update(cx, |sidebar, cx| sidebar.set_active_project(None, cx));
-            self.composer.update(cx, |composer, cx| {
-                composer.set_conversation_context(ConversationMode::Chat, None, cx);
-            });
-            self.sync_settings_setup(cx);
+        if self.composer.read(cx).workspace_root().as_ref() == Some(&root) {
+            if !self.can_write(cx) {
+                return;
+            }
+            self.set_project(None, window, cx);
         }
         let sidebar = self.sidebar.clone();
         cx.spawn_in(window, async move |_, window| {

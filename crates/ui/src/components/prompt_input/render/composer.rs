@@ -75,76 +75,28 @@ impl PromptComposer {
             .into_any_element()
     }
 
-    pub(crate) fn mode_selector(&self, view: Entity<Self>, cx: &App) -> AnyElement {
-        let mode = self.mode.clone();
-        let agent_available = self.agent_capability.available();
-
-        div()
-            .debug_selector(|| "prompt-mode-selector".into())
-            .rounded(px(10.))
-            .border_1()
-            .border_color(cx.theme().border.opacity(0.7))
-            .bg(super::super::super::visual::surface(
-                super::super::super::visual::SurfaceLevel::Recessed,
-                cx,
-            ))
-            .p(px(2.))
-            .child(
-                ToggleGroup::new("prompt-mode-selector")
-                    .segmented()
-                    .with_size(gpui_kit::component::Size::Small)
-                    .child(
-                        Toggle::new("prompt-mode-chat")
-                            .icon(gpui_kit::assets::IconName::MessageCircle)
-                            .label("Chat")
-                            .gap(px(6.))
-                            .rounded(px(7.))
-                            .w(px(80.))
-                            .h(px(28.))
-                            .checked(mode == ConversationMode::Chat),
-                    )
-                    .child(
-                        Toggle::new("prompt-mode-work")
-                            .icon(IconName::FolderOpen)
-                            .label("Work")
-                            .gap(px(6.))
-                            .rounded(px(7.))
-                            .w(px(80.))
-                            .h(px(28.))
-                            .checked(mode == ConversationMode::Agent)
-                            .disabled(!agent_available),
-                    )
-                    .on_click(move |checks, window, cx| {
-                        let selects_work = super::super::super::select_second_segment(
-                            checks,
-                            mode == ConversationMode::Agent,
-                        );
-                        let next = if selects_work {
-                            ConversationMode::Agent
-                        } else {
-                            ConversationMode::Chat
-                        };
-
-                        view.update(cx, |composer, cx| {
-                            composer.select_mode(next, window, cx);
-                        });
-                    }),
-            )
-            .into_any_element()
-    }
-
     pub(crate) fn workspace_button(
         &self,
         view: Entity<Self>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let label = self
-            .workspace_root
-            .as_ref()
-            .and_then(|path| path.file_name())
-            .and_then(|name| name.to_str())
-            .map_or_else(|| "Choose project".to_owned(), ToOwned::to_owned);
+        let label = self.workspace_root.as_ref().map_or_else(
+            || "Attach project".to_owned(),
+            |root| {
+                root.file_name()
+                    .unwrap_or(root.as_os_str())
+                    .to_string_lossy()
+                    .into_owned()
+            },
+        );
+        let tooltip = self.workspace_root.as_ref().map_or_else(
+            || "Let Magenta read files and propose changes in a folder".to_owned(),
+            |root| format!("Change project · {}", root.display()),
+        );
         let button = Button::new("prompt-workspace")
+            .debug_selector(|| "prompt-workspace".into())
+            .disabled(!self.can_change_project() || !self.agent_capability.available())
+            .min_w_0()
             .ghost()
             .compact()
             .h(px(30.))
@@ -154,12 +106,9 @@ impl PromptComposer {
             .border_color(cx.theme().transparent)
             .bg(cx.theme().transparent)
             .icon(IconName::FolderOpen)
-            .label(label)
-            .tooltip(if self.agent_capability.commands() {
-                "Choose the project this agent can access"
-            } else {
-                "Choose a project. Sandboxed commands are unavailable; file tools still work"
-            })
+            .accessibility_label(label.clone())
+            .child(div().min_w_0().truncate().child(label))
+            .tooltip(tooltip)
             .on_click(move |_, window, cx| {
                 view.update(cx, |composer, cx| composer.choose_workspace(window, cx));
             });

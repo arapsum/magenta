@@ -146,8 +146,8 @@ fn fallback_key(mode: &ConversationMode, reason: &GenerationFallbackReason) -> S
 
 fn fallback_message(mode: &ConversationMode, reason: &GenerationFallbackReason) -> String {
     let mode = match mode {
-        ConversationMode::Chat => "Chat",
-        ConversationMode::Agent => "Work",
+        ConversationMode::Chat => "Without a project, the",
+        ConversationMode::Agent => "With a project, the",
     };
     match reason {
         GenerationFallbackReason::ModelUnavailable {
@@ -155,7 +155,7 @@ fn fallback_message(mode: &ConversationMode, reason: &GenerationFallbackReason) 
             effective_model,
             ..
         } => format!(
-            "{mode} default model `{}` is unavailable; using `{}` for new conversations.",
+            "{mode} default model `{}` is unavailable. Using `{}` for new conversations.",
             requested_model.0, effective_model.0
         ),
         GenerationFallbackReason::ProviderUnavailable {
@@ -164,7 +164,7 @@ fn fallback_message(mode: &ConversationMode, reason: &GenerationFallbackReason) 
             effective_model,
             ..
         } => format!(
-            "{mode} default provider `{}` is unavailable; using `{}` / `{}` for new conversations.",
+            "{mode} default provider `{}` is unavailable. Using `{}` / `{}` for new conversations.",
             requested_provider.0, effective_provider.0, effective_model.0
         ),
         GenerationFallbackReason::EffortUnavailable {
@@ -173,7 +173,7 @@ fn fallback_message(mode: &ConversationMode, reason: &GenerationFallbackReason) 
             effective,
             ..
         } => format!(
-            "{mode} default effort `{}` is unavailable for `{}`; using `{}`.",
+            "{mode} default effort `{}` is unavailable for `{}`. Using `{}`.",
             requested.label(),
             model.0,
             effective.label()

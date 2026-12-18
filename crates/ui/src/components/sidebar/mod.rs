@@ -175,7 +175,6 @@ impl SidebarView {
 
     fn activate_project(&mut self, project: magenta_core::Project, cx: &mut Context<'_, Self>) {
         self.expanded_projects.insert(project.root.clone());
-        self.active_project = Some(project.root.clone());
         cx.emit(SidebarEvent::ActivateProject(project));
         cx.notify();
     }
