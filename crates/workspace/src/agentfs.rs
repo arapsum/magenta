@@ -1,13 +1,14 @@
 use std::{
     collections::HashMap,
+    fs::{self, File},
     io,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use agentfs_sdk::{
-    AgentFS, AgentFSOptions,
-    filesystem::{FileSystem, HostFS, OverlayFS},
+    AgentFS,
+    filesystem::{FileSystem, OverlayFS},
 };
 use magenta_core::{
     WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation,
@@ -25,24 +26,31 @@ use crate::{
 
 #[path = "agentfs_apply.rs"]
 mod apply;
+#[path = "agentfs_approval.rs"]
+mod approval;
+#[path = "agentfs_database.rs"]
+mod database;
 
 use apply::{EntryIdentity, StagedChanges, StagedEntry};
+use approval::Phase;
 
 struct Session {
     root: PathBuf,
     requested_root: PathBuf,
     root_identity: EntryIdentity,
     id: String,
-    database_path: PathBuf,
+    database_identity: EntryIdentity,
     filesystem: Arc<AgentFS>,
     overlay: Arc<OverlayFS>,
     state: Mutex<SessionState>,
+    _database_lock: File,
 }
 
 #[derive(Default)]
 struct SessionState {
     changes: StagedChanges,
     closed: bool,
+    review_only: bool,
 }
 
 impl SessionState {
@@ -116,21 +124,10 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
         let this = self.clone();
         Box::pin(smol::unblock(move || {
             let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
-            let previous = this.sessions.read().get(&root).cloned();
-            if let Some(previous) = previous {
-                let has_changes = !this
-                    .runtime
-                    .block_on(previous.filesystem.get_delta_paths())
-                    .map_err(WorkspaceError::new)?
-                    .is_empty();
-                let detail = if has_changes {
-                    "workspace has staged changes awaiting review"
-                } else {
-                    "project already has an active response or pending review"
-                };
-                return Err(WorkspaceError::new(std::io::Error::other(detail)));
-            }
-            Ok(())
+            let result = this.sessions.read().get(&root).map_or(Ok(()), |session| {
+                Err(session.reservation_error(&this.runtime))
+            });
+            result.map_err(WorkspaceError::new)
         }))
     }
 
@@ -139,56 +136,48 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
         Box::pin(smol::unblock(move || {
             let requested_root = root;
             let root = path::canonical_root(&requested_root).map_err(WorkspaceError::new)?;
+            let database_path = this
+                .database_path(&session_id)
+                .map_err(WorkspaceError::new)?;
 
             let mut sessions = this.sessions.write();
             if let Some(previous) = sessions.get(&root) {
-                let has_changes = !this
-                    .runtime
-                    .block_on(previous.filesystem.get_delta_paths())
-                    .map_err(WorkspaceError::new)?
-                    .is_empty();
-                let detail = if has_changes {
-                    "workspace has staged changes awaiting review"
-                } else {
-                    "project already has an active response or pending review"
-                };
-                return Err(WorkspaceError::new(std::io::Error::other(detail)));
+                return Err(WorkspaceError::new(
+                    previous.reservation_error(&this.runtime),
+                ));
             }
 
-            std::fs::create_dir_all(this.sessions_directory.as_path())
-                .map_err(WorkspaceError::new)?;
-
-            let root_identity = EntryIdentity::directory(&root).map_err(WorkspaceError::new)?;
-            let database_path = this.sessions_directory.join(format!("{session_id}.db"));
-            let options = AgentFSOptions::with_path(database_path.to_string_lossy().into_owned())
-                .with_base(root.clone());
-
-            let filesystem = this
-                .runtime
-                .block_on(AgentFS::open(options))
-                .map_err(WorkspaceError::new)?;
-
-            let host = Arc::new(HostFS::new(root.clone()).map_err(WorkspaceError::new)?);
-            let overlay = Arc::new(OverlayFS::new(host, filesystem.fs.clone()));
-            this.runtime
-                .block_on(overlay.load())
-                .map_err(WorkspaceError::new)?;
-
-            sessions.insert(
-                root.clone(),
-                Arc::new(Session {
-                    root,
+            fs::create_dir_all(this.sessions_directory.as_path()).map_err(WorkspaceError::new)?;
+            let session = this
+                .open_session(
                     requested_root,
-                    root_identity,
-                    id: session_id,
-                    database_path: database_path.clone(),
-                    filesystem: Arc::new(filesystem),
-                    overlay,
-                    state: Mutex::default(),
-                }),
-            );
+                    root.clone(),
+                    session_id,
+                    &database_path,
+                    true,
+                )
+                .map_err(WorkspaceError::new)?;
+            approval::save(
+                &this.runtime,
+                &session,
+                &StagedChanges::new(),
+                Phase::Pending,
+            )
+            .map_err(WorkspaceError::new)?;
+            #[cfg(unix)]
+            File::open(this.sessions_directory.as_path())
+                .and_then(|directory| directory.sync_all())
+                .map_err(WorkspaceError::new)?;
+            sessions.insert(root, Arc::new(session));
             drop(sessions);
             Ok(database_path)
+        }))
+    }
+
+    fn restore_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<Vec<String>> {
+        let this = self.clone();
+        Box::pin(smol::unblock(move || {
+            this.restore(root, session_id).map_err(WorkspaceError::new)
         }))
     }
 
@@ -198,9 +187,9 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
             let session = this.review_session(&root, &session_id)?;
             let state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
-            let paths = this.runtime.block_on(session.filesystem.get_delta_paths());
+            let result = approval::has_delta(&this.runtime, &session);
             drop(state);
-            Ok(!paths.map_err(WorkspaceError::new)?.is_empty())
+            result.map_err(WorkspaceError::new)
         }))
     }
 
@@ -221,8 +210,16 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
 
             let mut state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
-            let changes = apply::apply_changes(this.runtime.as_ref(), &session, &state.changes)
+            approval::require_current(&this.runtime, &session, &state.changes)
                 .map_err(WorkspaceError::new)?;
+            let changes = apply::apply_changes(
+                &this.runtime,
+                &session,
+                &state.changes,
+                || approval::save(&this.runtime, &session, &state.changes, Phase::ApplyStarted),
+                || approval::save(&this.runtime, &session, &state.changes, Phase::Pending),
+            )
+            .map_err(WorkspaceError::new)?;
 
             state.closed = true;
             drop(state);
@@ -238,13 +235,83 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
             let session = this.review_session(&root, &session_id)?;
             let mut state = session.state.lock();
             state.require_open().map_err(WorkspaceError::new)?;
+            approval::save(&this.runtime, &session, &state.changes, Phase::Discarded)
+                .map_err(WorkspaceError::new)?;
             state.closed = true;
             drop(state);
             this.sessions.write().remove(&session.root);
-            let _audit_path = &session.database_path;
             Ok(())
         }))
     }
+}
+
+impl AgentFsWorkspace {
+    fn restore(&self, requested_root: PathBuf, session_id: String) -> io::Result<Vec<String>> {
+        let root = path::canonical_root(&requested_root)?;
+        let database_path = self.database_path(&session_id)?;
+        let mut sessions = self.sessions.write();
+        if let Some(session) = sessions.get(&root) {
+            if session.id != session_id {
+                return Err(session.reservation_error(&self.runtime));
+            }
+            let mut state = session.state.lock();
+            state.require_open()?;
+            if EntryIdentity::directory(&root)? != session.root_identity {
+                return Err(io::Error::other(
+                    "the AgentFS database does not match this project",
+                ));
+            }
+            approval::require_current(&self.runtime, session, &state.changes)?;
+            approval::validate_delta(&self.runtime, session, &state.changes)?;
+            state.review_only = true;
+            return Ok(review_paths(&state.changes));
+        }
+
+        let mut session = self.open_session(
+            requested_root,
+            root.clone(),
+            session_id,
+            &database_path,
+            false,
+        )?;
+        let approvals = approval::load(&self.runtime, &session)?;
+        let legacy = approvals.is_none();
+        let changes = approvals.unwrap_or_default();
+        approval::validate_delta(&self.runtime, &session, &changes)?;
+        if legacy {
+            // A legacy overlay is safe to close only when its entire delta is empty.
+            approval::save(&self.runtime, &session, &changes, Phase::Pending)?;
+        }
+        let paths = review_paths(&changes);
+        session.state = Mutex::new(SessionState {
+            changes,
+            closed: false,
+            review_only: true,
+        });
+        sessions.insert(root, Arc::new(session));
+        drop(sessions);
+        Ok(paths)
+    }
+}
+
+impl Session {
+    fn reservation_error(&self, runtime: &tokio::runtime::Runtime) -> io::Error {
+        match approval::has_delta(runtime, self) {
+            Ok(true) => io::Error::other("workspace has staged changes awaiting review"),
+            Ok(false) => {
+                io::Error::other("project already has an active response or pending review")
+            }
+            Err(error) => error,
+        }
+    }
+}
+
+fn review_paths(staged: &StagedChanges) -> Vec<String> {
+    staged
+        .iter()
+        .filter(|(_, entry)| !matches!(entry, StagedEntry::Directory(Some(_))))
+        .map(|(relative, _)| relative.clone())
+        .collect()
 }
 
 impl WorkspaceAccess for AgentFsWorkspace {
@@ -402,10 +469,16 @@ fn commit_overlay(
 ) -> io::Result<String> {
     let mut state = session.state.lock();
     state.require_open()?;
+    if state.review_only {
+        return Err(io::Error::other(
+            "the restored AgentFS session is awaiting review",
+        ));
+    }
+    approval::require_current(runtime, session, &state.changes)?;
     let relative = apply::mutation_path(&session.root, &mutation.path)?;
     validate_file_size(mutation.replacement.len())?;
-    let (parents, host_file) = apply::stage_host_entries(session, &relative, &state.changes)?;
-    if mutation.creates_directory {
+    let (mut updated, host_file) = apply::stage_host_entries(session, &relative, &state.changes)?;
+    let (entry, description) = if mutation.creates_directory {
         if host_file.is_some() || overlay_kind(runtime, session, &relative)?.is_some() {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -413,42 +486,42 @@ fn commit_overlay(
             ));
         }
         overlay_mkdir(runtime, session, &relative)?;
-        state.changes.extend(parents);
-        state
-            .changes
-            .insert(relative.clone(), StagedEntry::Directory(None));
-        drop(state);
-        return Ok(format!("staged directory {relative} in AgentFS"));
-    }
-
-    let current = overlay_read(runtime, session, &relative)?;
-    let actual = current.as_deref().map(digest);
-    let original = match state.changes.get(&relative) {
-        Some(StagedEntry::File { original, .. }) => original.clone(),
-        _ if host_file == mutation.expected_digest => host_file,
-        _ => {
+        (
+            StagedEntry::Directory(None),
+            format!("staged directory {relative} in AgentFS"),
+        )
+    } else {
+        let current = overlay_read(runtime, session, &relative)?;
+        let actual = current.as_deref().map(digest);
+        let original = match state.changes.get(&relative) {
+            Some(StagedEntry::File { original, .. }) => original.clone(),
+            _ if host_file == mutation.expected_digest => host_file,
+            _ => {
+                return Err(io::Error::other(
+                    "host file changed after the proposal was prepared",
+                ));
+            }
+        };
+        if actual != mutation.expected_digest {
             return Err(io::Error::other(
-                "host file changed after the proposal was prepared",
+                "file changed after the proposal was prepared",
             ));
         }
+        overlay_write(runtime, session, &relative, &mutation.replacement)?;
+        (
+            StagedEntry::File {
+                original,
+                replacement: digest(&mutation.replacement),
+            },
+            format!("staged {relative} in AgentFS"),
+        )
     };
-    if actual != mutation.expected_digest {
-        return Err(io::Error::other(
-            "file changed after the proposal was prepared",
-        ));
-    }
-
-    overlay_write(runtime, session, &relative, &mutation.replacement)?;
-    state.changes.extend(parents);
-    state.changes.insert(
-        relative.clone(),
-        StagedEntry::File {
-            original,
-            replacement: digest(&mutation.replacement),
-        },
-    );
+    updated.extend(state.changes.clone());
+    updated.insert(relative, entry);
+    approval::save(runtime, session, &updated, Phase::Pending)?;
+    state.changes = updated;
     drop(state);
-    Ok(format!("staged {relative} in AgentFS"))
+    Ok(description)
 }
 
 fn overlay_read(
@@ -589,3 +662,7 @@ fn io_other(error: impl std::fmt::Display) -> std::io::Error {
 #[cfg(test)]
 #[path = "../test/agentfs.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../test/agentfs_restart.rs"]
+mod restart_tests;

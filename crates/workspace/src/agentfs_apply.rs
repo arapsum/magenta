@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::BTreeMap,
     fs::{self, File, Metadata, OpenOptions, Permissions},
     io::{self, Read, Write},
     path::{Component, Path},
@@ -9,6 +9,9 @@ use std::{
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
+use agentfs_sdk::filesystem::Stats;
+use serde::{Deserialize, Serialize};
+
 use crate::{operations::digest, path};
 
 use super::{Session, io_other};
@@ -16,6 +19,8 @@ use super::{Session, io_other};
 pub(super) type StagedChanges = BTreeMap<String, StagedEntry>;
 type Directories = BTreeMap<String, EntryIdentity>;
 
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) enum StagedEntry {
     // AgentFS copies existing ancestors into its delta. These directories are
     // dependencies of the approved writes, and only missing ones are created.
@@ -26,13 +31,13 @@ pub(super) enum StagedEntry {
     },
 }
 
-#[derive(PartialEq, Eq, Clone, Copy)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct EntryIdentity {
     #[cfg(unix)]
     device: u64,
     #[cfg(unix)]
     inode: u64,
-    #[cfg(not(unix))]
     created: Option<SystemTime>,
 }
 
@@ -41,13 +46,12 @@ impl EntryIdentity {
         host_directory(path)?.ok_or_else(|| conflict(&path.display().to_string()))
     }
 
-    fn of(metadata: &Metadata) -> Self {
+    pub(super) fn of(metadata: &Metadata) -> Self {
         Self {
             #[cfg(unix)]
             device: metadata.dev(),
             #[cfg(unix)]
             inode: metadata.ino(),
-            #[cfg(not(unix))]
             created: metadata.created().ok(),
         }
     }
@@ -142,15 +146,16 @@ pub(super) fn apply_changes(
     runtime: &tokio::runtime::Runtime,
     session: &Session,
     staged: &StagedChanges,
+    begin: impl FnOnce() -> io::Result<()>,
+    retry: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<Vec<String>> {
-    let delta = runtime
-        .block_on(session.filesystem.get_delta_paths())
-        .map_err(io_other)?;
-    let (plan, mut directories) = preflight(runtime, session, staged, &delta)?;
+    super::approval::validate_delta(runtime, session, staged)?;
+    let (plan, mut directories) = preflight(runtime, session, staged)?;
+    begin()?;
     let mut applied = Vec::new();
     let result = apply_plan(&session.root, plan, &mut directories, &mut applied);
     if let Err(error) = result {
-        return Err(rollback(&session.root, applied, &directories, error));
+        return Err(rollback(&session.root, applied, &directories, error, retry));
     }
     Ok(applied
         .into_iter()
@@ -166,19 +171,7 @@ fn preflight<'a>(
     runtime: &tokio::runtime::Runtime,
     session: &Session,
     staged: &'a StagedChanges,
-    delta: &HashSet<String>,
 ) -> io::Result<(Vec<PlannedChange<'a>>, Directories)> {
-    for relative in delta {
-        if !relative
-            .strip_prefix('/')
-            .is_some_and(|relative| staged.contains_key(relative))
-        {
-            return Err(io::Error::other(format!(
-                "{relative} has unapproved AgentFS changes"
-            )));
-        }
-    }
-
     let mut plan = Vec::new();
     if EntryIdentity::directory(&session.root)? != session.root_identity {
         return Err(conflict("workspace root"));
@@ -197,12 +190,6 @@ fn preflight<'a>(
                 if let Some(identity) = actual {
                     directories.insert(relative.clone(), identity);
                     continue;
-                }
-                let stats = runtime
-                    .block_on(session.filesystem.fs.stat(relative))
-                    .map_err(io_other)?;
-                if !stats.is_some_and(|stats| stats.is_directory()) {
-                    return Err(unapproved(relative));
                 }
                 plan.push(PlannedChange::Directory(relative));
             }
@@ -309,6 +296,7 @@ fn rollback(
     applied: Vec<AppliedChange<'_>>,
     directories: &Directories,
     error: io::Error,
+    retry: impl FnOnce() -> io::Result<()>,
 ) -> io::Error {
     let mut failures = Vec::new();
     for change in applied.into_iter().rev() {
@@ -357,7 +345,12 @@ fn rollback(
         }
     }
     if failures.is_empty() {
-        error
+        match retry() {
+            Ok(()) => error,
+            Err(failure) => io::Error::other(format!(
+                "{error}. The AgentFS review could not be reopened: {failure}"
+            )),
+        }
     } else {
         io::Error::other(format!(
             "{error}. Rollback incomplete: {}",
@@ -379,7 +372,7 @@ fn validate_parents(root: &Path, relative: &str, directories: &Directories) -> i
     Ok(())
 }
 
-fn ancestors(relative: &str) -> impl Iterator<Item = &str> {
+pub(super) fn ancestors(relative: &str) -> impl Iterator<Item = &str> {
     relative
         .match_indices('/')
         .map(|(index, _)| &relative[..index])
@@ -411,19 +404,32 @@ pub(super) fn read_delta_file(
         let Some(stats) = fs.stat(relative).await.map_err(io_other)? else {
             return Ok(None);
         };
-        if !stats.is_file() {
-            return Err(io::Error::other("the path is not a regular file"));
-        }
-        let size = u64::try_from(stats.size).unwrap_or(u64::MAX);
-        if size > path::MAX_FILE_BYTES {
-            return Err(io::Error::other("file exceeds the one MiB limit"));
-        }
-        let bytes = fs.pread(relative, 0, size).await.map_err(io_other)?;
-        match bytes {
-            Some(bytes) if bytes.len() as u64 == size => Ok(Some(bytes)),
-            _ => Err(io::Error::other("the staged file changed while reading")),
-        }
+        read_delta_bytes(session, relative, &stats).await.map(Some)
     })
+}
+
+pub(super) async fn read_delta_bytes(
+    session: &Session,
+    relative: &str,
+    stats: &Stats,
+) -> io::Result<Vec<u8>> {
+    if !stats.is_file() {
+        return Err(io::Error::other("the path is not a regular file"));
+    }
+    let size = u64::try_from(stats.size).unwrap_or(u64::MAX);
+    if size > path::MAX_FILE_BYTES {
+        return Err(io::Error::other("file exceeds the one MiB limit"));
+    }
+    let bytes = session
+        .filesystem
+        .fs
+        .pread(relative, 0, size)
+        .await
+        .map_err(io_other)?;
+    match bytes {
+        Some(bytes) if bytes.len() as u64 == size => Ok(bytes),
+        _ => Err(io::Error::other("the staged file changed while reading")),
+    }
 }
 
 fn host_file(target: &Path) -> io::Result<Option<HostFile>> {
@@ -473,7 +479,7 @@ fn conflict(relative: &str) -> io::Error {
     io::Error::other(format!("{relative} changed after approval"))
 }
 
-fn unapproved(relative: &str) -> io::Error {
+pub(super) fn unapproved(relative: &str) -> io::Error {
     io::Error::other(format!("{relative} has unapproved AgentFS changes"))
 }
 

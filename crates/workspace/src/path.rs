@@ -20,22 +20,7 @@ pub fn canonical_root(root: &Path) -> io::Result<PathBuf> {
 }
 
 pub fn safe_path(root: &Path, relative: &str, must_exist: bool) -> io::Result<PathBuf> {
-    let relative_path = Path::new(relative);
-    if relative.trim().is_empty() || relative_path.is_absolute() {
-        return Err(invalid("workspace paths must be non-empty and relative"));
-    }
-    if relative_path.components().any(|component| {
-        matches!(
-            component,
-            Component::ParentDir | Component::RootDir | Component::Prefix(_)
-        )
-    }) {
-        return Err(invalid(
-            "workspace paths cannot escape through parent components",
-        ));
-    }
-    exclude_git(relative_path)?;
-
+    let relative_path = validate_relative(relative)?;
     let candidate = root.join(relative_path);
     if candidate.exists() {
         let canonical = candidate.canonicalize()?;
@@ -67,6 +52,25 @@ pub fn safe_path(root: &Path, relative: &str, must_exist: bool) -> io::Result<Pa
         .map_err(|_| invalid("the destination parent is outside the workspace"))?;
     exclude_git(relative_parent)?;
     Ok(parent.join(remainder))
+}
+
+pub fn validate_relative(relative: &str) -> io::Result<&Path> {
+    let relative_path = Path::new(relative);
+    if relative.trim().is_empty() || relative_path.is_absolute() {
+        return Err(invalid("workspace paths must be non-empty and relative"));
+    }
+    if relative_path.components().any(|component| {
+        matches!(
+            component,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    }) {
+        return Err(invalid(
+            "workspace paths cannot escape through parent components",
+        ));
+    }
+    exclude_git(relative_path)?;
+    Ok(relative_path)
 }
 
 pub fn mutation_target(root: &Path, relative: &str, must_exist: bool) -> io::Result<PathBuf> {

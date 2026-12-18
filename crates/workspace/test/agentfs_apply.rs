@@ -42,7 +42,7 @@ fn late_creation_triggers_rollback_without_overwriting_the_new_entry() {
         "user file"
     );
     assert_eq!(
-        rollback(root, applied, &directories, error).kind(),
+        rollback(root, applied, &directories, error, || Ok(())).kind(),
         std::io::ErrorKind::AlreadyExists
     );
     assert_eq!(fs::read_to_string(&existing).unwrap(), "original");
@@ -76,6 +76,7 @@ fn rollback_preserves_user_edits_and_reports_the_unrestored_path() {
         applied,
         &directories,
         std::io::Error::other("late failure"),
+        || panic!("an incomplete rollback must not reopen the review"),
     );
     assert_eq!(fs::read_to_string(existing).unwrap(), "user edit");
     assert!(error.to_string().contains("Rollback incomplete: edited"));

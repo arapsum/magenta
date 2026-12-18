@@ -14,11 +14,12 @@ enforce their own authorization before committing mutations or running commands.
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation
   probe. The desktop reports availability and leaves command execution disabled
   even when the probe succeeds. Project file tools work without Bubblewrap.
-- `AgentFsWorkspace` stages approved writes in a per-run AgentFS overlay. Before
-  applying, it verifies host file digests and the directories needed by the staged
-  changes. Apply preserves existing file permissions and reports incomplete
-  rollback if the host changes during recovery. Discard closes the review
-  even if the project has moved. Project files stay read-only without a session.
+- `AgentFsWorkspace` stages approved writes in a per-run AgentFS overlay and
+  can reopen an unfinished review after restart. Before applying, it verifies
+  host file digests and the directories needed by the staged changes. Apply
+  preserves existing file permissions and reports incomplete rollback if the
+  host changes during recovery. Discard closes an open review even if the
+  project has moved. Project files stay read-only without a session.
 - `WorkspaceCodeIndexer` scans ignored-aware Rust, JavaScript, TypeScript, and
   Python sources, skips unchanged hashes, and stores bounded symbol-aware chunks.
 
@@ -64,6 +65,14 @@ and their configured filters; browse and agent policies are deliberately
 implemented separately.
 
 ## AgentFS review and command sandbox
+
+Each session database stores a versioned approval record with its original
+project and directory identities, original host file digests, and approved
+replacement digests. Restart recovery verifies the existing database and delta
+before reopening it for Apply or Discard. A missing, replaced, or inconsistent
+database requires recovery through the application. Legacy overlays with staged
+edits lack the original approvals and cannot reopen. An interrupted Apply may
+have changed project files, so its session cannot be replayed after restart.
 
 Desktop command tools are currently disabled. They can be re-enabled once an
 AgentFS FUSE mount is bound into bubblewrap at `/workspace`; binding the host
