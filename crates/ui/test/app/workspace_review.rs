@@ -1,0 +1,309 @@
+use std::path::PathBuf;
+
+use futures_channel::oneshot;
+use futures_util::FutureExt as _;
+use magenta_application::{AgentSendTarget, RunWorkspaceAgent, RunWorkspaceAgentInput};
+
+use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStatus};
+
+use super::*;
+
+const THREAD: ConversationId = ConversationId(1);
+const RESPONSE: MessageId = MessageId(2);
+
+struct ReviewProvider;
+
+impl AgentProvider for ReviewProvider {
+    fn start(&self, _: AgentRequest) -> AgentProviderStream {
+        Box::pin(futures_util::stream::iter([
+            Ok(AgentProviderEvent::Started),
+            Ok(AgentProviderEvent::TextDelta("Work is ready.".to_owned())),
+            Ok(AgentProviderEvent::Completed(GenerationOutcome::new(
+                FinishReason::Stop,
+                None,
+            ))),
+        ]))
+    }
+
+    fn resume(&self, _: AgentResumeRequest) -> AgentProviderStream {
+        unreachable!("review lifecycle tests do not invoke tools")
+    }
+}
+
+#[derive(Default)]
+struct ReviewWorkspace {
+    staged_changes: bool,
+    failed_checks: usize,
+    checks: AtomicUsize,
+    decisions: Mutex<Vec<WorkspaceReviewAction>>,
+    states: Mutex<Vec<AgentSessionState>>,
+    next_apply: Mutex<Option<oneshot::Receiver<Result<(), WorkspaceError>>>>,
+}
+
+impl WorkspaceAccess for ReviewWorkspace {
+    fn prepare(
+        &self,
+        _: PathBuf,
+        _: WorkspaceOperation,
+        _: bool,
+    ) -> WorkspaceFuture<WorkspacePreview> {
+        unreachable!("review lifecycle tests do not invoke tools")
+    }
+
+    fn commit(&self, _: PathBuf, _: WorkspaceMutation) -> WorkspaceFuture<String> {
+        unreachable!("review lifecycle tests do not invoke tools")
+    }
+}
+
+impl WorkspaceSessionAccess for ReviewWorkspace {
+    fn ensure_session_available(&self, _: PathBuf) -> WorkspaceFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn start_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<PathBuf> {
+        Box::pin(async { Ok(PathBuf::from("review.db")) })
+    }
+
+    fn session_has_changes(&self, _: PathBuf, _: String) -> WorkspaceFuture<bool> {
+        let check = self.checks.fetch_add(1, Ordering::SeqCst);
+        let failed = check < self.failed_checks;
+        let staged_changes = self.staged_changes;
+        Box::pin(async move {
+            if failed {
+                Err(WorkspaceError::new(std::io::Error::other(
+                    "review check failed",
+                )))
+            } else {
+                Ok(staged_changes)
+            }
+        })
+    }
+
+    fn apply_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<Vec<String>> {
+        self.decisions.lock().push(WorkspaceReviewAction::Apply);
+        let result = self.next_apply.lock().take();
+        Box::pin(async move {
+            if let Some(result) = result {
+                result.await.unwrap()?;
+            }
+            Ok(vec!["src/main.rs".to_owned()])
+        })
+    }
+
+    fn discard_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<()> {
+        self.decisions.lock().push(WorkspaceReviewAction::Discard);
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl AgentSessionStore for ReviewWorkspace {
+    fn create_session(&self, _: PathBuf, _: AgentSession) -> AgentDataFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn set_session_state(
+        &self,
+        _: PathBuf,
+        _: String,
+        state: AgentSessionState,
+    ) -> AgentDataFuture<()> {
+        self.states.lock().push(state);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn session(&self, _: PathBuf, _: String) -> AgentDataFuture<Option<AgentSession>> {
+        Box::pin(async { Ok(None) })
+    }
+}
+
+fn start_review(
+    cx: &mut TestAppContext,
+    workspace: Arc<ReviewWorkspace>,
+) -> (TestWindow, Arc<TestPorts>) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let mut conversation = page(THREAD.0).conversation;
+    let workspace_root = std::env::temp_dir();
+    conversation.workspace_root = Some(workspace_root.clone());
+    conversation.mode = ConversationMode::Agent;
+    let message = |id, role, content: &str, status| Message {
+        id,
+        conversation_id: THREAD,
+        role,
+        command_id: None,
+        content: content.to_owned(),
+        status,
+        attachments: Vec::new(),
+        generation_outcome: None,
+        failure: None,
+        assistant_trace: AssistantTrace::default(),
+    };
+    let user_message = message(
+        MessageId(1),
+        MessageRole::User,
+        "Update the project",
+        MessageStatus::Complete,
+    );
+    *ports.prepared_turn.lock() = Some(PreparedTurn {
+        conversation: conversation.clone(),
+        assistant_message: message(
+            RESPONSE,
+            MessageRole::Assistant,
+            "",
+            MessageStatus::Streaming,
+        ),
+        user_message: user_message.clone(),
+        context: vec![user_message],
+        agent_run_id: None,
+        user_sequence: MessageSequence(1),
+        assistant_sequence: MessageSequence(2),
+        context_report: ContextBudgetReport::default(),
+    });
+    let agent = RunWorkspaceAgent::new(
+        Arc::new(ReviewProvider),
+        ports.clone(),
+        workspace.clone(),
+        None,
+    )
+    .with_workspace_sessions(workspace.clone(), workspace);
+    let pending = agent
+        .execute(RunWorkspaceAgentInput {
+            target: AgentSendTarget::Existing(THREAD),
+            prompt: "Update the project".to_owned(),
+            command_id: None,
+            attachments: Vec::new(),
+            generation: conversation.generation,
+            workspace_root,
+        })
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.active_conversation = Some(THREAD);
+                let message_id = main.response_runs.start_agent(pending, window, cx);
+                main.sync_run(message_id, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    ((window, view), ports)
+}
+
+#[gpui_kit::test]
+fn final_review_recovers_after_apply_fails_and_serializes_decisions(cx: &mut TestAppContext) {
+    use WorkspaceReviewAction::{Apply, Discard};
+
+    let (sender, receiver) = oneshot::channel();
+    let workspace = Arc::new(ReviewWorkspace {
+        staged_changes: true,
+        next_apply: Mutex::new(Some(receiver)),
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = start_review(cx, workspace.clone());
+    assert_eq!(workspace.checks.load(Ordering::SeqCst), 1);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.resolve_workspace_review(RESPONSE, Apply, window, cx);
+                main.resolve_workspace_review(RESPONSE, Discard, window, cx);
+                assert!(!main.request_close(window, cx));
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(*workspace.decisions.lock(), [Apply]);
+
+    sender
+        .send(Err(WorkspaceError::new(std::io::Error::other(
+            "conflicting edit",
+        ))))
+        .unwrap();
+    cx.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert!(main.response_runs.control_tasks.is_empty());
+        assert!(main.response_runs.has_workspace_review_for(Some(THREAD)));
+        assert_eq!(main.close_requested, super::super::CloseState::Open);
+    });
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workspace-review-failed").is_some());
+
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.resolve_workspace_review(RESPONSE, Discard, window, cx)
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workspace-review-failed").is_none());
+    assert_eq!(*workspace.decisions.lock(), [Apply, Discard]);
+    assert_eq!(
+        *workspace.states.lock(),
+        [
+            AgentSessionState::AwaitingReview,
+            AgentSessionState::Discarded
+        ]
+    );
+    assert_eq!(ports.saves.lock().len(), 1);
+    assert!(view.read_with(cx, |main, _| !main.response_runs.has_blocking_work()));
+}
+
+#[gpui_kit::test]
+fn a_failed_review_check_remains_recoverable(cx: &mut TestAppContext) {
+    use WorkspaceReviewAction::{Apply, Finish};
+
+    let workspace = Arc::new(ReviewWorkspace {
+        staged_changes: true,
+        failed_checks: 2,
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = start_review(cx, workspace.clone());
+    view.read_with(cx, |main, _| {
+        assert_eq!(
+            main.response_runs.runs[&RESPONSE].workspace_review_status,
+            Some(WorkspaceReviewStatus::Failed(Finish))
+        );
+        assert!(main.response_runs.has_workspace_review_for(Some(THREAD)));
+    });
+
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.resolve_workspace_review(RESPONSE, Finish, window, cx)
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(workspace.checks.load(Ordering::SeqCst), 3);
+    assert!(view.read_with(cx, |main, _| {
+        main.response_runs.has_workspace_review_for(Some(THREAD))
+    }));
+
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.resolve_workspace_review(RESPONSE, Apply, window, cx)
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(
+        *workspace.states.lock(),
+        [
+            AgentSessionState::AwaitingReview,
+            AgentSessionState::Applied
+        ]
+    );
+    assert_eq!(ports.saves.lock().len(), 1);
+    assert!(view.read_with(cx, |main, _| !main.response_runs.has_blocking_work()));
+}

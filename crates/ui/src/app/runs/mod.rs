@@ -63,13 +63,13 @@ impl ResponseRunCoordinator {
 
     pub(crate) fn blocks_deletion(&self, conversation_id: ConversationId) -> bool {
         self.run_for_conversation(conversation_id)
-            .is_some_and(|run| {
-                run.is_active()
-                    || run.is_unsaved()
-                    || run.controller.as_ref().is_some_and(
-                        magenta_application::AgentApprovalController::has_pending_workspace_review,
-                    )
-            })
+            .is_some_and(|run| run.is_active() || run.is_unsaved() || run.has_workspace_review())
+    }
+
+    pub(crate) fn has_workspace_review_for(&self, conversation_id: Option<ConversationId>) -> bool {
+        conversation_id
+            .and_then(|id| self.run_for_conversation(id))
+            .is_some_and(ResponseRun::has_workspace_review)
     }
 
     pub(crate) fn indicator(&self, conversation_id: ConversationId) -> Option<RunIndicator> {
@@ -114,15 +114,10 @@ impl ResponseRunCoordinator {
     }
 
     pub(crate) fn mark_saved(&mut self, message_id: MessageId) -> bool {
-        let review_is_resolving = self.control_tasks.contains_key(&message_id);
         let Some(run) = self.runs.get_mut(&message_id) else {
             return false;
         };
-        if review_is_resolving
-            || run.controller.as_ref().is_some_and(
-                magenta_application::AgentApprovalController::has_pending_workspace_review,
-            )
-        {
+        if run.has_workspace_review() {
             run.save_state = RunSaveState::Saved;
             self.stream_tasks.remove(&message_id);
             return false;
@@ -231,6 +226,9 @@ impl ResponseRunCoordinator {
     pub(crate) fn stop(&mut self, message_id: MessageId) -> Option<Message> {
         self.stream_tasks.remove(&message_id);
         let run = self.runs.get_mut(&message_id)?;
+        if !run.is_active() {
+            return None;
+        }
         let elapsed = duration_millis(run.progress.started_at.elapsed());
         mark_trace_terminal(
             &mut run.assistant.message,
@@ -270,35 +268,6 @@ impl ResponseRunCoordinator {
             .is_some_and(|controller| controller.decide(approval.request_id, decision))
     }
 
-    pub(crate) fn controller_for(
-        &self,
-        message_id: MessageId,
-    ) -> Option<magenta_application::AgentApprovalController> {
-        self.runs
-            .get(&message_id)
-            .and_then(|run| run.controller.clone())
-    }
-
-    pub(crate) fn set_controller(
-        &mut self,
-        message_id: MessageId,
-        controller: Option<magenta_application::AgentApprovalController>,
-    ) {
-        if let Some(run) = self.runs.get_mut(&message_id) {
-            run.controller = controller;
-        }
-    }
-
-    pub(crate) fn remove_after_review(&mut self, message_id: MessageId) {
-        if self
-            .runs
-            .get(&message_id)
-            .is_some_and(|run| matches!(run.save_state, RunSaveState::Saved))
-        {
-            self.remove_run(message_id);
-        }
-    }
-
     pub(crate) fn insert_terminal(
         &mut self,
         message: Message,
@@ -329,6 +298,7 @@ impl ResponseRunCoordinator {
                 progress,
                 streaming: false,
                 controller: None,
+                workspace_review_status: None,
                 pending_approval: None,
                 live_commands: HashMap::new(),
                 save_state: RunSaveState::Failed,

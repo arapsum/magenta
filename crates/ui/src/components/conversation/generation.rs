@@ -425,7 +425,7 @@ impl ConversationView {
         }
     }
 
-    fn remeasure_message(&self, message_id: MessageId) {
+    pub(super) fn remeasure_message(&self, message_id: MessageId) {
         if let Some(index) = self
             .messages
             .iter()

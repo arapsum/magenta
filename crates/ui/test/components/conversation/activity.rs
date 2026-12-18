@@ -22,6 +22,7 @@ fn reduced_motion_refreshes_elapsed_time_until_the_final_answer(cx: &mut TestApp
             None,
         )),
         agent_controller: None,
+        workspace_review_status: None,
         pending_agent_approval: None,
         live_commands: HashMap::new(),
     };
@@ -143,6 +144,7 @@ fn activity_tabs_and_manual_disclosure_survive_live_updates(cx: &mut TestAppCont
                         None,
                     )),
                     agent_controller: None,
+                    workspace_review_status: None,
                     pending_agent_approval: None,
                     live_commands: HashMap::new(),
                 },

@@ -134,6 +134,7 @@ fn populate(cx: &mut HeadlessAppContext, view: &Entity<MainView>, loading_only: 
                     streaming_message: Some(MessageId(2)),
                     generation_progress: Some(progress),
                     agent_controller: None,
+                    workspace_review_status: None,
                     pending_agent_approval: None,
                     live_commands: HashMap::new(),
                 },

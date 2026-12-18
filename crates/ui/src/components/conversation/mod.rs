@@ -170,8 +170,7 @@ pub enum ConversationViewEvent {
     GenerationFinished(Message),
     StopGeneration(MessageId),
     AgentApproval(MessageId, magenta_core::AgentApprovalDecision),
-    ApplyWorkspaceReview(MessageId),
-    DiscardWorkspaceReview(MessageId),
+    ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     LoadEarlier,
     LoadNewer,
     ReturnToLatest,
@@ -209,8 +208,43 @@ pub struct LiveRunSnapshot {
     pub(crate) streaming_message: Option<MessageId>,
     pub(crate) generation_progress: Option<GenerationProgress>,
     pub(crate) agent_controller: Option<AgentApprovalController>,
+    pub(crate) workspace_review_status: Option<(MessageId, WorkspaceReviewStatus)>,
     pub(crate) pending_agent_approval: Option<(MessageId, AgentApprovalRequest)>,
     pub(crate) live_commands: HashMap<(MessageId, String), LiveCommand>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WorkspaceReviewAction {
+    Finish,
+    Apply,
+    Discard,
+}
+
+impl WorkspaceReviewAction {
+    pub(crate) const fn is_available(self, pending: bool, failed: bool) -> bool {
+        match self {
+            Self::Finish => !pending,
+            Self::Apply => pending,
+            Self::Discard => pending || failed,
+        }
+    }
+
+    pub(crate) async fn execute(
+        self,
+        controller: &AgentApprovalController,
+    ) -> Result<(), magenta_core::WorkspaceError> {
+        match self {
+            Self::Finish => controller.finish_workspace_review().await,
+            Self::Apply => controller.apply_workspace_changes().await.map(|_| ()),
+            Self::Discard => controller.discard_workspace_changes().await,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WorkspaceReviewStatus {
+    Running(WorkspaceReviewAction),
+    Failed(WorkspaceReviewAction),
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -276,6 +310,8 @@ pub struct ConversationView {
     generation_clock_task: Option<Task<()>>,
     generation_progress: Option<GenerationProgress>,
     agent_controller: Option<AgentApprovalController>,
+    workspace_review_status: Option<(MessageId, WorkspaceReviewStatus)>,
+    workspace_review_task: Option<Task<()>>,
     pending_agent_approval: Option<(MessageId, AgentApprovalRequest)>,
     live_commands: HashMap<(MessageId, String), LiveCommand>,
     trace_disclosure_overrides: HashMap<MessageId, TraceDisclosureOverride>,

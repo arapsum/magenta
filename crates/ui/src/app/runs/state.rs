@@ -4,7 +4,7 @@ use magenta_application::AgentApprovalController;
 use magenta_core::{AgentApprovalRequest, Conversation, Message, MessageId, MessageStatus};
 
 use crate::components::conversation::{
-    GenerationProgress, LiveCommand, LiveRunMessage, LiveRunSnapshot,
+    GenerationProgress, LiveCommand, LiveRunMessage, LiveRunSnapshot, WorkspaceReviewStatus,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +22,7 @@ pub struct ResponseRun {
     pub(crate) progress: GenerationProgress,
     pub(crate) streaming: bool,
     pub(crate) controller: Option<AgentApprovalController>,
+    pub(crate) workspace_review_status: Option<WorkspaceReviewStatus>,
     pub(crate) pending_approval: Option<(MessageId, AgentApprovalRequest)>,
     pub(crate) live_commands: HashMap<(MessageId, String), LiveCommand>,
     pub(crate) save_state: RunSaveState,
@@ -44,6 +45,14 @@ impl ResponseRun {
         matches!(self.save_state, RunSaveState::Failed)
     }
 
+    pub(crate) fn has_workspace_review(&self) -> bool {
+        self.workspace_review_status.is_some()
+            || self
+                .controller
+                .as_ref()
+                .is_some_and(AgentApprovalController::has_pending_workspace_review)
+    }
+
     pub(crate) fn snapshot(&self) -> LiveRunSnapshot {
         let mut messages = Vec::with_capacity(2);
         if let Some(user) = &self.user {
@@ -56,6 +65,9 @@ impl ResponseRun {
             streaming_message: self.streaming.then_some(self.assistant_id()),
             generation_progress: self.streaming.then(|| self.progress.clone()),
             agent_controller: self.controller.clone(),
+            workspace_review_status: self
+                .workspace_review_status
+                .map(|status| (self.assistant_id(), status)),
             pending_agent_approval: self.pending_approval.clone(),
             live_commands: self.live_commands.clone(),
         }

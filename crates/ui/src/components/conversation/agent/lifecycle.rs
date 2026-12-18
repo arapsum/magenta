@@ -1,69 +1,78 @@
 use super::*;
 
 impl ConversationView {
-    pub(crate) fn apply_workspace_review(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.generation_task.is_none() {
-            if let Some(message_id) = self
-                .messages
-                .iter()
-                .find(|message| {
-                    self.agent_controller.as_ref().is_some_and(|controller| {
-                        controller.is_workspace_review_for(message.message.id)
-                    })
-                })
-                .map(|message| message.message.id)
-            {
-                cx.emit(ConversationViewEvent::ApplyWorkspaceReview(message_id));
-            }
-            return;
-        }
+    pub(in crate::components::conversation) fn resolve_workspace_review(
+        &mut self,
+        message_id: MessageId,
+        action: WorkspaceReviewAction,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let Some(controller) = self.agent_controller.clone() else {
             return;
         };
+        if self.streaming_message.is_some()
+            || matches!(
+                self.workspace_review_status,
+                Some((_, WorkspaceReviewStatus::Running(_)))
+            )
+        {
+            return;
+        }
+        let pending = controller.is_workspace_review_for(message_id);
+        let failed = self.workspace_review_status.is_some_and(|(id, status)| {
+            id == message_id && matches!(status, WorkspaceReviewStatus::Failed(_))
+        });
+        if !action.is_available(pending, failed) {
+            return;
+        }
+        if self.generation_task.is_none() {
+            cx.emit(ConversationViewEvent::ResolveWorkspaceReview(
+                message_id, action,
+            ));
+            return;
+        }
 
-        self.generation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = controller.apply_workspace_changes().await;
+        self.set_workspace_review_status(
+            message_id,
+            Some(WorkspaceReviewStatus::Running(action)),
+            cx,
+        );
+        self.workspace_review_task = Some(cx.spawn_in(window, async move |view, window| {
+            let result = action.execute(&controller).await;
 
             _ = view.update_in(window, |view, _, cx| {
-                if result.is_ok() {
-                    view.agent_controller.take();
-                    cx.emit(ConversationViewEvent::WorkspaceInvalidated);
-                }
-                cx.notify();
+                view.workspace_review_task.take();
+                let status = match result {
+                    Ok(()) => {
+                        if !controller.has_pending_workspace_review() {
+                            view.agent_controller.take();
+                            view.generation_task.take();
+                        }
+                        if action != WorkspaceReviewAction::Finish {
+                            cx.emit(ConversationViewEvent::WorkspaceInvalidated);
+                        }
+                        None
+                    }
+                    Err(error) => {
+                        tracing::error!(message_id = message_id.0, ?action, %error, "workspace review failed");
+                        Some(WorkspaceReviewStatus::Failed(action))
+                    }
+                };
+                view.set_workspace_review_status(message_id, status, cx);
             });
         }));
     }
 
-    pub(crate) fn discard_workspace_review(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.generation_task.is_none() {
-            if let Some(message_id) = self
-                .messages
-                .iter()
-                .find(|message| {
-                    self.agent_controller.as_ref().is_some_and(|controller| {
-                        controller.is_workspace_review_for(message.message.id)
-                    })
-                })
-                .map(|message| message.message.id)
-            {
-                cx.emit(ConversationViewEvent::DiscardWorkspaceReview(message_id));
-            }
-            return;
-        }
-        let Some(controller) = self.agent_controller.clone() else {
-            return;
-        };
-
-        self.generation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = controller.discard_workspace_changes().await;
-
-            _ = view.update_in(window, |view, _, cx| {
-                if result.is_ok() {
-                    view.agent_controller.take();
-                }
-                cx.notify();
-            });
-        }));
+    fn set_workspace_review_status(
+        &mut self,
+        message_id: MessageId,
+        status: Option<WorkspaceReviewStatus>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.workspace_review_status = status.map(|status| (message_id, status));
+        self.remeasure_message(message_id);
+        cx.notify();
     }
 
     pub(crate) fn start_agent_generation(

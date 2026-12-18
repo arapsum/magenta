@@ -2,7 +2,10 @@ use gpui_kit::{Context, Window};
 use magenta_core::{AgentApprovalDecision, AgentWorkspaceChange, MessageId, ProviderError};
 
 use super::super::MainView;
-use crate::components::sidebar::ConversationActivity;
+use crate::components::{
+    conversation::{WorkspaceReviewAction, WorkspaceReviewStatus},
+    sidebar::ConversationActivity,
+};
 
 impl MainView {
     pub(crate) fn sync_run(&self, assistant_id: MessageId, cx: &mut Context<'_, Self>) {
@@ -57,7 +60,12 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if self.response_runs.complete(assistant_id, outcome).is_some() {
-            self.finish_workspace_review(assistant_id, window, cx);
+            // The agent stream finishes the review before emitting completion.
+            if let Some(run) = self.response_runs.runs.get_mut(&assistant_id)
+                && !run.has_workspace_review()
+            {
+                run.controller = None;
+            }
             self.sync_run(assistant_id, cx);
             self.save_run(assistant_id, window, cx);
         }
@@ -78,8 +86,7 @@ impl MainView {
             "provider generation failed"
         );
         if self.response_runs.fail(assistant_id, error).is_some() {
-            self.sync_run(assistant_id, cx);
-            self.finish_workspace_review(assistant_id, window, cx);
+            self.resolve_workspace_review(assistant_id, WorkspaceReviewAction::Finish, window, cx);
             self.save_run(assistant_id, window, cx);
         }
     }
@@ -91,42 +98,9 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if self.response_runs.stop(assistant_id).is_some() {
-            self.sync_run(assistant_id, cx);
-            self.finish_workspace_review(assistant_id, window, cx);
+            self.resolve_workspace_review(assistant_id, WorkspaceReviewAction::Finish, window, cx);
             self.save_run(assistant_id, window, cx);
         }
-    }
-
-    fn finish_workspace_review(
-        &mut self,
-        message_id: MessageId,
-        window: &Window,
-        cx: &Context<'_, Self>,
-    ) {
-        let Some(controller) = self.response_runs.controller_for(message_id) else {
-            return;
-        };
-        let weak = cx.weak_entity();
-        let task = cx.spawn_in(window, async move |_, window| {
-            let result = controller.finish_workspace_review().await;
-            _ = weak.update_in(window, |main, _window, cx| {
-                main.response_runs.control_tasks.remove(&message_id);
-                match result {
-                    Ok(()) => {
-                        if !controller.has_pending_workspace_review() {
-                            main.response_runs.set_controller(message_id, None);
-                            main.response_runs.remove_after_review(message_id);
-                        }
-                    }
-                    Err(error) => {
-                        tracing::error!(message_id = message_id.0, %error, "could not finish Work session");
-                    }
-                }
-                main.sync_run(message_id, cx);
-                cx.notify();
-            });
-        });
-        self.response_runs.control_tasks.insert(message_id, task);
     }
 
     pub(crate) fn stop_active_run(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
@@ -157,54 +131,78 @@ impl MainView {
         }
     }
 
-    pub(crate) fn apply_workspace_review(
+    pub(crate) fn resolve_workspace_review(
         &mut self,
         message_id: MessageId,
+        action: WorkspaceReviewAction,
         window: &Window,
-        cx: &Context<'_, Self>,
+        cx: &mut Context<'_, Self>,
     ) {
-        let Some(controller) = self.response_runs.controller_for(message_id) else {
+        if self.response_runs.control_tasks.contains_key(&message_id) {
+            return;
+        }
+        let Some(run) = self.response_runs.runs.get_mut(&message_id) else {
             return;
         };
-        let weak = cx.weak_entity();
-        let task = cx.spawn_in(window, async move |_, window| {
-            let result = controller.apply_workspace_changes().await;
-            _ = weak.update_in(window, |main, _window, cx| {
-                if result.is_ok() {
-                    main.response_runs.control_tasks.remove(&message_id);
-                    main.response_runs.set_controller(message_id, None);
-                    main.response_runs.remove_after_review(message_id);
-                    main.sync_run(message_id, cx);
-                    cx.notify();
+        let Some(controller) = run.controller.clone() else {
+            return;
+        };
+        let pending = controller.is_workspace_review_for(message_id);
+        let failed = matches!(
+            run.workspace_review_status,
+            Some(WorkspaceReviewStatus::Failed(_))
+        );
+        if run.is_active() || !action.is_available(pending, failed) {
+            return;
+        }
+
+        run.workspace_review_status = Some(WorkspaceReviewStatus::Running(action));
+        let task = cx.spawn_in(window, async move |view, window| {
+            let result = action.execute(&controller).await;
+            _ = view.update_in(window, |main, window, cx| {
+                main.response_runs.control_tasks.remove(&message_id);
+                let Some(run) = main.response_runs.runs.get_mut(&message_id) else {
+                    return;
+                };
+                match result {
+                    Ok(()) => {
+                        run.workspace_review_status = None;
+                        if !controller.has_pending_workspace_review() {
+                            run.controller = None;
+                        }
+                        let remove_run = run.controller.is_none()
+                            && run.save_state == super::RunSaveState::Saved;
+                        main.sync_run(message_id, cx);
+                        if remove_run {
+                            main.response_runs.remove_run(message_id);
+                        }
+                        if action != WorkspaceReviewAction::Finish {
+                            main.invalidate_workspace(message_id, window, cx);
+                        }
+                        main.close_if_run_work_done(window);
+                    }
+                    Err(error) => {
+                        run.workspace_review_status = Some(WorkspaceReviewStatus::Failed(action));
+                        main.close_requested = super::super::CloseState::Open;
+                        tracing::error!(message_id = message_id.0, ?action, %error, "workspace review failed");
+                        main.sync_run(message_id, cx);
+                    }
                 }
+                cx.notify();
             });
         });
         self.response_runs.control_tasks.insert(message_id, task);
+        self.sync_run(message_id, cx);
     }
 
-    pub(crate) fn discard_workspace_review(
-        &mut self,
-        message_id: MessageId,
-        window: &Window,
-        cx: &Context<'_, Self>,
-    ) {
-        let Some(controller) = self.response_runs.controller_for(message_id) else {
-            return;
-        };
-        let weak = cx.weak_entity();
-        let task = cx.spawn_in(window, async move |_, window| {
-            let result = controller.discard_workspace_changes().await;
-            _ = weak.update_in(window, |main, _window, cx| {
-                if result.is_ok() {
-                    main.response_runs.control_tasks.remove(&message_id);
-                    main.response_runs.set_controller(message_id, None);
-                    main.response_runs.remove_after_review(message_id);
-                    main.sync_run(message_id, cx);
-                    cx.notify();
-                }
-            });
-        });
-        self.response_runs.control_tasks.insert(message_id, task);
+    fn close_if_run_work_done(&self, window: &mut Window) {
+        if self.close_requested.is_requested()
+            && self.operation == super::super::history::Operation::Idle
+            && self.operation_task.is_none()
+            && !self.response_runs.has_blocking_work()
+        {
+            window.remove_window();
+        }
     }
 
     fn save_run(&mut self, message_id: MessageId, window: &Window, cx: &mut Context<'_, Self>) {
@@ -233,11 +231,7 @@ impl MainView {
                         }
                         main.refresh_summaries(window, cx);
                         main.continue_navigation(window, cx);
-                        if main.close_requested.is_requested()
-                            && !main.response_runs.has_blocking_work()
-                        {
-                            window.remove_window();
-                        }
+                        main.close_if_run_work_done(window);
                     }
                     Err(source) => {
                         let conversation_id = main
@@ -317,13 +311,10 @@ impl MainView {
 
 impl super::ResponseRunCoordinator {
     pub(crate) fn has_blocking_work(&self) -> bool {
-        self.runs.values().any(|run| {
-            run.is_active()
-                || run.is_unsaved()
-                || run.controller.as_ref().is_some_and(
-                    magenta_application::AgentApprovalController::has_pending_workspace_review,
-                )
-        }) || !self.save_tasks.is_empty()
+        self.runs
+            .values()
+            .any(|run| run.is_active() || run.is_unsaved() || run.has_workspace_review())
+            || !self.save_tasks.is_empty()
             || !self.control_tasks.is_empty()
     }
 }

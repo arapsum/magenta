@@ -49,6 +49,7 @@ fn coordinator() -> ResponseRunCoordinator {
         },
         streaming: true,
         controller: None,
+        workspace_review_status: None,
         pending_approval: None,
         live_commands: HashMap::new(),
         save_state: RunSaveState::Pending,

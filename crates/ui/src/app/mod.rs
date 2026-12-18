@@ -559,11 +559,8 @@ impl MainView {
                 ConversationViewEvent::AgentApproval(message_id, decision) => {
                     main.decide_agent_approval(*message_id, *decision, cx);
                 }
-                ConversationViewEvent::ApplyWorkspaceReview(message_id) => {
-                    main.apply_workspace_review(*message_id, window, cx);
-                }
-                ConversationViewEvent::DiscardWorkspaceReview(message_id) => {
-                    main.discard_workspace_review(*message_id, window, cx);
+                ConversationViewEvent::ResolveWorkspaceReview(message_id, action) => {
+                    main.resolve_workspace_review(*message_id, *action, window, cx);
                 }
                 ConversationViewEvent::LoadEarlier => main.load_earlier(window, cx),
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),

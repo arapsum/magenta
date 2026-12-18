@@ -16,6 +16,7 @@ mod behavior;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
 mod finder;
+mod workspace_review;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};
 use magenta_core::*;
 
@@ -33,6 +34,7 @@ struct TestPorts {
     summaries: Mutex<Vec<ConversationSummary>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
+    prepared_turn: Mutex<Option<PreparedTurn>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
     saves: Mutex<Vec<Message>>,
     deleted: Mutex<Vec<ConversationId>>,
@@ -110,7 +112,10 @@ impl ConversationStore for TestPorts {
         failure()
     }
     fn begin_turn(&self, _: BeginTurn) -> StorageFuture<PreparedTurn> {
-        failure()
+        match self.prepared_turn.lock().take() {
+            Some(turn) => Box::pin(async { Ok(turn) }),
+            None => failure(),
+        }
     }
     fn begin_regeneration(
         &self,

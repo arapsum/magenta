@@ -8,12 +8,51 @@ impl ConversationView {
         view: &Entity<Self>,
     ) -> Option<AnyElement> {
         let controller = self.agent_controller.as_ref()?;
-        if self.streaming_message.is_some() || !controller.is_workspace_review_for(message_id) {
+        let pending = controller.is_workspace_review_for(message_id);
+        let status = self
+            .workspace_review_status
+            .filter(|(id, _)| *id == message_id)
+            .map(|(_, status)| status);
+        if self.streaming_message.is_some() || (!pending && status.is_none()) {
             return None;
         }
 
+        use WorkspaceReviewAction::{Apply, Discard, Finish};
+        use WorkspaceReviewStatus::{Failed, Running};
+
+        let busy = matches!(status, Some(Running(_)));
+        let (title, description) = match status {
+            Some(Running(Finish)) => ("Checking workspace changes…", None),
+            Some(Running(Apply)) => ("Applying workspace changes…", None),
+            Some(Running(Discard)) => ("Discarding workspace changes…", None),
+            Some(Failed(Apply)) => (
+                "Couldn’t apply workspace changes",
+                Some(
+                    "Check the project for conflicting edits, then retry or discard the staged changes.",
+                ),
+            ),
+            Some(Failed(Discard)) => (
+                "Couldn’t discard workspace changes",
+                Some("The review is still open. You can retry discarding the changes."),
+            ),
+            Some(Failed(Finish)) => (
+                "Couldn’t check workspace changes",
+                Some("Retry the review or discard the staged changes."),
+            ),
+            None => (
+                "Workspace changes are ready",
+                Some("Review the workspace edits before applying them to the project."),
+            ),
+        };
+        let (primary_action, primary_label) = if !pending && matches!(status, Some(Failed(_))) {
+            (Finish, "Retry review")
+        } else if status == Some(Failed(Apply)) {
+            (Apply, "Retry apply")
+        } else {
+            (Apply, "Apply to project")
+        };
         let discard_view = view.clone();
-        let apply_view = view.clone();
+        let primary_view = view.clone();
 
         Some(
             v_flex()
@@ -48,16 +87,25 @@ impl ConversationView {
                         )
                         .child(
                             v_flex()
+                                .flex_1()
+                                .min_w_0()
                                 .gap(px(3.))
-                                .child(div().font_medium().child("Workspace changes are ready"))
                                 .child(
+                                    div()
+                                        .debug_selector(move || match status {
+                                            Some(Failed(_)) => "workspace-review-failed".into(),
+                                            Some(Running(_)) => "workspace-review-running".into(),
+                                            None => "workspace-review-ready".into(),
+                                        })
+                                        .font_medium()
+                                        .child(title),
+                                )
+                                .children(description.map(|description| {
                                     div()
                                         .text_size(px(12.))
                                         .text_color(cx.theme().muted_foreground)
-                                        .child(
-                                            "Review the workspace edits before applying them to the project.",
-                                        ),
-                                ),
+                                        .child(description)
+                                })),
                         ),
                 )
                 .child(
@@ -71,10 +119,17 @@ impl ConversationView {
                             Button::new(("discard-agentfs", message_id.0))
                                 .outline()
                                 .small()
-                                .label("Discard changes")
+                                .disabled(busy)
+                                .label(if status == Some(Failed(Discard)) {
+                                    "Retry discard"
+                                } else {
+                                    "Discard changes"
+                                })
                                 .on_click(move |_, window, cx| {
                                     discard_view.update(cx, |view, cx| {
-                                        view.discard_workspace_review(window, cx);
+                                        view.resolve_workspace_review(
+                                            message_id, Discard, window, cx,
+                                        );
                                     });
                                 }),
                         )
@@ -82,10 +137,16 @@ impl ConversationView {
                             Button::new(("apply-agentfs", message_id.0))
                                 .primary()
                                 .small()
-                                .label("Apply to project")
+                                .disabled(busy)
+                                .label(primary_label)
                                 .on_click(move |_, window, cx| {
-                                    apply_view.update(cx, |view, cx| {
-                                        view.apply_workspace_review(window, cx);
+                                    primary_view.update(cx, |view, cx| {
+                                        view.resolve_workspace_review(
+                                            message_id,
+                                            primary_action,
+                                            window,
+                                            cx,
+                                        );
                                     });
                                 }),
                         ),

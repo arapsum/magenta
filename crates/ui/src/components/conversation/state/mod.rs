@@ -125,7 +125,18 @@ impl ConversationView {
         {
             self.start_generation_clock(self.generation, message_id, cx);
         }
-        self.agent_controller = snapshot.agent_controller;
+        // A locally streamed response can be saved through the coordinator
+        // while the view still owns its review controller.
+        let keep_local_review = self.generation_task.is_some()
+            && (self.workspace_review_task.is_some()
+                || self
+                    .agent_controller
+                    .as_ref()
+                    .is_some_and(AgentApprovalController::has_pending_workspace_review));
+        if !keep_local_review || snapshot.agent_controller.is_some() {
+            self.agent_controller = snapshot.agent_controller;
+            self.workspace_review_status = snapshot.workspace_review_status;
+        }
         self.pending_agent_approval = snapshot.pending_agent_approval;
         self.live_commands = snapshot.live_commands;
         self.queue_math_for_messages(0..self.messages.len(), cx);
@@ -306,6 +317,8 @@ impl ConversationView {
             generation_clock_task: None,
             generation_progress: None,
             agent_controller: None,
+            workspace_review_status: None,
+            workspace_review_task: None,
             pending_agent_approval: None,
             live_commands: HashMap::new(),
             trace_disclosure_overrides: HashMap::new(),
@@ -379,9 +392,11 @@ impl ConversationView {
         self.generation = self.generation.wrapping_add(1);
         self.generation_task.take();
         self.generation_clock_task.take();
+        self.workspace_review_task.take();
         self.streaming_message = None;
         self.generation_progress = None;
         self.agent_controller = None;
+        self.workspace_review_status = None;
         self.pending_agent_approval = None;
         self.live_commands.clear();
     }
