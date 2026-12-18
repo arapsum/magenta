@@ -33,6 +33,9 @@ impl AgentProvider for ReviewProvider {
 #[derive(Default)]
 struct ReviewWorkspace {
     staged_changes: bool,
+    recovering: bool,
+    unreadable: AtomicBool,
+    restores: AtomicUsize,
     failed_checks: usize,
     checks: AtomicUsize,
     decisions: Mutex<Vec<WorkspaceReviewAction>>,
@@ -62,6 +65,19 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
 
     fn start_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<PathBuf> {
         Box::pin(async { Ok(PathBuf::from("review.db")) })
+    }
+
+    fn restore_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<Vec<String>> {
+        let failed = self.restores.fetch_add(1, Ordering::SeqCst) < self.failed_checks;
+        Box::pin(async move {
+            if failed {
+                Err(WorkspaceError::new(std::io::Error::other(
+                    "review unavailable",
+                )))
+            } else {
+                Ok(vec!["src/main.rs".to_owned()])
+            }
+        })
     }
 
     fn session_has_changes(&self, _: PathBuf, _: String) -> WorkspaceFuture<bool> {
@@ -97,6 +113,26 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
 }
 
 impl AgentSessionStore for ReviewWorkspace {
+    fn pending_sessions(&self, _: PathBuf) -> AgentDataFuture<Vec<AgentSession>> {
+        if self.unreadable.load(Ordering::SeqCst) {
+            return failure();
+        }
+        let recovering = self.recovering;
+        Box::pin(async move {
+            if !recovering {
+                return Ok(Vec::new());
+            }
+            Ok(vec![AgentSession {
+                id: "conversation-1-message-2-attempt-123-0".to_owned(),
+                conversation_id: THREAD,
+                agentfs_path: PathBuf::from("review.db"),
+                state: AgentSessionState::Running,
+                created_at: Timestamp(0),
+                updated_at: Timestamp(0),
+            }])
+        })
+    }
+
     fn create_session(&self, _: PathBuf, _: AgentSession) -> AgentDataFuture<()> {
         Box::pin(async { Ok(()) })
     }
@@ -342,4 +378,150 @@ fn deleting_another_thread_cannot_close_an_unresolved_review(cx: &mut TestAppCon
         .expect("review must remain accessible until the user decides");
     cx.run_until_parked();
     assert!(window.update(cx, |_, _, _| {}).is_err());
+}
+
+fn reopen(
+    cx: &mut TestAppContext,
+    workspace: Arc<ReviewWorkspace>,
+) -> (TestWindow, Arc<TestPorts>) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let mut loaded = page(THREAD.0);
+    let mut item = summary(THREAD.0, "Update the project");
+    item.workspace_root = Some(PathBuf::from("/example/project"));
+    item.mode = ConversationMode::Agent;
+    loaded
+        .conversation
+        .workspace_root
+        .clone_from(&item.workspace_root);
+    loaded.conversation.mode = ConversationMode::Agent;
+    ports.summaries.lock().push(item);
+    let assistant = StoredMessage {
+        message: Message {
+            id: RESPONSE,
+            conversation_id: THREAD,
+            role: MessageRole::Assistant,
+            command_id: None,
+            content: "The changes are ready for review.".to_owned(),
+            status: MessageStatus::Stopped,
+            attachments: Vec::new(),
+            generation_outcome: None,
+            failure: None,
+            assistant_trace: AssistantTrace::default(),
+        },
+        sequence: MessageSequence(11),
+        created_at: Timestamp(5000),
+        generation: loaded.conversation.generation.clone(),
+        omitted_context_messages: 0,
+    };
+    *ports.review_target.lock() = Some((loaded.conversation.clone(), assistant.clone()));
+    loaded.page.messages.push(assistant);
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async move { Ok(loaded) }));
+    let agent = RunWorkspaceAgent::new(
+        Arc::new(ReviewProvider),
+        ports.clone(),
+        workspace.clone(),
+        None,
+    )
+    .with_workspace_sessions(workspace.clone(), workspace);
+    let (window, view) =
+        setup_with_project_agent(cx, ports.clone(), size(px(1100.), px(700.)), Some(agent));
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(main.response_runs.blocks_deletion(THREAD));
+                assert!(!main.response_runs.has_active_for(Some(THREAD)));
+                assert!(!main.response_runs.blocks_deletion(ConversationId(8)));
+                main.navigate(Some(THREAD), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    ((window, view), ports)
+}
+
+#[gpui_kit::test]
+fn restart_finds_the_original_page_and_retries_an_unavailable_overlay(cx: &mut TestAppContext) {
+    let workspace = Arc::new(ReviewWorkspace {
+        recovering: true,
+        failed_checks: 1,
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = reopen(cx, workspace.clone());
+    assert_eq!(*ports.around_loads.lock(), [(THREAD, MessageSequence(11))]);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(!main.can_write(cx));
+                assert_eq!(
+                    main.response_runs.indicator(THREAD),
+                    Some(super::super::runs::RunIndicator::AwaitingApproval)
+                );
+                let unrelated = main.response_runs.overlay_page(page(THREAD.0));
+                assert_eq!(unrelated.page.messages, Vec::<StoredMessage>::new());
+                main.resolve_workspace_review(RESPONSE, WorkspaceReviewAction::Apply, window, cx);
+                main.resolve_workspace_review(RESPONSE, WorkspaceReviewAction::Finish, window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(workspace.restores.load(Ordering::SeqCst), 2);
+    assert!(workspace.decisions.lock().is_empty());
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workspace-review-ready").is_some());
+    let discard = visual.debug_bounds("workspace-review-discard").unwrap();
+    visual.simulate_click(discard.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(
+        *workspace.decisions.lock(),
+        [WorkspaceReviewAction::Discard]
+    );
+    assert!(ports.saves.lock().is_empty());
+    view.read_with(cx, |main, _| {
+        assert!(!main.response_runs.blocks_deletion(THREAD));
+        assert!(main.response_runs.indicator(THREAD).is_none());
+    });
+}
+
+#[gpui_kit::test]
+fn an_unreadable_review_store_only_blocks_affected_history_and_can_retry(cx: &mut TestAppContext) {
+    let workspace = Arc::new(ReviewWorkspace {
+        recovering: true,
+        unreadable: AtomicBool::new(true),
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), _) = reopen(cx, workspace.clone());
+    workspace.unreadable.store(false, Ordering::SeqCst);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(!main.can_write(cx));
+                assert_eq!(main.history_warning().unwrap().code, "MAG-REVIEW-HISTORY");
+                assert!(!main.response_runs.has_blocking_work());
+                main.load_history(window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(main.history_warning().is_none());
+                assert!(main.response_runs.run_for_message(RESPONSE).is_some());
+                assert!(!main.can_write(cx));
+                main.load_history(window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(workspace.restores.load(Ordering::SeqCst), 1);
 }

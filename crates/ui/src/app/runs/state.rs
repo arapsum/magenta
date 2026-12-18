@@ -55,10 +55,14 @@ impl ResponseRun {
 
     pub(crate) fn snapshot(&self) -> LiveRunSnapshot {
         let mut messages = Vec::with_capacity(2);
-        if let Some(user) = &self.user {
-            messages.push(user.clone());
+        // A saved review can belong to a different page of this thread.
+        // Only history may supply its messages and pagination boundaries.
+        if self.save_state != RunSaveState::Saved {
+            if let Some(user) = &self.user {
+                messages.push(user.clone());
+            }
+            messages.push(self.assistant.clone());
         }
-        messages.push(self.assistant.clone());
         LiveRunSnapshot {
             conversation: self.conversation.clone(),
             messages,

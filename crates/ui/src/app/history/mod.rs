@@ -28,6 +28,7 @@ pub(super) enum Operation {
 pub(super) enum Navigation {
     New,
     Conversation(ConversationId),
+    Latest(ConversationId),
     SearchResult(ConversationSearchResult),
 }
 
@@ -50,20 +51,37 @@ impl MainView {
         self.sidebar
             .update(cx, |sidebar, cx| sidebar.set_history_loading(false, cx));
         let history = self.history.clone();
+        let agent = self.agent.clone();
+        let active = self
+            .response_runs
+            .active_by_conversation
+            .keys()
+            .copied()
+            .collect::<std::collections::HashSet<_>>();
         self.history_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = async {
                 history.initialize().await?;
-                history.summaries().await
+                let summaries = history.summaries().await?;
+                let recovery = if let Some(agent) = agent {
+                    let eligible = summaries
+                        .iter()
+                        .filter(|s| !active.contains(&s.id))
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    agent.recover_workspace_reviews(&eligible).await
+                } else {
+                    magenta_application::WorkspaceReviewRecovery::default()
+                };
+                Ok((summaries, recovery))
             }
             .await;
             _ = view.update_in(window, |main, _window, cx| {
                 main.history_task = None;
                 match result {
-                    Ok(summaries) => {
+                    Ok((summaries, recovery)) => {
                         main.storage_ready = StorageState::Ready;
                         main.history_error = None;
-                        main.sidebar
-                            .update(cx, |sidebar, cx| sidebar.set_history(summaries, cx));
+                        main.install_recovered_reviews(summaries, recovery, cx);
                         main.refresh_projects(cx);
                     }
                     Err(source) => {
@@ -115,7 +133,20 @@ impl MainView {
         if changes_context {
             self.clear_workbench_session(cx);
         }
-        self.deferred_navigation = Some(id.map_or(Navigation::New, Navigation::Conversation));
+        self.start_navigation(
+            id.map_or(Navigation::New, Navigation::Conversation),
+            window,
+            cx,
+        );
+    }
+
+    pub(super) fn start_navigation(
+        &mut self,
+        navigation: Navigation,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.deferred_navigation = Some(navigation);
         // Invalidate pending reads immediately, including when a save must finish first.
         self.load_generation = self.load_generation.wrapping_add(1);
         self.load_task.take();
@@ -136,12 +167,7 @@ impl MainView {
         if self.active_conversation != Some(result.conversation_id) {
             self.clear_workbench_session(cx);
         }
-        self.deferred_navigation = Some(Navigation::SearchResult(result));
-        self.load_generation = self.load_generation.wrapping_add(1);
-        self.load_task.take();
-        self.page_task.take();
-        self.loading_conversation = None;
-        self.continue_navigation(window, cx);
+        self.start_navigation(Navigation::SearchResult(result), window, cx);
     }
 
     pub(super) fn clear_workbench_session(&mut self, cx: &mut Context<'_, Self>) {
@@ -197,7 +223,8 @@ impl MainView {
             return;
         }
         let (id, target) = match id {
-            Navigation::Conversation(id) => (id, None),
+            Navigation::Conversation(id) => (id, self.response_runs.recovered_review_target(id)),
+            Navigation::Latest(id) => (id, None),
             Navigation::SearchResult(result) => (
                 result.conversation_id,
                 result.message_sequence.zip(result.message_id),

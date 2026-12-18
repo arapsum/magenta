@@ -562,7 +562,7 @@ impl MainView {
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),
                 ConversationViewEvent::ReturnToLatest => {
                     if let Some(id) = main.active_conversation {
-                        main.navigate(Some(id), window, cx);
+                        main.start_navigation(history::Navigation::Latest(id), window, cx);
                     }
                 }
                 ConversationViewEvent::Regenerate(message_id) => {

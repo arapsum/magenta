@@ -36,6 +36,7 @@ struct TestPorts {
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
+    review_target: Mutex<Option<(Conversation, StoredMessage)>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
     saves: Mutex<Vec<Message>>,
     deleted: Mutex<Vec<ConversationId>>,
@@ -66,6 +67,20 @@ impl ConversationStore for TestPorts {
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
         let summaries = self.summaries.lock().clone();
         Box::pin(async move { Ok(summaries) })
+    }
+    fn workspace_review_target(
+        &self,
+        conversation: ConversationId,
+        message: MessageId,
+    ) -> StorageFuture<Option<(Conversation, StoredMessage)>> {
+        let target = self
+            .review_target
+            .lock()
+            .clone()
+            .filter(|(thread, assistant)| {
+                thread.id == conversation && assistant.message.id == message
+            });
+        Box::pin(async move { Ok(target) })
     }
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {
         let cached_results = self.search_results.lock().clone();
@@ -384,6 +399,15 @@ fn setup_with_projects_at(
     ports: Arc<TestPorts>,
     window_size: gpui_kit::Size<gpui_kit::Pixels>,
 ) -> TestWindow {
+    setup_with_project_agent(cx, ports, window_size, None)
+}
+
+fn setup_with_project_agent(
+    cx: &mut TestAppContext,
+    ports: Arc<TestPorts>,
+    window_size: gpui_kit::Size<gpui_kit::Pixels>,
+    agent: Option<magenta_application::RunWorkspaceAgent>,
+) -> TestWindow {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::settings::init(cx);
@@ -402,7 +426,7 @@ fn setup_with_projects_at(
                     model_catalog: ports.clone(),
                     command_catalog: Arc::new(StaticCommandCatalog::default()),
                     settings_store: ports.clone(),
-                    agent: None,
+                    agent,
                     projects: Some(project_catalog),
                     repository: Some(ports.clone()),
                     work_runtime: WorkRuntimeReadiness::new(BubblewrapCapability::Unavailable),

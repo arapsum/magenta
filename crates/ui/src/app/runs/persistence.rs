@@ -20,6 +20,9 @@ impl MainView {
         {
             self.conversation.update(cx, |conversation, cx| {
                 conversation.apply_live_run(snapshot, cx);
+                if run.save_state == super::RunSaveState::Saved {
+                    conversation.remeasure_message(assistant_id);
+                }
             });
             self.composer.update(cx, |composer, cx| {
                 composer
@@ -152,10 +155,16 @@ impl MainView {
             run.workspace_review_status,
             Some(WorkspaceReviewStatus::Failed(_))
         );
-        if run.is_active() || !action.is_available(pending, failed) {
+        if run.is_active()
+            || !action.is_available(pending, failed)
+            || (controller.unsaved_review_decision().is_some()
+                && action != WorkspaceReviewAction::Finish)
+        {
             return;
         }
 
+        let conversation_id = run.conversation.id;
+        let saving_decision = controller.unsaved_review_decision().is_some();
         run.workspace_review_status = Some(WorkspaceReviewStatus::Running(action));
         let task = cx.spawn_in(window, async move |view, window| {
             let result = action.execute(&controller).await;
@@ -175,8 +184,10 @@ impl MainView {
                         main.sync_run(message_id, cx);
                         if remove_run {
                             main.response_runs.remove_run(message_id);
+                            main.show_next_review(conversation_id, window, cx);
                         }
-                        if action != WorkspaceReviewAction::Finish {
+                        if (action != WorkspaceReviewAction::Finish || saving_decision)
+                            && main.active_conversation == Some(conversation_id) {
                             main.invalidate_workspace(message_id, window, cx);
                         }
                         main.close_if_run_work_done(window);

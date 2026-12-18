@@ -116,7 +116,7 @@ impl MainView {
                             v_flex()
                                 .size_full()
                                 .min_h_0()
-                                .when_some(self.history_error, |this, error| {
+                                .when_some(self.history_warning(), |this, error| {
                                     let retry_view = view.clone();
                                     this.child(
                                         h_flex()

@@ -1,0 +1,136 @@
+use std::collections::HashMap;
+
+use gpui_kit::{Context, Window};
+use magenta_application::{RecoveredWorkspaceReview, WorkspaceReviewRecovery};
+use magenta_core::{ConversationId, ConversationSummary, MessageId, MessageSequence};
+
+use super::{super::MainView, ResponseRun, ResponseRunCoordinator, RunSaveState};
+use crate::{
+    ErrorPresentation, ErrorSeverity,
+    components::conversation::{
+        GenerationProgress, LiveRunMessage, WorkspaceReviewAction, WorkspaceReviewStatus,
+    },
+};
+
+impl MainView {
+    pub(in crate::app) fn install_recovered_reviews(
+        &mut self,
+        summaries: Vec<ConversationSummary>,
+        recovery: WorkspaceReviewRecovery,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.response_runs.unavailable_reviews = summaries
+            .iter()
+            .filter(|summary| {
+                summary
+                    .workspace_root
+                    .as_ref()
+                    .is_some_and(|root| recovery.unavailable_projects.contains(root))
+            })
+            .map(|summary| summary.id)
+            .collect();
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.set_history(summaries, cx));
+
+        for review in recovery.reviews {
+            let id = review.conversation.id;
+            if self.response_runs.run_for_conversation(id).is_some() {
+                self.response_runs
+                    .queued_reviews
+                    .entry(id)
+                    .or_default()
+                    .push_back(review);
+            } else {
+                self.install_review(review, cx);
+            }
+        }
+    }
+
+    pub(in crate::app) fn history_warning(&self) -> Option<ErrorPresentation> {
+        self.history_error.or_else(|| {
+            let id = self.active_conversation?;
+            self.response_runs.unavailable_reviews.contains(&id).then_some(ErrorPresentation {
+                code: "MAG-REVIEW-HISTORY",
+                severity: ErrorSeverity::Warning,
+                title: "Couldn’t check this project for unfinished edits",
+                message: "Check that Magenta’s project data is accessible, then retry to resume this conversation.",
+            })
+        })
+    }
+
+    pub(super) fn show_next_review(
+        &mut self,
+        id: ConversationId,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(queue) = self.response_runs.queued_reviews.get_mut(&id) else {
+            return;
+        };
+        let next = queue.pop_front();
+        if queue.is_empty() {
+            self.response_runs.queued_reviews.remove(&id);
+        }
+        if let Some(next) = next {
+            self.install_review(next, cx);
+            if self.active_conversation == Some(id) && self.loading_conversation.is_none() {
+                self.navigate(Some(id), window, cx);
+            }
+        }
+    }
+
+    fn install_review(&mut self, recovered: RecoveredWorkspaceReview, cx: &mut Context<'_, Self>) {
+        let RecoveredWorkspaceReview {
+            conversation,
+            assistant,
+            controller,
+        } = recovered;
+        let id = assistant.message.id;
+        let progress = GenerationProgress::new(
+            id,
+            assistant.generation.provider.clone(),
+            Some(assistant.generation.clone()),
+        );
+        let status = (!controller.has_pending_workspace_review())
+            .then_some(WorkspaceReviewStatus::Failed(WorkspaceReviewAction::Finish));
+        self.response_runs
+            .active_by_conversation
+            .insert(conversation.id, id);
+        self.response_runs.runs.insert(
+            id,
+            ResponseRun {
+                conversation,
+                user: None,
+                assistant: LiveRunMessage {
+                    message: assistant.message,
+                    sequence: Some(assistant.sequence),
+                    created_at: assistant.created_at,
+                    generation: assistant.generation,
+                    omitted_context_messages: assistant.omitted_context_messages,
+                    replaces: None,
+                },
+                progress,
+                streaming: false,
+                controller: Some(controller),
+                workspace_review_status: status,
+                pending_approval: None,
+                live_commands: HashMap::new(),
+                save_state: RunSaveState::Saved,
+            },
+        );
+        self.sync_run(id, cx);
+    }
+}
+
+impl ResponseRunCoordinator {
+    pub(in crate::app) fn recovered_review_target(
+        &self,
+        id: ConversationId,
+    ) -> Option<(MessageSequence, MessageId)> {
+        let run = self.run_for_conversation(id)?;
+        run.controller
+            .as_ref()?
+            .is_recovered_review()
+            .then_some((run.assistant.sequence?, run.assistant_id()))
+    }
+}

@@ -1,8 +1,9 @@
 mod persistence;
+mod recovery;
 mod state;
 mod stream;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use gpui_kit::Task;
 use magenta_core::{
@@ -23,6 +24,9 @@ pub enum RunIndicator {
 
 #[derive(Default)]
 pub struct ResponseRunCoordinator {
+    unavailable_reviews: HashSet<ConversationId>,
+    queued_reviews:
+        HashMap<ConversationId, VecDeque<magenta_application::RecoveredWorkspaceReview>>,
     pub(crate) runs: HashMap<MessageId, ResponseRun>,
     pub(crate) active_by_conversation: HashMap<ConversationId, MessageId>,
     pub(crate) stream_tasks: HashMap<MessageId, Task<()>>,
@@ -62,14 +66,21 @@ impl ResponseRunCoordinator {
     }
 
     pub(crate) fn blocks_deletion(&self, conversation_id: ConversationId) -> bool {
-        self.run_for_conversation(conversation_id)
-            .is_some_and(|run| run.is_active() || run.is_unsaved() || run.has_workspace_review())
+        self.unavailable_reviews.contains(&conversation_id)
+            || self
+                .run_for_conversation(conversation_id)
+                .is_some_and(|run| {
+                    run.is_active() || run.is_unsaved() || run.has_workspace_review()
+                })
     }
 
     pub(crate) fn has_workspace_review_for(&self, conversation_id: Option<ConversationId>) -> bool {
-        conversation_id
-            .and_then(|id| self.run_for_conversation(id))
-            .is_some_and(ResponseRun::has_workspace_review)
+        conversation_id.is_some_and(|id| {
+            self.unavailable_reviews.contains(&id)
+                || self
+                    .run_for_conversation(id)
+                    .is_some_and(ResponseRun::has_workspace_review)
+        })
     }
 
     pub(crate) fn indicator(&self, conversation_id: ConversationId) -> Option<RunIndicator> {
@@ -98,6 +109,9 @@ impl ResponseRunCoordinator {
             return page;
         };
 
+        if run.save_state == RunSaveState::Saved {
+            return page;
+        }
         for live in run.snapshot().messages {
             overlay_message(&mut page.page.messages, live);
         }
