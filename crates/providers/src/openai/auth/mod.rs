@@ -15,6 +15,8 @@ use futures_util::{
     io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader},
 };
 use http_client::{HttpClient, Method};
+#[cfg(target_os = "linux")]
+use keyring_core as keyring;
 use magenta_core::{
     AuthenticationFuture, AuthorizationSession, ProviderAccount, ProviderAuthenticator,
     ProviderError, ProviderErrorKind, ProviderId,
@@ -136,6 +138,18 @@ trait CredentialStore: Send + Sync {
 struct KeyringCredentialStore;
 
 impl KeyringCredentialStore {
+    // The cross-platform wrapper caches the first connection failure for the
+    // life of the process. Open a fresh Secret Service session per operation
+    // so the next attempt can recover after a late start or daemon restart.
+    #[cfg(target_os = "linux")]
+    fn entry() -> Result<keyring::Entry, String> {
+        use keyring::api::CredentialStoreApi as _;
+        zbus_secret_service_keyring_store::Store::new()
+            .and_then(|store| store.build(KEYRING_SERVICE, KEYRING_USER, None))
+            .map_err(|error| error.to_string())
+    }
+
+    #[cfg(not(target_os = "linux"))]
     fn entry() -> Result<keyring::Entry, String> {
         keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).map_err(|error| error.to_string())
     }

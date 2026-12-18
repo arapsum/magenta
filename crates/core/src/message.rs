@@ -78,7 +78,9 @@ impl MessageFailure {
     #[must_use]
     pub fn from_provider_error(error: &ProviderError) -> Self {
         let category = match error.kind {
-            ProviderErrorKind::AuthenticationRequired => MessageFailureCategory::Authentication,
+            ProviderErrorKind::AuthenticationRequired | ProviderErrorKind::CredentialStore => {
+                MessageFailureCategory::Authentication
+            }
             ProviderErrorKind::PermissionDenied => MessageFailureCategory::Permission,
             ProviderErrorKind::RateLimited => MessageFailureCategory::RateLimit,
             ProviderErrorKind::Transport => MessageFailureCategory::Connection,

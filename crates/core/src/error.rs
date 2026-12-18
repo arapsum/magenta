@@ -5,6 +5,7 @@ use super::identifiers::ProviderId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderErrorKind {
     AuthenticationRequired,
+    CredentialStore,
     PermissionDenied,
     RateLimited,
     InvalidRequest,
