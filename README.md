@@ -173,6 +173,13 @@ an abrupt exit, interrupted responses reopen as stopped and unsaved output
 may be lost. A failed save keeps the response visible for retry. Resolve it
 before sending again in that conversation.
 
+If Magenta closed with staged project edits, open the conversation marked
+with a shield in the sidebar. **Recovered project edits** lists the saved
+paths. Select a file to preview its diff, then choose **Apply to project**
+or **Discard changes**. Recovery never reruns tools or writes to the project
+automatically. See [review recovery](docs/alpha.md#recovering-project-edits)
+if the project moved, a file changed, or Magenta closed during Apply.
+
 Deleting a conversation removes its live records and managed image copies.
 Original files, project files and any earlier backups remain. Forgetting a
 project removes its sidebar shortcut and keeps the folder and conversations.

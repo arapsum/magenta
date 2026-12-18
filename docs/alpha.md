@@ -57,13 +57,38 @@ commits are separate user actions in Changes.
 
 Normal window close waits for pending saves and reviews. Failed saves retain
 visible output for retry. After an abrupt exit, interrupted responses reopen
-as stopped and unsaved text may be lost. Agent overlays and session records
-remain local. Reopening an interrupted review after restart is still unsupported.
-Back up important project files before applying changes.
+as stopped and unsaved text may be lost. History context uses approximate
+token counts and recent whole turns. It does not summarize old conversations
+or automatically compact in-run tool continuations.
 
-History context uses approximate token counts and recent whole turns. It does
-not summarize old conversations or automatically compact in-run tool continuations.
-Workbench tabs and agent diff previews are not restored across sessions.
+### Recovering project edits
+
+On startup Magenta matches unfinished sessions to their original project,
+conversation and response. Open a conversation with a shield in the sidebar.
+Under **Recovered project edits**, select a path to preview the saved diff
+in the workbench. New directories have no file contents to preview. Previous
+workbench tabs stay closed. Recovery runs locally and never resumes a provider
+request, grants tool permissions or automatically applies edits.
+
+- **Apply to project** rechecks the saved approvals and the original files
+  and directories. If another editor changed a file, inspect your project
+  before trying again. **Discard changes** closes the review and preserves
+  the project's current contents.
+- If the original folder moved or the overlay is unavailable, restore access
+  and choose **Retry review**, or discard the review. Older staged edits
+  without saved approvals cannot be applied. If Magenta cannot read a
+  project's session database, the affected conversations show **Retry**.
+  Other projects and conversations remain available.
+- If only saving the decision failed, **Retry save** records the outcome
+  without repeating file operations. If Magenta closed during Apply, some
+  files may already have changed. Inspect the project before discarding
+  the unresolved review. Magenta blocks replay of an interrupted Apply.
+  Discarding a review cannot undo writes that already reached disk.
+
+Back up important project files before applying changes. Keep the local
+history, project databases and AgentFS overlays together. Recovery depends
+on the original project and database identities. A copy at the same path
+can still fail verification.
 
 ## Local data
 

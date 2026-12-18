@@ -23,13 +23,15 @@ platform support.
   reviews. History now has exclusive ownership, verified migration backups
   and checks for newer schemas. File reviews check conflicts before applying
   edits and preserve existing permissions.
-- **Next priority** is recovery of unfinished file reviews after a crash.
-  Reopen a staged edit in its original conversation, recheck host changes and
-  require an explicit Apply or Discard decision. Test a process restart with
-  an unchanged, changed and missing project.
-- Release work includes live provider and keyring checks on Ubuntu 24.04
-  Wayland and X11, a security review, diagnostics, accessibility and
-  performance evidence, packaging and rollback rehearsals.
+- Unfinished reviews now reopen on the original response after a crash.
+  Users can preview verified edits and explicitly apply or discard them.
+  Subprocess tests cover intact, externally edited and moved projects,
+  plus a temporarily unavailable overlay.
+- **Next priority** is live provider and keyring verification on Ubuntu 24.04
+  under Wayland and X11. Exercise sign-in, restart, an approved project edit,
+  sign-out and a failed credential lookup with a disposable profile.
+- Remaining release work includes a security review, diagnostics,
+  accessibility and performance evidence, packaging and rollback rehearsals.
 
 ## Milestone 1: Define the Alpha contract
 

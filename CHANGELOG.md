@@ -50,6 +50,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   protected paths and read limits across file adapters.
 - Keep pending reviews reachable after Stop, failed checks and navigation.
   A normal window close waits for unsaved responses and unresolved edits.
+- Recover staged edits after a crash in the original conversation. Preview
+  verified file diffs and choose Apply or Discard without replaying tools.
+  Retry a failed decision save without writing project files twice.
 
 ### Known limitations
 
@@ -57,6 +60,7 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 - Desktop command execution remains disabled while the reviewed AgentFS overlay
   cannot be mounted inside the command sandbox.
 - Local data is unencrypted. Workbench tabs are session-local, and interrupted
-  streaming can lose text that has not reached a terminal save. Unfinished
-  file reviews cannot yet be reopened after a crash.
+  streaming can lose text that has not reached a terminal save. Reviews
+  created without durable approvals cannot be applied after a restart.
+  Inspect project files manually if Apply was interrupted.
 - See [Alpha limitations and privacy](docs/alpha.md) before using real projects.
