@@ -12,7 +12,6 @@ use magenta_core::{
     MessageSequence, MessageStatus, PreparedTurn, Project, ProjectStore, StorageError,
     StorageErrorKind, StorageFuture, StoredMessage, Timestamp, select_context,
 };
-use rusqlite::OptionalExtension;
 use turso::{
     Connection, Row, params,
     transaction::{Transaction, TransactionBehavior},
@@ -141,23 +140,6 @@ struct LegacyTrace {
     status: AssistantTraceStatus,
     started_at: i64,
     finished_at: Option<i64>,
-}
-
-async fn schema_version(connection: &Connection) -> Result<i64> {
-    let mut statement = connection
-        .prepare("SELECT version FROM _magenta_schema WHERE component='app'")
-        .await
-        .map_err(db)?;
-    let mut rows = statement.query(()).await.map_err(db)?;
-
-    Ok(rows
-        .next()
-        .await
-        .map_err(db)?
-        .map(|row| row.get::<i64>(0))
-        .transpose()
-        .map_err(db)?
-        .unwrap_or(0))
 }
 
 async fn scalar_i64(

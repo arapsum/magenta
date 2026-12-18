@@ -1,10 +1,10 @@
 use super::{
     Arc, AssistantTrace, BeginTurn, ConversationId, ConversationPage, ConversationSearchResult,
     ConversationStore, ConversationSummary, GenerationConfig, Message, MessageId, MessagePage,
-    MessageRole, MessageSequence, MessageStatus, OptionalExtension, PreparedTurn, Result, SCHEMA,
-    SCHEMA_VERSION, StorageErrorKind, StorageFuture, Timestamp, TransactionBehavior, TursoAppStore,
-    as_i64, as_u64, db, decode_optional_path, highlights, migration, params, parse_mode, reading,
-    run_status, schema_version, status_name, trace, turns,
+    MessageRole, MessageSequence, MessageStatus, PreparedTurn, Result, StorageErrorKind,
+    StorageFuture, Timestamp, TransactionBehavior, TursoAppStore, as_i64, as_u64, db,
+    decode_optional_path, highlights, migration, params, parse_mode, reading, run_status,
+    status_name, trace, turns,
 };
 
 // A sibling lock stays valid across migrations that replace the database file.
@@ -28,57 +28,7 @@ async fn open_history(path: &std::path::Path) -> Result<std::fs::File> {
         std::fs::TryLockError::Error(error) => super::unavailable(error),
     })?;
 
-    repair_legacy_message_index(path)?;
-    let mut connection = TursoAppStore::connect_path(path).await?;
-    connection.execute_batch(SCHEMA).await.map_err(db)?;
-
-    let version = schema_version(&connection).await?;
-
-    if version > SCHEMA_VERSION {
-        return Err(super::failure(
-            StorageErrorKind::UnsupportedVersion,
-            "app database was created by a newer Magenta",
-        ));
-    }
-
-    if version == 1 {
-        migration::migrate_v1_to_v2(&mut connection).await?;
-    }
-    if (1..=2).contains(&version) {
-        migration::migrate_v2_to_v3(&connection).await?;
-    }
-
-    connection
-        .execute(
-            "INSERT INTO _magenta_schema(component, version) \
-                     VALUES ('app', ?1) \
-                     ON CONFLICT(component) DO UPDATE \
-                     SET version = excluded.version",
-            [SCHEMA_VERSION],
-        )
-        .await
-        .map_err(db)?;
-
-    let timestamp = super::now()?;
-
-    connection
-        .execute(
-            "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'",
-            (),
-        )
-        .await
-        .map_err(db)?;
-
-    connection
-        .execute(
-            "UPDATE agent_runs \
-                     SET status = 'stopped', finished_at = ?1 \
-                     WHERE status = 'running'",
-            [timestamp],
-        )
-        .await
-        .map_err(db)?;
-
+    migration::initialize(path).await?;
     Ok(lock)
 }
 
@@ -534,89 +484,4 @@ impl ConversationStore for TursoAppStore {
             transaction.commit().await.map_err(db)
         })
     }
-}
-
-fn repair_legacy_message_index(path: &std::path::Path) -> Result<()> {
-    if !path.exists() {
-        return Ok(());
-    }
-
-    let mut connection = rusqlite::Connection::open(path).map_err(crate::database_error)?;
-    connection
-        .pragma_update(None, "writable_schema", true)
-        .map_err(crate::database_error)?;
-
-    let table_sql = connection
-        .query_row(
-            "SELECT sql FROM sqlite_master WHERE type='table' AND name='messages'",
-            (),
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .map_err(crate::database_error)?;
-    let Some(table_sql) = table_sql else {
-        return Ok(());
-    };
-
-    let has_inline_unique = table_sql.to_ascii_uppercase().contains("UNIQUE");
-    let orphaned_index = connection
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master \
-             WHERE type='index' AND name='sqlite_autoindex_messages_1' \
-               AND tbl_name='messages' AND sql IS NULL)",
-            (),
-            |row| row.get::<_, i64>(0),
-        )
-        .map_err(crate::database_error)?
-        != 0;
-
-    if has_inline_unique || !orphaned_index {
-        return Ok(());
-    }
-
-    let duplicate_sequence = connection
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM messages \
-             GROUP BY conversation_id, sequence HAVING COUNT(*) > 1)",
-            (),
-            |row| row.get::<_, i64>(0),
-        )
-        .map_err(crate::database_error)?
-        != 0;
-    if duplicate_sequence {
-        return Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "cannot repair duplicate message sequences",
-        ));
-    }
-
-    let schema_version = connection
-        .pragma_query_value(None, "schema_version", |row| row.get::<_, i64>(0))
-        .map_err(crate::database_error)?;
-    let transaction = connection
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-        .map_err(crate::database_error)?;
-    transaction
-        .execute(
-            "DELETE FROM sqlite_master WHERE type='index' \
-             AND name='sqlite_autoindex_messages_1' AND tbl_name='messages'",
-            (),
-        )
-        .map_err(crate::database_error)?;
-    transaction
-        .execute_batch(&format!(
-            "PRAGMA schema_version = {}",
-            schema_version.saturating_add(1)
-        ))
-        .map_err(crate::database_error)?;
-    transaction.commit().map_err(crate::database_error)?;
-
-    connection
-        .execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS message_conversation_sequence \
-             ON messages(conversation_id, sequence)",
-            (),
-        )
-        .map_err(crate::database_error)?;
-    Ok(())
 }

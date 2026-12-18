@@ -2,6 +2,7 @@
 
 use std::{
     cmp::Ordering,
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -93,6 +94,7 @@ CREATE TABLE IF NOT EXISTS session_checkpoints (
 #[derive(Clone)]
 pub struct TursoAgentDatabase {
     projects_directory: Arc<PathBuf>,
+    initialized: Arc<smol::lock::Mutex<HashSet<PathBuf>>>,
 }
 
 impl TursoAgentDatabase {
@@ -100,6 +102,7 @@ impl TursoAgentDatabase {
     pub fn new(projects_directory: PathBuf) -> Self {
         Self {
             projects_directory: Arc::new(projects_directory),
+            initialized: Arc::default(),
         }
     }
 
@@ -114,14 +117,58 @@ impl TursoAgentDatabase {
 
     async fn connect(&self, project_root: &Path) -> Result<Connection, StorageError> {
         let path = self.database_path(project_root);
+        let mut initialized = self.initialized.lock().await;
+        if initialized.contains(&path) {
+            drop(initialized);
+            return Self::connect_path(&path).await;
+        }
+
+        let version = crate::turso_schema::inspect(&path, |connection| {
+            crate::turso_schema::version(connection, "agent")
+        })?
+        .unwrap_or_default();
+        if version > SCHEMA_VERSION {
+            return Err(super::failure(
+                StorageErrorKind::UnsupportedVersion,
+                "agent database was created by a newer Magenta",
+            ));
+        }
+        if version < 0 {
+            return Err(super::failure(
+                StorageErrorKind::InvalidData,
+                "invalid agent database schema version",
+            ));
+        }
 
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(super::unavailable)?;
         }
+        let mut connection = Self::connect_path(&path).await?;
+        if version == 0 {
+            let transaction = connection
+                .transaction_with_behavior(turso::transaction::TransactionBehavior::Immediate)
+                .await
+                .map_err(database_error)?;
+            transaction
+                .execute_batch(SCHEMA)
+                .await
+                .map_err(database_error)?;
+            transaction
+                .execute(
+                    "INSERT INTO _magenta_schema(component, version) VALUES ('agent', ?1) \
+                     ON CONFLICT(component) DO NOTHING",
+                    [SCHEMA_VERSION],
+                )
+                .await
+                .map_err(database_error)?;
+            transaction.commit().await.map_err(database_error)?;
+        }
+        initialized.insert(path);
+        Ok(connection)
+    }
 
-        let path = path.to_string_lossy().into_owned();
-
-        let connection = turso::Builder::new_local(&path)
+    async fn connect_path(path: &Path) -> Result<Connection, StorageError> {
+        let connection = turso::Builder::new_local(&path.to_string_lossy())
             .build()
             .await
             .map_err(database_error)?
@@ -130,20 +177,6 @@ impl TursoAgentDatabase {
 
         connection
             .execute("PRAGMA foreign_keys = ON", ())
-            .await
-            .map_err(database_error)?;
-
-        connection
-            .execute_batch(SCHEMA)
-            .await
-            .map_err(database_error)?;
-
-        connection
-            .execute(
-                "INSERT INTO _magenta_schema(component, version) VALUES ('agent', ?1) \
-             ON CONFLICT(component) DO UPDATE SET version = excluded.version",
-                [SCHEMA_VERSION],
-            )
             .await
             .map_err(database_error)?;
 

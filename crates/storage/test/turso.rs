@@ -8,6 +8,9 @@ use magenta_core::{
 use magenta_storage::{TursoAgentDatabase, TursoAppStore};
 use turso::{Builder, params};
 
+#[path = "turso/migration.rs"]
+mod migration;
+
 fn generation() -> GenerationConfig {
     GenerationConfig::new(
         ProviderId::new("openai"),

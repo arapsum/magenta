@@ -1,9 +1,208 @@
+use std::{fs::File, path::Path};
+
+use rusqlite::{Connection as SqliteConnection, OptionalExtension as _, backup::NO_PROGRESS};
+
+use crate::{database_error, failure, now, turso_schema, unavailable};
+
 use super::{
     AssistantTrace, AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Connection,
-    LegacyTrace, MessageId, Result, Timestamp, TransactionBehavior, as_u64, db, scalar_i64, trace,
+    LegacyTrace, MessageId, Result, SCHEMA, SCHEMA_VERSION, StorageErrorKind, Timestamp,
+    TransactionBehavior, TursoAppStore, as_u64, db, scalar_i64, trace,
 };
 
-pub(super) async fn migrate_v1_to_v2(connection: &mut Connection) -> Result<()> {
+pub(super) async fn initialize(path: &Path) -> Result<()> {
+    let existing = turso_schema::inspect(path, |connection| {
+        let version = turso_schema::version(connection, "app")?;
+        if version > SCHEMA_VERSION {
+            return Err(failure(
+                StorageErrorKind::UnsupportedVersion,
+                "app database was created by a newer Magenta",
+            ));
+        }
+        if version < 0 {
+            return Err(failure(
+                StorageErrorKind::InvalidData,
+                "invalid app database schema version",
+            ));
+        }
+        let upgrade = version < SCHEMA_VERSION
+            || orphaned_message_index(connection)?
+            || connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='index' \
+                     AND name IN ('conversation_recency', 'project_recency'))",
+                    (),
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(database_error)?;
+        Ok((version, upgrade))
+    })?;
+
+    match existing {
+        Some((version, true)) => stage_upgrade(path, version).await,
+        Some((_, false)) => {
+            recover_interrupted_turns(&mut TursoAppStore::connect_path(path).await?).await
+        }
+        None => initialize_empty(path).await,
+    }
+}
+
+async fn initialize_empty(path: &Path) -> Result<()> {
+    let mut connection = TursoAppStore::connect_path(path).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await
+        .map_err(db)?;
+    transaction.execute_batch(SCHEMA).await.map_err(db)?;
+    write_version(&transaction).await?;
+    transaction.commit().await.map_err(db)
+}
+
+async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let backup = tempfile::Builder::new()
+        .prefix("app-db-backup-")
+        .tempdir_in(parent)
+        .map_err(unavailable)?;
+    let backup_path = backup.path().join("magenta.db");
+    turso_schema::copy_database(path, &backup_path, true)?;
+    File::open(backup.path())
+        .and_then(|file| file.sync_all())
+        .map_err(unavailable)?;
+    File::open(parent)
+        .and_then(|file| file.sync_all())
+        .map_err(unavailable)?;
+    let _backup_directory = backup.keep();
+
+    let staging = tempfile::tempdir_in(parent).map_err(unavailable)?;
+    let staged_path = staging.path().join("magenta.db");
+    turso_schema::copy_database(&backup_path, &staged_path, false)?;
+    repair_legacy_message_index(&staged_path)?;
+    {
+        let mut connection = TursoAppStore::connect_path(&staged_path).await?;
+        connection.execute_batch(SCHEMA).await.map_err(db)?;
+        if version == 1 {
+            migrate_v1_to_v2(&mut connection).await?;
+        }
+        if (1..=2).contains(&version) {
+            migrate_v2_to_v3(&connection).await?;
+        }
+        write_version(&connection).await?;
+        recover_interrupted_turns(&mut connection).await?;
+    }
+    // Older Turso ALTER TABLE operations can orphan an inline unique index.
+    repair_legacy_message_index(&staged_path)?;
+    let staged = SqliteConnection::open(&staged_path).map_err(database_error)?;
+    turso_schema::verify_integrity(&staged)?;
+    if turso_schema::version(&staged, "app")? != SCHEMA_VERSION {
+        return Err(failure(
+            StorageErrorKind::InvalidData,
+            "could not verify the upgraded app database schema version",
+        ));
+    }
+    drop(staged);
+
+    // SQLite installs the staged pages in a single destination transaction.
+    // This also coordinates the live WAL with the updated database pages.
+    let mut destination = SqliteConnection::open(path).map_err(database_error)?;
+    destination
+        .restore(rusqlite::MAIN_DB, staged_path, NO_PROGRESS)
+        .map_err(database_error)
+}
+
+async fn write_version(connection: &Connection) -> Result<()> {
+    connection
+        .execute(
+            "INSERT INTO _magenta_schema(component, version) VALUES ('app', ?1) \
+             ON CONFLICT(component) DO UPDATE SET version = excluded.version",
+            [SCHEMA_VERSION],
+        )
+        .await
+        .map_err(db)?;
+    Ok(())
+}
+
+async fn recover_interrupted_turns(connection: &mut Connection) -> Result<()> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await
+        .map_err(db)?;
+    transaction
+        .execute(
+            "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'",
+            (),
+        )
+        .await
+        .map_err(db)?;
+    transaction
+        .execute(
+            "UPDATE agent_runs SET status = 'stopped', finished_at = ?1 WHERE status = 'running'",
+            [now()?],
+        )
+        .await
+        .map_err(db)?;
+    transaction.commit().await.map_err(db)
+}
+
+fn orphaned_message_index(connection: &SqliteConnection) -> Result<bool> {
+    let table_sql: Option<String> = connection
+        .query_row(
+            "SELECT sql FROM sqlite_schema WHERE type='table' AND name='messages'",
+            (),
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(database_error)?;
+    if table_sql.is_none_or(|sql| sql.to_ascii_uppercase().contains("UNIQUE")) {
+        return Ok(false);
+    }
+    connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema \
+             WHERE type='index' AND name='sqlite_autoindex_messages_1' \
+               AND tbl_name='messages' AND sql IS NULL)",
+            (),
+            |row| row.get(0),
+        )
+        .map_err(database_error)
+}
+
+fn repair_legacy_message_index(path: &Path) -> Result<()> {
+    let mut connection = SqliteConnection::open(path).map_err(database_error)?;
+    connection
+        .pragma_update(None, "writable_schema", true)
+        .map_err(database_error)?;
+    if !orphaned_message_index(&connection)? {
+        return Ok(());
+    }
+    let schema_version: i64 = connection
+        .pragma_query_value(None, "schema_version", |row| row.get(0))
+        .map_err(database_error)?;
+    let transaction = connection.transaction().map_err(database_error)?;
+    // Preserve the autoindex's b-tree pages when giving it an explicit schema
+    // entry. REINDEX then checks uniqueness and rebuilds from the current rows.
+    transaction
+        .execute(
+            "UPDATE sqlite_schema SET name='message_conversation_sequence', \
+             sql='CREATE UNIQUE INDEX message_conversation_sequence ON messages(conversation_id, sequence)' \
+             WHERE type='index' AND name='sqlite_autoindex_messages_1' AND tbl_name='messages'",
+            (),
+        )
+        .map_err(database_error)?;
+    transaction
+        .pragma_update(None, "schema_version", schema_version.saturating_add(1))
+        .map_err(database_error)?;
+    transaction.commit().map_err(database_error)?;
+    drop(connection);
+    SqliteConnection::open(path)
+        .and_then(|connection| connection.execute_batch("REINDEX message_conversation_sequence"))
+        .map_err(database_error)
+}
+
+async fn migrate_v1_to_v2(connection: &mut Connection) -> Result<()> {
     let legacy_exists = scalar_i64(
         connection,
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='agent_activities'",
@@ -26,7 +225,7 @@ pub(super) async fn migrate_v1_to_v2(connection: &mut Connection) -> Result<()> 
     Ok(())
 }
 
-pub(super) async fn migrate_v2_to_v3(connection: &Connection) -> Result<()> {
+async fn migrate_v2_to_v3(connection: &Connection) -> Result<()> {
     connection
         .execute("ALTER TABLE messages ADD COLUMN command_id TEXT", ())
         .await

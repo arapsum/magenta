@@ -17,17 +17,15 @@ image = { version = "0.25.10", default-features = false, features = ["gif", "jpe
 magenta-core.workspace = true
 parking_lot.workspace = true
 rand.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["backup"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 smol.workspace = true
+tempfile.workspace = true
 toml_edit.workspace = true
 tracing.workspace = true
 turso.workspace = true
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [[test]]
 name = "attachments"

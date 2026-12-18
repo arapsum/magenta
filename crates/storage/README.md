@@ -31,6 +31,14 @@ persistence with local Turso and `_magenta_schema` version **3**. Immediate
 transactions retain the existing atomic turn lifecycle. Search currently uses
 portable `LIKE` queries; FTS is not enabled in the application adapter.
 
+Both Turso adapters check the schema version before the first write. A database
+created by a newer Magenta returns `UnsupportedVersion`. Before a history
+upgrade or legacy index repair, Magenta verifies and retains a copy of the
+database and its pending journal files in a sibling `app-db-backup-*`
+directory. Magenta upgrades a separate copy and installs it in a single
+database transaction after verifying its integrity. A failed upgrade leaves
+the original history and backup available.
+
 [agent_database](src/agent_database/mod.rs) creates `agent.db` beneath
 `projects/<root-hash>/`. It stores reviewed/candidate memories, hybrid lexical
 and cosine retrieval data, incremental code chunks, bounded content-cache

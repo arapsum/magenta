@@ -15,6 +15,7 @@ mod search;
 mod settings;
 mod turns;
 mod turso_app;
+mod turso_schema;
 
 pub use agent_database::TursoAgentDatabase;
 pub use embeddings::LocalEmbeddingProvider;
