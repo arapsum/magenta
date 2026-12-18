@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    io,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -20,12 +21,34 @@ use crate::{
     path,
 };
 
+#[path = "agentfs_apply.rs"]
+mod apply;
+
+use apply::{EntryIdentity, StagedChanges, StagedEntry};
+
 struct Session {
+    root: PathBuf,
+    root_identity: EntryIdentity,
     id: String,
     database_path: PathBuf,
     filesystem: Arc<AgentFS>,
     overlay: Arc<OverlayFS>,
-    original_digests: Mutex<HashMap<String, Option<String>>>,
+    state: Mutex<SessionState>,
+}
+
+#[derive(Default)]
+struct SessionState {
+    changes: StagedChanges,
+    closed: bool,
+}
+
+impl SessionState {
+    fn require_open(&self) -> io::Result<()> {
+        if self.closed {
+            return Err(io::Error::other("AgentFS session is closed"));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone)]
@@ -94,8 +117,8 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
         Box::pin(smol::unblock(move || {
             let root = path::canonical_root(&root).map_err(WorkspaceError::new)?;
 
-            let previous = this.sessions.read().get(&root).cloned();
-            if let Some(previous) = previous {
+            let mut sessions = this.sessions.write();
+            if let Some(previous) = sessions.get(&root) {
                 let has_changes = !this
                     .runtime
                     .block_on(previous.filesystem.get_delta_paths())
@@ -112,6 +135,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
             std::fs::create_dir_all(this.sessions_directory.as_path())
                 .map_err(WorkspaceError::new)?;
 
+            let root_identity = EntryIdentity::directory(&root).map_err(WorkspaceError::new)?;
             let database_path = this.sessions_directory.join(format!("{session_id}.db"));
             let options = AgentFSOptions::with_path(database_path.to_string_lossy().into_owned())
                 .with_base(root.clone());
@@ -127,14 +151,16 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 .block_on(overlay.load())
                 .map_err(WorkspaceError::new)?;
 
-            this.sessions.write().insert(
-                root,
+            sessions.insert(
+                root.clone(),
                 Arc::new(Session {
+                    root,
+                    root_identity,
                     id: session_id,
                     database_path: database_path.clone(),
                     filesystem: Arc::new(filesystem),
                     overlay,
-                    original_digests: Mutex::new(HashMap::new()),
+                    state: Mutex::default(),
                 }),
             );
             Ok(database_path)
@@ -153,6 +179,8 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                     "AgentFS session does not match",
                 )));
             }
+            let state = session.state.lock();
+            state.require_open().map_err(WorkspaceError::new)?;
             Ok(!this
                 .runtime
                 .block_on(session.filesystem.get_delta_paths())
@@ -176,98 +204,14 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 )));
             }
 
-            let paths = this
-                .runtime
-                .block_on(session.filesystem.get_delta_paths())
+            let mut state = session.state.lock();
+            state.require_open().map_err(WorkspaceError::new)?;
+            let changes = apply::apply_changes(this.runtime.as_ref(), &session, &state.changes)
                 .map_err(WorkspaceError::new)?;
-            let mut paths = paths.into_iter().collect::<Vec<_>>();
-            paths.sort_by_key(|path| (path.matches('/').count(), path.clone()));
 
-            let originals = session.original_digests.lock().clone();
-
-            for (relative, expected) in &originals {
-                let target =
-                    path::safe_path(&root, relative, false).map_err(WorkspaceError::new)?;
-                let actual = std::fs::read(&target).ok().map(|bytes| digest(&bytes));
-                if &actual != expected {
-                    return Err(WorkspaceError::new(std::io::Error::other(format!(
-                        "{relative} changed after the AgentFS session started"
-                    ))));
-                }
-            }
-
-            let mut changes = Vec::new();
-
-            let mut rollback: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
-            let mut created_directories = Vec::new();
-
-            let apply_result = (|| -> Result<(), WorkspaceError> {
-                for relative in paths {
-                    let relative = relative.trim_start_matches('/').to_owned();
-
-                    if relative.is_empty() {
-                        continue;
-                    }
-
-                    let target =
-                        path::safe_path(&root, &relative, false).map_err(WorkspaceError::new)?;
-                    let stats = this
-                        .runtime
-                        .block_on(session.filesystem.fs.stat(&relative))
-                        .map_err(WorkspaceError::new)?;
-                    if stats.as_ref().is_some_and(agentfs_sdk::Stats::is_directory) {
-                        if target.exists() {
-                            return Err(WorkspaceError::new(std::io::Error::new(
-                                std::io::ErrorKind::AlreadyExists,
-                                format!("{relative} appeared after approval"),
-                            )));
-                        }
-                        std::fs::create_dir_all(&target).map_err(WorkspaceError::new)?;
-                        created_directories.push(target);
-                        changes.push(relative);
-                        continue;
-                    }
-
-                    let Some(bytes) = this
-                        .runtime
-                        .block_on(session.filesystem.fs.read_file(&relative))
-                        .map_err(WorkspaceError::new)?
-                    else {
-                        continue;
-                    };
-
-                    rollback.push((target.clone(), std::fs::read(&target).ok()));
-
-                    if let Some(parent) = target.parent() {
-                        std::fs::create_dir_all(parent).map_err(WorkspaceError::new)?;
-                    }
-
-                    write_atomic(&target, &bytes).map_err(WorkspaceError::new)?;
-
-                    changes.push(relative);
-                }
-                Ok(())
-            })();
-            if let Err(error) = apply_result {
-                for (target, previous) in rollback.into_iter().rev() {
-                    match previous {
-                        Some(bytes) => {
-                            let _ = write_atomic(&target, &bytes);
-                        }
-                        None => {
-                            let _ = std::fs::remove_file(&target);
-                        }
-                    }
-                }
-                for directory in created_directories.into_iter().rev() {
-                    let _ = std::fs::remove_dir(&directory);
-                }
-                return Err(error);
-            }
-
+            state.closed = true;
             this.sessions.write().remove(&root);
 
-            changes.sort();
             Ok(changes)
         }))
     }
@@ -287,6 +231,9 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 )));
             }
 
+            let mut state = session.state.lock();
+            state.require_open().map_err(WorkspaceError::new)?;
+            state.closed = true;
             this.sessions.write().remove(&root);
             let _audit_path = &session.database_path;
             Ok(())
@@ -324,14 +271,10 @@ impl WorkspaceAccess for AgentFsWorkspace {
 
         let runtime = Arc::clone(&self.runtime);
         Box::pin(smol::unblock(move || {
-            prepare_overlay(
-                runtime.as_ref(),
-                &session,
-                &root,
-                operation,
-                allow_protected,
-            )
-            .map_err(WorkspaceError::new)
+            let state = session.state.lock();
+            state.require_open().map_err(WorkspaceError::new)?;
+            prepare_overlay(runtime.as_ref(), &session, operation, allow_protected)
+                .map_err(WorkspaceError::new)
         }))
     }
 
@@ -346,8 +289,7 @@ impl WorkspaceAccess for AgentFsWorkspace {
 
         let runtime = Arc::clone(&self.runtime);
         Box::pin(smol::unblock(move || {
-            commit_overlay(runtime.as_ref(), &session, &root, &mutation)
-                .map_err(WorkspaceError::new)
+            commit_overlay(runtime.as_ref(), &session, &mutation).map_err(WorkspaceError::new)
         }))
     }
 }
@@ -355,13 +297,16 @@ impl WorkspaceAccess for AgentFsWorkspace {
 fn prepare_overlay(
     runtime: &tokio::runtime::Runtime,
     session: &Session,
-    root: &Path,
     operation: WorkspaceOperation,
     allow_protected: bool,
 ) -> std::io::Result<WorkspacePreview> {
-    let relative = operation.path().to_owned();
-
-    let _ = path::safe_path(root, &relative, false)?;
+    let relative = if operation.is_mutating() {
+        apply::mutation_path(&session.root, operation.path())?
+    } else {
+        let relative = operation.path();
+        path::safe_path(&session.root, relative, false)?;
+        relative.to_owned()
+    };
 
     if path::protected(&relative) && !allow_protected {
         return Ok(WorkspacePreview {
@@ -491,44 +436,54 @@ fn prepare_overlay_create_directory(
 fn commit_overlay(
     runtime: &tokio::runtime::Runtime,
     session: &Session,
-    root: &Path,
     mutation: &WorkspaceMutation,
-) -> std::io::Result<String> {
-    let target = path::safe_path(root, &mutation.path, false)?;
+) -> io::Result<String> {
+    let mut state = session.state.lock();
+    state.require_open()?;
+    let relative = apply::mutation_path(&session.root, &mutation.path)?;
+    let (parents, host_file) = apply::stage_host_entries(session, &relative, &state.changes)?;
     if mutation.creates_directory {
-        if overlay_kind(runtime, session, &mutation.path)?.is_some() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::AlreadyExists,
+        if host_file.is_some() || overlay_kind(runtime, session, &relative)?.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
                 "path appeared after approval",
             ));
         }
-        session
-            .original_digests
-            .lock()
-            .entry(mutation.path.clone())
-            .or_insert(None);
-        overlay_mkdir(runtime, session, &mutation.path)?;
-        return Ok(format!("staged directory {} in AgentFS", mutation.path));
+        overlay_mkdir(runtime, session, &relative)?;
+        state.changes.extend(parents);
+        state
+            .changes
+            .insert(relative.clone(), StagedEntry::Directory(None));
+        return Ok(format!("staged directory {relative} in AgentFS"));
     }
-    let current = overlay_read(runtime, session, &mutation.path)?;
-    let actual = current.as_deref().map(digest);
 
+    let current = overlay_read(runtime, session, &relative)?;
+    let actual = current.as_deref().map(digest);
+    let original = match state.changes.get(&relative) {
+        Some(StagedEntry::File { original, .. }) => original.clone(),
+        _ if host_file == mutation.expected_digest => host_file,
+        _ => {
+            return Err(io::Error::other(
+                "host file changed after the proposal was prepared",
+            ));
+        }
+    };
     if actual != mutation.expected_digest {
-        return Err(std::io::Error::other(
+        return Err(io::Error::other(
             "file changed after the proposal was prepared",
         ));
     }
 
-    let original = std::fs::read(&target).ok().map(|bytes| digest(&bytes));
-
-    session
-        .original_digests
-        .lock()
-        .entry(mutation.path.clone())
-        .or_insert(original);
-
-    overlay_write(runtime, session, &mutation.path, &mutation.replacement)?;
-    Ok(format!("staged {} in AgentFS", mutation.path))
+    overlay_write(runtime, session, &relative, &mutation.replacement)?;
+    state.changes.extend(parents);
+    state.changes.insert(
+        relative.clone(),
+        StagedEntry::File {
+            original,
+            replacement: digest(&mutation.replacement),
+        },
+    );
+    Ok(format!("staged {relative} in AgentFS"))
 }
 
 fn overlay_read(
@@ -536,41 +491,13 @@ fn overlay_read(
     session: &Session,
     relative: &str,
 ) -> std::io::Result<Option<Vec<u8>>> {
-    runtime.block_on(async {
-        let mut inode = 1_i64;
-        let mut stats = None;
-
-        for component in Path::new(relative).components() {
-            let name = component.as_os_str().to_string_lossy();
-            let Some(found) = session
-                .overlay
-                .lookup(inode, &name)
-                .await
-                .map_err(io_other)?
-            else {
-                return Ok(None);
-            };
-            inode = found.ino;
-            stats = Some(found);
-        }
-
-        let Some(stats) = stats else {
-            return Ok(None);
-        };
-
-        let file = session
-            .overlay
-            .open(inode, libc::O_RDONLY)
-            .await
-            .map_err(io_other)?;
-
-        let bytes = file
-            .pread(0, u64::try_from(stats.size).unwrap_or(u64::MAX))
-            .await
-            .map_err(io_other)?;
-
-        Ok(Some(bytes))
-    })
+    let target = path::safe_path(&session.root, relative, false)?;
+    // The SDK's OverlayFS::open copies base files into the delta even for
+    // O_RDONLY. A read or an unapproved preview must leave the delta untouched.
+    match apply::read_delta_file(runtime, session, relative)? {
+        Some(bytes) => Ok(Some(bytes)),
+        None => apply::read_host_file(&target),
+    }
 }
 
 fn overlay_kind(
@@ -690,17 +617,6 @@ fn overlay_write(
         file.pwrite(0, bytes).await.map_err(io_other)?;
         file.fsync().await.map_err(io_other)
     })
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| std::io::Error::other("destination has no parent"))?;
-
-    let temporary = tempfile::NamedTempFile::new_in(parent)?;
-    std::fs::write(temporary.path(), bytes)?;
-    temporary.as_file().sync_all()?;
-    std::fs::rename(temporary.path(), path)
 }
 
 fn io_other(error: impl std::fmt::Display) -> std::io::Error {
