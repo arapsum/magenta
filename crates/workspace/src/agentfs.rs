@@ -65,7 +65,7 @@ pub struct AgentFsWorkspace {
 impl AgentFsWorkspace {
     /// Creates the local `AgentFS` adapter.
     ///
-    /// Failure means Work mode must remain read-only.
+    /// Project files stay read-only if initialization fails.
     ///
     /// # Errors
     ///
@@ -126,7 +126,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 let detail = if has_changes {
                     "workspace has staged changes awaiting review"
                 } else {
-                    "workspace already has an active Work run"
+                    "project already has an active response or pending review"
                 };
                 return Err(WorkspaceError::new(std::io::Error::other(detail)));
             }
@@ -150,7 +150,7 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
                 let detail = if has_changes {
                     "workspace has staged changes awaiting review"
                 } else {
-                    "workspace already has an active Work run"
+                    "project already has an active response or pending review"
                 };
                 return Err(WorkspaceError::new(std::io::Error::other(detail)));
             }
@@ -258,7 +258,7 @@ impl WorkspaceAccess for AgentFsWorkspace {
             if operation.is_mutating() {
                 return Box::pin(async {
                     Err(WorkspaceError::new(std::io::Error::other(
-                        "AgentFS is unavailable; Work mode is read-only",
+                        "AgentFS is unavailable. Project files are read-only.",
                     )))
                 });
             }
@@ -289,7 +289,7 @@ impl WorkspaceAccess for AgentFsWorkspace {
         let Some(session) = self.session(&root) else {
             return Box::pin(async {
                 Err(WorkspaceError::new(std::io::Error::other(
-                    "AgentFS is unavailable; Work mode is read-only",
+                    "AgentFS is unavailable. Project files are read-only.",
                 )))
             });
         };

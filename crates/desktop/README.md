@@ -25,10 +25,10 @@ It constructs and injects:
 
 The startup paths are selected here using platform data/config directories.
 The UI performs asynchronous account/history/settings loading after composition.
-Missing command capability results in files-only Agent mode, rather than an
-unrestricted command runner. Failure to create the main window exits with a
-failing status; recoverable theme/diagnostics failures can use fallbacks and
-present a warning once the window exists.
+Attaching a project enables file tools. Desktop commands stay disabled even
+when the Bubblewrap probe succeeds. Failure to create the main window exits
+with a failing status. Recoverable theme or diagnostics failures can use
+fallbacks and present a warning once the window exists.
 
 ## Platform, assets, and diagnostics
 

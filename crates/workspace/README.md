@@ -12,13 +12,13 @@ enforce their own authorization before committing mutations or running commands.
   and `WorkspaceBrowser` for project canonicalization, direct-child directory
   listings, and bounded UTF-8 document reads.
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation
-  probe. On success it implements `WorkspaceCommandRunner`; on failure desktop
-  composition omits the runner and exposes files-only Agent mode.
+  probe. The desktop reports availability and leaves command execution disabled
+  even when the probe succeeds. Project file tools work without Bubblewrap.
 - `AgentFsWorkspace` stages approved writes in a per-run AgentFS overlay. Before
   applying, it verifies host file digests and the directories needed by the staged
   changes. Apply preserves existing file permissions and reports incomplete
-  rollback if the host changes during recovery. Discard only closes the review.
-  Missing sessions leave Work mode read-only.
+  rollback if the host changes during recovery. Discard closes the review
+  even if the project has moved. Project files stay read-only without a session.
 - `WorkspaceCodeIndexer` scans ignored-aware Rust, JavaScript, TypeScript, and
   Python sources, skips unchanged hashes, and stores bounded symbol-aware chunks.
 
@@ -100,7 +100,7 @@ cargo doc --locked -p magenta-workspace --no-deps
 ```
 
 Tests cover file operations, patch behavior and sandbox preparation.
-[Command integration tests](src/command/tests.rs) require Linux, Bubblewrap and
+[Command integration tests](test/command/mod.rs) require Linux, Bubblewrap and
 working namespaces; they return early if the isolation probe fails. Exercise
 real command execution on a supported host to verify those paths. Use
 disposable workspaces for mutation tests.
