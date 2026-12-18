@@ -32,6 +32,7 @@ struct TestPorts {
     fail_models: AtomicBool,
     fail_settings_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
+    projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
@@ -228,14 +229,20 @@ impl SettingsStore for TestPorts {
 
 impl ProjectStore for TestPorts {
     fn projects(&self) -> StorageFuture<Vec<Project>> {
-        Box::pin(async { Ok(Vec::new()) })
+        let projects = self.projects.lock().clone();
+        Box::pin(async move { Ok(projects) })
     }
 
-    fn upsert_project(&self, _: Project) -> StorageFuture<()> {
+    fn upsert_project(&self, project: Project) -> StorageFuture<()> {
+        let mut projects = self.projects.lock();
+        projects.retain(|saved| saved.root != project.root);
+        projects.push(project);
+        drop(projects);
         Box::pin(async { Ok(()) })
     }
 
-    fn remove_project(&self, _: std::path::PathBuf) -> StorageFuture<()> {
+    fn remove_project(&self, root: std::path::PathBuf) -> StorageFuture<()> {
+        self.projects.lock().retain(|project| project.root != root);
         Box::pin(async { Ok(()) })
     }
 }

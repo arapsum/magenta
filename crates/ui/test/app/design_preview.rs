@@ -197,13 +197,16 @@ fn export_design_previews() {
         save(&mut cx, handle, &format!("{name}-new-chat"));
         for root in [Some(PathBuf::from("/workspace/magenta")), None] {
             let attached = root.is_some();
-            cx.update_window(handle.into(), |_, _, cx| {
-                view.update(cx, |main, cx| {
-                    main.composer
-                        .update(cx, |composer, cx| composer.set_workspace(root, cx));
-                });
+            cx.update_window(handle.into(), |_, window, cx| {
+                view.update(cx, |main, cx| main.change_project(root, window, cx));
             })
             .unwrap();
+            cx.run_until_parked();
+            view.read_with(&cx, |main, cx| {
+                let root = main.composer.read(cx).workspace_root();
+                assert_eq!(root.is_some(), attached);
+                assert_eq!(main.sidebar.read(cx).active_project(), root);
+            });
             if attached {
                 save(&mut cx, handle, &format!("{name}-new-project"));
             }
@@ -225,10 +228,8 @@ fn export_design_previews() {
                 added_at: Timestamp(0),
                 last_opened_at: Timestamp(0),
             };
-            main.composer.update(cx, |composer, cx| composer.set_workspace(Some(project.root.clone()), cx));
-            main.sidebar.update(cx, |sidebar, cx| sidebar.set_projects(vec![project.clone()], cx));
+            main.activate_project(project, window, cx);
             main.workbench.as_ref().unwrap().update(cx, |workbench, cx| {
-                workbench.set_project(Some(project), window, cx);
                 workbench.show_change(AgentWorkspaceChange {
                     call_id: "preview".to_owned(),
                     path: "src/workspace.rs".to_owned(),
