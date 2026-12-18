@@ -9,22 +9,27 @@ The Alpha is intended to turn the current prototype into an installable,
 recoverable, and testable release without prematurely expanding provider or
 platform support.
 
-## Implementation status — November 8, 2026
+## Implementation status — December 18, 2026
 
 - Milestone 1 now has the Alpha candidate version, shared package metadata,
   contribution guide, changelog, issue forms, and [support/privacy contract](docs/alpha.md).
   Rust and direct dependencies have been updated to the current stable baseline,
   with the [documented Turso/AgentFS compatibility pin](docs/development.md#toolchain-and-linux-dependencies).
-- Milestones 2 and 3 have implementations and behavioral tests for per-mode
-  defaults and typed provider commands. Full Alpha qualification remains gated
-  on the exit criteria below.
-- Milestone 4 has setup/readiness guidance and onboarding persistence. About
-  and diagnostics, provider retry guidance, and remaining recovery validation
-  are the next product work.
-- Milestones 5–7 remain release work: security and migration safeguards,
-  performance/accessibility evidence, packaging, and release/rollback automation.
-
-These are implementation notes, not a declaration that the Alpha is ready to ship.
+- Milestones 2 and 3 have working defaults and typed provider commands.
+  One composer supports questions, images and optional project access.
+  Attach and detach keep the same conversation. Response retries check the
+  original project before accessing files.
+- Milestone 4 includes setup guidance, response recovery and in-window file
+  reviews. History now has exclusive ownership, verified migration backups
+  and checks for newer schemas. File reviews check conflicts before applying
+  edits and preserve existing permissions.
+- **Next priority** is recovery of unfinished file reviews after a crash.
+  Reopen a staged edit in its original conversation, recheck host changes and
+  require an explicit Apply or Discard decision. Test a process restart with
+  an unchanged, changed and missing project.
+- Release work includes live provider and keyring checks on Ubuntu 24.04
+  Wayland and X11, a security review, diagnostics, accessibility and
+  performance evidence, packaging and rollback rehearsals.
 
 ## Milestone 1: Define the Alpha contract
 
@@ -34,25 +39,25 @@ These are implementation notes, not a declaration that the Alpha is ready to shi
 - Document the supported environment:
   - Ubuntu 24.04 on Wayland and X11.
   - ChatGPT browser authentication and Secret Service keyring integration.
-  - Bubblewrap is optional for Chat and file-only Work mode, but required for
-    agent commands.
+  - Bubblewrap is optional for questions and file tools. Desktop commands
+    remain disabled until they can run inside the reviewed overlay.
 - Add a changelog, contribution guidance, issue templates, and an Alpha
   limitations and privacy document.
 - Treat known data-loss, authentication, sandbox-escape, and crash-on-launch
   defects as release blockers.
 
-## Milestone 2: Add per-mode model defaults
+## Milestone 2: Set defaults for new conversations
 
-- Let users configure separate default models and reasoning efforts for Chat
-  and Work.
+- Let users configure default models and reasoning efforts for new
+  conversations with or without an attached project.
 - Persist provider-aware generation preferences in the TOML settings file.
-- Advance the settings schema to version 2 while retaining version-1
-  compatibility, comments, and unknown keys.
+- Retain version-1 and version-2 compatibility, comments and unknown keys
+  in version 3 of the settings schema.
 - Add a **Models and defaults** page to Settings, populated from the live model
   catalog.
 - Resolve a generation configuration in this order:
   1. Existing conversation or explicit retry configuration.
-  2. The user's Chat or Work default.
+  2. The user's default for the current project selection.
   3. The provider-recommended model and effort.
   4. The first available catalog model and its default effort.
 - If a saved model or effort is no longer available, use the provider fallback
@@ -77,8 +82,8 @@ struct GenerationSettings {
 
 ## Milestone 3: Implement typed provider commands
 
-- Introduce provider-neutral command identifiers, descriptors, supported modes,
-  response instructions, and agent tool policies.
+- Introduce provider-neutral command identifiers, descriptors, project
+  requirements, response instructions and agent tool policies.
 - Add a command-catalog port implemented initially by the OpenAI provider.
   Future providers should be able to advertise different commands without
   adding provider checks to the UI.
@@ -89,22 +94,19 @@ struct GenerationSettings {
   composer. Support keyboard navigation, descriptions, availability states,
   and a removable selected-command chip.
 - Apply a command to one submission only and clear it after submission.
-- Ship these commands in the Alpha:
-  - `/plan`: Work-only. Inspect the workspace with read-only tools and return an
-    implementation plan.
-  - `/review`: Work-only. Inspect files and repository status or diffs, then
-    return findings before summaries.
-  - `/explain`: Available in Chat and Work. Work may inspect workspace files,
-    but the command remains read-only.
-- Enforce read-only behavior in the application layer by withholding mutation
-  and command-execution tools, rather than relying only on prompt instructions.
+- Let users select `/plan` and `/review` before attaching a project. Require a
+  project to submit them. Inspect files to produce an implementation plan
+  or a review of project changes.
+- Make `/explain` available with or without a project.
+- Enforce read-only commands by withholding mutation and command-execution
+  tools in the application layer.
 - Expose repository status and diff as read-only agent tools. Do not add branch
   operations or mutating Git tools.
 
 ## Milestone 4: Harden the public Alpha experience
 
-- Add first-run guidance for sign-in, model availability, Chat versus Work,
-  workspace selection, and Bubblewrap capability.
+- Add first-run guidance for sign-in, model availability, optional project
+  access and Bubblewrap capability.
 - Add an **About and diagnostics** surface showing the application version,
   supported platform, local data locations, and actions to open logs or
   settings and copy a sanitized diagnostic summary.
@@ -192,9 +194,11 @@ struct GenerationSettings {
 
 ## Alpha exit criteria
 
-- Settings tests cover version-1 migration, independent Chat and Work defaults,
-  unknown-key preservation, invalid effort values, and missing-model fallback.
-- Command tests cover parsing, keyboard selection, mode restrictions, one-turn
+- Settings tests cover legacy migration, defaults with and without a project,
+  unknown-key preservation, invalid efforts and missing-model fallback.
+- Conversation tests cover project changes, draft isolation, reopening,
+  image attachments and prevention of cross-project retries.
+- Command tests cover parsing, keyboard selection, project requirements, one-turn
   clearing, persistence, retries, provider instructions, and read-only tool
   enforcement.
 - Provider contract tests verify command catalogs and OpenAI wire requests
@@ -211,7 +215,7 @@ struct GenerationSettings {
 - Release smoke tests cover clean `.deb` installation, launch, upgrade, and
   uninstall on Ubuntu 24.04, plus rollback to the preceding package.
 - Manual Wayland and X11 checks cover authentication, streaming, cancellation,
-  history recovery, image attachments, Work tools, approvals, Git Changes,
+  history recovery, image attachments, file tools, approvals, Git Changes,
   Settings, and environments both with and without Bubblewrap.
 - Formatting, workspace tests, strict Clippy, `cargo check`, and documentation
   checks pass.

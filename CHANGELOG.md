@@ -8,13 +8,16 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
-- Native Chat and Work conversations with streaming, cancellation, Markdown,
-  code, math, and managed image attachments in Chat.
+- One conversation for questions, images and project tasks. Attach or detach
+  a folder without leaving the thread or losing your draft.
+- Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.
 - A read-only code workbench and Git status, diffs, staging, and confirmed commits.
-- ChatGPT browser sign-in, live model discovery, separate Chat/Work defaults,
-  and one-turn `/plan`, `/review`, and `/explain` commands.
+- ChatGPT browser sign-in, live model discovery and defaults for new
+  conversations with or without projects.
+- One-turn `/plan`, `/review` and `/explain` commands. Project commands can be
+  selected before attaching the folder.
 - First-run setup guidance and persistent appearance, typography, and onboarding settings.
 - An explicit Alpha support/privacy contract, contribution guide, and issue forms.
 
@@ -24,8 +27,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   including GPT-6.1, and keep long model lists scrollable in the picker.
 - Refine the interface with graphite and ivory themes, a custom Magenta mark,
   quieter navigation, clearer conversation typography, and consistent surfaces.
-- Add draft-only Chat/Work starting points and adapt the composer to narrow panes.
-  Provide an opt-in native renderer for reproducible interface previews.
+- Adapt prompt suggestions and file controls to the attached project. Keep
+  unsent drafts with each conversation for the lifetime of the window.
+- Add an opt-in native renderer for light, dark and compact interface previews.
 - Establish `0.1.0-alpha.1` across all workspace packages, with shared MIT
   licensing, repository metadata, Rust requirements, and disabled crates.io publication.
 - Pin the development toolchain to Rust 1.99.1 and update direct dependencies
@@ -34,11 +38,25 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 - Check all workspace targets with strict Clippy and warning-free Rust
   documentation, and configure weekly Cargo/GitHub Actions dependency updates.
 
+### Fixed
+
+- Prevent a second instance from marking an active response as stopped.
+  Reject newer database schemas before changes and keep verified backups
+  when upgrading or repairing history.
+- Match retries and regenerations to the original project's access. A question
+  sent without a project cannot gain tools through a later retry.
+- Apply nested edits through existing directories, preserve file permissions,
+  recheck conflicts and attempt rollback on partial failure. Enforce the same
+  protected paths and read limits across file adapters.
+- Keep pending reviews reachable after Stop, failed checks and navigation.
+  A normal window close waits for unsaved responses and unresolved edits.
+
 ### Known limitations
 
 - OpenAI through ChatGPT sign-in is the only production provider.
 - Desktop command execution remains disabled while the reviewed AgentFS overlay
   cannot be mounted inside the command sandbox.
 - Local data is unencrypted. Workbench tabs are session-local, and interrupted
-  streaming can lose text that has not reached a terminal save.
+  streaming can lose text that has not reached a terminal save. Unfinished
+  file reviews cannot yet be reopened after a crash.
 - See [Alpha limitations and privacy](docs/alpha.md) before using real projects.
