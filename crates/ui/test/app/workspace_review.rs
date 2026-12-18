@@ -431,7 +431,7 @@ fn reopen(
             conversation_id: THREAD,
             role: MessageRole::Assistant,
             command_id: None,
-            content: "The changes are ready for review.".to_owned(),
+            content: "The changes are ready for review.\n\n".repeat(16),
             status: MessageStatus::Stopped,
             attachments: Vec::new(),
             generation_outcome: None,

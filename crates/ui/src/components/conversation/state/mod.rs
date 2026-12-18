@@ -177,6 +177,19 @@ impl ConversationView {
         self.has_newer
     }
 
+    pub(crate) fn reveal_review_actions(&self, id: MessageId, cx: &mut Context<'_, Self>) {
+        let Some(index) = self.messages.iter().position(|item| item.message.id == id) else {
+            return;
+        };
+        if index + 1 == self.messages.len() {
+            self.list_state.scroll_to_end();
+        } else if let Some(bounds) = self.list_state.bounds_for_item(index) {
+            let overflow = bounds.bottom() - self.list_state.viewport_bounds().bottom();
+            self.list_state.scroll_by(overflow.max(px(0.)));
+        }
+        cx.notify();
+    }
+
     pub(crate) fn scroll_to_message(&self, id: MessageId, cx: &mut Context<'_, Self>) {
         if let Some(item_ix) = self
             .messages

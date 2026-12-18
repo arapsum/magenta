@@ -222,6 +222,7 @@ impl MainView {
             self.show_new_chat(window, cx);
             return;
         }
+        let open_thread = matches!(id, Navigation::Conversation(_));
         let (id, target) = match id {
             Navigation::Conversation(id) => (id, self.response_runs.recovered_review_target(id)),
             Navigation::Latest(id) => (id, None),
@@ -265,6 +266,9 @@ impl MainView {
                             main.conversation.update(cx, |view, cx| {
                                 view.scroll_to_message(message_id, cx);
                             });
+                            if open_thread {
+                                main.reveal_review_actions(message_id, window, cx);
+                            }
                         }
                     }
                     Err(source) => {

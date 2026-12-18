@@ -48,7 +48,13 @@ impl MainView {
                     return;
                 }
                 match result {
-                    Ok(Some(change)) => main.show_workspace_change(change, window, cx),
+                    Ok(Some(change)) => {
+                        let opening = !main.workbench_open;
+                        main.show_workspace_change(change, window, cx);
+                        if opening {
+                            main.reveal_review_actions(id, window, cx);
+                        }
+                    }
                     Ok(None) => {
                         window.push_notification(
                             Notification::new()
@@ -72,6 +78,29 @@ impl MainView {
                 cx.notify();
             });
         }));
+    }
+
+    // Opening the split workbench reflows the response and can push the
+    // decision buttons off screen. Measure after the new layout is visible.
+    pub(in crate::app) fn reveal_review_actions(
+        &self,
+        id: MessageId,
+        window: &mut Window,
+        cx: &Context<'_, Self>,
+    ) {
+        let generation = self.load_generation;
+        cx.on_next_frame(window, move |main, _, cx| {
+            if generation == main.load_generation
+                && main
+                    .response_runs
+                    .run_for_message(id)
+                    .is_some_and(ResponseRun::has_workspace_review)
+            {
+                main.conversation.update(cx, |conversation, cx| {
+                    conversation.reveal_review_actions(id, cx);
+                });
+            }
+        });
     }
 
     pub(in crate::app) fn install_recovered_reviews(

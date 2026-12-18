@@ -19,6 +19,9 @@ impl PromptComposer {
                         .child(Icon::new(IconName::CircleX).xsmall())
                         .child(
                             v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .whitespace_normal()
                                 .gap(px(2.))
                                 .child(div().font_medium().child(error.title))
                                 .child(div().child(error.message)),
@@ -35,6 +38,9 @@ impl PromptComposer {
                         .child(Icon::new(IconName::CircleX).xsmall())
                         .child(
                             v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .whitespace_normal()
                                 .gap(px(2.))
                                 .child(div().font_medium().child(error.title))
                                 .child(div().child(error.message)),
