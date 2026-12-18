@@ -180,3 +180,91 @@ fn project_turns_accept_an_image_without_text_and_keep_the_managed_copy() {
         );
     });
 }
+
+struct UnexpectedIndex;
+
+impl magenta_core::CodeIndexMaintainer for UnexpectedIndex {
+    fn refresh(&self, _: PathBuf) -> magenta_core::AgentDataFuture<magenta_core::CodeIndexReport> {
+        panic!("replaying an unrelated answer must not index the new project")
+    }
+}
+
+#[test]
+fn replaying_an_earlier_question_cannot_gain_tools_when_a_project_is_attached() {
+    use magenta_application::{RetryMessageError, RetryWorkspaceAgentInput};
+    use magenta_core::StorageErrorKind;
+
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Arc::new(magenta_storage::TursoAppStore::new(
+            directory.path().join("history.db"),
+        ));
+        store.initialize().await.unwrap();
+        let generation = GenerationConfig::new(
+            ProviderId::new("test"),
+            ModelId::new("model"),
+            EffortLevel::Medium,
+        );
+        let input = BeginTurn {
+            conversation_id: None,
+            title: "Question".into(),
+            prompt: "Explain a function".into(),
+            command_id: None,
+            attachments: Vec::new(),
+            generation: generation.clone(),
+            mode: ConversationMode::Chat,
+            workspace_root: None,
+            request_overhead_tokens: 0,
+        };
+        let first = store.begin_turn(input.clone()).await.unwrap();
+        let conversation_id = first.conversation.id;
+        let target_message_id = first.assistant_message.id;
+        let mut failed = first.assistant_message;
+        failed.status = MessageStatus::Failed;
+        store.finalize(failed).await.unwrap();
+
+        let second = store
+            .begin_turn(BeginTurn {
+                conversation_id: Some(conversation_id),
+                mode: ConversationMode::Agent,
+                workspace_root: Some(directory.path().to_path_buf()),
+                prompt: "Now inspect my code".into(),
+                ..input
+            })
+            .await
+            .unwrap();
+        let mut completed = second.assistant_message;
+        completed.status = MessageStatus::Complete;
+        store.finalize(completed).await.unwrap();
+
+        let before = store.load(conversation_id).await.unwrap();
+        let provider = Arc::new(RecordingAgent::default());
+        let agent = RunWorkspaceAgent::new(
+            provider.clone(),
+            store.clone(),
+            Arc::new(UnusedWorkspace),
+            None,
+        )
+        .with_code_indexer(Arc::new(UnexpectedIndex));
+        let retry = agent
+            .retry(RetryWorkspaceAgentInput {
+                conversation_id,
+                target_message_id,
+                generation,
+            })
+            .await;
+        let regenerate = agent
+            .regenerate(RegenerateMessageInput {
+                conversation_id,
+                target_message_id,
+            })
+            .await;
+        for result in [retry, regenerate] {
+            assert!(
+                matches!(result, Err(RetryMessageError::Storage(error)) if error.kind == StorageErrorKind::ProjectChanged)
+            );
+        }
+        assert!(provider.0.lock().unwrap().is_empty());
+        assert_eq!(store.load(conversation_id).await.unwrap(), before);
+    });
+}

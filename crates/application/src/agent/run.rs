@@ -306,51 +306,13 @@ impl RunWorkspaceAgent {
         &self,
         input: RetryWorkspaceAgentInput,
     ) -> Result<PendingAgentGeneration, RetryMessageError> {
-        let loaded = self.store.load(input.conversation_id).await?;
-        if loaded.conversation.mode != ConversationMode::Agent {
-            return Err(RetryMessageError::AgentContinuation);
-        }
-        let workspace_root = loaded
-            .conversation
-            .workspace_root
-            .clone()
-            .ok_or(RetryMessageError::WorkspaceUnavailable)?;
-        if !workspace_root.is_dir() {
-            return Err(RetryMessageError::WorkspaceUnavailable);
-        }
-        if let Some((workspace, _)) = &self.workspace_sessions {
-            workspace
-                .ensure_session_available(workspace_root.clone())
-                .await
-                .map_err(RetryMessageError::WorkspaceSession)?;
-        }
-
-        if let Some(indexer) = &self.code_indexer {
-            let _ = indexer.refresh(workspace_root.clone()).await;
-        }
-
-        let command_id = self
-            .store
-            .command_for_response(input.conversation_id, input.target_message_id)
+        let (command, request_overhead_tokens) = self
+            .prepare_replay(
+                input.conversation_id,
+                input.target_message_id,
+                Some(&input.generation),
+            )
             .await?;
-        let command = self.resolve_existing_command(
-            &input.generation,
-            &loaded.conversation.mode,
-            command_id.as_ref(),
-        )?;
-        let command = command.unwrap_or_else(|| resolve_normal(""));
-        let instructions =
-            append_command_instructions(agent_instructions(&workspace_root), &command);
-
-        let tools = tool::tool_definitions_with_policy(
-            self.command_runner.is_some(),
-            self.repository.is_some(),
-            command.tool_policy,
-        );
-
-        let request_overhead_tokens = estimate_agent_overhead(&instructions, &tools)
-            .saturating_add(command_extra_overhead(&command));
-
         let prepared = self
             .store
             .begin_retry(
@@ -361,11 +323,10 @@ impl RunWorkspaceAgent {
             )
             .await?;
 
-        self.start_existing_run(prepared, workspace_root, command)
-            .await
+        self.start_existing_run(prepared, command).await
     }
 
-    /// Regenerates a Work response through the agent provider and workspace tools.
+    /// Regenerates a response using the original project and its tools.
     ///
     /// # Errors
     ///
@@ -374,64 +335,79 @@ impl RunWorkspaceAgent {
         &self,
         input: RegenerateMessageInput,
     ) -> Result<PendingAgentGeneration, RetryMessageError> {
-        let loaded = self.store.load(input.conversation_id).await?;
-        if loaded.conversation.mode != ConversationMode::Agent {
-            return Err(RetryMessageError::AgentContinuation);
-        }
-        let workspace_root = loaded
-            .conversation
-            .workspace_root
-            .clone()
-            .ok_or(RetryMessageError::WorkspaceUnavailable)?;
-        if !workspace_root.is_dir() {
-            return Err(RetryMessageError::WorkspaceUnavailable);
-        }
-        if let Some((workspace, _)) = &self.workspace_sessions {
-            workspace
-                .ensure_session_available(workspace_root.clone())
-                .await
-                .map_err(RetryMessageError::WorkspaceSession)?;
-        }
-        if let Some(indexer) = &self.code_indexer {
-            let _ = indexer.refresh(workspace_root.clone()).await;
-        }
-        let command_id = self
-            .store
-            .command_for_response(input.conversation_id, input.target_message_id)
+        let (command, request_overhead_tokens) = self
+            .prepare_replay(input.conversation_id, input.target_message_id, None)
             .await?;
-        let command = self.resolve_existing_command(
-            &loaded.conversation.generation,
-            &loaded.conversation.mode,
-            command_id.as_ref(),
-        )?;
-        let command = command.unwrap_or_else(|| resolve_normal(""));
-        let instructions =
-            append_command_instructions(agent_instructions(&workspace_root), &command);
-        let tools = tool::tool_definitions_with_policy(
-            self.command_runner.is_some(),
-            self.repository.is_some(),
-            command.tool_policy,
-        );
         let prepared = self
             .store
             .begin_regeneration(
                 input.conversation_id,
                 input.target_message_id,
-                estimate_agent_overhead(&instructions, &tools)
-                    .saturating_add(command_extra_overhead(&command)),
+                request_overhead_tokens,
             )
             .await?;
 
-        self.start_existing_run(prepared, workspace_root, command)
-            .await
+        self.start_existing_run(prepared, command).await
+    }
+
+    async fn prepare_replay(
+        &self,
+        conversation_id: magenta_core::ConversationId,
+        target: magenta_core::MessageId,
+        generation: Option<&magenta_core::GenerationConfig>,
+    ) -> Result<(CommandResolution, u64), RetryMessageError> {
+        let conversation = self.store.load(conversation_id).await?.conversation;
+        if conversation.mode != ConversationMode::Agent {
+            return Err(RetryMessageError::AgentContinuation);
+        }
+        // Storage verifies the target's original project here and again in the
+        // write transaction. Check it before accessing any project services.
+        let command_id = self
+            .store
+            .command_for_response(conversation_id, target)
+            .await?;
+        let command = self
+            .resolve_existing_command(
+                generation.unwrap_or(&conversation.generation),
+                &conversation.mode,
+                command_id.as_ref(),
+            )?
+            .unwrap_or_else(|| resolve_normal(""));
+        let root = conversation
+            .workspace_root
+            .filter(|root| root.is_dir())
+            .ok_or(RetryMessageError::WorkspaceUnavailable)?;
+        if let Some((workspace, _)) = &self.workspace_sessions {
+            workspace
+                .ensure_session_available(root.clone())
+                .await
+                .map_err(RetryMessageError::WorkspaceSession)?;
+        }
+        let instructions = append_command_instructions(agent_instructions(&root), &command);
+        let tools = tool::tool_definitions_with_policy(
+            self.command_runner.is_some(),
+            self.repository.is_some(),
+            command.tool_policy,
+        );
+        let overhead = estimate_agent_overhead(&instructions, &tools)
+            .saturating_add(command_extra_overhead(&command));
+        Ok((command, overhead))
     }
 
     async fn start_existing_run(
         &self,
         prepared: PreparedTurn,
-        workspace_root: std::path::PathBuf,
         command: CommandResolution,
     ) -> Result<PendingAgentGeneration, RetryMessageError> {
+        let Some(workspace_root) = prepared.conversation.workspace_root.clone() else {
+            let mut assistant = prepared.assistant_message;
+            assistant.status = magenta_core::MessageStatus::Failed;
+            let _ = self.store.finalize(assistant).await;
+            return Err(RetryMessageError::WorkspaceUnavailable);
+        };
+        if let Some(indexer) = &self.code_indexer {
+            let _ = indexer.refresh(workspace_root.clone()).await;
+        }
         let instructions =
             append_command_instructions(agent_instructions(&workspace_root), &command);
         let retrieved_context = self
