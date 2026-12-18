@@ -95,7 +95,8 @@ fn agent_request_encodes_strict_workspace_tools_and_instructions() {
     assert_eq!(value["tools"][0]["name"], "read_file");
     assert_eq!(value["tools"][0]["strict"], true);
     assert_eq!(value["tools"][0]["parameters"]["required"][0], "path");
-    assert_eq!(value["tool_choice"], "required");
+    // An attached project should still allow a direct conversational answer.
+    assert!(value.get("tool_choice").is_none());
 }
 
 #[test]

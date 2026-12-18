@@ -149,6 +149,7 @@ pub fn apply_provider_prompt(
         .rev()
         .find(|message| message.role == MessageRole::User)
         && user_message.content.trim().is_empty()
+        && user_message.attachments.is_empty()
     {
         user_message.content.clone_from(&resolution.prompt);
     }

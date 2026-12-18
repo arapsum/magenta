@@ -22,16 +22,21 @@ impl AgentProvider for OpenAiProvider {
     fn start(&self, request: AgentRequest) -> AgentProviderStream {
         let provider = self.clone();
         Box::pin(async_stream::try_stream! {
-            let wire_request = ResponsesRequest::from_agent_request(&request).map_err(|message| {
-                super::provider_error(
-                    ProviderErrorKind::InvalidRequest,
-                    super::OpenAiProviderError::Protocol(message),
-                )
-            })?;
+            let model = request.generation.model.0.clone();
+            let effort = request.generation.effort.clone();
+            // Encoding image attachments reads managed files and can be expensive.
+            let wire_request = smol::unblock(move || ResponsesRequest::from_agent_request(&request))
+                .await
+                .map_err(|message| {
+                    super::provider_error(
+                        ProviderErrorKind::InvalidRequest,
+                        super::OpenAiProviderError::Protocol(message),
+                    )
+                })?;
             let stream = provider.agent_stream_inner(
                 wire_request,
-                request.generation.model.0,
-                request.generation.effort,
+                model,
+                effort,
             ).await?;
             futures_util::pin_mut!(stream);
             while let Some(event) = stream.next().await {

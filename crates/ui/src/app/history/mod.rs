@@ -354,18 +354,7 @@ impl MainView {
                 .map_or(SendTarget::New, SendTarget::Existing),
             prompt: request.prompt.to_string(),
             command_id: request.command_id.clone(),
-            attachments: request
-                .attachments
-                .iter()
-                .map(|path| AttachmentDraft {
-                    name: path
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .unwrap_or("Attachment")
-                        .to_owned(),
-                    source_path: path.clone(),
-                })
-                .collect(),
+            attachments: request.attachment_drafts(),
             generation: request.generation.clone(),
             mode: ConversationMode::Chat,
             workspace_root: None,
@@ -515,5 +504,21 @@ impl MainView {
         self.composer.update(cx, |composer, cx| {
             composer.set_inline_error(error.presentation(), cx);
         });
+    }
+}
+
+impl PromptRequest {
+    fn attachment_drafts(&self) -> Vec<AttachmentDraft> {
+        self.attachments
+            .iter()
+            .map(|path| AttachmentDraft {
+                name: path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("Attachment")
+                    .to_owned(),
+                source_path: path.clone(),
+            })
+            .collect()
     }
 }

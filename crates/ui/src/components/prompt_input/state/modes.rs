@@ -174,14 +174,11 @@ impl PromptComposer {
             prompt: self.input.read(cx).value().trim().to_owned().into(),
             command_id: self.selected_command.clone(),
             generation,
-            attachments: if self.mode == ConversationMode::Chat {
-                self.attachments
-                    .iter()
-                    .map(|attachment| attachment.path.clone())
-                    .collect()
-            } else {
-                Vec::new()
-            },
+            attachments: self
+                .attachments
+                .iter()
+                .map(|attachment| attachment.path.clone())
+                .collect(),
             mode: self.mode.clone(),
             workspace_root: self.workspace_root.clone(),
         })

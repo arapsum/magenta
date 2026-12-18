@@ -100,7 +100,8 @@ impl RunWorkspaceAgent {
         let stored_prompt = input.prompt.trim().to_owned();
         let command = self.resolve_submission_command(&input, &stored_prompt)?;
         let provider_prompt = command.prompt.clone();
-        if stored_prompt.is_empty() && command.command_id.is_none() {
+        if stored_prompt.is_empty() && input.attachments.is_empty() && command.command_id.is_none()
+        {
             return Err(SendMessageError::EmptyPrompt);
         }
         if !input.workspace_root.is_dir() {
@@ -127,10 +128,10 @@ impl RunWorkspaceAgent {
                     AgentSendTarget::New => None,
                     AgentSendTarget::Existing(id) => Some(id),
                 },
-                title: title_from_prompt(&command.title_seed),
+                title: title_from_prompt(&command.title_seed, &input.attachments),
                 prompt: stored_prompt,
                 command_id: command.command_id.clone(),
-                attachments: Vec::new(),
+                attachments: input.attachments,
                 generation: input.generation,
                 mode: ConversationMode::Agent,
                 workspace_root: Some(input.workspace_root.clone()),
@@ -214,7 +215,7 @@ impl RunWorkspaceAgent {
             &ConversationMode::Agent,
             Some(command_id),
             prompt,
-            false,
+            !input.attachments.is_empty(),
         )?)
     }
 

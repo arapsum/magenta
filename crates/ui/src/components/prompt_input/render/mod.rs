@@ -35,7 +35,7 @@ impl Render for PromptComposer {
         let submit_view = cx.entity();
         let generating = self.is_generating();
         let is_work = self.mode == ConversationMode::Agent;
-        let can_add_attachment = !is_work && self.attachments.len() < MAX_ATTACHMENTS;
+        let can_add_attachment = self.attachments.len() < MAX_ATTACHMENTS;
         let rich_chat = self.inline_error().is_some()
             || self.blocking_error().is_some()
             || self.is_model_retry()

@@ -23,7 +23,7 @@ use magenta_core::{
 };
 
 use super::trace::AssistantTraceRecorder;
-use crate::{RetryMessageError, SendMessageError, conversation_title};
+use crate::{RetryMessageError, SendMessageError, send_message::title_from_prompt};
 
 const MAX_AGENT_ROUNDS: usize = 64;
 const MAX_AGENT_TOOL_CALLS: usize = 256;
@@ -38,6 +38,7 @@ pub enum AgentSendTarget {
 pub struct RunWorkspaceAgentInput {
     pub target: AgentSendTarget,
     pub prompt: String,
+    pub attachments: Vec<magenta_core::AttachmentDraft>,
     pub command_id: Option<magenta_core::CommandId>,
     pub generation: GenerationConfig,
     pub workspace_root: std::path::PathBuf,
@@ -279,14 +280,15 @@ pub fn agent_error(provider: &ProviderId, message: &str) -> magenta_core::Provid
 fn agent_instructions(root: &std::path::Path) -> String {
     format!(
         concat!(
-            "You are Magenta's constrained workspace execution agent operating in {}. ",
-            "You have actual access to this workspace through the supplied tools. ",
+            "You are Magenta. The user attached the project at {} to this conversation. ",
+            "Answer general questions directly. Use the supplied tools only when relevant. ",
+            "Only use the current project for file operations. ",
             "You MUST use those tools to inspect, create, or edit files when the user asks ",
-            "for a workspace change. Use run_command after edits when a relevant ",
+            "for a workspace change. If run_command is available, use it after edits when a relevant ",
             "non-interactive build, test, formatter, linter, or locally cached package ",
             "installation is available. Every command requires user approval, has no ",
             "network or stdin, and must use structured arguments rather than shell syntax. ",
-            "Do not answer with commands or instructions for the user to run, and never ",
+            "Never ",
             "claim that you lack filesystem or command access when the corresponding tool ",
             "is available. Paths and command working directories should be relative to the ",
             "workspace root. Keep the requested outcome in focus, reuse prior results, and ",
@@ -301,8 +303,4 @@ fn agent_instructions(root: &std::path::Path) -> String {
         ),
         root.display()
     )
-}
-
-fn title_from_prompt(prompt: &str) -> String {
-    conversation_title::fallback_from_prompt(prompt, "New conversation")
 }

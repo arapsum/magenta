@@ -18,8 +18,6 @@ pub struct ResponsesRequest {
     pub instructions: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<FunctionTool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_choice: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -270,7 +268,6 @@ impl ResponsesRequest {
             },
             instructions: instructions.map(ToOwned::to_owned),
             tools: Vec::new(),
-            tool_choice: None,
         })
     }
 
@@ -287,7 +284,6 @@ impl ResponsesRequest {
             .iter()
             .map(FunctionTool::from_definition)
             .collect();
-        wire.tool_choice = (!wire.tools.is_empty()).then_some("required");
         Ok(wire)
     }
 
@@ -321,9 +317,6 @@ impl ResponsesRequest {
                 .iter()
                 .map(FunctionTool::from_definition)
                 .collect(),
-            // The first request must enter the workspace loop. Once a tool result
-            // is available, the model needs to be able to finish with text.
-            tool_choice: None,
         })
     }
 }

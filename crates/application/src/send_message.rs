@@ -196,7 +196,7 @@ impl SendMessage {
     }
 }
 
-fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
+pub(crate) fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
     let empty_title = attachments.first().map_or_else(
         || "New conversation".to_owned(),
         |attachment| format!("Image: {}", attachment.name),
