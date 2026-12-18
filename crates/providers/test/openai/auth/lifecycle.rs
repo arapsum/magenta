@@ -104,8 +104,11 @@ fn concurrent_rejections_only_rotate_the_same_token_once() {
         let store = Arc::new(TestStore::new());
         let auth = store.auth();
         auth.restore_inner().await.unwrap().unwrap();
-        let (first, second) =
-            Box::pin(smol::future::zip(auth.force_refresh("sample"), auth.force_refresh("sample"))).await;
+        let (first, second) = Box::pin(smol::future::zip(
+            auth.force_refresh("sample"),
+            auth.force_refresh("sample"),
+        ))
+        .await;
         assert_eq!(first.unwrap(), "rotated");
         assert_eq!(second.unwrap(), "rotated");
         assert_eq!(store.saves.load(Ordering::SeqCst), 1);

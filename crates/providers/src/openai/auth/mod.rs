@@ -500,7 +500,8 @@ async fn wait_for_callback(
             }
         }
     };
-    let timeout = smol::Timer::after(CALLBACK_TIMEOUT).map(|_| Err(OpenAiAuthError::CallbackTimeout));
+    let timeout =
+        smol::Timer::after(CALLBACK_TIMEOUT).map(|_| Err(OpenAiAuthError::CallbackTimeout));
     smol::future::or(timeout, callback).await
 }
 
