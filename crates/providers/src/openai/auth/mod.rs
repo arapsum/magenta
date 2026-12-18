@@ -51,7 +51,10 @@ const JWT_AUTH_CLAIM: &str = "https://api.openai.com/auth";
 const JWT_PROFILE_CLAIM: &str = "https://api.openai.com/profile";
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
 const REFRESH_WINDOW: Duration = Duration::from_secs(300);
+#[cfg(not(test))]
 const KEYRING_SERVICE: &str = "dev.magenta.desktop";
+#[cfg(test)]
+const KEYRING_SERVICE: &str = "dev.magenta.desktop.test";
 const KEYRING_USER: &str = "openai-codex";
 const MAX_ERROR_BODY: usize = 64 * 1024;
 

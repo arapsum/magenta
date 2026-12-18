@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(target_os = "linux")]
+mod linux;
+
 #[test]
 fn authorization_url_uses_pkce_and_local_callback() {
     let url = authorization_url("state", "verifier").expect("URL should build");
