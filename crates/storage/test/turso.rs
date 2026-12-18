@@ -519,6 +519,7 @@ fn local_turso_v1_migration_backfills_one_trace_entry_per_tool_call() {
         assert_eq!(entry.output, "contents");
         assert_eq!(entry.status, AssistantTraceStatus::Completed);
 
+        drop(store);
         let reopened = TursoAppStore::new(directory.path().join("legacy.db"));
         reopened.initialize().await.unwrap();
         let reloaded = reopened.load(ConversationId(1)).await.unwrap();
@@ -627,6 +628,7 @@ fn local_turso_app_store_repairs_orphaned_message_autoindex() {
         let page = store.load(ConversationId(1)).await.unwrap();
         assert_eq!(page.page.messages[0].message.content, "Recovered");
 
+        drop(store);
         let reopened = TursoAppStore::new(path);
         reopened.initialize().await.unwrap();
         assert_eq!(
@@ -640,5 +642,49 @@ fn local_turso_app_store_repairs_orphaned_message_autoindex() {
                 .content,
             "Recovered"
         );
+    });
+}
+
+#[test]
+fn only_the_history_owner_may_recover_streaming_messages() {
+    smol::block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let owner = TursoAppStore::new(path.clone());
+        let contender = TursoAppStore::new(path);
+        let (left, right) = smol::future::zip(owner.initialize(), owner.initialize()).await;
+        left.unwrap();
+        right.unwrap();
+        let turn = owner
+            .begin_turn(BeginTurn {
+                conversation_id: None,
+                title: "Active".into(),
+                prompt: "Hello".into(),
+                command_id: None,
+                attachments: Vec::new(),
+                generation: generation(),
+                mode: ConversationMode::Chat,
+                workspace_root: None,
+                request_overhead_tokens: 0,
+            })
+            .await
+            .unwrap();
+        let id = turn.conversation.id;
+        let mut assistant = turn.assistant_message;
+        assistant.status = MessageStatus::Complete;
+        assistant.content = "Saved".into();
+        let save = owner.finalize(assistant);
+        drop(owner);
+
+        // Even an outstanding operation must retain ownership.
+        assert_eq!(
+            contender.initialize().await.unwrap_err().kind,
+            magenta_core::StorageErrorKind::Conflict
+        );
+        save.await.unwrap();
+        contender.initialize().await.unwrap();
+        let page = contender.load(id).await.unwrap().page;
+        assert_eq!(page.messages[1].message.content, "Saved");
+        assert_eq!(page.messages[1].message.status, MessageStatus::Complete);
     });
 }

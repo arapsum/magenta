@@ -1,13 +1,7 @@
 //! Local Turso implementation of Magenta's primary application store.
 
-use std::{
-    future::Future,
-    path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-};
+use smol::lock::OnceCell;
+use std::{fs::File, future::Future, path::PathBuf, sync::Arc};
 
 use crate::{attachments, failure, invalid, now, records, unavailable};
 use magenta_core::{
@@ -87,7 +81,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 pub struct TursoAppStore {
     path: Arc<PathBuf>,
     attachments_path: Arc<PathBuf>,
-    initialized: Arc<AtomicBool>,
+    owner: Arc<OnceCell<File>>,
 }
 
 impl TursoAppStore {
@@ -96,7 +90,7 @@ impl TursoAppStore {
         Self {
             attachments_path: Arc::new(super::attachment_directory(&path)),
             path: Arc::new(path),
-            initialized: Arc::new(AtomicBool::new(false)),
+            owner: Arc::new(OnceCell::new()),
         }
     }
 
@@ -124,10 +118,10 @@ impl TursoAppStore {
         Fut: Future<Output = Result<T>> + Send + 'static,
     {
         let path = Arc::clone(&self.path);
-        let initialized = Arc::clone(&self.initialized);
+        let owner = Arc::clone(&self.owner);
 
         Box::pin(async move {
-            if !initialized.load(Ordering::Acquire) {
+            if owner.get().is_none() {
                 return Err(super::failure(
                     StorageErrorKind::Unavailable,
                     "storage has not been initialized",

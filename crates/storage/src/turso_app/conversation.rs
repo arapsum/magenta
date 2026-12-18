@@ -1,78 +1,95 @@
 use super::{
     Arc, AssistantTrace, BeginTurn, ConversationId, ConversationPage, ConversationSearchResult,
     ConversationStore, ConversationSummary, GenerationConfig, Message, MessageId, MessagePage,
-    MessageRole, MessageSequence, MessageStatus, OptionalExtension, Ordering, PreparedTurn, Result,
-    SCHEMA, SCHEMA_VERSION, StorageErrorKind, StorageFuture, Timestamp, TransactionBehavior,
-    TursoAppStore, as_i64, as_u64, db, decode_optional_path, highlights, migration, params,
-    parse_mode, reading, run_status, schema_version, status_name, trace, turns,
+    MessageRole, MessageSequence, MessageStatus, OptionalExtension, PreparedTurn, Result, SCHEMA,
+    SCHEMA_VERSION, StorageErrorKind, StorageFuture, Timestamp, TransactionBehavior, TursoAppStore,
+    as_i64, as_u64, db, decode_optional_path, highlights, migration, params, parse_mode, reading,
+    run_status, schema_version, status_name, trace, turns,
 };
+
+// A sibling lock stays valid across migrations that replace the database file.
+// Keep the file on disk so all contenders always lock the same inode.
+async fn open_history(path: &std::path::Path) -> Result<std::fs::File> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(super::unavailable)?;
+    }
+    let lock = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path.with_added_extension("lock"))
+        .map_err(super::unavailable)?;
+    lock.try_lock().map_err(|error| match error {
+        std::fs::TryLockError::WouldBlock => super::failure(
+            StorageErrorKind::Conflict,
+            "another instance owns this history database",
+        ),
+        std::fs::TryLockError::Error(error) => super::unavailable(error),
+    })?;
+
+    repair_legacy_message_index(path)?;
+    let mut connection = TursoAppStore::connect_path(path).await?;
+    connection.execute_batch(SCHEMA).await.map_err(db)?;
+
+    let version = schema_version(&connection).await?;
+
+    if version > SCHEMA_VERSION {
+        return Err(super::failure(
+            StorageErrorKind::UnsupportedVersion,
+            "app database was created by a newer Magenta",
+        ));
+    }
+
+    if version == 1 {
+        migration::migrate_v1_to_v2(&mut connection).await?;
+    }
+    if (1..=2).contains(&version) {
+        migration::migrate_v2_to_v3(&connection).await?;
+    }
+
+    connection
+        .execute(
+            "INSERT INTO _magenta_schema(component, version) \
+                     VALUES ('app', ?1) \
+                     ON CONFLICT(component) DO UPDATE \
+                     SET version = excluded.version",
+            [SCHEMA_VERSION],
+        )
+        .await
+        .map_err(db)?;
+
+    let timestamp = super::now()?;
+
+    connection
+        .execute(
+            "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'",
+            (),
+        )
+        .await
+        .map_err(db)?;
+
+    connection
+        .execute(
+            "UPDATE agent_runs \
+                     SET status = 'stopped', finished_at = ?1 \
+                     WHERE status = 'running'",
+            [timestamp],
+        )
+        .await
+        .map_err(db)?;
+
+    Ok(lock)
+}
 
 impl ConversationStore for TursoAppStore {
     fn initialize(&self) -> StorageFuture<()> {
         let path = Arc::clone(&self.path);
-        let initialized = Arc::clone(&self.initialized);
-
+        let owner = Arc::clone(&self.owner);
         Box::pin(async move {
-            if initialized.load(Ordering::Acquire) {
-                return Ok(());
-            }
-
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).map_err(super::unavailable)?;
-            }
-
-            repair_legacy_message_index(&path)?;
-            let mut connection = Self::connect_path(&path).await?;
-            connection.execute_batch(SCHEMA).await.map_err(db)?;
-
-            let version = schema_version(&connection).await?;
-
-            if version > SCHEMA_VERSION {
-                return Err(super::failure(
-                    StorageErrorKind::UnsupportedVersion,
-                    "app database was created by a newer Magenta",
-                ));
-            }
-
-            if version == 1 {
-                migration::migrate_v1_to_v2(&mut connection).await?;
-            }
-            if (1..=2).contains(&version) {
-                migration::migrate_v2_to_v3(&connection).await?;
-            }
-
-            connection
-                .execute(
-                    "INSERT INTO _magenta_schema(component, version) \
-                     VALUES ('app', ?1) \
-                     ON CONFLICT(component) DO UPDATE \
-                     SET version = excluded.version",
-                    [SCHEMA_VERSION],
-                )
-                .await
-                .map_err(db)?;
-
-            let timestamp = super::now()?;
-
-            connection
-                .execute(
-                    "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'",
-                    (),
-                )
-                .await
-                .map_err(db)?;
-
-            connection
-                .execute(
-                    "UPDATE agent_runs \
-                     SET status = 'stopped', finished_at = ?1 \
-                     WHERE status = 'running'",
-                    [timestamp],
-                )
-                .await
-                .map_err(db)?;
-
-            initialized.store(true, Ordering::Release);
+            owner
+                .get_or_try_init(|| smol::unblock(move || smol::block_on(open_history(&path))))
+                .await?;
             Ok(())
         })
     }
@@ -230,7 +247,7 @@ impl ConversationStore for TursoAppStore {
     fn begin_turn(&self, input: BeginTurn) -> StorageFuture<PreparedTurn> {
         let this = self.clone();
         Box::pin(async move {
-            if !this.initialized.load(Ordering::Acquire) {
+            if this.owner.get().is_none() {
                 return Err(super::failure(
                     StorageErrorKind::Unavailable,
                     "storage has not been initialized",
@@ -398,7 +415,7 @@ impl ConversationStore for TursoAppStore {
     fn delete(&self, id: ConversationId) -> StorageFuture<()> {
         let this = self.clone();
         Box::pin(async move {
-            if !this.initialized.load(Ordering::Acquire) {
+            if this.owner.get().is_none() {
                 return Err(super::failure(
                     StorageErrorKind::Unavailable,
                     "storage has not been initialized",

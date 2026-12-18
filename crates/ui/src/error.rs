@@ -104,6 +104,16 @@ impl MagentaError {
     #[allow(clippy::too_many_lines)]
     pub const fn presentation(&self) -> ErrorPresentation {
         match self {
+            Self::StorageInitialize { source }
+                if matches!(source.kind, magenta_core::StorageErrorKind::Conflict) =>
+            {
+                ErrorPresentation {
+                    code: "MAG-HISTORY-IN-USE",
+                    severity: ErrorSeverity::Warning,
+                    title: "History is open in another window",
+                    message: "Use the other Magenta window, or close it and retry here.",
+                }
+            }
             Self::StorageInitialize { .. } => ErrorPresentation {
                 code: "MAG-STORAGE-INIT",
                 severity: ErrorSeverity::Error,
