@@ -60,6 +60,33 @@ impl AgentApprovalController {
         self.review.as_ref()?.state.try_lock()?.paths.clone()
     }
 
+    /// Read a single verified file for the workbench without dispatching a tool.
+    ///
+    /// # Errors
+    /// Returns an error if the path is outside the pending review or the
+    /// original file or staged content can no longer be verified.
+    pub async fn preview_workspace_change(
+        &self,
+        path: String,
+    ) -> Result<Option<magenta_core::AgentWorkspaceChange>, WorkspaceError> {
+        let review = self.review.as_ref().ok_or_else(no_review)?;
+        {
+            let state = review.state.try_lock().ok_or_else(no_review)?;
+            if state.phase != Phase::Ready
+                || !state
+                    .paths
+                    .as_ref()
+                    .is_some_and(|paths| paths.contains(&path))
+            {
+                return Err(no_review());
+            }
+        }
+        review
+            .workspace
+            .preview_session_change(review.root.clone(), review.session_id.clone(), path)
+            .await
+    }
+
     pub fn decide(&self, request_id: impl Into<String>, decision: AgentApprovalDecision) -> bool {
         self.sender.as_ref().is_some_and(|sender| {
             sender

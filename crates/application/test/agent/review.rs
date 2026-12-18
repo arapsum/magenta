@@ -198,6 +198,12 @@ fn an_unverified_review_can_only_be_rechecked_or_discarded() {
         assert!(controller.finish_workspace_review().await.is_err());
         assert!(!controller.has_pending_workspace_review());
         assert!(controller.apply_workspace_changes().await.is_err());
+        assert!(
+            controller
+                .preview_workspace_change("src/main.rs".to_owned())
+                .await
+                .is_err()
+        );
         controller.discard_workspace_changes().await.unwrap();
         assert_eq!(
             *store.states.lock().unwrap(),

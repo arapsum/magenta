@@ -128,6 +128,21 @@ pub trait WorkspaceSessionAccess: WorkspaceAccess {
             )))
         })
     }
+    /// Inspect one verified edit on demand. New directories have no file preview.
+    fn preview_session_change(
+        &self,
+        root: PathBuf,
+        session_id: String,
+        path: String,
+    ) -> WorkspaceFuture<Option<crate::AgentWorkspaceChange>> {
+        let _ = (root, session_id, path);
+        Box::pin(async {
+            Err(WorkspaceError::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "workspace review previews are unavailable",
+            )))
+        })
+    }
     fn session_has_changes(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<bool>;
     fn apply_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<Vec<String>>;
     fn discard_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<()>;
