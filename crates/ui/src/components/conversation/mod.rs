@@ -214,7 +214,7 @@ pub struct LiveRunSnapshot {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum WorkspaceReviewAction {
+pub enum WorkspaceReviewAction {
     Finish,
     Apply,
     Discard,
@@ -242,7 +242,7 @@ impl WorkspaceReviewAction {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum WorkspaceReviewStatus {
+pub enum WorkspaceReviewStatus {
     Running(WorkspaceReviewAction),
     Failed(WorkspaceReviewAction),
 }

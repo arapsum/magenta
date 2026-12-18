@@ -7,6 +7,9 @@ impl ConversationView {
         cx: &App,
         view: &Entity<Self>,
     ) -> Option<AnyElement> {
+        use WorkspaceReviewAction::{Apply, Discard, Finish};
+        use WorkspaceReviewStatus::{Failed, Running};
+
         let controller = self.agent_controller.as_ref()?;
         let pending = controller.is_workspace_review_for(message_id);
         let status = self
@@ -17,33 +20,7 @@ impl ConversationView {
             return None;
         }
 
-        use WorkspaceReviewAction::{Apply, Discard, Finish};
-        use WorkspaceReviewStatus::{Failed, Running};
-
         let busy = matches!(status, Some(Running(_)));
-        let (title, description) = match status {
-            Some(Running(Finish)) => ("Checking workspace changes…", None),
-            Some(Running(Apply)) => ("Applying workspace changes…", None),
-            Some(Running(Discard)) => ("Discarding workspace changes…", None),
-            Some(Failed(Apply)) => (
-                "Couldn’t apply workspace changes",
-                Some(
-                    "Check the project for conflicting edits, then retry or discard the staged changes.",
-                ),
-            ),
-            Some(Failed(Discard)) => (
-                "Couldn’t discard workspace changes",
-                Some("The review is still open. You can retry discarding the changes."),
-            ),
-            Some(Failed(Finish)) => (
-                "Couldn’t check workspace changes",
-                Some("Retry the review or discard the staged changes."),
-            ),
-            None => (
-                "Workspace changes are ready",
-                Some("Review the workspace edits before applying them to the project."),
-            ),
-        };
         let (primary_action, primary_label) = if !pending && matches!(status, Some(Failed(_))) {
             (Finish, "Retry review")
         } else if status == Some(Failed(Apply)) {
@@ -65,49 +42,7 @@ impl ConversationView {
                     crate::components::visual::SurfaceLevel::Raised,
                     cx,
                 ))
-                .child(
-                    h_flex()
-                        .p(px(13.))
-                        .items_start()
-                        .gap(px(9.))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(30.))
-                                .rounded(px(8.))
-                                .bg(cx.theme().accent.opacity(0.5))
-                                .child(
-                                    Icon::empty()
-                                        .path("icons/agent-shield-check.svg")
-                                        .small()
-                                        .text_color(cx.theme().muted_foreground),
-                                ),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap(px(3.))
-                                .child(
-                                    div()
-                                        .debug_selector(move || match status {
-                                            Some(Failed(_)) => "workspace-review-failed".into(),
-                                            Some(Running(_)) => "workspace-review-running".into(),
-                                            None => "workspace-review-ready".into(),
-                                        })
-                                        .font_medium()
-                                        .child(title),
-                                )
-                                .children(description.map(|description| {
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(description)
-                                })),
-                        ),
-                )
+                .child(review_heading(status, cx))
                 .child(
                     h_flex()
                         .p(px(10.))
@@ -116,22 +51,26 @@ impl ConversationView {
                         .justify_end()
                         .gap(px(6.))
                         .child(
-                            Button::new(("discard-agentfs", message_id.0))
-                                .outline()
-                                .small()
-                                .disabled(busy)
-                                .label(if status == Some(Failed(Discard)) {
-                                    "Retry discard"
-                                } else {
-                                    "Discard changes"
-                                })
-                                .on_click(move |_, window, cx| {
-                                    discard_view.update(cx, |view, cx| {
-                                        view.resolve_workspace_review(
-                                            message_id, Discard, window, cx,
-                                        );
-                                    });
-                                }),
+                            div()
+                                .debug_selector(|| "workspace-review-discard".into())
+                                .child(
+                                    Button::new(("discard-agentfs", message_id.0))
+                                        .outline()
+                                        .small()
+                                        .disabled(busy)
+                                        .label(if status == Some(Failed(Discard)) {
+                                            "Retry discard"
+                                        } else {
+                                            "Discard changes"
+                                        })
+                                        .on_click(move |_, window, cx| {
+                                            discard_view.update(cx, |view, cx| {
+                                                view.resolve_workspace_review(
+                                                    message_id, Discard, window, cx,
+                                                );
+                                            });
+                                        }),
+                                ),
                         )
                         .child(
                             Button::new(("apply-agentfs", message_id.0))
@@ -153,5 +92,83 @@ impl ConversationView {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+fn review_heading(status: Option<WorkspaceReviewStatus>, cx: &App) -> gpui_kit::Div {
+    use WorkspaceReviewStatus::{Failed, Running};
+
+    let (title, description) = review_copy(status);
+    h_flex()
+        .p(px(13.))
+        .items_start()
+        .gap(px(9.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(30.))
+                .rounded(px(8.))
+                .bg(cx.theme().accent.opacity(0.5))
+                .child(
+                    Icon::empty()
+                        .path("icons/agent-shield-check.svg")
+                        .small()
+                        .text_color(cx.theme().muted_foreground),
+                ),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .debug_selector(move || match status {
+                            Some(Failed(_)) => "workspace-review-failed".into(),
+                            Some(Running(_)) => "workspace-review-running".into(),
+                            None => "workspace-review-ready".into(),
+                        })
+                        .font_medium()
+                        .child(title),
+                )
+                .children(description.map(|description| {
+                    div()
+                        .text_size(px(12.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(description)
+                })),
+        )
+}
+
+const fn review_copy(
+    status: Option<WorkspaceReviewStatus>,
+) -> (&'static str, Option<&'static str>) {
+    use WorkspaceReviewAction::{Apply, Discard, Finish};
+    use WorkspaceReviewStatus::{Failed, Running};
+
+    match status {
+        Some(Running(Finish)) => ("Checking workspace changes…", None),
+        Some(Running(Apply)) => ("Applying workspace changes…", None),
+        Some(Running(Discard)) => ("Discarding workspace changes…", None),
+        Some(Failed(Apply)) => (
+            "Couldn’t apply workspace changes",
+            Some(
+                "Check the project for conflicting edits, then retry or discard the staged changes.",
+            ),
+        ),
+        Some(Failed(Discard)) => (
+            "Couldn’t discard workspace changes",
+            Some("The review is still open. You can retry discarding the changes."),
+        ),
+        Some(Failed(Finish)) => (
+            "Couldn’t check workspace changes",
+            Some("Retry the review or discard the staged changes."),
+        ),
+        None => (
+            "Workspace changes are ready",
+            Some("Review the workspace edits before applying them to the project."),
+        ),
     }
 }

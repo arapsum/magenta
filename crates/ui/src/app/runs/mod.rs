@@ -76,7 +76,7 @@ impl ResponseRunCoordinator {
         let run = self.run_for_conversation(conversation_id)?;
         if run.is_unsaved() {
             Some(RunIndicator::Unsaved)
-        } else if run.is_awaiting_approval() {
+        } else if run.is_awaiting_approval() || (!run.is_active() && run.has_workspace_review()) {
             Some(RunIndicator::AwaitingApproval)
         } else if run.is_active() {
             Some(RunIndicator::Running)

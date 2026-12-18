@@ -112,7 +112,8 @@ impl ConversationStore for TestPorts {
         failure()
     }
     fn begin_turn(&self, _: BeginTurn) -> StorageFuture<PreparedTurn> {
-        match self.prepared_turn.lock().take() {
+        let turn = self.prepared_turn.lock().take();
+        match turn {
             Some(turn) => Box::pin(async { Ok(turn) }),
             None => failure(),
         }

@@ -230,20 +230,18 @@ fn final_review_recovers_after_apply_fails_and_serializes_decisions(cx: &mut Tes
     view.read_with(cx, |main, _| {
         assert!(main.response_runs.control_tasks.is_empty());
         assert!(main.response_runs.has_workspace_review_for(Some(THREAD)));
+        assert_eq!(
+            main.response_runs.indicator(THREAD),
+            Some(super::super::runs::RunIndicator::AwaitingApproval),
+        );
         assert_eq!(main.close_requested, super::super::CloseState::Open);
     });
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     assert!(visual.debug_bounds("workspace-review-failed").is_some());
 
-    window
-        .update(cx, |_, window, cx| {
-            view.update(cx, |main, cx| {
-                main.resolve_workspace_review(RESPONSE, Discard, window, cx)
-            });
-        })
-        .unwrap();
-    cx.run_until_parked();
+    let discard = visual.debug_bounds("workspace-review-discard").unwrap();
+    visual.simulate_click(discard.center(), gpui_kit::Modifiers::default());
     visual.run_until_parked();
     assert!(visual.debug_bounds("workspace-review-failed").is_none());
     assert_eq!(*workspace.decisions.lock(), [Apply, Discard]);
@@ -279,7 +277,7 @@ fn a_failed_review_check_remains_recoverable(cx: &mut TestAppContext) {
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.resolve_workspace_review(RESPONSE, Finish, window, cx)
+                main.resolve_workspace_review(RESPONSE, Finish, window, cx);
             });
         })
         .unwrap();
@@ -292,7 +290,8 @@ fn a_failed_review_check_remains_recoverable(cx: &mut TestAppContext) {
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.resolve_workspace_review(RESPONSE, Apply, window, cx)
+                assert!(!main.request_close(window, cx));
+                main.resolve_workspace_review(RESPONSE, Apply, window, cx);
             });
         })
         .unwrap();
@@ -306,4 +305,5 @@ fn a_failed_review_check_remains_recoverable(cx: &mut TestAppContext) {
     );
     assert_eq!(ports.saves.lock().len(), 1);
     assert!(view.read_with(cx, |main, _| !main.response_runs.has_blocking_work()));
+    assert!(window.update(cx, |_, _, _| {}).is_err());
 }

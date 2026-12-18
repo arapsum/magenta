@@ -23,7 +23,7 @@ impl ConversationView {
         let failed = self.workspace_review_status.is_some_and(|(id, status)| {
             id == message_id && matches!(status, WorkspaceReviewStatus::Failed(_))
         });
-        if !action.is_available(pending, failed) {
+        if (!pending && !failed) || !action.is_available(pending, failed) {
             return;
         }
         if self.generation_task.is_none() {
