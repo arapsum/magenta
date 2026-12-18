@@ -17,7 +17,7 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Task, Window, WindowHandle, WindowOptions, div,
     prelude::FluentBuilder as _, px, size,
 };
-use magenta_core::{AppSettings, ModelDescriptor, ProviderAccount, ProviderId, SettingsStore};
+use magenta_core::{AppSettings, ModelDescriptor, ProviderId, SettingsStore};
 
 use self::{
     appearance::{installed_font_options, mathematics_group, theme_group, typography_group},
@@ -25,7 +25,7 @@ use self::{
     models::models_page,
     setup::setup_page,
 };
-use super::setup::SetupReadiness;
+use super::{AccountAction, AccountState, setup::SetupReadiness};
 use crate::{
     ErrorPresentation,
     components::{provider_icon, titlebar},
@@ -34,8 +34,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug)]
 pub enum SettingsWindowEvent {
-    BeginLogin,
-    SignOut,
+    Account(AccountAction),
     TypographyChanged,
     GenerationDefaultsChanged,
     ReloadModels,
@@ -50,16 +49,9 @@ pub enum SettingsDestination {
     Appearance,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct AccountSettingsState {
-    pub account: Option<ProviderAccount>,
-    pub waiting: bool,
-    pub error: Option<ErrorPresentation>,
-}
-
 pub struct SettingsWindow {
     store: Arc<dyn SettingsStore>,
-    account: AccountSettingsState,
+    account: AccountState,
     models: Vec<ModelDescriptor>,
     model_catalog_loaded: bool,
     setup: SetupReadiness,
@@ -86,7 +78,7 @@ impl EventEmitter<SettingsWindowEvent> for SettingsWindow {}
 impl SettingsWindow {
     pub fn open(
         store: Arc<dyn SettingsStore>,
-        account: AccountSettingsState,
+        account: AccountState,
         models: Vec<ModelDescriptor>,
         model_catalog_loaded: bool,
         setup: SetupReadiness,
@@ -116,7 +108,7 @@ impl SettingsWindow {
         Ok((handle, view))
     }
 
-    pub fn set_account(&mut self, account: AccountSettingsState, cx: &mut Context<'_, Self>) {
+    pub fn set_account(&mut self, account: AccountState, cx: &mut Context<'_, Self>) {
         self.account = account;
         cx.notify();
     }
@@ -283,33 +275,34 @@ impl SettingsWindow {
 
     fn providers_page(&self, view: &Entity<Self>) -> SettingPage {
         let header_style = settings_page_header_style();
-        let (status, detail, action, event) = match &self.account.account {
-            Some(account) => (
+        let (status, detail) = match &self.account {
+            AccountState::Connected(account) => (
                 "Connected",
                 account
                     .email
                     .clone()
                     .unwrap_or_else(|| "ChatGPT account".to_owned()),
-                "Disconnect",
-                SettingsWindowEvent::SignOut,
             ),
-            None if self.account.waiting => (
+            AccountState::WaitingForBrowser => (
                 "Waiting for sign-in",
                 "Finish signing in through your browser.".to_owned(),
-                "Waiting…",
-                SettingsWindowEvent::BeginLogin,
             ),
-            None => (
+            AccountState::Restoring => (
+                "Checking account",
+                "Looking for a saved sign-in…".to_owned(),
+            ),
+            AccountState::Disconnecting => {
+                ("Disconnecting", "Removing the saved sign-in…".to_owned())
+            }
+            AccountState::SignedOut => (
                 "Not connected",
-                self.account.error.map_or_else(
-                    || "Connect ChatGPT to use your subscription.".to_owned(),
-                    |error| format!("{} ({})", error.message, error.code),
-                ),
-                "Connect ChatGPT",
-                SettingsWindowEvent::BeginLogin,
+                "Connect ChatGPT to use your subscription.".to_owned(),
             ),
+            AccountState::Failed { error, .. } => {
+                (error.title, format!("{} ({})", error.message, error.code))
+            }
         };
-        let disabled = self.account.waiting;
+        let action = self.account.action();
         let event_view = view.clone();
         SettingPage::new("Providers")
             .icon(provider_icon(Some(&ProviderId::new("openai"))))
@@ -318,10 +311,9 @@ impl SettingsWindow {
             .group(
                 SettingGroup::new().title("OpenAI").item(
                     SettingItem::render(move |options, _, cx| {
-                        let label = action;
+                        let label = action.map_or("Waiting…", AccountAction::label);
                         let detail = detail.clone();
                         let event_view = event_view.clone();
-                        let event = event;
                         h_flex()
                             .w_full()
                             .items_center()
@@ -342,17 +334,19 @@ impl SettingsWindow {
                                 Button::new("settings-openai-account")
                                     .outline()
                                     .with_size(options.size())
-                                    .disabled(disabled)
+                                    .disabled(action.is_none())
                                     .label(label)
                                     .on_click(move |_, _, cx| {
-                                        event_view.update(cx, |_, cx| {
-                                            cx.emit(event);
-                                        });
+                                        if let Some(action) = action {
+                                            event_view.update(cx, |_, cx| {
+                                                cx.emit(SettingsWindowEvent::Account(action));
+                                            });
+                                        }
                                     }),
                             )
                             .into_any_element()
                     })
-                    .description("Uses ChatGPT sign-in; credentials remain in the system keyring."),
+                    .description("Magenta stores your ChatGPT sign-in in the system keyring."),
                 ),
             )
     }

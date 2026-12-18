@@ -208,7 +208,11 @@ fn render_setup_actions(saving: bool, primary: AnyElement, view: Entity<MainView
                     });
                 }),
         )
-        .child(primary)
+        .child(
+            div()
+                .debug_selector(|| "setup-primary-action".into())
+                .child(primary),
+        )
         .into_any_element()
 }
 
@@ -217,7 +221,7 @@ fn primary_setup_action(setup: &SetupReadiness, cx: &Context<'_, MainView>) -> A
     let saving = setup.saving;
     let (label, disabled) = match setup.primary_action {
         SetupPrimaryAction::CheckingAccount => ("Checking…", true),
-        SetupPrimaryAction::Connect => ("Connect ChatGPT…", false),
+        SetupPrimaryAction::Account(action) => (action.label(), false),
         SetupPrimaryAction::LoadingModels => ("Loading models…", true),
         SetupPrimaryAction::ReloadModels => ("Retry models", false),
         SetupPrimaryAction::Finish => ("Start chatting", false),
@@ -231,7 +235,7 @@ fn primary_setup_action(setup: &SetupReadiness, cx: &Context<'_, MainView>) -> A
         .disabled(disabled || saving)
         .on_click(move |_, window, cx| {
             view.update(cx, |main, cx| match action {
-                SetupPrimaryAction::Connect => main.begin_login(window, cx),
+                SetupPrimaryAction::Account(action) => main.run_account_action(action, window, cx),
                 SetupPrimaryAction::ReloadModels => main.load_models(window, cx),
                 SetupPrimaryAction::Finish => main.acknowledge_setup(true, window, cx),
                 SetupPrimaryAction::CheckingAccount | SetupPrimaryAction::LoadingModels => {}

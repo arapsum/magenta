@@ -2,7 +2,9 @@ use gpui_kit::{App, Context, Window};
 use magenta_application::resolve_generation_defaults;
 use magenta_core::ConversationMode;
 
-use super::{AccountState, AgentCapability, BubblewrapCapability, MainView, ModelCatalogState};
+use super::{
+    AccountAction, AccountState, AgentCapability, BubblewrapCapability, MainView, ModelCatalogState,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SetupItemState {
@@ -14,7 +16,7 @@ pub enum SetupItemState {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SetupPrimaryAction {
-    Connect,
+    Account(AccountAction),
     ReloadModels,
     Finish,
     CheckingAccount,
@@ -72,10 +74,6 @@ impl MainView {
             acknowledged: settings.onboarding.is_setup_acknowledged(),
             chat_ready,
             primary_action: match &self.account_state {
-                AccountState::Restoring | AccountState::WaitingForBrowser => {
-                    SetupPrimaryAction::CheckingAccount
-                }
-                AccountState::SignedOut | AccountState::Failed(_) => SetupPrimaryAction::Connect,
                 AccountState::Connected(_) => match self.model_catalog_state {
                     ModelCatalogState::Loading => SetupPrimaryAction::LoadingModels,
                     ModelCatalogState::Loaded if chat_ready => SetupPrimaryAction::Finish,
@@ -83,6 +81,10 @@ impl MainView {
                     | ModelCatalogState::Loaded
                     | ModelCatalogState::Failed(_) => SetupPrimaryAction::ReloadModels,
                 },
+                state => state.action().map_or(
+                    SetupPrimaryAction::CheckingAccount,
+                    SetupPrimaryAction::Account,
+                ),
             },
             account,
             models,
@@ -238,7 +240,12 @@ fn account_item(state: &AccountState) -> SetupItem {
                 .unwrap_or_else(|| "Connected".to_owned()),
             state: SetupItemState::Ready,
         },
-        AccountState::Failed(error) => SetupItem {
+        AccountState::Disconnecting => SetupItem {
+            title: "ChatGPT account",
+            detail: "Removing the saved sign-in…".to_owned(),
+            state: SetupItemState::Loading,
+        },
+        AccountState::Failed { error, .. } => SetupItem {
             title: "ChatGPT account",
             detail: format!("{} Reference: {}", error.message, error.code),
             state: SetupItemState::Attention,

@@ -34,12 +34,11 @@ use magenta_application::{
 };
 use magenta_core::{
     CommandCatalog, ConversationId, ConversationSearchResult, ModelCatalog, ModelDescriptor,
-    ProviderAccount, ProviderAuthenticator, RepositoryAccess, SettingsStore,
+    ProviderAuthenticator, RepositoryAccess, SettingsStore,
 };
 
-use self::settings_window::{
-    AccountSettingsState, SettingsDestination, SettingsWindow, SettingsWindowEvent,
-};
+pub use self::account::{AccountAction, AccountState};
+use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowEvent};
 use crate::components::{
     agent_workbench::{AgentWorkbench, AgentWorkbenchEvent, WorkbenchSection},
     conversation::{ConversationView, ConversationViewEvent},
@@ -212,15 +211,6 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
             Some("DeleteConversationDialog"),
         ),
     ]);
-}
-
-#[derive(Clone, Debug)]
-enum AccountState {
-    Restoring,
-    SignedOut,
-    WaitingForBrowser,
-    Connected(ProviderAccount),
-    Failed(crate::ErrorPresentation),
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -490,14 +480,7 @@ impl MainView {
                         tracing::info!(operation = "sidebar.open_setup", "setup requested");
                         main.open_setup(window, cx);
                     }
-                    SidebarEvent::BeginLogin => {
-                        tracing::info!(operation = "sidebar.begin_login", "login requested");
-                        main.begin_login(window, cx);
-                    }
-                    SidebarEvent::SignOut => {
-                        tracing::info!(operation = "sidebar.sign_out", "sign out requested");
-                        main.sign_out(window, cx);
-                    }
+                    SidebarEvent::Account(action) => main.run_account_action(*action, window, cx),
                     SidebarEvent::ToggleTheme => {
                         if let Err(error) = crate::theme::toggle(cx) {
                             tracing::error!(?error, "could not toggle the application theme");

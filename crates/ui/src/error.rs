@@ -284,6 +284,12 @@ pub const fn provider_error_presentation(
     kind: magenta_core::ProviderErrorKind,
 ) -> ErrorPresentation {
     match kind {
+        magenta_core::ProviderErrorKind::CredentialStore => ErrorPresentation {
+            code: "MAG-ACCOUNT-KEYRING",
+            severity: ErrorSeverity::Error,
+            title: "Keyring unavailable",
+            message: "Unlock your system keyring and retry. You may need to sign in again.",
+        },
         magenta_core::ProviderErrorKind::AuthenticationRequired => ErrorPresentation {
             code: "MAG-ACCOUNT-AUTH",
             severity: ErrorSeverity::Error,

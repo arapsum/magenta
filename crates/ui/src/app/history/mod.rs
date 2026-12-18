@@ -363,7 +363,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if !matches!(self.account_state, AccountState::Connected(_)) {
-            self.begin_login(window, cx);
+            self.run_account_action(super::AccountAction::Connect, window, cx);
             return;
         }
         if !self.can_write(cx) {

@@ -31,10 +31,10 @@ pub(super) fn setup_page(
 
 fn chat_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingGroup {
     let account_action = match setup.primary_action {
-        SetupPrimaryAction::Connect => Some((
+        SetupPrimaryAction::Account(action) => Some((
             "setup-settings-connect",
-            "Connect…",
-            SettingsWindowEvent::BeginLogin,
+            action.label(),
+            SettingsWindowEvent::Account(action),
         )),
         SetupPrimaryAction::CheckingAccount
         | SetupPrimaryAction::LoadingModels
@@ -47,7 +47,7 @@ fn chat_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
             "Retry",
             SettingsWindowEvent::ReloadModels,
         )),
-        SetupPrimaryAction::Connect
+        SetupPrimaryAction::Account(_)
         | SetupPrimaryAction::CheckingAccount
         | SetupPrimaryAction::LoadingModels
         | SetupPrimaryAction::Finish => None,

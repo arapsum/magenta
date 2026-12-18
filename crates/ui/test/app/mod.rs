@@ -12,6 +12,7 @@ use std::{
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, px, size};
 
+mod account;
 mod behavior;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
@@ -30,6 +31,9 @@ struct TestPorts {
     fail_initialize: AtomicBool,
     fail_save: AtomicBool,
     fail_models: AtomicBool,
+    model_auth_expired: AtomicBool,
+    keyring_locked: AtomicBool,
+    login_requests: AtomicUsize,
     fail_settings_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
     projects: Mutex<Vec<Project>>,
@@ -187,6 +191,15 @@ impl ChatProvider for TestPorts {
 
 impl ModelCatalog for TestPorts {
     fn models(&self) -> ModelCatalogFuture {
+        if self.model_auth_expired.load(Ordering::SeqCst) {
+            return Box::pin(async {
+                Err(ProviderError::with_kind(
+                    ProviderId::new("openai"),
+                    ProviderErrorKind::AuthenticationRequired,
+                    std::io::Error::other("expired sign-in"),
+                ))
+            });
+        }
         if self.fail_models.load(Ordering::SeqCst) {
             return Box::pin(async {
                 Err(ProviderError::with_kind(
@@ -201,15 +214,33 @@ impl ModelCatalog for TestPorts {
     }
 }
 
+fn keyring_failure<T: Send + 'static>() -> AuthenticationFuture<T> {
+    Box::pin(async {
+        Err(ProviderError::with_kind(
+            ProviderId::new("openai"),
+            ProviderErrorKind::CredentialStore,
+            std::io::Error::other("private diagnostic"),
+        ))
+    })
+}
+
 impl ProviderAuthenticator for TestPorts {
     fn restore(&self) -> AuthenticationFuture<Option<ProviderAccount>> {
+        if self.keyring_locked.load(Ordering::SeqCst) {
+            return keyring_failure();
+        }
         let account = self.account.lock().clone();
         Box::pin(async move { Ok(account) })
     }
     fn begin_login(&self) -> AuthenticationFuture<AuthorizationSession> {
+        self.login_requests.fetch_add(1, Ordering::SeqCst);
         Box::pin(std::future::pending())
     }
     fn sign_out(&self) -> AuthenticationFuture<()> {
+        if self.keyring_locked.load(Ordering::SeqCst) {
+            return keyring_failure();
+        }
+        self.account.lock().take();
         Box::pin(async { Ok(()) })
     }
 }

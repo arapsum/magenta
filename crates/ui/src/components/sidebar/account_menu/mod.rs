@@ -5,8 +5,13 @@ use magenta_core::ProviderId;
 
 impl SidebarView {
     pub(super) fn render_footer(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
-        let details = profile_details(self.account.as_ref());
-        let connected = self.account.is_some();
+        let account = self.account.connected();
+        let mut details = profile_details(account);
+        if let AccountState::Failed { error, .. } = self.account {
+            error.title.clone_into(&mut details.detail);
+            error.message.clone_into(&mut details.tooltip);
+        }
+        let connected = account.is_some();
         let is_dark = cx.theme().is_dark();
         let menu_view = view.clone();
         let menu_details = details.clone();
@@ -336,16 +341,8 @@ impl SidebarView {
         connected: bool,
         cx: &App,
     ) -> impl IntoElement {
-        let final_event = if connected {
-            SidebarEvent::SignOut
-        } else {
-            SidebarEvent::BeginLogin
-        };
-        let final_label = if connected {
-            "Log out"
-        } else {
-            "Sign in with ChatGPT"
-        };
+        let action = view.read(cx).account.action();
+        let final_label = action.map_or("Waiting…", crate::app::AccountAction::label);
         let final_icon = if connected {
             Icon::new(IconName::ArrowRight)
         } else {
@@ -358,11 +355,19 @@ impl SidebarView {
             final_label,
             final_icon,
             None,
-            false,
+            action.is_none(),
             cx,
         )
         .on_click(move |_, window, cx| {
-            Self::emit_account_event(&final_view, &final_popover, final_event.clone(), window, cx);
+            if let Some(action) = action {
+                Self::emit_account_event(
+                    &final_view,
+                    &final_popover,
+                    SidebarEvent::Account(action),
+                    window,
+                    cx,
+                );
+            }
         });
 
         v_flex().w_full().py(px(4.)).child(final_action)

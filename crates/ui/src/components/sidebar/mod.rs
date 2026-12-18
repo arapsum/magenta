@@ -15,6 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::app::AccountState;
 use crate::{app::OpenConversationFinder, components::sidebar::state::DisclosureState};
 use gpui_kit::base::{Align, Placement, PopoverState, Positioner, actions::Cancel};
 use gpui_kit::component::{
@@ -33,7 +34,6 @@ use gpui_kit::{
     ParentElement as _, Render, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
-use magenta_core::ProviderAccount;
 
 pub use model::{
     ConversationActivity, ConversationId, ConversationPeriod, ConversationSummary, SidebarEvent,
@@ -64,7 +64,7 @@ pub struct SidebarView {
     active_project: Option<PathBuf>,
     active_conversation: Option<ConversationId>,
     finder_launcher_focus: FocusHandle,
-    account: Option<ProviderAccount>,
+    account: AccountState,
     pinned_disclosure: DisclosureState,
     recency_limit: usize,
     history_status: Option<&'static str>,
@@ -90,7 +90,7 @@ impl SidebarView {
             active_project: None,
             active_conversation: None,
             finder_launcher_focus: cx.focus_handle(),
-            account: None,
+            account: AccountState::Restoring,
             pinned_disclosure: DisclosureState::Expanded,
             recency_limit: INITIAL_RECENCY_LIMIT,
             history_status: Some("Loading conversations…"),
@@ -368,11 +368,7 @@ impl SidebarView {
         }
     }
 
-    pub(crate) fn set_account(
-        &mut self,
-        account: Option<ProviderAccount>,
-        cx: &mut Context<'_, Self>,
-    ) {
+    pub(crate) fn set_account(&mut self, account: AccountState, cx: &mut Context<'_, Self>) {
         self.account = account;
         cx.notify();
     }

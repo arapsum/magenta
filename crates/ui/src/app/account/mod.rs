@@ -1,3 +1,8 @@
+mod state;
+
+use magenta_core::ProviderErrorKind;
+pub use state::{AccountAction, AccountState};
+
 use super::*;
 
 impl MainView {
@@ -5,7 +10,7 @@ impl MainView {
     #[allow(clippy::needless_pass_by_ref_mut)]
     pub(crate) fn refresh_composer_blocking_error(&mut self, cx: &mut Context<'_, Self>) {
         let error = match &self.account_state {
-            AccountState::Failed(error) => Some(*error),
+            AccountState::Failed { error, .. } => Some(*error),
             AccountState::SignedOut => Some(crate::ErrorPresentation {
                 code: "MAG-ACCOUNT-SIGNED-OUT",
                 severity: crate::ErrorSeverity::Warning,
@@ -18,14 +23,38 @@ impl MainView {
                 | ModelCatalogState::Loading
                 | ModelCatalogState::Loaded => None,
             },
-            AccountState::Restoring | AccountState::WaitingForBrowser => None,
+            AccountState::Restoring
+            | AccountState::WaitingForBrowser
+            | AccountState::Disconnecting => None,
         };
         self.composer.update(cx, |composer, cx| {
             composer.set_account_error(error, cx);
         });
     }
 
-    pub(crate) fn restore_account(&mut self, window: &Window, cx: &Context<'_, Self>) {
+    pub(crate) fn run_account_action(
+        &mut self,
+        action: AccountAction,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        // Ignore stale events from a menu or settings window that was open
+        // while the previous operation completed.
+        if self.account_task.is_some() || self.account_state.action() != Some(action) {
+            return;
+        }
+        match action {
+            AccountAction::Connect => self.begin_login(window, cx),
+            AccountAction::Disconnect | AccountAction::RetryDisconnect => self.sign_out(window, cx),
+            AccountAction::RetryKeyring => {
+                self.set_account_state(AccountState::Restoring, cx);
+                self.restore_account(window, cx);
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn restore_account(&mut self, window: &Window, cx: &Context<'_, Self>) {
         let authenticator = Arc::clone(&self.authenticator);
         self.account_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = authenticator.restore().await;
@@ -37,18 +66,16 @@ impl MainView {
                         main.load_models(window, cx);
                     }
                     Ok(None) => {
+                        tracing::debug!(operation = "account.restore", "no saved account");
                         main.set_account_state(AccountState::SignedOut, cx);
                     }
                     Err(error) => {
                         tracing::warn!(
-                            error = ?error,
+                            kind = ?error.kind,
                             operation = "account.restore",
                             "could not restore the OpenAI account"
                         );
-                        main.set_account_state(
-                            AccountState::Failed(crate::provider_error_presentation(error.kind)),
-                            cx,
-                        );
+                        main.set_account_state(AccountState::failure(error.kind), cx);
                     }
                 }
                 cx.notify();
@@ -72,15 +99,24 @@ impl MainView {
                     }
                     Err(error) => {
                         tracing::warn!(
-                            error = ?error,
+                            kind = ?error.kind,
                             operation = "models.load",
                             "could not load OpenAI models"
                         );
-                        main.model_catalog_state = ModelCatalogState::Failed(
-                            crate::provider_error_presentation(error.kind),
-                        );
-                        main.refresh_composer_blocking_error(cx);
-                        main.sync_settings_setup(cx);
+                        if matches!(
+                            error.kind,
+                            ProviderErrorKind::AuthenticationRequired
+                                | ProviderErrorKind::CredentialStore
+                        ) {
+                            main.clear_model_catalog(cx);
+                            main.set_account_state(AccountState::failure(error.kind), cx);
+                        } else {
+                            main.model_catalog_state = ModelCatalogState::Failed(
+                                crate::provider_error_presentation(error.kind),
+                            );
+                            main.refresh_composer_blocking_error(cx);
+                            main.sync_settings_setup(cx);
+                        }
                     }
                 }
                 cx.notify();
@@ -88,11 +124,7 @@ impl MainView {
         }));
     }
 
-    pub(crate) fn begin_login(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.account_task.is_some() {
-            return;
-        }
-
+    fn begin_login(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         self.set_account_state(AccountState::WaitingForBrowser, cx);
         let authenticator = Arc::clone(&self.authenticator);
         self.account_task = Some(cx.spawn_in(window, async move |view, window| {
@@ -101,10 +133,7 @@ impl MainView {
                 Err(error) => {
                     _ = view.update_in(window, |main, _, cx| {
                         main.account_task = None;
-                        main.set_account_state(
-                            AccountState::Failed(crate::provider_error_presentation(error.kind)),
-                            cx,
-                        );
+                        main.set_account_state(AccountState::failure(error.kind), cx);
                         cx.notify();
                     });
                     return;
@@ -123,10 +152,7 @@ impl MainView {
                         main.load_models(window, cx);
                     }
                     Err(error) => {
-                        main.set_account_state(
-                            AccountState::Failed(crate::provider_error_presentation(error.kind)),
-                            cx,
-                        );
+                        main.set_account_state(AccountState::failure(error.kind), cx);
                     }
                 }
                 cx.notify();
@@ -135,24 +161,20 @@ impl MainView {
         cx.notify();
     }
 
-    pub(crate) fn sign_out(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.account_task.is_some() {
-            return;
-        }
-
+    fn sign_out(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         self.model_task.take();
         let authenticator = Arc::clone(&self.authenticator);
-        self.set_account_state(AccountState::SignedOut, cx);
+        self.set_account_state(AccountState::Disconnecting, cx);
         self.clear_model_catalog(cx);
         self.account_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = authenticator.sign_out().await;
             _ = view.update_in(window, |main, _, cx| {
                 main.account_task = None;
                 if let Err(error) = result {
-                    main.set_account_state(
-                        AccountState::Failed(crate::provider_error_presentation(error.kind)),
-                        cx,
-                    );
+                    tracing::warn!(kind = ?error.kind, operation = "account.disconnect", "could not remove the saved sign-in");
+                    main.set_account_state(AccountState::disconnect_failed(), cx);
+                } else {
+                    main.set_account_state(AccountState::SignedOut, cx);
                 }
                 cx.notify();
             });
@@ -161,41 +183,17 @@ impl MainView {
     }
 
     fn set_account_state(&mut self, state: AccountState, cx: &mut Context<'_, Self>) {
-        let account = match &state {
-            AccountState::Connected(account) => Some(account.clone()),
-            AccountState::Restoring
-            | AccountState::SignedOut
-            | AccountState::WaitingForBrowser
-            | AccountState::Failed(_) => None,
-        };
         self.account_state = state;
         self.refresh_composer_blocking_error(cx);
         self.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_account(account, cx);
+            sidebar.set_account(self.account_state.clone(), cx);
         });
         if let Some(settings_view) = self.settings_view.as_ref() {
-            let state = self.account_settings_state();
-            settings_view.update(cx, |settings, cx| settings.set_account(state, cx));
+            settings_view.update(cx, |settings, cx| {
+                settings.set_account(self.account_state.clone(), cx);
+            });
         }
         self.sync_settings_setup(cx);
-    }
-
-    fn account_settings_state(&self) -> AccountSettingsState {
-        match &self.account_state {
-            AccountState::Restoring | AccountState::WaitingForBrowser => AccountSettingsState {
-                waiting: true,
-                ..Default::default()
-            },
-            AccountState::Connected(account) => AccountSettingsState {
-                account: Some(account.clone()),
-                ..Default::default()
-            },
-            AccountState::Failed(error) => AccountSettingsState {
-                error: Some(*error),
-                ..Default::default()
-            },
-            AccountState::SignedOut => AccountSettingsState::default(),
-        }
     }
 
     pub(crate) fn load_settings(&mut self, window: &Window, cx: &Context<'_, Self>) {
@@ -249,7 +247,7 @@ impl MainView {
             return;
         }
 
-        let account = self.account_settings_state();
+        let account = self.account_state.clone();
         let setup = self.setup_readiness(cx);
         match SettingsWindow::open(
             Arc::clone(&self.settings_store),
@@ -265,8 +263,9 @@ impl MainView {
                     &settings_view,
                     window,
                     |main, _, event: &SettingsWindowEvent, window, cx| match event {
-                        SettingsWindowEvent::BeginLogin => main.begin_login(window, cx),
-                        SettingsWindowEvent::SignOut => main.sign_out(window, cx),
+                        SettingsWindowEvent::Account(action) => {
+                            main.run_account_action(*action, window, cx);
+                        }
                         SettingsWindowEvent::TypographyChanged => {
                             main.conversation.update(cx, |conversation, cx| {
                                 conversation.refresh_math_typography(cx);
