@@ -126,6 +126,63 @@ fn completed_review_for_missing_root_can_be_discarded() {
 }
 
 #[test]
+fn missing_overlay_blocks_another_project_turn_until_the_review_is_resolved() {
+    let fixture = CrashFixture::new(Checkpoint::AwaitingReview);
+    let directory = fixture.directory.path();
+    let overlays = directory.join("agentfs");
+    let unavailable = directory.join("unavailable");
+    fs::rename(&overlays, &unavailable).unwrap();
+    smol::block_on(async {
+        let host = TestHost::open(directory, NoReplay).await;
+        let review = fixture.recover(&host, MessageStatus::Complete).await;
+        assert!(!review.controller.has_pending_workspace_review());
+        assert!(review.controller.apply_workspace_changes().await.is_err());
+        let send = host
+            .agent
+            .execute(
+                SendMessageInput {
+                    target: SendTarget::New,
+                    prompt: "Use this project in another thread".to_owned(),
+                    command_id: None,
+                    attachments: Vec::new(),
+                    generation: review.conversation.generation.clone(),
+                },
+                fixture.root(),
+            )
+            .await;
+        assert!(matches!(
+            send,
+            Err(magenta_application::SendMessageError::WorkspaceSession(_))
+        ));
+        assert_eq!(host.store.summaries().await.unwrap().len(), 1);
+        assert!(!overlays.exists());
+
+        fs::rename(&unavailable, &overlays).unwrap();
+        review.controller.finish_workspace_review().await.unwrap();
+        assert!(review.controller.has_pending_workspace_review());
+        let change = review
+            .controller
+            .preview_workspace_change("existing.txt".to_owned())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(change.content, EDITED);
+        assert!(
+            review
+                .controller
+                .preview_workspace_change("../outside.txt".to_owned())
+                .await
+                .is_err()
+        );
+        review.controller.discard_workspace_changes().await.unwrap();
+        assert_host_files(&fixture.root(), ORIGINAL, None);
+        drop(review);
+        drop(host);
+        fixture.assert_resolved(AgentSessionState::Discarded).await;
+    });
+}
+
+#[test]
 #[ignore = "invoked in a subprocess by the restart tests"]
 fn stage_workspace_review_in_child() {
     let Some(directory) = std::env::var_os(CHILD_DIRECTORY).map(PathBuf::from) else {
