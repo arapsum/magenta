@@ -161,3 +161,47 @@ fn a_failed_decision_write_can_only_retry_persistence() {
         );
     });
 }
+
+#[test]
+fn recovery_checks_the_entire_session_id() {
+    use super::recovery::session_message_id;
+    assert_eq!(
+        session_message_id("conversation-3-message-7-attempt-128-1", 3),
+        Some(MessageId::new(7))
+    );
+    for id in [
+        "conversation-30-message-7-attempt-128-1",
+        "conversation-3-message-7",
+        "conversation-3-message-7-attempt-123-1/../../bad",
+        "conversation-3-message-+7-attempt-128-1",
+        "conversation-3-message-7-attempt--1",
+        "conversation-3-message-7-attempt-123-",
+    ] {
+        assert_eq!(session_message_id(id, 3), None, "{id}");
+    }
+}
+
+#[test]
+fn an_unverified_review_can_only_be_rechecked_or_discarded() {
+    smol::block_on(async {
+        let store = Arc::new(ReviewStore::default());
+        let controller = AgentApprovalController::interrupted(
+            Arc::new(ReviewWorkspace { has_changes: true }),
+            store.clone(),
+            PathBuf::from("workspace"),
+            "session".to_owned(),
+            MessageId::new(7),
+        );
+        assert!(controller.is_recovered_review());
+        assert!(!controller.decide("old-tool", magenta_core::AgentApprovalDecision::Reject));
+        assert!(controller.finish_workspace_review().await.is_err());
+        assert!(controller.finish_workspace_review().await.is_err());
+        assert!(!controller.has_pending_workspace_review());
+        assert!(controller.apply_workspace_changes().await.is_err());
+        controller.discard_workspace_changes().await.unwrap();
+        assert_eq!(
+            *store.states.lock().unwrap(),
+            vec![AgentSessionState::Discarded]
+        );
+    });
+}

@@ -104,12 +104,9 @@ impl RunWorkspaceAgent {
         if !workspace_root.is_dir() {
             return Err(SendMessageError::WorkspaceUnavailable);
         }
-        if let Some((workspace, _)) = &self.workspace_sessions {
-            workspace
-                .ensure_session_available(workspace_root.clone())
-                .await
-                .map_err(SendMessageError::WorkspaceSession)?;
-        }
+        self.ensure_review_available(&workspace_root)
+            .await
+            .map_err(SendMessageError::WorkspaceSession)?;
 
         let (instructions, tools, retrieved_context) = self
             .prepare_initial_request(&workspace_root, &command.prompt, &command)
@@ -331,12 +328,9 @@ impl RunWorkspaceAgent {
             .workspace_root
             .filter(|root| root.is_dir())
             .ok_or(RetryMessageError::WorkspaceUnavailable)?;
-        if let Some((workspace, _)) = &self.workspace_sessions {
-            workspace
-                .ensure_session_available(root.clone())
-                .await
-                .map_err(RetryMessageError::WorkspaceSession)?;
-        }
+        self.ensure_review_available(&root)
+            .await
+            .map_err(RetryMessageError::WorkspaceSession)?;
         let instructions = append_command_instructions(agent_instructions(&root), &command);
         let tools = tool::tool_definitions_with_policy(
             self.command_runner.is_some(),

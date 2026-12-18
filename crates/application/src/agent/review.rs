@@ -27,6 +27,39 @@ impl AgentApprovalController {
         }
     }
 
+    pub(super) fn interrupted(
+        workspace: Arc<dyn WorkspaceSessionAccess>,
+        store: Arc<dyn AgentSessionStore>,
+        root: PathBuf,
+        session_id: String,
+        assistant_message_id: MessageId,
+    ) -> Self {
+        let review = AgentReviewHandle::with_phase(
+            workspace,
+            store,
+            root,
+            session_id,
+            assistant_message_id,
+            Phase::Interrupted,
+        );
+        Self {
+            sender: None,
+            review: Some(review),
+        }
+    }
+
+    /// True only for a review rediscovered after startup. No agent is running.
+    #[must_use]
+    pub const fn is_recovered_review(&self) -> bool {
+        self.sender.is_none()
+    }
+
+    /// Approved file and directory names verified against the saved overlay.
+    #[must_use]
+    pub fn recovered_workspace_paths(&self) -> Option<Arc<[String]>> {
+        self.review.as_ref()?.state.try_lock()?.paths.clone()
+    }
+
     pub fn decide(&self, request_id: impl Into<String>, decision: AgentApprovalDecision) -> bool {
         self.sender.as_ref().is_some_and(|sender| {
             sender
@@ -111,10 +144,10 @@ fn no_review() -> WorkspaceError {
     WorkspaceError::new(io::Error::other("no pending workspace review"))
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
-    #[default]
     Open,
+    Interrupted,
     Ready,
     // Once the host operation succeeded, retry only the state write. This
     // prevents an I/O error from enabling a second Apply or a false Discard.
@@ -122,9 +155,9 @@ enum Phase {
     Closed,
 }
 
-#[derive(Default)]
 struct ReviewState {
     phase: Phase,
+    paths: Option<Arc<[String]>>,
 }
 
 #[derive(Clone)]
@@ -145,13 +178,31 @@ impl AgentReviewHandle {
         session_id: String,
         assistant_message_id: MessageId,
     ) -> Self {
+        Self::with_phase(
+            workspace,
+            store,
+            root,
+            session_id,
+            assistant_message_id,
+            Phase::Open,
+        )
+    }
+
+    fn with_phase(
+        workspace: Arc<dyn WorkspaceSessionAccess>,
+        store: Arc<dyn AgentSessionStore>,
+        root: PathBuf,
+        session_id: String,
+        assistant_message_id: MessageId,
+        phase: Phase,
+    ) -> Self {
         Self {
             workspace,
             store,
             root,
             session_id,
             assistant_message_id,
-            state: Arc::default(),
+            state: Arc::new(Mutex::new(ReviewState { phase, paths: None })),
         }
     }
 
@@ -163,16 +214,26 @@ impl AgentReviewHandle {
 
     pub(super) async fn finish(&self) -> Result<(), WorkspaceError> {
         let mut state = self.state.lock().await;
-        match state.phase {
+        let has_changes = match state.phase {
             Phase::Ready | Phase::Closed => return Ok(()),
             Phase::Saving(decision) => return self.save_decision(&mut state, decision).await,
-            Phase::Open => {}
-        }
-        if !self
-            .workspace
-            .session_has_changes(self.root.clone(), self.session_id.clone())
-            .await?
-        {
+            Phase::Interrupted => {
+                let paths = self
+                    .workspace
+                    .restore_session(self.root.clone(), self.session_id.clone())
+                    .await?;
+                state.phase = Phase::Open;
+                let changed = !paths.is_empty();
+                state.paths = Some(paths.into());
+                changed
+            }
+            Phase::Open => {
+                self.workspace
+                    .session_has_changes(self.root.clone(), self.session_id.clone())
+                    .await?
+            }
+        };
+        if !has_changes {
             return self.discard(&mut state).await;
         }
         self.persist(AgentSessionState::AwaitingReview).await?;
@@ -185,9 +246,13 @@ impl AgentReviewHandle {
         if matches!(state.phase, Phase::Saving(_) | Phase::Closed) {
             return Err(no_review());
         }
-        self.workspace
-            .discard_session(self.root.clone(), self.session_id.clone())
-            .await?;
+        // A missing project or unverifiable overlay never opened. It can
+        // still be dismissed by retiring the durable session record alone.
+        if state.phase != Phase::Interrupted {
+            self.workspace
+                .discard_session(self.root.clone(), self.session_id.clone())
+                .await?;
+        }
         self.save_decision(state, AgentSessionState::Discarded)
             .await
     }

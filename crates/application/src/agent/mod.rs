@@ -1,3 +1,4 @@
+mod recovery;
 mod review;
 mod run;
 mod stream;
@@ -18,6 +19,7 @@ use magenta_core::{
     RetrievedContextBlock, RetrievedContextKind, WorkspaceAccess, WorkspaceCommandRunner,
     WorkspaceSessionAccess, estimate_agent_overhead,
 };
+pub use recovery::{RecoveredWorkspaceReview, WorkspaceReviewRecovery};
 pub use review::{AgentApprovalController, AgentReviewHandle};
 
 use super::trace::AssistantTraceRecorder;

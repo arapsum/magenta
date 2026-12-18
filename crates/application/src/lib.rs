@@ -18,7 +18,8 @@ mod send_message;
 pub mod trace;
 
 pub use agent::{
-    AgentApprovalController, PendingAgentGeneration, RetryWorkspaceAgentInput, RunWorkspaceAgent,
+    AgentApprovalController, PendingAgentGeneration, RecoveredWorkspaceReview,
+    RetryWorkspaceAgentInput, RunWorkspaceAgent, WorkspaceReviewRecovery,
 };
 pub use commands::{
     CommandResolution, CommandResolutionError, apply_provider_prompt, resolve_normal,
