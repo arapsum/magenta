@@ -32,5 +32,9 @@ name = "persisted_workflows"
 path = "test/persisted_workflows.rs"
 
 [[test]]
+name = "recovery"
+path = "test/recovery.rs"
+
+[[test]]
 name = "work_regeneration"
 path = "test/work_regeneration.rs"
