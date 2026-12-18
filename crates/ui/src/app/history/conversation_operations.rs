@@ -33,9 +33,7 @@ impl MainView {
                 }
                 main.continue_navigation(window, cx);
                 main.update_composer_availability(cx);
-                if main.close_requested.is_requested() {
-                    window.remove_window();
-                }
+                main.close_if_run_work_done(window);
             });
         }));
     }
@@ -81,9 +79,7 @@ impl MainView {
                 }
                 main.continue_navigation(window, cx);
                 main.update_composer_availability(cx);
-                if main.close_requested.is_requested() {
-                    window.remove_window();
-                }
+                main.close_if_run_work_done(window);
             });
         }));
     }
@@ -173,9 +169,7 @@ impl MainView {
                 }
                 main.continue_navigation(window, cx);
                 main.update_composer_availability(cx);
-                if main.close_requested.is_requested() {
-                    window.remove_window();
-                }
+                main.close_if_run_work_done(window);
                 cx.notify();
             });
         }));

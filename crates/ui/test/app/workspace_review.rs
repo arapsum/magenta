@@ -309,3 +309,37 @@ fn a_failed_review_check_remains_recoverable(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |main, _| !main.response_runs.has_blocking_work()));
     assert!(window.update(cx, |_, _, _| {}).is_err());
 }
+
+#[gpui_kit::test]
+fn deleting_another_thread_cannot_close_an_unresolved_review(cx: &mut TestAppContext) {
+    let workspace = Arc::new(ReviewWorkspace {
+        staged_changes: true,
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = start_review(cx, workspace);
+    let other = ConversationId(THREAD.0 + 1);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.sidebar.update(cx, |sidebar, cx| {
+                    sidebar.set_history(vec![summary(other.0, "Another thread")], cx);
+                });
+                main.confirm_delete_conversation(other, window, cx);
+                main.confirm_pending_deletion(window, cx);
+                assert!(!main.request_close(window, cx));
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(ports.deleted.lock().as_slice(), &[other]);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(main.response_runs.has_workspace_review_for(Some(THREAD)));
+                main.resolve_workspace_review(RESPONSE, WorkspaceReviewAction::Discard, window, cx);
+            });
+        })
+        .expect("review must remain accessible until the user decides");
+    cx.run_until_parked();
+    assert!(window.update(cx, |_, _, _| {}).is_err());
+}
