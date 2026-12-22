@@ -574,6 +574,7 @@ impl MainView {
                         if let Some(workbench) = &main.tab.workbench {
                             workbench.update(cx, |workbench, _| workbench.suspend());
                         }
+                        main.focus_conversation_input(window, cx);
                         cx.notify();
                     }
                     AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
@@ -591,6 +592,7 @@ impl MainView {
                                 if let Some(workbench) = &main.tab.workbench {
                                     workbench.update(cx, |workbench, _| workbench.suspend());
                                 }
+                                main.focus_conversation_input(window, cx);
                                 cx.notify();
                             }
                         }
@@ -599,6 +601,16 @@ impl MainView {
             ));
         }
         subscriptions
+    }
+
+    fn focus_conversation_input(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.tab.conversation.read(cx).is_viewing_older_messages() {
+            self.focus_handle.focus(window, cx);
+        } else {
+            self.tab
+                .composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+        }
     }
 
     fn subscribe_to_conversation(
