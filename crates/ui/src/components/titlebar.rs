@@ -3,7 +3,7 @@ pub(super) const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(46.);
 #[cfg(not(target_os = "linux"))]
 use gpui_kit::component::h_flex;
 #[cfg(not(target_os = "linux"))]
-use gpui_kit::{AnyElement, IntoElement, ParentElement, Styled as _};
+use gpui_kit::{AnyElement, IntoElement, ParentElement, Styled as _, div};
 #[cfg(target_os = "linux")]
 mod linux {
     use std::rc::Rc;
@@ -19,25 +19,25 @@ mod linux {
     use super::TITLE_BAR_HEIGHT;
     type CloseWindowHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-    pub fn render(controls: impl IntoElement) -> AnyElement {
-        render_with_controls(controls, true, None)
+    pub fn render(controls: impl IntoElement, tools: impl IntoElement) -> AnyElement {
+        render_with_controls(controls, Some(tools.into_any_element()), None)
     }
 
     pub fn render_minimize_close(
         controls: impl IntoElement,
         on_close: impl Fn(&mut Window, &mut App) + 'static,
     ) -> AnyElement {
-        render_with_controls(controls, false, Some(Rc::new(on_close)))
+        render_with_controls(controls, None, Some(Rc::new(on_close)))
     }
 
     fn render_with_controls(
         controls: impl IntoElement,
-        show_maximize: bool,
+        tools: Option<AnyElement>,
         on_close: Option<CloseWindowHandler>,
     ) -> AnyElement {
         LinuxTitleBar {
             controls: controls.into_any_element(),
-            show_maximize,
+            tools,
             on_close,
         }
         .into_any_element()
@@ -46,7 +46,7 @@ mod linux {
     #[derive(IntoElement)]
     struct LinuxTitleBar {
         controls: AnyElement,
-        show_maximize: bool,
+        tools: Option<AnyElement>,
         on_close: Option<CloseWindowHandler>,
     }
     struct TitleBarState {
@@ -71,7 +71,7 @@ mod linux {
             if title_bar_hidden(window) {
                 // Server decorations and fullscreen replace window controls,
                 // but the conversation tabs must remain reachable.
-                if self.show_maximize {
+                if let Some(tools) = self.tools {
                     return h_flex()
                         .id("title-bar")
                         .h(TITLE_BAR_HEIGHT)
@@ -81,24 +81,14 @@ mod linux {
                         .border_b_1()
                         .border_color(title_bar_border(window, cx))
                         .child(self.controls)
+                        .child(div().flex_1())
+                        .child(tools)
                         .into_any_element();
                 }
                 return hidden_title_bar();
             }
 
-            let Self {
-                controls,
-                show_maximize,
-                on_close,
-            } = self;
-            render_title_bar(
-                &state,
-                controls,
-                show_maximize,
-                on_close.as_ref(),
-                window,
-                cx,
-            )
+            render_title_bar(&state, self, window, cx)
         }
     }
 
@@ -125,12 +115,12 @@ mod linux {
 
     fn render_title_bar(
         state: &Entity<TitleBarState>,
-        controls: AnyElement,
-        show_maximize: bool,
-        on_close: Option<&CloseWindowHandler>,
+        title_bar: LinuxTitleBar,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let show_maximize = title_bar.tools.is_some();
+        let on_close = title_bar.on_close.as_ref();
         let button_layout = cx
             .button_layout()
             .unwrap_or_else(WindowButtonLayout::linux_default);
@@ -166,8 +156,9 @@ mod linux {
             .border_b_1()
             .border_color(title_bar_border(window, cx))
             .when_some(left_controls, gpui_kit::ParentElement::child)
-            .child(controls)
+            .child(title_bar.controls)
             .child(drag_region)
+            .children(title_bar.tools)
             .when_some(right_controls, gpui_kit::ParentElement::child)
             .into_any_element()
     }
@@ -418,7 +409,7 @@ mod linux {
 pub use linux::{render, render_minimize_close};
 
 #[cfg(not(target_os = "linux"))]
-pub fn render(controls: impl IntoElement) -> AnyElement {
+pub fn render(controls: impl IntoElement, tools: impl IntoElement) -> AnyElement {
     gpui_kit::component::TitleBar::new()
         .h(TITLE_BAR_HEIGHT)
         .child(
@@ -427,7 +418,9 @@ pub fn render(controls: impl IntoElement) -> AnyElement {
                 .flex_1()
                 .min_w_0()
                 .items_center()
-                .child(controls),
+                .child(controls)
+                .child(div().flex_1())
+                .child(tools),
         )
         .into_any_element()
 }

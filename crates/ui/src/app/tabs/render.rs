@@ -7,6 +7,11 @@ use gpui_kit::component::{
 };
 use gpui_kit::{App, Pixels, RenderOnce};
 
+const TAB_MIN_WIDTH: Pixels = px(116.);
+const TITLEBAR_RESERVED: Pixels = px(285.);
+const TOOL_LABELS: Pixels = px(230.);
+const TOOL_ICONS: Pixels = px(78.);
+
 pub(super) struct TabLabel {
     key: u64,
     pub(super) title: String,
@@ -77,6 +82,81 @@ impl MainView {
         )
     }
 
+    // Protect one readable slot per open tab and a strip for moving the window.
+    // The two shortcuts are also available in the tabs menu at every width.
+    fn shortcut_width(&self, width: Pixels) -> Pixels {
+        let spare = self
+            .open_tabs()
+            .fold(width - TITLEBAR_RESERVED, |space, _| space - TAB_MIN_WIDTH);
+        if spare >= TOOL_LABELS {
+            TOOL_LABELS
+        } else if spare >= TOOL_ICONS {
+            TOOL_ICONS
+        } else {
+            px(0.)
+        }
+    }
+
+    pub(in crate::app) fn titlebar_tools(
+        &self,
+        width: Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
+        let budget = self.shortcut_width(width);
+        let labels = budget >= TOOL_LABELS;
+        let (temporary_hint, notes_hint) = if cfg!(target_os = "macos") {
+            ("Temporary chat (⌘⇧M)", "Working notes (⌘⇧N)")
+        } else {
+            (
+                "Temporary chat (Ctrl+Shift+M)",
+                "Working notes (Ctrl+Shift+N)",
+            )
+        };
+        let button = |id: &'static str, icon: Icon, label: &'static str| {
+            Button::new(id)
+                .debug_selector(move || id.into())
+                .ghost()
+                .small()
+                .h(px(30.))
+                .rounded(px(6.))
+                .icon(icon)
+                .accessibility_label(label)
+                .text_color(cx.theme().secondary_foreground)
+                .when(labels, |button| button.label(label).px(px(9.)))
+                .when(!labels, |button| button.w(px(30.)).p_0())
+        };
+        h_flex()
+            .flex_none()
+            .h_full()
+            .items_center()
+            .gap(px(4.))
+            .pr(px(10.))
+            .when(budget > px(0.), |row| {
+                row.child(
+                    button(
+                        "titlebar-temporary",
+                        Icon::new(gpui_kit::assets::IconName::MessageSquarePlus),
+                        "Temporary chat",
+                    )
+                    .when(labels, |button| {
+                        button.border_1().border_color(cx.theme().border)
+                    })
+                    .tooltip(temporary_hint)
+                    .on_click(cx.listener(|main, _, window, cx| main.open_temporary(window, cx))),
+                )
+                .child(
+                    button("titlebar-notes", Icon::new(IconName::FileText), "Notes")
+                        .tooltip(notes_hint)
+                        .on_click(
+                            cx.listener(|main, _, window, cx| main.open_notes(None, window, cx)),
+                        ),
+                )
+                .child(div().mx(px(4.)).w(px(1.)).h(px(16.)).bg(cx.theme().border))
+            })
+            .child(self.split_button(cx))
+            .into_any_element()
+    }
+
     pub(in crate::app) fn conversation_tabs(
         &self,
         width: Pixels,
@@ -84,12 +164,12 @@ impl MainView {
     ) -> AnyElement {
         // Leave space for the sidebar toggle, new tab and menu buttons,
         // window controls and a draggable section of the title bar.
-        let available = (width - px(285.)).max(px(68.));
+        let available = (width - TITLEBAR_RESERVED - self.shortcut_width(width)).max(px(68.));
         let count = self.tabs.inactive.len() + 1;
         let mut slots = 1;
-        let mut remaining = available - px(116.);
-        while slots < count && remaining >= px(116.) {
-            remaining -= px(116.);
+        let mut remaining = available - TAB_MIN_WIDTH;
+        while slots < count && remaining >= TAB_MIN_WIDTH {
+            remaining -= TAB_MIN_WIDTH;
             slots += 1;
         }
         let pinned = self.pinned_tab_count();
@@ -148,7 +228,6 @@ impl MainView {
                         main.on_tab_action(TabAction::New, window, cx);
                     })),
             )
-            .child(self.split_button(cx))
             .child(TabMenu { view: cx.entity() })
             .into_any_element()
     }
@@ -165,7 +244,7 @@ impl MainView {
             .role(Role::Tab)
             .aria_selected(selected)
             .aria_label(tooltip.clone())
-            .w(px(188.))
+            .max_w(px(224.))
             .min_w_0()
             .h(px(32.))
             .items_center()
@@ -227,7 +306,7 @@ impl MainView {
             .child(
                 div()
                     .id(("conversation-tab-label", key))
-                    .flex_1()
+                    .flex_initial()
                     .min_w_0()
                     .overflow_hidden()
                     .whitespace_nowrap()

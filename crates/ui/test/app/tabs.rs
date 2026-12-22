@@ -317,6 +317,33 @@ fn sidebar_toggle_follows_the_tabs_when_the_sidebar_is_hidden(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn wide_titlebar_shortcuts_share_the_same_dialog_and_dismissal_paths(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1280.), px(800.)),
+    );
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+    let split = visual.debug_bounds("toggle-split").unwrap();
+    for (button, panel) in [
+        ("titlebar-temporary", "temporary-chat"),
+        ("titlebar-notes", "working-notes"),
+    ] {
+        let trigger = visual.debug_bounds(button).unwrap();
+        assert!(menu.right() < trigger.left() && trigger.right() < split.left());
+        visual.simulate_click(trigger.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        assert!(visual.debug_bounds(panel).is_some());
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds(panel).is_none());
+    }
+    view.read_with(cx, |main, _| assert_eq!(main.open_tabs().count(), 1));
+}
+
+#[gpui_kit::test]
 fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut TestAppContext) {
     let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
     cx.run_until_parked();
@@ -331,7 +358,10 @@ fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut
     let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
     assert!(tab.size.width >= px(88.));
     assert!(close.right() <= new.left() && new.right() <= menu.left());
-    assert!(menu.right() < px(420.));
+    let split = visual.debug_bounds("toggle-split").unwrap();
+    assert!(menu.right() < split.left() && split.right() <= px(420.));
+    assert!(visual.debug_bounds("titlebar-temporary").is_none());
+    assert!(visual.debug_bounds("titlebar-notes").is_none());
     visual.simulate_click(menu.center(), gpui_kit::Modifiers::default());
     visual.run_until_parked();
     visual.simulate_keystrokes("down enter");

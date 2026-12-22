@@ -78,7 +78,10 @@ impl MainView {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .child(titlebar::render(self.titlebar_controls(width, cx)))
+            .child(titlebar::render(
+                self.titlebar_controls(width, cx),
+                self.titlebar_tools(width, cx),
+            ))
             .child(
                 div().flex().flex_1().min_h_0().min_w_0().child(
                     div()
