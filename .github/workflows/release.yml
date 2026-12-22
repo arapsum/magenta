@@ -1,0 +1,179 @@
+name: Alpha release
+
+on:
+  push:
+    tags: ['v*-alpha.*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: alpha-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  validate:
+    if: github.event.deleted == false
+    name: Release gate (${{ matrix.gate }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        gate: [format, lint, test]
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify tag and toolchain
+        run: |
+          python3 scripts/release-metadata.py --tag "$GITHUB_REF_NAME"
+          rustup show
+
+      - name: Install Linux build dependencies
+        if: matrix.gate != 'format'
+        run: |
+          mapfile -t packages < packaging/linux/build-dependencies.txt
+          sudo apt-get update
+          sudo apt-get install --yes "${packages[@]}"
+
+      - name: Check format and module layout
+        if: matrix.gate == 'format'
+        run: |
+          cargo fmt --all -- --check
+          bash scripts/check-rust-module-lines.sh
+
+      - name: Check all workspace targets
+        if: matrix.gate == 'lint'
+        run: cargo check --workspace --locked --all-targets --all-features
+
+      - name: Run strict Clippy
+        if: matrix.gate == 'lint'
+        run: >-
+          cargo clippy --workspace --locked --all-targets --all-features --
+          -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
+
+      - name: Build warning-free Rust documentation
+        if: matrix.gate == 'lint'
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --locked --all-features --no-deps
+
+      - name: Run workspace tests
+        if: matrix.gate == 'test'
+        run: cargo test --workspace --locked --all-features
+
+      - name: Verify sign-in and restart with a private Linux keyring
+        if: matrix.gate == 'test'
+        timeout-minutes: 5
+        run: >-
+          cargo test --workspace --locked --all-features --lib
+          linux_keyring_lifecycle -- --ignored --nocapture
+
+  package:
+    name: Build and audit Ubuntu 24.04 package
+    runs-on: ubuntu-24.04
+    needs: validate
+    timeout-minutes: 70
+    outputs:
+      artifact: ${{ steps.metadata.outputs.artifact }}
+      commit: ${{ steps.metadata.outputs.commit }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify release source
+        id: metadata
+        run: |
+          python3 scripts/release-metadata.py --tag "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          printf 'commit=%s\nartifact=magenta-alpha-%s\n' "$(git rev-parse HEAD)" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          rustup show
+
+      - name: Install Linux build dependencies
+        run: |
+          mapfile -t packages < packaging/linux/build-dependencies.txt
+          sudo apt-get update
+          sudo apt-get install --yes "${packages[@]}"
+
+      - name: Install pinned release tools on the runner
+        run: |
+          cargo install --locked --version '=0.23.0' cargo-audit
+          cargo install --locked --version '=0.7.8' cargo-auditable
+          cargo install --locked --version '=0.5.4' rust-audit-info
+          cargo install --locked --version '=0.9.3' cargo-about
+
+      - name: Build package, audit dependencies and generate release assets
+        run: bash scripts/release-bundle.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/magenta-release"
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.metadata.outputs.artifact }}
+          path: ${{ runner.temp }}/magenta-release/assets/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain audit evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: magenta-audit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/magenta-release/audit/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  publish:
+    name: Publish Alpha prerelease
+    needs: package
+    if: github.repository == 'arapsum/magenta' && vars.MAGENTA_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Download the validated candidate from this run
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: release-assets
+
+      - name: Verify assets and publish complete prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXPECTED_COMMIT: ${{ needs.package.outputs.commit }}
+        working-directory: release-assets
+        run: |
+          set -u
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[1-9][0-9]*$ ]]
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          version=${GITHUB_REF_NAME#v}
+          debian_version=${version/-alpha./~alpha.}
+          package="magenta_${debian_version}_amd64.deb"
+          assets=("$package" "${package%.deb}.cdx.json" CHANGELOG.md KNOWN-LIMITATIONS.md THIRD-PARTY-NOTICES.txt)
+          for file in "${assets[@]}" SHA256SUMS; do
+            [[ -f "$file" && -s "$file" && ! -L "$file" ]]
+          done
+          sha256sum -- "${assets[@]}" | cmp -- - SHA256SUMS
+          [[ $(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha) == "$EXPECTED_COMMIT" ]]
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" SHA256SUMS \
+            --verify-tag --draft --prerelease --latest=false \
+            --title "Magenta $version (Alpha)" --notes-file CHANGELOG.md
+          [[ $(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha) == "$EXPECTED_COMMIT" ]]
+          gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false

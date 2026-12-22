@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Magenta
+Comment=AI chat and project workbench
+Exec=magenta
+TryExec=magenta
+Icon=magenta-1
+Terminal=false
+Categories=Utility;
+StartupWMClass=magenta-1

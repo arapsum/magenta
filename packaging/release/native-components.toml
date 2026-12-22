@@ -1,0 +1,7 @@
+# Version and CPU archive digest from ort-sys's build/download/dist.tsv.
+# Recheck this mapping and the notice sources when updating ort-sys.
+[onnxruntime]
+ort-sys = "2.0.0-rc.15"
+version = "1.31.0"
+source-commit = "402979ac1bef89dcd55add41eaa7277c407599eb"
+archive-sha256 = "02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678"

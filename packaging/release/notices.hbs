@@ -1,0 +1,17 @@
+Magenta third-party notices
+==========================
+
+The following license texts cover the Rust packages in this Linux build's
+dependency graph. Source packages are available from the registries listed in
+Cargo.lock at the matching Magenta release tag.
+
+{{#each licenses}}
+{{name}} ({{id}})
+----------------------------------------------------------------------
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}
