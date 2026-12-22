@@ -120,7 +120,11 @@ impl MainView {
         }
     }
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.library.is_some() || self.export.is_some() || self.pending_deletion.is_some() {
+        if self.library.is_some()
+            || self.comparison.is_some()
+            || self.export.is_some()
+            || self.pending_deletion.is_some()
+        {
             return;
         }
         if !self.finder_open.is_open() {

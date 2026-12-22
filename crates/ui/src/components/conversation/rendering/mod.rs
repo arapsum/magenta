@@ -195,6 +195,8 @@ impl ConversationView {
                 let view = view.clone();
                 let save_view = view.clone();
                 let saved_text = content.clone();
+                let compare_view = view.clone();
+                let question = content.clone();
                 this.child(
                     Button::new(("save-prompt", message_id))
                         .debug_selector(move || format!("save-prompt-{message_id}"))
@@ -207,6 +209,20 @@ impl ConversationView {
                         .on_click(move |_, _, cx| {
                             save_view.update(cx, |_, cx| {
                                 cx.emit(ConversationViewEvent::SavePrompt(saved_text.to_string()));
+                            });
+                        }),
+                )
+                .child(
+                    Button::new(("compare-prompt", message_id))
+                        .debug_selector(move || format!("compare-prompt-{message_id}"))
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(gpui_kit::assets::IconName::Columns2))
+                        .tooltip("Compare models")
+                        .accessibility_label("Compare models")
+                        .on_click(move |_, _, cx| {
+                            compare_view.update(cx, |_, cx| {
+                                cx.emit(ConversationViewEvent::CompareModels(question.to_string()));
                             });
                         }),
                 )

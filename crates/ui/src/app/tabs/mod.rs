@@ -137,7 +137,7 @@ impl MainView {
             }
             composer.set_generation_settings(crate::settings::current(cx).generation, cx);
             composer.set_generating(self.response_runs.has_active_for(self.tab.id), cx);
-            if self.library.is_none() {
+            if self.library.is_none() && self.comparison.is_none() {
                 composer.focus(window, cx);
             }
             composer.workspace_root()

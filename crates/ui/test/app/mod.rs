@@ -15,6 +15,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, px, size};
 mod account;
 mod behavior;
 mod branch;
+mod compare;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
 mod export;
@@ -61,6 +62,8 @@ struct TestPorts {
     saves: Mutex<Vec<Message>>,
     deleted: Mutex<Vec<ConversationId>>,
     requests: AtomicUsize,
+    captured: Mutex<Vec<GenerationRequest>>,
+    streams: Mutex<VecDeque<GenerationStream>>,
     account: Mutex<Option<ProviderAccount>>,
     models: Mutex<Vec<ModelDescriptor>>,
     settings: Mutex<AppSettings>,
@@ -268,9 +271,13 @@ impl ConversationStore for TestPorts {
 }
 
 impl ChatProvider for TestPorts {
-    fn stream(&self, _: GenerationRequest) -> GenerationStream {
+    fn stream(&self, request: GenerationRequest) -> GenerationStream {
         self.requests.fetch_add(1, Ordering::SeqCst);
-        Box::pin(futures_util::stream::empty())
+        self.captured.lock().push(request);
+        self.streams
+            .lock()
+            .pop_front()
+            .unwrap_or_else(|| Box::pin(futures_util::stream::empty()))
     }
 }
 

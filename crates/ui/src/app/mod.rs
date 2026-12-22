@@ -1,4 +1,5 @@
 mod account;
+mod compare;
 mod deletion;
 mod export;
 mod finder;
@@ -119,6 +120,7 @@ pub struct MainView {
     export: Option<export::ExportDialog>,
     prompt_store: Arc<dyn magenta_core::PromptStore>,
     library: Option<prompts::OpenLibrary>,
+    comparison: Option<compare::Comparison>,
     account_state: AccountState,
     finder_open: PanelState,
     finder_input: Entity<InputState>,
@@ -226,6 +228,7 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
     ]);
     export::bind_keys(cx);
     prompts::bind_keys(cx);
+    compare::bind_keys(cx);
     thread_find::bind_keys(cx);
 }
 
@@ -361,6 +364,7 @@ impl MainView {
             export: None,
             prompt_store: services.prompt_store,
             library: None,
+            comparison: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
             finder_input,
@@ -497,7 +501,7 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::Submit(request) => {
-                        if main.library.is_some() {
+                        if main.library.is_some() || main.comparison.is_some() {
                             return;
                         }
                         if let Some(target) = request.retry_target {
@@ -510,6 +514,12 @@ impl MainView {
                         } else {
                             main.submit(request, window, cx);
                         }
+                    }
+                    PromptComposerEvent::CompareModels => {
+                        cx.defer_in(window, |main, window, cx| {
+                            let text = main.tab.composer.read(cx).prompt_text(cx);
+                            main.open_comparison(text, window, cx);
+                        });
                     }
                     PromptComposerEvent::OpenPromptLibrary => {
                         cx.defer_in(window, |main, window, cx| {
@@ -585,6 +595,9 @@ impl MainView {
                 }
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
+                }
+                ConversationViewEvent::CompareModels(text) => {
+                    main.open_comparison(text.clone(), window, cx);
                 }
                 ConversationViewEvent::Branch(id, through) => {
                     main.branch(*id, *through, window, cx);

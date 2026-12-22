@@ -295,6 +295,9 @@ impl MainView {
             .when_some(self.library.as_ref(), |this, library| {
                 this.child(library.view.clone())
             })
+            .when_some(self.comparison.as_ref(), |this, dialog| {
+                this.child(dialog.render(self, width, cx))
+            })
     }
 }
 

@@ -174,6 +174,7 @@ pub enum ConversationViewEvent {
     PreviewWorkspaceChange(MessageId, String),
     ReusePrompt(String),
     SavePrompt(String),
+    CompareModels(String),
     Branch(magenta_core::ConversationId, MessageId),
     LoadEarlier,
     LoadNewer,

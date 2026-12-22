@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::StatefulInteractiveElement as _;
 
 impl PromptComposer {
     pub(crate) fn code_preview(&self, cx: &Context<'_, Self>) -> impl IntoElement {
@@ -280,8 +281,9 @@ impl PromptComposer {
         let mut content = v_flex()
             .debug_selector(|| "prompt-add-menu-surface".into())
             .w(px(328.))
+            .id("prompt-add-menu-list")
             .max_h(px(390.))
-            .overflow_hidden()
+            .overflow_y_scroll()
             .p(px(7.))
             .gap(px(3.))
             .rounded(px(14.))
@@ -343,6 +345,8 @@ impl PromptComposer {
             );
         }
 
+        content = content.child(Self::compare_row(view, popover.clone(), window, cx));
+
         if !commands.is_empty() {
             content = content.child(
                 div()
@@ -375,6 +379,27 @@ impl PromptComposer {
         content.into_any_element()
     }
 
+    fn compare_row(
+        view: &Entity<Self>,
+        dismiss: Entity<PopoverState>,
+        window: &Window,
+        cx: &App,
+    ) -> Button {
+        Self::add_menu_row(
+            "prompt-compare",
+            gpui_kit::assets::IconName::Columns2,
+            "Compare models",
+            "Review one question for two models",
+            cx,
+        )
+        .debug_selector(|| "prompt-compare".into())
+        .accessibility_label("Compare models")
+        .on_click(window.listener_for(view, move |_, _, window, cx| {
+            dismiss.update(cx, |state, cx| state.dismiss(window, cx));
+            cx.emit(PromptComposerEvent::CompareModels);
+        }))
+    }
+
     fn add_menu_library_row(
         view: &Entity<Self>,
         popover: Entity<PopoverState>,
@@ -398,7 +423,7 @@ impl PromptComposer {
 
     fn add_menu_row(
         id: impl Into<SharedString>,
-        icon: IconName,
+        icon: impl Into<Icon>,
         label: impl Into<SharedString>,
         description: impl Into<SharedString>,
         cx: &App,
