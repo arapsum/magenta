@@ -1,6 +1,12 @@
-use std::{io, sync::Arc, time::Duration};
+use std::{
+    io,
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll},
+    time::Duration,
+};
 
-use futures_util::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
+use futures_util::io::{AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, BufReader};
 use http_client::{AsyncBody, HttpClient, HttpRequestExt as _, Method, RedirectPolicy, Request};
 use magenta_core::{
     AgentToolPolicy, CommandDescriptor, CommandId, CommandPromptRequirement, ConversationMode,
@@ -30,6 +36,7 @@ impl PreviewHttp {
             .read_timeout(Duration::from_mins(2))
             .build()
             .expect("could not initialize the provider HTTPS client");
+        let _runtime = reqwest_client::runtime().enter();
         Self {
             provider,
             client: Arc::new(reqwest_client::ReqwestClient::from(client)),
@@ -123,7 +130,7 @@ impl PreviewHttp {
                 io::Error::other("the provider rejected the request"),
             ));
         }
-        Ok(response.into_body())
+        Ok(AsyncBody::from_reader(RuntimeBody(response.into_body())))
     }
 
     pub fn validate(&self, request: &GenerationRequest) -> Result<(), ProviderError> {
@@ -216,6 +223,20 @@ impl PreviewHttp {
             ProviderErrorKind::IncompleteResponse,
             "the stream ended without a completion event",
         )
+    }
+}
+
+struct RuntimeBody(AsyncBody);
+
+impl AsyncRead for RuntimeBody {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buffer: &mut [u8],
+    ) -> Poll<io::Result<usize>> {
+        // GPUI polls on smol. Reqwest needs Tokio while polling its body timers.
+        let _runtime = reqwest_client::runtime().enter();
+        Pin::new(&mut self.get_mut().0).poll_read(cx, buffer)
     }
 }
 

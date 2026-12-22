@@ -166,7 +166,10 @@ fn anthropic_catalog_pages_and_advertises_only_supported_controls() {
     assert_eq!(commands.len(), 1);
     assert_eq!(commands[0].id.0, "explain");
     assert_eq!(commands[0].supported_modes, [ConversationMode::Chat]);
-    assert!(provider.commands(&ProviderId::new("ollama")).is_empty());
+    assert_eq!(
+        provider.commands(&ProviderId::new("ollama")),
+        [] as [CommandDescriptor; 0]
+    );
 }
 
 #[test]

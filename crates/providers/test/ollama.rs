@@ -23,7 +23,7 @@ const SHOW: &str = r#"{"capabilities":["completion"],"model_info":{"general.arch
 fn ollama_delivers_ndjson_incrementally_through_a_loopback_socket() {
     let (received, first_event) = mpsc::channel();
     let (provider, server) = loopback(move |connection| {
-        let mut socket = serve_discovery(connection);
+        let mut socket = serve_discovery(&connection);
         start_chunks(&mut socket);
         write_chunk(
             &mut socket,
@@ -63,7 +63,7 @@ fn ollama_delivers_ndjson_incrementally_through_a_loopback_socket() {
 #[test]
 fn dropping_the_ollama_stream_closes_an_in_progress_loopback_request() {
     let (provider, server) = loopback(|connection| {
-        let mut socket = serve_discovery(connection);
+        let mut socket = serve_discovery(&connection);
         start_chunks(&mut socket);
         write_chunk(
             &mut socket,
@@ -224,17 +224,17 @@ fn loopback(
     (provider, thread::spawn(move || serve(listener)))
 }
 
-fn serve_discovery(listener: TcpListener) -> TcpStream {
+fn serve_discovery(listener: &TcpListener) -> TcpStream {
     for (expected, body) in [
         ("GET /api/status HTTP/1.1", STATUS),
         ("GET /api/tags HTTP/1.1", TAGS),
         ("POST /api/show HTTP/1.1", SHOW),
     ] {
-        let (method, mut socket, _) = accept_request(&listener);
+        let (method, mut socket, _) = accept_request(listener);
         assert_eq!(method, expected);
         write!(&mut socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     }
-    let (method, socket, body) = accept_request(&listener);
+    let (method, socket, body) = accept_request(listener);
     assert_eq!(method, "POST /api/chat HTTP/1.1");
     let payload: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(payload["model"], MODEL);
@@ -254,7 +254,7 @@ fn accept_request(listener: &TcpListener) -> (String, TcpStream, Vec<u8>) {
             Err(error)
                 if error.kind() == std::io::ErrorKind::WouldBlock && start.elapsed() < TIMEOUT =>
             {
-                thread::sleep(Duration::from_millis(5))
+                thread::sleep(Duration::from_millis(5));
             }
             Err(error) => panic!("loopback request was not accepted: {error}"),
         }
