@@ -15,6 +15,18 @@ pub struct Draft {
     selection: GenerationSelection,
 }
 
+impl Draft {
+    pub(crate) fn from_prompt(prompt: impl Into<SharedString>) -> Self {
+        Self {
+            prompt: prompt.into(),
+            attachments: Vec::new(),
+            command: None,
+            workspace_root: None,
+            selection: GenerationSelection::Default,
+        }
+    }
+}
+
 impl PromptComposer {
     pub(crate) fn draft_title(&self, cx: &App) -> String {
         let prompt = self.input.read(cx).value();

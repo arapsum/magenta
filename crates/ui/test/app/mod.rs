@@ -18,6 +18,7 @@ mod behavior;
 mod design_preview;
 mod export;
 mod finder;
+mod reuse_prompt;
 mod tabs;
 mod workspace_review;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};

@@ -203,6 +203,19 @@ impl MainView {
         self.resume_tab(window, cx);
     }
 
+    pub(super) fn open_prompt_in_new_tab(
+        &mut self,
+        prompt: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.append_tab(window, cx);
+        self.tab.composer.update(cx, |composer, cx| {
+            composer.restore_draft(Draft::from_prompt(prompt), window, cx);
+        });
+        self.resume_tab(window, cx);
+    }
+
     pub(super) fn activate_loaded(
         &mut self,
         conversation: &Conversation,

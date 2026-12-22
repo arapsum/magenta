@@ -554,6 +554,13 @@ impl MainView {
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
                 }
+                ConversationViewEvent::ReusePrompt(prompt) => {
+                    main.start_navigation(
+                        history::Navigation::ReusePrompt(prompt.clone()),
+                        window,
+                        cx,
+                    );
+                }
                 ConversationViewEvent::LoadEarlier => main.load_earlier(window, cx),
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),
                 ConversationViewEvent::ReturnToLatest => {

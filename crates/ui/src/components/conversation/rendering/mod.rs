@@ -67,10 +67,8 @@ impl ConversationView {
     }
 
     fn render_user_message(message: &RenderedMessage, view: &Entity<Self>, cx: &App) -> AnyElement {
-        let actions = Clipboard::new(("copy-message", message.message.id.0))
-            .value(message.message.content.clone())
-            .tooltip("Copy message");
         let message_id = message.message.id.0;
+        let has_text = !message.message.content.trim().is_empty();
         let style = TextViewStyle {
             paragraph_gap: rems(0.45),
             is_dark: cx.theme().is_dark(),
@@ -126,8 +124,7 @@ impl ConversationView {
                 .child(format!("/{}", command.as_str()))
                 .into_any_element()
         });
-        let has_message_bubble =
-            command_badge.is_some() || !message.message.content.trim().is_empty();
+        let has_message_bubble = command_badge.is_some() || has_text;
 
         div()
             .w_full()
@@ -157,13 +154,44 @@ impl ConversationView {
                                 .w_full()
                                 .gap(px(7.))
                                 .when_some(command_badge, gpui_kit::ParentElement::child)
-                                .when(!message.message.content.trim().is_empty(), |this| {
-                                    this.children(segments)
-                                }),
+                                .when(has_text, |this| this.children(segments)),
                         ),
                 )
             })
-            .child(h_flex().h(px(24.)).items_center().child(actions))
+            .child(Self::user_message_actions(&message.message, view))
+            .into_any_element()
+    }
+
+    fn user_message_actions(message: &Message, view: &Entity<Self>) -> AnyElement {
+        let message_id = message.id.0;
+        let content = &message.content;
+        let copy = Clipboard::new(("copy-message", message_id))
+            .value(content.clone())
+            .tooltip("Copy message");
+        h_flex()
+            .h(px(24.))
+            .items_center()
+            .gap(px(2.))
+            .child(copy)
+            .when(!content.trim().is_empty(), |this| {
+                let content = content.clone();
+                let view = view.clone();
+                this.child(
+                    Button::new(("reuse-prompt", message_id))
+                        .debug_selector(move || format!("reuse-prompt-{message_id}"))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ExternalLink)
+                        .tooltip("Reuse prompt in new tab")
+                        .accessibility_label("Reuse prompt in new tab")
+                        .accessibility_id(format!("reuse-prompt-{message_id}"))
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |_, cx| {
+                                cx.emit(ConversationViewEvent::ReusePrompt(content.clone()));
+                            });
+                        }),
+                )
+            })
             .into_any_element()
     }
 

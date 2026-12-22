@@ -24,6 +24,7 @@ pub(super) enum Operation {
 pub(super) enum Navigation {
     New,
     RestoreDraft,
+    ReusePrompt(String),
     SelectTab(u64),
     CloseTab(u64),
     Conversation(ConversationId),
@@ -184,6 +185,10 @@ impl MainView {
             ),
             Navigation::New | Navigation::RestoreDraft => {
                 self.new_tab(matches!(id, Navigation::RestoreDraft), window, cx);
+                return;
+            }
+            Navigation::ReusePrompt(prompt) => {
+                self.open_prompt_in_new_tab(prompt, window, cx);
                 return;
             }
             Navigation::SelectTab(key) => {

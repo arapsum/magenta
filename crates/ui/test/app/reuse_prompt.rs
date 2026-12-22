@@ -1,0 +1,195 @@
+use super::*;
+use gpui_kit::{Modifiers, VisualTestContext};
+
+#[cfg(target_os = "macos")]
+const SELECT_ALL: &str = "cmd-a";
+#[cfg(not(target_os = "macos"))]
+const SELECT_ALL: &str = "ctrl-a";
+#[cfg(target_os = "macos")]
+const COPY: &str = "cmd-c";
+#[cfg(not(target_os = "macos"))]
+const COPY: &str = "ctrl-c";
+
+fn stored_message(
+    page: &ConversationPage,
+    id: u64,
+    role: MessageRole,
+    content: &str,
+) -> StoredMessage {
+    StoredMessage {
+        message: Message {
+            id: MessageId(id),
+            conversation_id: page.conversation.id,
+            role,
+            command_id: None,
+            content: content.into(),
+            status: MessageStatus::Complete,
+            attachments: Vec::new(),
+            generation_outcome: None,
+            failure: None,
+            assistant_trace: AssistantTrace::default(),
+        },
+        sequence: MessageSequence(id.cast_signed()),
+        created_at: Timestamp(0),
+        generation: page.conversation.generation.clone(),
+        omitted_context_messages: 0,
+    }
+}
+
+fn load_page(
+    cx: &mut TestAppContext,
+    ports: Arc<TestPorts>,
+    loaded: ConversationPage,
+) -> TestWindow {
+    let id = loaded.conversation.id;
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async move { Ok(loaded) }));
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = setup_with_projects_at(cx, ports, size(px(1100.), px(900.)));
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| main.navigate(Some(id), window, cx));
+        })
+        .unwrap();
+    cx.run_until_parked();
+    (window, view)
+}
+
+fn click(visual: &mut VisualTestContext, id: &'static str) {
+    let bounds = visual
+        .debug_bounds(id)
+        .unwrap_or_else(|| panic!("missing {id}"));
+    visual.simulate_click(bounds.center(), Modifiers::default());
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn reuse_prompt_from_a_paged_project_opens_an_editable_text_only_draft(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    *ports.account.lock() = Some(ProviderAccount {
+        provider: ProviderId::new("openai"),
+        name: None,
+        email: None,
+        plan: None,
+    });
+    ports.models.lock().push(model("gpt-test"));
+    let mut loaded = page(7);
+    let project = std::path::PathBuf::from("/demo/project");
+    loaded.conversation.mode = ConversationMode::Agent;
+    loaded.conversation.workspace_root = Some(project.clone());
+    loaded.page.has_newer = true;
+    loaded.page.newer_cursor = Some(MessageSequence(70));
+    let prompt = "  Inspect `x` in this file.\n\n  Keep the café example.  ";
+    let mut stored = stored_message(&loaded, 70, MessageRole::User, prompt);
+    stored.message.command_id = Some(CommandId::new("review"));
+    stored.message.attachments.push(Attachment {
+        name: "screenshot.png".into(),
+        path: std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/magenta-conversation.png"),
+        mime_type: "image/png".into(),
+        byte_size: 0,
+        managed: false,
+    });
+    let original = stored.message.clone();
+    loaded.page.messages = vec![stored];
+    let (window, view) = load_page(cx, ports.clone(), loaded);
+    let source = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.prepare_continuation("Keep this source draft", window, cx);
+                    composer.prepare_model_retry(MessageId(71), window, cx);
+                });
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    click(&mut visual, "reuse-prompt-70");
+
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.open_tabs().count(), 2);
+        assert_ne!(main.tab.key(), source);
+        assert!(main.tab.id.is_none());
+        assert!(!main.tab.workbench_open);
+        assert!(main.tab.conversation.read(cx).snapshot().is_none());
+        let composer = main.tab.composer.read(cx);
+        let request = composer.request(cx).unwrap();
+        assert_eq!(request.prompt.as_ref(), prompt.trim());
+        assert!(request.command_id.is_none());
+        assert_eq!(request.attachments.len(), 0);
+        assert!(request.workspace_root.is_none());
+        assert!(request.retry_target.is_none());
+        assert!(composer.inline_error().is_none());
+    });
+
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_keystrokes(COPY);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), prompt);
+    visual.simulate_input("Edited in the new tab");
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).draft_title(cx)),
+        "Edited in the new tab"
+    );
+    click(&mut visual, "conversation-tab-0");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.key(), source);
+        let conversation = main.tab.conversation.read(cx);
+        assert!(conversation.is_viewing_older_messages());
+        assert_eq!(conversation.snapshot().unwrap().messages, vec![original]);
+        let composer = main.tab.composer.read(cx);
+        assert_eq!(composer.draft_title(cx), "Keep this source draft");
+        assert_eq!(composer.workspace_root(), Some(project));
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
+fn reuse_prompt_waits_for_pending_navigation_and_excludes_empty_or_assistant_text(
+    cx: &mut TestAppContext,
+) {
+    let mut loaded = page(7);
+    loaded.page.messages = vec![
+        stored_message(&loaded, 70, MessageRole::User, "Reuse this"),
+        stored_message(&loaded, 71, MessageRole::Assistant, "Assistant reply"),
+        stored_message(&loaded, 72, MessageRole::User, "  \n  "),
+    ];
+    let (window, view) = load_page(cx, Arc::new(TestPorts::default()), loaded);
+    window
+        .update(cx, |_, _, cx| {
+            view.update(cx, |main, _| main.operation = Operation::Preparing);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reuse-prompt-71").is_none());
+    assert!(visual.debug_bounds("reuse-prompt-72").is_none());
+    click(&mut visual, "reuse-prompt-70");
+    view.read_with(cx, |main, _| {
+        assert_eq!(main.open_tabs().count(), 1);
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+    });
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.operation = Operation::Idle;
+                main.continue_navigation(window, cx);
+            });
+        })
+        .unwrap();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.open_tabs().count(), 2);
+        assert!(main.tab.id.is_none());
+        assert_eq!(main.tab.composer.read(cx).draft_title(cx), "Reuse this");
+    });
+}
