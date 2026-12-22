@@ -46,6 +46,7 @@ impl MainView {
             settings_view.update(cx, |settings, cx| settings.set_models(models, cx));
         }
         self.apply_generation_defaults(window, cx);
+        self.refresh_comparison_models(window, cx);
         self.refresh_composer_blocking_error(cx);
         self.sync_settings_setup(cx);
         cx.notify();

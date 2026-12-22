@@ -360,6 +360,7 @@ impl Comparison {
                 if let Some(dialog) = &mut main.comparison {
                     dialog.answers = None;
                     dialog.prompt.focus_handle(cx).focus(window, cx);
+                    main.refresh_comparison_models(window, cx);
                     cx.notify();
                 }
             }));

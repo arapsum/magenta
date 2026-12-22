@@ -203,6 +203,9 @@ impl MainView {
         if let Some(chat) = &mut self.temporary {
             chat.disconnect();
         }
+        if let Some(comparison) = &mut self.comparison {
+            comparison.stop();
+        }
         self.account_state = state;
         self.refresh_composer_blocking_error(cx);
         self.sidebar.update(cx, |sidebar, cx| {

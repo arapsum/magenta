@@ -242,6 +242,50 @@ fn switching_models_keeps_supported_effort_and_resets_an_incompatible_choice(
 }
 
 #[gpui_kit::test]
+fn discovery_updates_open_choices_and_sign_out_stops_both_streams(cx: &mut TestAppContext) {
+    let ports = connected();
+    ports.models.lock().clear();
+    let (a, first) = mpsc::unbounded();
+    let (b, second) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(first));
+    ports.streams.lock().push_back(Box::pin(second));
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 1100., 760.);
+    assert!(visual.debug_bounds("compare-unavailable").is_some());
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            main.set_model_catalog(vec![model("left"), model("right")], window, cx);
+        });
+    });
+    visual.run_until_parked();
+    click(&mut visual, "compare-effort-1");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            main.set_model_catalog(vec![model("right"), model("left")], window, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert!(ports.captured.lock().is_empty());
+    click(&mut visual, "compare-start");
+    let captured = ports.captured.lock().clone();
+    assert_eq!(captured.len(), 2);
+    assert_eq!(captured[0].generation.model, ModelId::new("left"));
+    assert_eq!(captured[1].generation.model, ModelId::new("right"));
+    assert_eq!(captured[1].generation.effort, EffortLevel::High);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            main.run_account_action(super::super::AccountAction::Disconnect, window, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert!(a.is_closed() && b.is_closed());
+    click(&mut visual, "compare-edit");
+    assert!(visual.debug_bounds("compare-unavailable").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
 fn a_single_model_can_compare_efforts_and_compact_view_keeps_both_answers(cx: &mut TestAppContext) {
     let ports = connected();
     ports.models.lock().truncate(1);

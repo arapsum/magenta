@@ -112,6 +112,30 @@ pub(super) struct Comparison {
 }
 
 impl Comparison {
+    pub(super) fn stop(&mut self) {
+        if let Some(answers) = &mut self.answers {
+            for answer in answers {
+                answer.stop();
+            }
+        }
+    }
+
+    fn set_effort_options(
+        &self,
+        side: usize,
+        model: Option<&ModelDescriptor>,
+        fallback: Option<&EffortLevel>,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
+    ) {
+        self.effort_pickers[side].update(cx, |picker, cx| {
+            let (options, selected) = effort_options(model, picker.selected_value().or(fallback));
+            picker.set_items(options, window, cx);
+            picker.set_selected_index(selected, window, cx);
+            cx.notify();
+        });
+    }
+
     fn selected_model<'a>(
         &self,
         index: usize,
@@ -191,30 +215,9 @@ impl MainView {
                 cx.notify();
             }
         })];
-        let choices = self
-            .models
-            .iter()
-            .map(|model| ModelChoice {
-                id: model.id.0.clone(),
-                name: model.display_name.clone().into(),
-            })
-            .collect::<Vec<_>>();
-        let generation = self.available_generation(cx);
-        let first = generation
-            .as_ref()
-            .and_then(|config| choices.iter().position(|item| item.id == config.model.0))
-            .unwrap_or(0);
-        let indices = [
-            first,
-            (0..choices.len()).find(|i| *i != first).unwrap_or(first),
-        ];
         let pickers = [0, 1].map(|side| {
-            let selected = choices
-                .get(indices[side])
-                .map(|_| IndexPath::new(indices[side]));
             let picker = cx.new(|cx| {
-                SelectState::new(SearchableVec::new(choices.clone()), selected, window, cx)
-                    .searchable(true)
+                SelectState::new(Models::new(Vec::new()), None, window, cx).searchable(true)
             });
             subscriptions.push(cx.subscribe_in(
                 &picker,
@@ -226,18 +229,8 @@ impl MainView {
             ));
             picker
         });
-        let effort_pickers = [0, 1].map(|side| {
-            let model = self.models.get(indices[side]);
-            let initial = generation.as_ref().map(|config| &config.effort);
-            let preferred = match (side, model) {
-                (0, _) => initial,
-                (_, Some(m)) if indices[0] == indices[1] => levels(m).iter().find(|level| {
-                    level.wire_value() != initial.unwrap_or(&m.default_effort).wire_value()
-                }),
-                _ => None,
-            };
-            let (options, selected) = effort_options(model, preferred);
-            let picker = cx.new(|cx| SelectState::new(options, selected, window, cx));
+        let effort_pickers = [0, 1].map(|_| {
+            let picker = cx.new(|cx| SelectState::new(Levels::new(Vec::new()), None, window, cx));
             subscriptions
                 .push(cx.subscribe(&picker, |_, _, _: &SelectEvent<Levels>, cx| cx.notify()));
             picker
@@ -255,7 +248,68 @@ impl MainView {
             _subscriptions: subscriptions,
             answers: None,
         });
+        self.refresh_comparison_models(window, cx);
         cx.notify();
+    }
+
+    /// Model discovery can finish while the question is being edited. Keep
+    /// selections by provider ID even if the catalog returns in a new order.
+    pub(super) fn refresh_comparison_models(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(dialog) = self
+            .comparison
+            .as_ref()
+            .filter(|dialog| dialog.answers.is_none())
+        else {
+            return;
+        };
+        let choices = self
+            .models
+            .iter()
+            .map(|model| ModelChoice {
+                id: model.id.0.clone(),
+                name: model.display_name.clone().into(),
+            })
+            .collect::<Vec<_>>();
+        let generation = self.available_generation(cx);
+        let position = |id: &String| choices.iter().position(|item| &item.id == id);
+        let [left, right] = dialog
+            .pickers
+            .each_ref()
+            .map(|picker| picker.read(cx).selected_value().and_then(position));
+        let first = left
+            .or_else(|| generation.as_ref().and_then(|g| position(&g.model.0)))
+            .unwrap_or(0);
+        let second = right
+            .or_else(|| (0..choices.len()).find(|i| *i != first))
+            .unwrap_or(first);
+
+        for (side, index) in [first, second].into_iter().enumerate() {
+            let model = self.models.get(index);
+            dialog.pickers[side].update(cx, |picker, cx| {
+                picker.set_items(Models::new(choices.clone()), window, cx);
+                picker.set_selected_index(model.map(|_| IndexPath::new(index)), window, cx);
+                cx.notify();
+            });
+            let fallback = match (side, model) {
+                (0, _) => generation.as_ref().map(|config| &config.effort),
+                (_, Some(m)) if first == second => {
+                    let other = dialog.effort_pickers[0]
+                        .read(cx)
+                        .selected_value()
+                        .unwrap_or(&m.default_effort);
+                    levels(m)
+                        .iter()
+                        .find(|level| level.wire_value() != other.wire_value())
+                }
+                _ => None,
+            }
+            .cloned();
+            dialog.set_effort_options(side, model, fallback.as_ref(), window, cx);
+        }
     }
 
     fn reconcile_comparison_effort(
@@ -276,12 +330,7 @@ impl MainView {
             .models
             .iter()
             .find(|model| Some(model.id.0.as_str()) == id);
-        dialog.effort_pickers[side].update(cx, |picker, cx| {
-            let (options, selected) = effort_options(model, picker.selected_value());
-            picker.set_items(options, window, cx);
-            picker.set_selected_index(selected, window, cx);
-            cx.notify();
-        });
+        dialog.set_effort_options(side, model, None, window, cx);
         cx.notify();
     }
 
