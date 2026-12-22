@@ -4,6 +4,7 @@ mod assistant;
 mod workspace_review;
 
 use chrono::Datelike as _;
+use gpui_kit::component::Selectable as _;
 
 use super::*;
 
@@ -20,7 +21,7 @@ impl ConversationView {
         };
 
         let body = match message.message.role {
-            MessageRole::User => Self::render_user_message(message, view, cx),
+            MessageRole::User => self.render_user_message(message, view, cx),
             MessageRole::Assistant => self.render_assistant_message(message, cx, view),
         };
         let day_label = self.message_day_label(index);
@@ -84,7 +85,12 @@ impl ConversationView {
         starts_new_day.then(|| format_message_day(current))
     }
 
-    fn render_user_message(message: &RenderedMessage, view: &Entity<Self>, cx: &App) -> AnyElement {
+    fn render_user_message(
+        &self,
+        message: &RenderedMessage,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
         let message_id = message.message.id.0;
         let has_text = !message.message.content.trim().is_empty();
         let style = TextViewStyle {
@@ -176,11 +182,48 @@ impl ConversationView {
                         ),
                 )
             })
-            .child(Self::user_message_actions(&message.message, view))
+            .child(self.user_message_actions(message, view))
             .into_any_element()
     }
 
-    fn user_message_actions(message: &Message, view: &Entity<Self>) -> AnyElement {
+    fn bookmark_action(&self, rendered: &RenderedMessage, view: &Entity<Self>) -> Option<Button> {
+        rendered.sequence?;
+        let message = &rendered.message;
+        let id = message.conversation_id;
+        let message_id = message.id;
+        let marked = self.bookmarks.contains(&message_id);
+        let label = if marked {
+            "Remove bookmark"
+        } else {
+            "Bookmark message"
+        };
+        let view = view.clone();
+        Some(
+            Button::new(("bookmark-message", message_id.0))
+                .debug_selector(move || {
+                    format!(
+                        "{}-bookmark-{}",
+                        if marked { "remove" } else { "add" },
+                        message_id.0
+                    )
+                })
+                .ghost()
+                .xsmall()
+                .selected(marked)
+                .icon(Icon::new(gpui_kit::assets::IconName::Star))
+                .tooltip(label)
+                .accessibility_label(label)
+                .accessibility_id(format!("bookmark-message-{}", message_id.0))
+                .on_click(move |_, _, cx| {
+                    view.update(cx, |_, cx| {
+                        cx.emit(ConversationViewEvent::SetBookmark(id, message_id, !marked));
+                    });
+                }),
+        )
+    }
+
+    fn user_message_actions(&self, rendered: &RenderedMessage, view: &Entity<Self>) -> AnyElement {
+        let message = &rendered.message;
         let message_id = message.id.0;
         let content = gpui_kit::SharedString::from(message.content.clone());
         let copy = Clipboard::new(("copy-message", message_id))
@@ -191,6 +234,7 @@ impl ConversationView {
             .items_center()
             .gap(px(2.))
             .child(copy)
+            .children(self.bookmark_action(rendered, view))
             .when(!content.trim().is_empty(), |this| {
                 let view = view.clone();
                 let save_view = view.clone();

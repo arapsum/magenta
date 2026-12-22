@@ -19,6 +19,7 @@ pub(super) enum Operation {
     Idle,
     Preparing,
     Pinning,
+    Bookmarking,
     Renaming,
     Deleting,
     Archiving,
@@ -248,6 +249,18 @@ impl MainView {
             }
             return;
         }
+        self.load_navigation_target(id, target, review_message, open_thread, window, cx);
+    }
+
+    fn load_navigation_target(
+        &mut self,
+        id: ConversationId,
+        target: Option<(magenta_core::MessageSequence, magenta_core::MessageId)>,
+        review_message: Option<magenta_core::MessageId>,
+        open_thread: bool,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let generation = self.load_generation;
         let history = self.history.clone();
         self.loading_conversation = Some(id);
@@ -258,6 +271,11 @@ impl MainView {
             } else {
                 history.load(id).await
             };
+            let bookmarks = if result.is_ok() {
+                history.bookmarked_messages(id).await
+            } else {
+                Ok(Vec::new())
+            };
             _ = view.update_in(window, |main, window, cx| {
                 if main.load_generation != generation {
                     return;
@@ -267,6 +285,17 @@ impl MainView {
                 match result {
                     Ok(loaded) => {
                         main.install_navigation_page(loaded, window, cx);
+                        match bookmarks {
+                            Ok(ids) => main
+                                .tab
+                                .conversation
+                                .update(cx, |view, cx| view.set_bookmarks(ids, cx)),
+                            Err(source) => Self::present_storage_error(
+                                &MagentaError::StorageLoad { source },
+                                window,
+                                cx,
+                            ),
+                        }
                         if let Some(message) = review_message {
                             main.show_review_message(message, window, cx);
                         } else if let Some((_, message_id)) = target {

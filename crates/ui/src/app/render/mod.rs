@@ -250,22 +250,9 @@ impl MainView {
             .on_action(cx.listener(|main, action: &tabs::TabAction, window, cx| {
                 main.on_tab_action(*action, window, cx);
             }))
+            .on_action(cx.listener(Self::on_finder_action))
             .on_action(cx.listener(|main, _: &OpenConversationFinder, window, cx| {
                 main.open_finder(window, cx);
-            }))
-            .on_action(
-                cx.listener(|main, _: &CloseConversationFinder, window, cx| {
-                    main.close_finder(window, cx);
-                }),
-            )
-            .on_action(cx.listener(|main, _: &SelectNextFinderResult, _, cx| {
-                main.move_finder_selection(1, cx);
-            }))
-            .on_action(cx.listener(|main, _: &SelectPreviousFinderResult, _, cx| {
-                main.move_finder_selection(-1, cx);
-            }))
-            .on_action(cx.listener(|main, _: &ConfirmFinderResult, window, cx| {
-                main.confirm_finder_selection(window, cx);
             }))
             .on_action(cx.listener(|main, _: &titlebar::CloseWindow, window, cx| {
                 if main.request_close(window, cx) {

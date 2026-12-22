@@ -5,6 +5,25 @@ use super::*;
 
 #[allow(dead_code)]
 impl ConversationView {
+    pub(crate) fn set_bookmarks(&mut self, ids: Vec<MessageId>, cx: &mut Context<'_, Self>) {
+        self.bookmarks = ids.into_iter().collect();
+        cx.notify();
+    }
+
+    pub(crate) fn mark_bookmark(
+        &mut self,
+        id: MessageId,
+        marked: bool,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if marked {
+            self.bookmarks.insert(id);
+        } else {
+            self.bookmarks.remove(&id);
+        }
+        cx.notify();
+    }
+
     pub(crate) fn load_page(
         &mut self,
         loaded: magenta_core::ConversationPage,
@@ -15,6 +34,13 @@ impl ConversationView {
         self.trace_disclosure_overrides.clear();
         self.trace_entry_overrides.clear();
         self.trace_tab_selections.clear();
+        if self
+            .conversation
+            .as_ref()
+            .is_none_or(|previous| previous.id != loaded.conversation.id)
+        {
+            self.bookmarks.clear();
+        }
         self.conversation = Some(loaded.conversation);
         self.composer
             .update(cx, |composer, cx| composer.set_thread_active(true, cx));
@@ -379,6 +405,7 @@ impl ConversationView {
             attachment_preview_focus: cx.focus_handle(),
             attachment_preview_return_focus: None,
             find_hit: None,
+            bookmarks: HashSet::new(),
         }
     }
 

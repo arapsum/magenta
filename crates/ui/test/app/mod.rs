@@ -14,6 +14,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, px, size};
 
 mod account;
 mod behavior;
+mod bookmarks;
 mod branch;
 mod compare;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -52,6 +53,7 @@ struct TestPorts {
     archived: Mutex<Vec<ConversationSummary>>,
     thread_searches: Mutex<Vec<(ConversationId, String)>>,
     thread_matches: Mutex<Vec<ConversationMatch>>,
+    bookmarks: Mutex<Vec<(ConversationId, MessageId)>>,
     projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
@@ -137,6 +139,60 @@ impl ConversationStore for TestPorts {
         }
         Box::pin(async { Ok(()) })
     }
+    fn bookmarked_messages(&self, id: ConversationId) -> StorageFuture<Vec<MessageId>> {
+        let messages = self
+            .bookmarks
+            .lock()
+            .iter()
+            .filter_map(|(owner, msg)| (*owner == id).then_some(*msg))
+            .collect();
+        Box::pin(async move { Ok(messages) })
+    }
+
+    fn set_bookmarked(
+        &self,
+        id: ConversationId,
+        message: MessageId,
+        marked: bool,
+    ) -> StorageFuture<()> {
+        if self.fail_save.load(Ordering::SeqCst) {
+            return failure();
+        }
+        let mut bookmarks = self.bookmarks.lock();
+        bookmarks.retain(|entry| *entry != (id, message));
+        if marked {
+            bookmarks.push((id, message));
+        }
+        drop(bookmarks);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn bookmarks(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        let hits = self
+            .bookmarks
+            .lock()
+            .iter()
+            .rev()
+            .filter(|(_, msg)| msg.0.to_string().contains(&query))
+            .take(limit)
+            .map(|&(id, message)| ConversationSearchResult {
+                conversation_id: id,
+                message_id: Some(message),
+                message_sequence: Some(MessageSequence(message.0.cast_signed())),
+                title: "Bookmarked thread".into(),
+                title_highlights: Vec::new(),
+                snippet: format!("Question or answer {}", message.0),
+                snippet_highlights: Vec::new(),
+                updated_at: Timestamp(0),
+            })
+            .collect();
+        Box::pin(async move { Ok(hits) })
+    }
+
     fn find_in_conversation(
         &self,
         id: ConversationId,

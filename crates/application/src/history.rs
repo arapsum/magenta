@@ -34,6 +34,27 @@ impl ConversationHistory {
         self.store.set_archived(id, archived)
     }
 
+    pub fn bookmarks(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        self.store.bookmarks(query, limit)
+    }
+
+    pub fn bookmarked_messages(&self, id: ConversationId) -> StorageFuture<Vec<MessageId>> {
+        self.store.bookmarked_messages(id)
+    }
+
+    pub fn set_bookmarked(
+        &self,
+        id: ConversationId,
+        message: MessageId,
+        bookmarked: bool,
+    ) -> StorageFuture<()> {
+        self.store.set_bookmarked(id, message, bookmarked)
+    }
+
     pub fn find_in_conversation(
         &self,
         id: ConversationId,

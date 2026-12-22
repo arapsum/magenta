@@ -7,7 +7,7 @@ mod state;
 mod tests;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
@@ -172,6 +172,7 @@ pub enum ConversationViewEvent {
     AgentApproval(MessageId, String, magenta_core::AgentApprovalDecision),
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
+    SetBookmark(magenta_core::ConversationId, MessageId, bool),
     ReusePrompt(String),
     SavePrompt(String),
     CompareModels(String),
@@ -335,6 +336,7 @@ pub struct ConversationView {
     attachment_preview_focus: FocusHandle,
     attachment_preview_return_focus: Option<FocusHandle>,
     find_hit: Option<MessageId>,
+    bookmarks: HashSet<MessageId>,
 }
 
 #[allow(dead_code)]

@@ -126,6 +126,7 @@ impl ConversationView {
                             .items_center()
                             .gap(px(2.))
                             .child(copy)
+                            .children(self.bookmark_action(rendered, view))
                             .when(message.status == MessageStatus::Complete, |row| {
                                 row.child(Self::branch_action(message, view))
                             })

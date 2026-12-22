@@ -1,5 +1,23 @@
 use super::*;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum FinderScope {
+    Chats,
+    Bookmarks,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, gpui_kit::Action)]
+#[action(namespace = magenta, no_json)]
+pub(super) enum FinderAction {
+    Close,
+    Next,
+    Previous,
+    Confirm,
+    Bookmarks,
+}
+
+const BOOKMARK_LIMIT: usize = 50;
+
 struct FinderRow {
     result: ConversationSearchResult,
     updated: SharedString,
@@ -12,7 +30,9 @@ impl MainView {
         self.finder_search_task.take();
         let query = self.finder_input.read(cx).value().trim().to_owned();
         self.finder_results.clear();
-        if query.is_empty() {
+        self.finder_scroll.scroll_to_item(0);
+        let scope = self.finder_scope;
+        if query.is_empty() && scope == FinderScope::Chats {
             self.finder_search_status = FinderSearchStatus::Idle;
             cx.notify();
             return;
@@ -25,7 +45,10 @@ impl MainView {
                 .background_executor()
                 .timer(Duration::from_millis(if cfg!(test) { 0 } else { 120 }))
                 .await;
-            let results = history.search(query, 30).await;
+            let results = match scope {
+                FinderScope::Chats => history.search(query, 30).await,
+                FinderScope::Bookmarks => history.bookmarks(query, BOOKMARK_LIMIT + 1).await,
+            };
             _ = view.update_in(window, |main, _, cx| {
                 if main.finder_search_generation != generation {
                     return;
@@ -54,7 +77,7 @@ impl MainView {
     }
 
     fn finder_rows(&self, query: &str, cx: &Context<'_, Self>) -> Vec<FinderRow> {
-        if query.is_empty() {
+        if query.is_empty() && self.finder_scope == FinderScope::Chats {
             return self
                 .sidebar
                 .read(cx)
@@ -78,6 +101,7 @@ impl MainView {
         self.finder_results
             .iter()
             .filter(|result| !self.sidebar.read(cx).is_archived(result.conversation_id))
+            .take(BOOKMARK_LIMIT)
             .cloned()
             .map(|result| FinderRow {
                 updated: relative_timestamp(result.updated_at).into(),
@@ -92,10 +116,15 @@ impl MainView {
         }
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
-        let count = self.finder_rows(&query, cx).len() + 1;
+        let count = self.finder_rows(&query, cx).len()
+            + usize::from(self.finder_scope == FinderScope::Chats);
+        if count == 0 {
+            return;
+        }
         self.finder_selected = (self.finder_selected.cast_signed() + offset)
             .rem_euclid(count.cast_signed())
             .cast_unsigned();
+        self.finder_scroll.scroll_to_item(self.finder_selected);
         cx.notify();
     }
 
@@ -109,16 +138,55 @@ impl MainView {
         }
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
-        if !query.is_empty() && self.finder_search_status == FinderSearchStatus::Searching {
+        if self.finder_search_status == FinderSearchStatus::Searching {
             return;
         }
         let matches = self.finder_rows(&query, cx);
         if let Some(row) = matches.get(self.finder_selected) {
             self.select_finder_result(row.result.clone(), window, cx);
-        } else {
+        } else if self.finder_scope == FinderScope::Chats {
             self.new_chat_from_finder(window, cx);
         }
     }
+
+    fn switch_finder_scope(
+        &mut self,
+        scope: FinderScope,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.finder_open.is_open() {
+            return;
+        }
+        self.finder_scope = scope;
+        self.finder_selected = 0;
+        self.schedule_finder_search(window, cx);
+        self.finder_input
+            .read(cx)
+            .focus_handle(cx)
+            .focus(window, cx);
+    }
+
+    pub(super) fn on_finder_action(
+        &mut self,
+        action: &FinderAction,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        match action {
+            FinderAction::Close => self.close_finder(window, cx),
+            FinderAction::Next => self.move_finder_selection(1, cx),
+            FinderAction::Previous => self.move_finder_selection(-1, cx),
+            FinderAction::Confirm => self.confirm_finder_selection(window, cx),
+            FinderAction::Bookmarks => {
+                if !self.finder_open.is_open() {
+                    self.open_finder(window, cx);
+                }
+                self.switch_finder_scope(FinderScope::Bookmarks, window, cx);
+            }
+        }
+    }
+
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if self.library.is_some()
             || self.comparison.is_some()
@@ -132,6 +200,8 @@ impl MainView {
             self.finder_return_focus = window.focused(cx);
         }
         self.finder_open = PanelState::Open;
+        self.finder_scope = FinderScope::Chats;
+        self.finder_scroll.scroll_to_item(0);
         self.finder_selected = 0;
         self.finder_results.clear();
         self.finder_search_status = FinderSearchStatus::Idle;
@@ -151,6 +221,7 @@ impl MainView {
         }
 
         self.finder_open = PanelState::Closed;
+        self.finder_scope = FinderScope::Chats;
         self.finder_selected = 0;
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
         self.finder_search_task.take();
@@ -190,13 +261,17 @@ impl MainView {
     }
 
     fn finder_conversation_row(
+        &self,
         row: FinderRow,
         selected: bool,
         view: Entity<Self>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let FinderRow { result, updated } = row;
-        let id = result.conversation_id;
+        let (prefix, id) = match (self.finder_scope, result.message_id) {
+            (FinderScope::Bookmarks, Some(message)) => ("finder-bookmark", message.0),
+            _ => ("finder-conversation", result.conversation_id.0),
+        };
         let accessibility_label = if result.snippet.is_empty() {
             result.title.clone()
         } else {
@@ -207,14 +282,15 @@ impl MainView {
         let snippet = highlighted_text(result.snippet.clone(), result.snippet_highlights.clone());
         let selected_result = result;
         let content = Self::finder_conversation_content(title, snippet, has_snippet, updated, cx);
-        Button::new(("finder-conversation", id.0))
+        Button::new((prefix, id))
             .ghost()
             .small()
-            .debug_selector(move || format!("finder-conversation-{}", id.0))
+            .debug_selector(move || format!("{prefix}-{id}"))
             .role(Role::ListBoxOption)
             .selected(selected)
             .accessibility_label(accessibility_label)
             .w_full()
+            .flex_none()
             .min_h(if has_snippet { px(58.) } else { px(40.) })
             .px(px(10.))
             .justify_start()
@@ -378,20 +454,17 @@ impl MainView {
     ) -> AnyElement {
         let has_matches = !matches.is_empty();
         let action_index = matches.len();
-        let mut result_rows = v_flex().w_full();
-        if has_matches {
-            result_rows = result_rows.child(
-                h_flex()
-                    .h(px(28.))
-                    .px(px(10.))
-                    .font_semibold()
-                    .text_size(px(10.))
-                    .text_color(cx.theme().muted_foreground.opacity(0.8))
-                    .child("CHATS"),
-            );
-        }
+        let mut result_rows = v_flex()
+            .id("finder-result-list")
+            .debug_selector(|| "finder-result-list".to_owned())
+            .role(Role::ListBox)
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.finder_scroll)
+            .p(px(4.));
         for (index, row) in matches.into_iter().enumerate() {
-            result_rows = result_rows.child(Self::finder_conversation_row(
+            result_rows = result_rows.child(self.finder_conversation_row(
                 row,
                 self.finder_selected == index,
                 view.clone(),
@@ -407,24 +480,39 @@ impl MainView {
                     .text_center()
                     .text_size(px(13.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(match (query.is_empty(), self.finder_search_status) {
-                        (true, _) => "No conversations yet.",
-                        (false, FinderSearchStatus::Searching) => "Searching conversation history…",
-                        (false, FinderSearchStatus::Failed) => "Search is unavailable. Try again.",
-                        (false, _) => "No conversations match your search.",
-                    }),
+                    .child(
+                        match (
+                            self.finder_search_status,
+                            self.finder_scope,
+                            query.is_empty(),
+                        ) {
+                            (FinderSearchStatus::Searching, ..) => "Searching…",
+                            (FinderSearchStatus::Failed, ..) => "Search is unavailable. Try again.",
+                            (_, FinderScope::Bookmarks, true) => {
+                                "Choose the star beside a message to bookmark it."
+                            }
+                            (_, FinderScope::Bookmarks, false) => "No bookmarks match your search.",
+                            (_, _, true) => "No conversations yet.",
+                            _ => "No conversations match your search.",
+                        },
+                    ),
             );
         }
-
-        result_rows = result_rows.child(
-            h_flex()
-                .h(px(28.))
-                .px(px(10.))
-                .font_semibold()
-                .text_size(px(10.))
-                .text_color(cx.theme().muted_foreground.opacity(0.8))
-                .child("ACTIONS"),
-        );
+        if self.finder_scope == FinderScope::Bookmarks {
+            return result_rows
+                .when(self.finder_results.len() > BOOKMARK_LIMIT, |rows| {
+                    rows.child(
+                        div()
+                            .text_size(px(12.))
+                            .p(px(10.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child(
+                                "Showing the 50 newest matches. Narrow the search to find more.",
+                            ),
+                    )
+                })
+                .into_any_element();
+        }
         result_rows
             .child(Self::finder_new_chat_row(
                 self.finder_selected == action_index,
@@ -432,6 +520,27 @@ impl MainView {
                 cx,
             ))
             .into_any_element()
+    }
+
+    fn finder_scopes(&self, cx: &Context<'_, Self>) -> gpui_kit::Div {
+        h_flex().px(px(8.)).py(px(4.)).gap(px(4.)).children(
+            [
+                (FinderScope::Chats, "finder-chats", "Chats"),
+                (FinderScope::Bookmarks, "finder-bookmarks", "Bookmarks"),
+            ]
+            .into_iter()
+            .map(|(scope, id, label)| {
+                Button::new(id)
+                    .debug_selector(move || id.into())
+                    .small()
+                    .ghost()
+                    .label(label)
+                    .selected(self.finder_scope == scope)
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.switch_finder_scope(scope, window, cx);
+                    }))
+            }),
+        )
     }
 
     fn finder_popover(&self, result_rows: AnyElement, cx: &Context<'_, Self>) -> AnyElement {
@@ -453,10 +562,11 @@ impl MainView {
             .id("conversation-finder-dialog")
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats")
+            .aria_label("Search chats and bookmarks")
             .w(px(385.))
             .h(px(440.))
-            .max_h(px(560.))
+            .max_h_full()
+            .max_w_full()
             .overflow_hidden()
             .rounded(px(14.))
             .border_1()
@@ -475,7 +585,7 @@ impl MainView {
                         .rounded(px(10.))
                         .bg(cx.theme().muted.opacity(0.55))
                         .accessibility_id("conversation-finder-input")
-                        .aria_label("Search chats")
+                        .aria_label("Search chats and bookmarks")
                         .prefix(
                             Icon::new(IconName::Search)
                                 .xsmall()
@@ -483,17 +593,8 @@ impl MainView {
                         ),
                 ),
             )
-            .child(
-                div()
-                    .id("finder-result-list")
-                    .debug_selector(|| "finder-result-list".to_owned())
-                    .role(Role::ListBox)
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .p(px(4.))
-                    .child(result_rows),
-            )
+            .child(self.finder_scopes(cx))
+            .child(result_rows)
             .child(
                 h_flex()
                     .h(px(36.))
@@ -540,7 +641,9 @@ impl MainView {
                     .flex()
                     .items_start()
                     .justify_center()
-                    .pt(px(86.))
+                    .pt(px(54.))
+                    .pb(px(12.))
+                    .px(px(10.))
                     .child(popover),
             )
             .into_any_element()
@@ -548,6 +651,14 @@ impl MainView {
 }
 
 pub(super) fn highlighted_text(text: String, ranges: Vec<std::ops::Range<usize>>) -> StyledText {
+    // Preserve the byte offsets used by the search highlights. A Markdown
+    // block still gets one preview line in the finder and the thread bar.
+    let breaks = ['\n', '\r', '\t'];
+    let text = if text.contains(breaks) {
+        text.replace(breaks, " ")
+    } else {
+        text
+    };
     let highlights = ranges.into_iter().map(|range| {
         (
             range,

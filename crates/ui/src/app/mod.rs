@@ -62,22 +62,6 @@ pub struct OpenConversationFinder;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
-pub struct CloseConversationFinder;
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
-#[action(namespace = magenta)]
-struct SelectNextFinderResult;
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
-#[action(namespace = magenta)]
-struct SelectPreviousFinderResult;
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
-#[action(namespace = magenta)]
-struct ConfirmFinderResult;
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
-#[action(namespace = magenta)]
 struct ConfirmConversationDeletion;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
@@ -129,6 +113,8 @@ pub struct MainView {
     review_inbox: Option<review_inbox::ReviewInbox>,
     account_state: AccountState,
     finder_open: PanelState,
+    finder_scope: finder::FinderScope,
+    finder_scroll: gpui_kit::ScrollHandle,
     finder_input: Entity<InputState>,
     finder_focus_handle: FocusHandle,
     finder_return_focus: Option<FocusHandle>,
@@ -218,13 +204,34 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
         KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-b"
+            } else {
+                "ctrl-shift-b"
+            },
+            finder::FinderAction::Bookmarks,
+            None,
+        ),
+        KeyBinding::new(
             "escape",
-            CloseConversationFinder,
+            finder::FinderAction::Close,
             Some("ConversationFinder"),
         ),
-        KeyBinding::new("down", SelectNextFinderResult, Some("ConversationFinder")),
-        KeyBinding::new("up", SelectPreviousFinderResult, Some("ConversationFinder")),
-        KeyBinding::new("enter", ConfirmFinderResult, Some("ConversationFinder")),
+        KeyBinding::new(
+            "down",
+            finder::FinderAction::Next,
+            Some("ConversationFinder"),
+        ),
+        KeyBinding::new(
+            "up",
+            finder::FinderAction::Previous,
+            Some("ConversationFinder"),
+        ),
+        KeyBinding::new(
+            "enter",
+            finder::FinderAction::Confirm,
+            Some("ConversationFinder"),
+        ),
         KeyBinding::new(
             "enter",
             ConfirmConversationDeletion,
@@ -329,7 +336,7 @@ impl MainView {
             window,
             cx,
         );
-        let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search chats…"));
+        let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
         let thread_find = thread_find::ThreadFind::new(window, cx);
         let finder_focus_handle = cx.focus_handle();
         let focus_handle = cx.focus_handle();
@@ -378,6 +385,8 @@ impl MainView {
             review_inbox: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
+            finder_scope: finder::FinderScope::Chats,
+            finder_scroll: gpui_kit::ScrollHandle::new(),
             finder_input,
             finder_focus_handle,
             finder_return_focus: None,
@@ -644,6 +653,9 @@ impl MainView {
                 }
                 ConversationViewEvent::CompareModels(text) => {
                     main.open_comparison(text.clone(), window, cx);
+                }
+                ConversationViewEvent::SetBookmark(id, message, marked) => {
+                    main.set_message_bookmark(*id, *message, *marked, window, cx);
                 }
                 ConversationViewEvent::Branch(id, through) => {
                     main.branch(*id, *through, window, cx);
