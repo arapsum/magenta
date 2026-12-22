@@ -162,11 +162,44 @@ impl AgentCapability {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Default)]
 pub(super) enum SlashMode {
     #[default]
     Commands,
-    Literal,
+    Literal(SharedString),
+    Restorable(SharedString),
+}
+
+impl SlashMode {
+    pub(super) fn for_prompt(text: &SharedString) -> Self {
+        if text.starts_with('/') {
+            Self::Literal(text.clone())
+        } else {
+            Self::Commands
+        }
+    }
+
+    // Clearing a template and typing a new slash must open the command palette.
+    // Undo and redo can also restore the entire literal in a single change.
+    pub(super) fn sync(&mut self, text: &SharedString) {
+        match self {
+            Self::Literal(previous) if !text.starts_with('/') => {
+                *self = Self::Restorable(previous.clone());
+            }
+            Self::Restorable(previous) if text.starts_with('/') => {
+                *self = if text == previous {
+                    Self::Literal(previous.clone())
+                } else {
+                    Self::Commands
+                };
+            }
+            Self::Literal(previous) if text.as_ref() == "/" && previous != text => {
+                *self = Self::Commands;
+            }
+            Self::Literal(previous) => previous.clone_from(text),
+            _ => {}
+        }
+    }
 }
 
 pub struct PromptComposer {

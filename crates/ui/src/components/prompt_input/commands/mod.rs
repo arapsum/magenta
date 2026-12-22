@@ -144,12 +144,13 @@ impl PromptComposer {
     }
 
     pub(crate) fn sync_command_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.selected_command.is_some() || self.slash_mode == SlashMode::Literal {
+        let value = self.input.read(cx).value();
+        self.slash_mode.sync(&value);
+        if self.selected_command.is_some() || matches!(self.slash_mode, SlashMode::Literal(_)) {
             self.dismiss_command_palette(window, cx);
             return;
         }
 
-        let value = self.input.read(cx).value().to_string();
         let Some(parsed) = parse_slash_input(&value) else {
             self.dismiss_command_palette(window, cx);
             return;
@@ -166,7 +167,7 @@ impl PromptComposer {
 
     pub(crate) fn command_submission_ready(&self, cx: &App) -> bool {
         let Some(command_id) = self.selected_command.as_ref() else {
-            return self.slash_mode == SlashMode::Literal
+            return matches!(self.slash_mode, SlashMode::Literal(_))
                 || parse_slash_input(&self.input.read(cx).value()).is_none_or(|parsed| {
                     matching_command(&self.command_descriptors(), &parsed.token).is_none()
                 });

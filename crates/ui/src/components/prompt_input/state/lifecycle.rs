@@ -89,7 +89,7 @@ impl PromptComposer {
                 .update(cx, |input, cx| input.replace(text, window, cx));
             // Keep a slash-prefixed template literal through edits, including undo and redo.
             if self.input.read(cx).text().bytes().next() == Some(b'/') {
-                self.slash_mode = SlashMode::Literal;
+                self.slash_mode = SlashMode::Literal(self.input.read(cx).value());
             }
             self.retry_target = None;
             self.dismiss_command_palette(window, cx);

@@ -18,9 +18,10 @@ pub struct Draft {
 
 impl Draft {
     pub(crate) fn from_prompt(prompt: impl Into<SharedString>) -> Self {
+        let prompt = prompt.into();
         Self {
-            prompt: prompt.into(),
-            slash_mode: SlashMode::Literal,
+            slash_mode: SlashMode::for_prompt(&prompt),
+            prompt,
             attachments: Vec::new(),
             command: None,
             workspace_root: None,
@@ -69,7 +70,10 @@ impl PromptComposer {
     pub(crate) fn snapshot_draft(&self, cx: &App) -> Draft {
         Draft {
             prompt: self.input.read(cx).value(),
-            slash_mode: self.slash_mode,
+            slash_mode: match &self.slash_mode {
+                SlashMode::Literal(text) => SlashMode::Literal(text.clone()),
+                SlashMode::Restorable(_) | SlashMode::Commands => SlashMode::Commands,
+            },
             attachments: self.attachments.clone(),
             command: self.selected_command.clone(),
             workspace_root: self.workspace_root.clone(),
@@ -88,11 +92,7 @@ impl PromptComposer {
         self.refresh_generation();
         self.attachments = draft.attachments;
         self.selected_command = draft.command;
-        self.slash_mode = if draft.prompt.starts_with('/') {
-            draft.slash_mode
-        } else {
-            SlashMode::Commands
-        };
+        self.slash_mode = draft.slash_mode;
         self.input
             .update(cx, |input, cx| input.set_value(draft.prompt, window, cx));
         self.schedule_code_preview(window, cx);

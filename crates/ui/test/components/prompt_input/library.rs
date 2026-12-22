@@ -137,6 +137,19 @@ fn slash_prefixed_templates_stay_literal_and_unsent(cx: &mut TestAppContext) {
         })
         .unwrap();
     assert!(submissions.borrow().is_empty());
+
+    #[cfg(target_os = "macos")]
+    visual.simulate_keystrokes("cmd-a backspace");
+    #[cfg(not(target_os = "macos"))]
+    visual.simulate_keystrokes("ctrl-a backspace");
+    visual.simulate_input("/");
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |composer, _, cx| {
+            assert_eq!(composer.prompt_text(cx), "/");
+            assert!(composer.command_palette_state.is_open());
+        })
+        .unwrap();
 }
 
 #[gpui_kit::test]
