@@ -378,6 +378,7 @@ impl ConversationView {
 
         Self {
             reading_pane: false,
+            hovered_passage: None,
             composer,
             conversation: None,
             messages: Vec::new(),

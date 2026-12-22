@@ -182,6 +182,14 @@ Select a starred message's star again to remove its bookmark. Archiving
 a chat hides its results until restored. Deleting the chat removes its
 bookmarks. A branch starts with its own bookmarks.
 
+### Quote a reply
+
+Select a passage in a completed answer, then choose **Quote in draft**
+under it. With no selection, Magenta uses the whole reply. The quote
+appears below your existing text with a blank line for your question.
+Even when part of your draft was selected, it stays intact. Use Undo
+to remove the quote, or edit it before sending.
+
 ### Branch and compare
 
 - **Continue from an earlier answer.** Choose the branch icon under a

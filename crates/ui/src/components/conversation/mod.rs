@@ -173,6 +173,7 @@ pub enum ConversationViewEvent {
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
     SetBookmark(magenta_core::ConversationId, MessageId, bool),
+    QuoteReply(String),
     ReusePrompt(String),
     SavePrompt(String),
     CompareModels(String),
@@ -309,6 +310,7 @@ enum RenderedUserSegment {
 
 pub struct ConversationView {
     reading_pane: bool,
+    hovered_passage: Option<(MessageId, String)>,
     composer: Entity<PromptComposer>,
     conversation: Option<Conversation>,
     messages: Vec<RenderedMessage>,
@@ -393,6 +395,7 @@ impl ConversationView {
     /// all operations that target the active composer on the focused side.
     pub(crate) fn set_reading_pane(&mut self, reading: bool, cx: &mut Context<'_, Self>) {
         if self.reading_pane != reading {
+            self.hovered_passage = None;
             self.reading_pane = reading;
             self.list_state.remeasure();
             cx.notify();

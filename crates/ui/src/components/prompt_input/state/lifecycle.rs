@@ -84,6 +84,49 @@ impl PromptComposer {
         self.input.read(cx).selected_range()
     }
 
+    /// Append an explicit follow-up without replacing a selected passage in the draft.
+    pub(crate) fn append_follow_up(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.is_model_retry() || text.trim().is_empty() {
+            return;
+        }
+        let draft = self.input.read(cx).value();
+        let separator = if draft.is_empty() || draft.ends_with("\n\n") {
+            ""
+        } else if draft.ends_with('\n') {
+            "\n"
+        } else {
+            "\n\n"
+        };
+        let end = draft.len();
+        self.input
+            .update(cx, |input, cx| input.set_selected_range(end..end, cx));
+        self.insert_prompt(&format!("{separator}{text}"), window, cx);
+    }
+
+    pub(crate) fn append_quote(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let mut quote = String::new();
+        for line in text.lines() {
+            quote.push('>');
+            if !line.is_empty() {
+                quote.push(' ');
+                quote.push_str(line);
+            }
+            quote.push('\n');
+        }
+        quote.push('\n');
+        self.append_follow_up(&quote, window, cx);
+    }
+
     pub(crate) fn insert_prompt(
         &mut self,
         text: &str,

@@ -590,6 +590,14 @@ impl MainView {
         }
     }
 
+    fn quote_reply(&self, text: &str, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.can_write(cx) && self.can_open_dialog(cx) {
+            self.tab
+                .composer
+                .update(cx, |composer, cx| composer.append_quote(text, window, cx));
+        }
+    }
+
     fn subscribe_to_conversation(
         conversation: &Entity<ConversationView>,
         window: &Window,
@@ -618,6 +626,9 @@ impl MainView {
                 }
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
+                }
+                ConversationViewEvent::QuoteReply(text) => {
+                    main.quote_reply(text, window, cx);
                 }
                 ConversationViewEvent::CompareModels(text) => {
                     main.open_comparison(text.clone(), window, cx);
@@ -675,21 +686,13 @@ impl MainView {
                 }
                 ConversationViewEvent::OpenProviderSettings => main.open_settings(window, cx),
                 ConversationViewEvent::WorkspaceChange(change) => {
-                    if let Some(workbench) = &main.tab.workbench {
-                        main.tab.workbench_open = true;
-                        workbench.update(cx, |workbench, cx| {
-                            workbench.prepare_to_show(window, cx);
-                            workbench.show_change(change.clone(), window, cx);
-                        });
-                        cx.notify();
+                    if let Some(id) = main.tab.id {
+                        main.show_workspace_change(id, change.clone(), window, cx);
                     }
                 }
                 ConversationViewEvent::WorkspaceInvalidated => {
-                    if let Some(workbench) = &main.tab.workbench {
-                        let visible = main.tab.workbench_open;
-                        workbench.update(cx, |workbench, cx| {
-                            workbench.mark_workspace_invalidated(visible, window, cx);
-                        });
+                    if let Some(id) = main.tab.id {
+                        main.invalidate_workspace(id, window, cx);
                     }
                 }
             },

@@ -233,3 +233,71 @@ fn save_to_library_copies_only_the_question_and_keeps_the_page_and_draft(cx: &mu
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert!(ports.saves.lock().is_empty());
 }
+
+#[gpui_kit::test]
+fn quote_reply_appends_markdown_after_a_selected_draft_and_undo_restores_it(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    let mut thread = page(7);
+    thread.page.messages.push(stored_message(
+        &thread,
+        77,
+        MessageRole::Assistant,
+        "**Answer**\n\n/plan λ",
+    ));
+    let (window, view) = load_page(cx, ports.clone(), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Existing draft");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.run_until_parked();
+    click(&mut visual, "quote-reply-77");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "Existing draft\n\n> **Answer**\n>\n> /plan λ\n\n"
+        );
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(main.open_tabs().count(), 1);
+    });
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    });
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Existing draft");
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn quote_keeps_the_mouse_selection_when_the_toolbar_takes_focus(cx: &mut TestAppContext) {
+    use gpui_kit::{MouseButton, point};
+    let mut thread = page(7);
+    let answer = "Selected words at the beginning\n\nLeave this paragraph out";
+    thread
+        .page
+        .messages
+        .push(stored_message(&thread, 77, MessageRole::Assistant, answer));
+    let (window, view) = load_page(cx, Arc::new(TestPorts::default()), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let control = visual.debug_bounds("quote-reply-77").unwrap();
+    // Select a portion of the last paragraph just above the action row.
+    let start = point(control.left() - px(19.), control.top() - px(29.));
+    let end = start + point(px(83.), px(0.));
+    visual.simulate_mouse_move(start, None, Modifiers::default());
+    visual.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_move(end, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
+    visual.run_until_parked();
+    visual.simulate_mouse_move(control.center(), None, Modifiers::default());
+    visual.run_until_parked();
+    click(&mut visual, "quote-reply-77");
+    let draft = view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx));
+    assert!(draft.starts_with("> "), "{draft:?}");
+    assert!(!draft.contains("beginning"), "{draft:?}");
+    assert!(draft.contains("eave"), "{draft:?}");
+}
