@@ -101,9 +101,9 @@ fn arrow_navigation_keeps_the_selected_bookmark_in_view(cx: &mut TestAppContext)
     visual.simulate_keystrokes("up");
     visual.run_until_parked();
     let last = visual.debug_bounds("finder-bookmark-1").unwrap();
-    let list = visual.debug_bounds("finder-result-list").unwrap();
+    let viewport = visual.debug_bounds("finder-result-list").unwrap();
     assert!(
-        last.top() >= list.top() && last.bottom() <= list.bottom(),
-        "{last:?} outside {list:?}"
+        last.top() >= viewport.top() && last.bottom() <= viewport.bottom(),
+        "{last:?} outside {viewport:?}"
     );
 }
