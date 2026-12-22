@@ -14,6 +14,7 @@ mod conversation;
 mod error;
 mod generation;
 mod identifiers;
+mod instructions;
 mod message;
 mod models;
 mod project;
@@ -54,6 +55,7 @@ pub use generation::{
     GenerationOutcome, GenerationRequest, GenerationStream, TokenUsage,
 };
 pub use identifiers::{AgentRunId, ConversationId, MessageId, ModelId, ProviderId};
+pub use instructions::{MAX_PROJECT_INSTRUCTION_BYTES, ProjectInstructionStore};
 pub use message::{
     Attachment, AttachmentDraft, Message, MessageFailure, MessageFailureCategory,
     MessageFailureDetail, MessageRole, MessageStatus,

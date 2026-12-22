@@ -18,6 +18,7 @@ use turso::{Connection, Row, params};
 
 mod cache;
 mod index;
+mod instructions;
 mod memory;
 mod sessions;
 
