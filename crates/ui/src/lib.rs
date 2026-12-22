@@ -15,7 +15,7 @@ pub mod theme;
 gpui_kit::assets::icon_assets!(
     pub UiIcons,
     [
-        BookmarkPlus, CopyPlus, FileDown, GitBranch, Lightbulb, ListTodo, MessageCircle,
+        Archive, ArchiveRestore, BookmarkPlus, CopyPlus, FileDown, GitBranch, Lightbulb, ListTodo, MessageCircle,
         MessageSquarePlus, Pencil, Sparkles, Trash
     ]
 );

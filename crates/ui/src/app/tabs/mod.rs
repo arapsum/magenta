@@ -112,7 +112,8 @@ impl MainView {
             .find(|tab| tab.id == Some(id))
     }
 
-    fn leave_tab(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    fn leave_tab(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.close_thread_find(false, window, cx);
         self.tab
             .composer
             .update(cx, |composer, cx| composer.suspend(window, cx));

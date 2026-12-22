@@ -58,6 +58,7 @@ pub enum SidebarEvent {
     Account(crate::app::AccountAction),
     ToggleTheme,
     SetPinned(ConversationId, bool),
+    SetArchived(ConversationId, bool),
     ExportConversation(ConversationId),
     DeleteConversation(ConversationId),
     RetryHistory,

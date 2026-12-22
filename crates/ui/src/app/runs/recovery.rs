@@ -105,11 +105,13 @@ impl MainView {
     pub(in crate::app) fn install_recovered_reviews(
         &mut self,
         summaries: Vec<ConversationSummary>,
+        archived: Vec<ConversationSummary>,
         recovery: WorkspaceReviewRecovery,
         cx: &mut Context<'_, Self>,
     ) {
         self.response_runs.unavailable_reviews = summaries
             .iter()
+            .chain(&archived)
             .filter(|summary| {
                 summary
                     .workspace_root
@@ -118,8 +120,10 @@ impl MainView {
             })
             .map(|summary| summary.id)
             .collect();
-        self.sidebar
-            .update(cx, |sidebar, cx| sidebar.set_history(summaries, cx));
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.set_history(summaries, cx);
+            sidebar.set_archived_history(archived, cx);
+        });
 
         for review in recovery.reviews {
             let id = review.conversation.id;

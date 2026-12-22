@@ -220,15 +220,57 @@ impl MainView {
                 }
                 menu = menu.item(PopupMenuItem::separator());
                 if let Some(id) = main.tab.id {
-                    menu = menu.item(
-                        PopupMenuItem::new("Export conversation…")
-                            .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
-                            .on_click(window.listener_for(&view, move |_, _, window, cx| {
-                                cx.defer_in(window, move |main, window, cx| {
-                                    main.open_export(id, window, cx);
-                                });
-                            })),
-                    );
+                    let archived = main.sidebar.read(cx).is_archived(id);
+                    let archive_blocked = main.response_runs.blocks_deletion(id)
+                        || main.response_runs.has_unfinalized_for(Some(id));
+                    let find_label = if cfg!(target_os = "macos") {
+                        "Find in conversation…  ⌘F"
+                    } else {
+                        "Find in conversation…  Ctrl+F"
+                    };
+                    menu = menu
+                        .item(
+                            PopupMenuItem::new(find_label)
+                                .icon(Icon::new(IconName::Search))
+                                .disabled(!main.can_edit_history())
+                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                                    cx.defer_in(window, move |main, window, cx| {
+                                        main.on_thread_find_action(
+                                            super::super::thread_find::FindInThread::Open,
+                                            window,
+                                            cx,
+                                        );
+                                    });
+                                })),
+                        )
+                        .item(
+                            PopupMenuItem::new("Export conversation…")
+                                .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
+                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                                    cx.defer_in(window, move |main, window, cx| {
+                                        main.open_export(id, window, cx);
+                                    });
+                                })),
+                        )
+                        .item(
+                            PopupMenuItem::new(if archived {
+                                "Restore conversation"
+                            } else {
+                                "Archive conversation"
+                            })
+                            .icon(Icon::new(if archived {
+                                gpui_kit::assets::IconName::ArchiveRestore
+                            } else {
+                                gpui_kit::assets::IconName::Archive
+                            }))
+                            .disabled(!main.can_edit_history() || (!archived && archive_blocked))
+                            .on_click(window.listener_for(
+                                &view,
+                                move |main, _, window, cx| {
+                                    main.set_conversation_archived(id, !archived, window, cx);
+                                },
+                            )),
+                        );
                 }
                 menu.item(
                     PopupMenuItem::new("Reopen closed tab")

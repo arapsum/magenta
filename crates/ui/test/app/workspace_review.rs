@@ -408,6 +408,7 @@ fn deleting_another_thread_cannot_close_an_unresolved_review(cx: &mut TestAppCon
 fn reopen(
     cx: &mut TestAppContext,
     workspace: Arc<ReviewWorkspace>,
+    archived: bool,
 ) -> (TestWindow, Arc<TestPorts>) {
     let ports = Arc::new(TestPorts::default());
     ports
@@ -424,7 +425,11 @@ fn reopen(
         .workspace_root
         .clone_from(&item.workspace_root);
     loaded.conversation.mode = ConversationMode::Agent;
-    ports.summaries.lock().push(item);
+    if archived {
+        ports.archived.lock().push(item);
+    } else {
+        ports.summaries.lock().push(item);
+    }
     let assistant = StoredMessage {
         message: Message {
             id: RESPONSE,
@@ -480,7 +485,7 @@ fn restart_finds_the_original_page_and_retries_an_unavailable_overlay(cx: &mut T
         failed_checks: 1,
         ..ReviewWorkspace::default()
     });
-    let ((window, view), ports) = reopen(cx, workspace.clone());
+    let ((window, view), ports) = reopen(cx, workspace.clone(), false);
     assert_eq!(*ports.around_loads.lock(), [(THREAD, MessageSequence(11))]);
     window
         .update(cx, |_, window, cx| {
@@ -524,7 +529,16 @@ fn an_unreadable_review_store_only_blocks_affected_history_and_can_retry(cx: &mu
         unreadable: AtomicBool::new(true),
         ..ReviewWorkspace::default()
     });
-    let ((window, view), _) = reopen(cx, workspace.clone());
+    let ((window, view), ports) = reopen(cx, workspace.clone(), false);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.set_conversation_archived(THREAD, true, window, cx)
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert!(ports.archived.lock().is_empty());
     workspace.unreadable.store(false, Ordering::SeqCst);
     window
         .update(cx, |_, window, cx| {
@@ -558,7 +572,7 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
         fail_decision: AtomicBool::new(true),
         ..ReviewWorkspace::default()
     });
-    let ((window, view), ports) = reopen(cx, workspace.clone());
+    let ((window, view), ports) = reopen(cx, workspace.clone(), false);
     assert!(workspace.previews.lock().is_empty());
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
@@ -597,4 +611,29 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
         assert!(!main.response_runs.blocks_deletion(THREAD));
         assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
     });
+}
+
+#[gpui_kit::test]
+fn recovered_reviews_stay_reachable_with_the_archive_filter_off(cx: &mut TestAppContext) {
+    let workspace = Arc::new(ReviewWorkspace {
+        recovering: true,
+        ..ReviewWorkspace::default()
+    });
+    let ((window, view), ports) = reopen(cx, workspace.clone(), true);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("sidebar-conversation-1").is_some());
+    let discard = visual.debug_bounds("workspace-review-discard").unwrap();
+    visual.simulate_click(discard.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(
+        *workspace.decisions.lock(),
+        [WorkspaceReviewAction::Discard]
+    );
+    assert_eq!(ports.archived.lock()[0].id, THREAD);
+    assert!(ports.summaries.lock().is_empty());
+    assert!(visual.debug_bounds("sidebar-conversation-1").is_none());
+    assert!(!view.read_with(cx, |main, app| {
+        main.tab.composer.read(app).submission_is_ready()
+    }));
 }

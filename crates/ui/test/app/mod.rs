@@ -21,6 +21,7 @@ mod finder;
 mod prompts;
 mod reuse_prompt;
 mod tabs;
+mod thread_organization;
 mod workspace_review;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};
 use magenta_core::*;
@@ -43,6 +44,9 @@ struct TestPorts {
     fail_prompt_load: AtomicBool,
     fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
+    archived: Mutex<Vec<ConversationSummary>>,
+    thread_searches: Mutex<Vec<(ConversationId, String)>>,
+    thread_matches: Mutex<Vec<ConversationMatch>>,
     projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
@@ -105,6 +109,32 @@ impl ConversationStore for TestPorts {
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
         let summaries = self.summaries.lock().clone();
         Box::pin(async move { Ok(summaries) })
+    }
+    fn archived_summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        let summaries = self.archived.lock().clone();
+        Box::pin(async move { Ok(summaries) })
+    }
+    fn set_archived(&self, id: ConversationId, archived: bool) -> StorageFuture<()> {
+        let mut active = self.summaries.lock();
+        let mut hidden = self.archived.lock();
+        let (source, destination) = if archived {
+            (&mut *active, &mut *hidden)
+        } else {
+            (&mut *hidden, &mut *active)
+        };
+        if let Some(index) = source.iter().position(|summary| summary.id == id) {
+            destination.push(source.remove(index));
+        }
+        Box::pin(async { Ok(()) })
+    }
+    fn find_in_conversation(
+        &self,
+        id: ConversationId,
+        query: String,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.thread_searches.lock().push((id, query));
+        let hits = self.thread_matches.lock().clone();
+        Box::pin(async move { Ok(hits) })
     }
     fn workspace_review_target(
         &self,

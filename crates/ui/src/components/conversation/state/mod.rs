@@ -153,13 +153,13 @@ impl ConversationView {
             self.list_state.remeasure_items(index..index + 1);
         }
 
-        self.list_state
-            .set_follow_mode(if self.streaming_message.is_some() {
-                FollowMode::Tail
-            } else {
-                FollowMode::Normal
-            });
-        if self.streaming_message.is_some() && !was_streaming {
+        let follow_stream = self.find_hit.is_none() && self.streaming_message.is_some();
+        self.list_state.set_follow_mode(if follow_stream {
+            FollowMode::Tail
+        } else {
+            FollowMode::Normal
+        });
+        if follow_stream && !was_streaming {
             self.list_state.scroll_to_end();
         }
         cx.notify();
@@ -204,6 +204,24 @@ impl ConversationView {
             });
             cx.notify();
         }
+    }
+
+    pub(crate) const fn attachment_preview_is_open(&self) -> bool {
+        self.attachment_preview.is_some()
+    }
+
+    pub(crate) fn mark_find_hit(
+        &mut self,
+        id: Option<MessageId>,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        self.find_hit = id.filter(|id| self.messages.iter().any(|item| item.message.id == *id));
+        if let Some(id) = self.find_hit {
+            self.list_state.set_follow_mode(FollowMode::Normal);
+            self.scroll_to_message(id, cx);
+        }
+        cx.notify();
+        self.find_hit.is_some()
     }
 
     pub(crate) fn cancel_page_load(&mut self, cx: &mut Context<'_, Self>) {
@@ -360,6 +378,7 @@ impl ConversationView {
             attachment_preview: None,
             attachment_preview_focus: cx.focus_handle(),
             attachment_preview_return_focus: None,
+            find_hit: None,
         }
     }
 

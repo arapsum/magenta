@@ -57,6 +57,9 @@ impl MainView {
             return conversation;
         }
         if narrow {
+            if self.thread_find.conversation.is_some() {
+                return conversation;
+            }
             return workbench.clone().into_any_element();
         }
         h_resizable("conversation-workbench")
@@ -148,6 +151,12 @@ impl MainView {
                                             ),
                                     )
                                 })
+                                .when_some(self.render_archived_banner(cx), |this, banner| {
+                                    this.child(banner)
+                                })
+                                .when_some(self.render_thread_find(cx), |this, find| {
+                                    this.child(find)
+                                })
                                 .child(content),
                         ),
                 ),
@@ -206,6 +215,11 @@ impl MainView {
     ) -> impl IntoElement {
         div()
             .track_focus(&self.focus_handle)
+            .on_action(
+                cx.listener(|main, action: &thread_find::FindInThread, window, cx| {
+                    main.on_thread_find_action(*action, window, cx);
+                }),
+            )
             .on_action(
                 cx.listener(|main, action: &prompts::PromptAction, window, cx| {
                     if *action == prompts::PromptAction::Open {

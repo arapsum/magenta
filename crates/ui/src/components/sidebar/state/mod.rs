@@ -30,6 +30,8 @@ pub(super) struct ConversationActionData {
     pub(super) metadata: Option<String>,
     pub(super) group_name: SharedString,
     pub(super) pinned: bool,
+    pub(super) archived: bool,
+    pub(super) activity: Option<super::ConversationActivity>,
     pub(super) history_actions: HistoryActionState,
 }
 

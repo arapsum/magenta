@@ -58,6 +58,8 @@ struct CancelConversationRename;
 pub struct SidebarView {
     collapsed: bool,
     conversations: Vec<ConversationSummary>,
+    archived: Vec<ConversationSummary>,
+    showing_archived: bool,
     projects: Vec<magenta_core::Project>,
     projects_disclosure: DisclosureState,
     expanded_projects: HashSet<PathBuf>,
@@ -84,6 +86,8 @@ impl SidebarView {
         Self {
             collapsed: false,
             conversations: Vec::new(),
+            archived: Vec::new(),
+            showing_archived: false,
             projects: Vec::new(),
             projects_disclosure: DisclosureState::Expanded,
             expanded_projects: HashSet::new(),
@@ -143,8 +147,45 @@ impl SidebarView {
     pub(crate) fn title_for(&self, id: ConversationId) -> Option<String> {
         self.conversations
             .iter()
+            .chain(&self.archived)
             .find(|conversation| conversation.id == id)
             .map(|conversation| conversation.title.clone())
+    }
+
+    pub(crate) fn is_archived(&self, id: ConversationId) -> bool {
+        self.archived
+            .iter()
+            .any(|conversation| conversation.id == id)
+    }
+
+    pub(crate) const fn rename_is_open(&self) -> bool {
+        self.rename.is_some()
+    }
+
+    pub(crate) fn set_archived_history(
+        &mut self,
+        summaries: Vec<magenta_core::ConversationSummary>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        Self::replace_summaries(&mut self.archived, summaries);
+        cx.notify();
+    }
+
+    pub(crate) fn move_archived(
+        &mut self,
+        id: ConversationId,
+        archived: bool,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let (source, destination) = if archived {
+            (&mut self.conversations, &mut self.archived)
+        } else {
+            (&mut self.archived, &mut self.conversations)
+        };
+        if let Some(index) = source.iter().position(|item| item.id == id) {
+            destination.insert(0, source.remove(index));
+            cx.notify();
+        }
     }
 
     pub(crate) fn apply_generated_title(
@@ -156,6 +197,7 @@ impl SidebarView {
         if let Some(conversation) = self
             .conversations
             .iter_mut()
+            .chain(&mut self.archived)
             .find(|conversation| conversation.id == id)
         {
             conversation.title = title;
@@ -238,6 +280,7 @@ impl SidebarView {
         let Some(original) = self
             .conversations
             .iter()
+            .chain(&self.archived)
             .find(|conversation| conversation.id == id)
             .map(|conversation| conversation.title.clone())
         else {
@@ -347,6 +390,7 @@ impl SidebarView {
     pub(crate) fn delete_succeeded(&mut self, id: ConversationId, cx: &mut Context<'_, Self>) {
         self.conversations
             .retain(|conversation| conversation.id != id);
+        self.archived.retain(|conversation| conversation.id != id);
         if self.rename.as_ref().is_some_and(|rename| rename.id == id) {
             self.cancel_rename(cx);
         }
@@ -381,6 +425,7 @@ impl SidebarView {
         if self
             .conversations
             .iter()
+            .chain(&self.archived)
             .any(|conversation| conversation.id == id)
         {
             cx.emit(SidebarEvent::SetPinned(id, pinned));
@@ -392,12 +437,21 @@ impl SidebarView {
         summaries: Vec<magenta_core::ConversationSummary>,
         cx: &mut Context<'_, Self>,
     ) {
-        let activities = self
-            .conversations
+        Self::replace_summaries(&mut self.conversations, summaries);
+        self.history_status = None;
+        self.history_failed = false;
+        cx.notify();
+    }
+
+    fn replace_summaries(
+        current: &mut Vec<ConversationSummary>,
+        summaries: Vec<magenta_core::ConversationSummary>,
+    ) {
+        let activities = current
             .iter()
             .map(|conversation| (conversation.id, conversation.activity))
             .collect::<std::collections::HashMap<_, _>>();
-        self.conversations = summaries
+        *current = summaries
             .into_iter()
             .map(Into::into)
             .map(|mut conversation: ConversationSummary| {
@@ -405,9 +459,6 @@ impl SidebarView {
                 conversation
             })
             .collect();
-        self.history_status = None;
-        self.history_failed = false;
-        cx.notify();
     }
 
     pub(crate) fn set_run_indicator(
@@ -416,7 +467,11 @@ impl SidebarView {
         activity: Option<ConversationActivity>,
         cx: &mut Context<'_, Self>,
     ) {
-        if let Some(conversation) = self.conversations.iter_mut().find(|item| item.id == id)
+        if let Some(conversation) = self
+            .conversations
+            .iter_mut()
+            .chain(&mut self.archived)
+            .find(|item| item.id == id)
             && conversation.activity != activity
         {
             conversation.activity = activity;

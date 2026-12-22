@@ -1,3 +1,4 @@
+mod archive;
 mod conversation_operations;
 mod operations;
 
@@ -18,6 +19,7 @@ pub(super) enum Operation {
     Pinning,
     Renaming,
     Deleting,
+    Archiving,
 }
 
 #[derive(Clone)]
@@ -62,9 +64,11 @@ impl MainView {
             let result = async {
                 history.initialize().await?;
                 let summaries = history.summaries().await?;
+                let archived = history.archived_summaries().await?;
                 let recovery = if let Some(agent) = agent {
                     let eligible = summaries
                         .iter()
+                        .chain(&archived)
                         .filter(|s| !active.contains(&s.id))
                         .cloned()
                         .collect::<Vec<_>>();
@@ -72,16 +76,16 @@ impl MainView {
                 } else {
                     magenta_application::WorkspaceReviewRecovery::default()
                 };
-                Ok((summaries, recovery))
+                Ok((summaries, archived, recovery))
             }
             .await;
             _ = view.update_in(window, |main, _window, cx| {
                 main.history_task = None;
                 match result {
-                    Ok((summaries, recovery)) => {
+                    Ok((summaries, archived, recovery)) => {
                         main.storage_ready = StorageState::Ready;
                         main.history_error = None;
-                        main.install_recovered_reviews(summaries, recovery, cx);
+                        main.install_recovered_reviews(summaries, archived, recovery, cx);
                         main.refresh_projects(cx);
                     }
                     Err(source) => {
@@ -101,20 +105,28 @@ impl MainView {
     pub(crate) fn refresh_summaries(&mut self, window: &Window, cx: &Context<'_, Self>) {
         let history = self.history.clone();
         self.history_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = history.summaries().await;
+            let result = async {
+                let summaries = history.summaries().await?;
+                let archived = history.archived_summaries().await?;
+                Ok((summaries, archived))
+            }
+            .await;
             _ = view.update_in(window, |main, _window, cx| {
                 main.history_task = None;
                 match result {
-                    Ok(summaries) => {
+                    Ok((summaries, archived)) => {
                         main.history_error = None;
-                        main.sidebar
-                            .update(cx, |sidebar, cx| sidebar.set_history(summaries, cx));
+                        main.sidebar.update(cx, |sidebar, cx| {
+                            sidebar.set_history(summaries, cx);
+                            sidebar.set_archived_history(archived, cx);
+                        });
                     }
                     Err(source) => {
                         main.history_error =
                             Some(MagentaError::StorageLoad { source }.presentation());
                     }
                 }
+                main.update_composer_availability(cx);
                 cx.notify();
             });
         }));
@@ -142,6 +154,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.close_thread_find(false, window, cx);
         self.deferred_navigation = Some(navigation);
         // Invalidate pending reads immediately, including when a save must finish first.
         self.load_generation = self.load_generation.wrapping_add(1);
@@ -262,7 +275,10 @@ impl MainView {
     }
 
     pub(super) fn load_earlier(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.page_task.is_some() || self.loading_conversation.is_some() {
+        if self.page_task.is_some()
+            || self.loading_conversation.is_some()
+            || self.thread_find.is_loading_message()
+        {
             return;
         }
         let Some(id) = self.tab.id else {
@@ -301,7 +317,10 @@ impl MainView {
     }
 
     pub(super) fn load_newer(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.page_task.is_some() || self.loading_conversation.is_some() {
+        if self.page_task.is_some()
+            || self.loading_conversation.is_some()
+            || self.thread_find.is_loading_message()
+        {
             return;
         }
         let Some(id) = self.tab.id else {
@@ -420,6 +439,10 @@ impl MainView {
             && !self.response_runs.has_active_for(self.tab.id)
             && !self.response_runs.has_unfinalized_for(self.tab.id)
             && !self.response_runs.has_workspace_review_for(self.tab.id)
+            && !self
+                .tab
+                .id
+                .is_some_and(|id| self.sidebar.read(cx).is_archived(id))
             && !self.tab.conversation.read(cx).is_streaming()
             && !self.tab.conversation.read(cx).is_viewing_older_messages()
     }

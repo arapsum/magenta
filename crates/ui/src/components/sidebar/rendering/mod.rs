@@ -43,6 +43,7 @@ impl SidebarView {
     pub(super) fn conversation_row(
         &self,
         conversation: &ConversationSummary,
+        archived: bool,
         view: Entity<Self>,
         cx: &App,
     ) -> AnyElement {
@@ -101,6 +102,8 @@ impl SidebarView {
                         metadata,
                         group_name,
                         pinned: conversation.pinned,
+                        archived,
+                        activity: conversation.activity,
                         history_actions: self.history_actions,
                     },
                     view,
@@ -119,6 +122,7 @@ impl SidebarView {
         let id = conversation.id;
         Button::new(("conversation", id.0))
             .ghost()
+            .debug_selector(move || format!("sidebar-conversation-{}", id.0))
             .accessibility_id(format!("conversation-{}", id.0))
             .flex_1()
             .min_w_0()
@@ -214,6 +218,8 @@ impl SidebarView {
             metadata,
             group_name,
             pinned,
+            archived,
+            activity,
             history_actions,
         } = actions;
         let history_actions_enabled = history_actions.is_enabled();
@@ -290,6 +296,27 @@ impl SidebarView {
                                                 cx.emit(SidebarEvent::ExportConversation(id));
                                             },
                                         )),
+                                )
+                                .item(
+                                    PopupMenuItem::new(if archived {
+                                        "Restore"
+                                    } else {
+                                        "Archive"
+                                    })
+                                    .icon(Icon::new(if archived {
+                                        gpui_kit::assets::IconName::ArchiveRestore
+                                    } else {
+                                        gpui_kit::assets::IconName::Archive
+                                    }))
+                                    .disabled(
+                                        !history_actions_enabled
+                                            || (!archived && activity.is_some()),
+                                    )
+                                    .on_click(
+                                        window.listener_for(&view, move |_, _, _, cx| {
+                                            cx.emit(SidebarEvent::SetArchived(id, !archived));
+                                        }),
+                                    ),
                                 )
                                 .item(PopupMenuItem::separator())
                                 .item(
@@ -471,6 +498,50 @@ impl SidebarView {
             .into_any_element()
     }
 
+    fn history_filter(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
+        h_flex()
+            .id("sidebar-history-filter")
+            .role(Role::Group)
+            .aria_label("Conversation history filter")
+            .w_full()
+            .gap(px(3.))
+            .p(px(3.))
+            .rounded(px(8.))
+            .bg(cx.theme().muted.opacity(0.42))
+            .children(
+                [
+                    ("active-conversations-filter", "Chats", false),
+                    ("archived-conversations-filter", "Archived", true),
+                ]
+                .into_iter()
+                .map(|(id, label, archived)| {
+                    let view = view.clone();
+                    let selected = archived == self.showing_archived;
+                    Button::new(id)
+                        .debug_selector(move || id.into())
+                        .accessibility_id(id)
+                        .toggled(selected)
+                        .selected(selected)
+                        .ghost()
+                        .small()
+                        .flex_1()
+                        .label(label)
+                        .text_color(cx.theme().muted_foreground)
+                        .when(selected, |this| {
+                            this.bg(cx.theme().popover)
+                                .text_color(cx.theme().foreground)
+                        })
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |sidebar, cx| {
+                                sidebar.showing_archived = archived;
+                                cx.notify();
+                            });
+                        })
+                }),
+            )
+            .into_any_element()
+    }
+
     pub(super) fn render_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
         let controls = v_flex()
             .w_full()
@@ -486,9 +557,51 @@ impl SidebarView {
                 .bg(cx.theme().sidebar_border.opacity(0.72)),
         );
 
-        content = content.child(self.render_projects(&view, cx));
+        if self.history_status.is_some() {
+            return self.render_history_status(content, view, cx);
+        }
+        content = content.child(self.history_filter(&view, cx));
+        if self.showing_archived {
+            return content
+                .child(if self.archived.is_empty() {
+                    div()
+                        .p(px(9.))
+                        .text_size(px(12.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("No archived conversations.")
+                        .into_any_element()
+                } else {
+                    v_flex()
+                        .w_full()
+                        .children(
+                            self.archived
+                                .iter()
+                                .map(|item| self.conversation_row(item, true, view.clone(), cx)),
+                        )
+                        .into_any_element()
+                })
+                .into_any_element();
+        }
 
-        if self.history_status.is_some() || self.conversations.is_empty() {
+        let archived_reviews = self
+            .archived
+            .iter()
+            .filter(|item| item.activity.is_some())
+            .collect::<Vec<_>>();
+        if !archived_reviews.is_empty() {
+            content = content.child(Self::section_label(
+                "Needs attention",
+                None,
+                view.clone(),
+                cx,
+            ));
+            for item in archived_reviews {
+                content = content.child(self.conversation_row(item, true, view.clone(), cx));
+            }
+        }
+        content = content.child(self.render_projects(&view, cx));
+        if self.conversations.is_empty() && self.archived.iter().all(|item| item.activity.is_none())
+        {
             return self.render_history_status(content, view, cx);
         }
 
@@ -506,7 +619,7 @@ impl SidebarView {
             ));
             if self.pinned_disclosure.is_expanded() {
                 for item in pinned {
-                    content = content.child(self.conversation_row(item, view.clone(), cx));
+                    content = content.child(self.conversation_row(item, false, view.clone(), cx));
                 }
             }
         }
@@ -527,7 +640,7 @@ impl SidebarView {
                 content =
                     content.child(Self::section_label(period.label(), None, view.clone(), cx));
                 for item in grouped {
-                    content = content.child(self.conversation_row(item, view.clone(), cx));
+                    content = content.child(self.conversation_row(item, false, view.clone(), cx));
                 }
             }
         }

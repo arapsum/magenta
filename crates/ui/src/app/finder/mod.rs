@@ -77,6 +77,7 @@ impl MainView {
         }
         self.finder_results
             .iter()
+            .filter(|result| !self.sidebar.read(cx).is_archived(result.conversation_id))
             .cloned()
             .map(|result| FinderRow {
                 updated: relative_timestamp(result.updated_at).into(),
@@ -541,7 +542,7 @@ impl MainView {
     }
 }
 
-fn highlighted_text(text: String, ranges: Vec<std::ops::Range<usize>>) -> StyledText {
+pub(super) fn highlighted_text(text: String, ranges: Vec<std::ops::Range<usize>>) -> StyledText {
     let highlights = ranges.into_iter().map(|range| {
         (
             range,

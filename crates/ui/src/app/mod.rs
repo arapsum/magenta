@@ -14,6 +14,7 @@ mod tabs;
 #[cfg(test)]
 #[path = "../../test/app/mod.rs"]
 mod tests;
+mod thread_find;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -128,6 +129,7 @@ pub struct MainView {
     finder_search_status: FinderSearchStatus,
     finder_search_generation: u64,
     finder_search_task: Option<Task<()>>,
+    thread_find: thread_find::ThreadFind,
     focus_handle: FocusHandle,
     account_task: Option<Task<()>>,
     model_task: Option<Task<()>>,
@@ -224,6 +226,7 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
     ]);
     export::bind_keys(cx);
     prompts::bind_keys(cx);
+    thread_find::bind_keys(cx);
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -308,11 +311,21 @@ impl MainView {
             cx,
         );
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search chats…"));
+        let thread_find = thread_find::ThreadFind::new(window, cx);
         let finder_focus_handle = cx.focus_handle();
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         bind_main_keys(cx);
-        let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
+        let mut subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
+        subscriptions.push(cx.subscribe_in(
+            &thread_find.input,
+            window,
+            |main, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    main.search_thread(window, cx);
+                }
+            },
+        ));
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
             sidebar,
@@ -358,6 +371,7 @@ impl MainView {
             finder_search_status: FinderSearchStatus::Idle,
             finder_search_generation: 0,
             finder_search_task: None,
+            thread_find,
             focus_handle,
             account_task: None,
             model_task: None,
@@ -415,6 +429,9 @@ impl MainView {
                     }
                     SidebarEvent::SetPinned(id, pinned) => {
                         main.set_pinned(*id, *pinned, window, cx);
+                    }
+                    SidebarEvent::SetArchived(id, archived) => {
+                        main.set_conversation_archived(*id, *archived, window, cx);
                     }
                     SidebarEvent::ExportConversation(id) => {
                         let id = *id;

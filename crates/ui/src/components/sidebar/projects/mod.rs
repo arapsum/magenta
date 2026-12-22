@@ -98,6 +98,7 @@ impl SidebarView {
                 for conversation in conversations {
                     section = section.child(div().pl(px(24.)).child(self.conversation_row(
                         conversation,
+                        false,
                         view.clone(),
                         cx,
                     )));
