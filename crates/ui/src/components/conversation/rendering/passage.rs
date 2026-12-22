@@ -44,7 +44,7 @@ impl ConversationView {
         let composer = self.composer.read(cx);
         let disabled = !composer.submission_is_ready() || composer.is_model_retry();
         h_flex()
-            .gap(px(2.))
+            .gap(px(4.))
             .id(("passage-controls", id.0))
             // The text selection is cleared as soon as focus moves to the button.
             // Only keep the selection while hovering its own reply action.
@@ -68,7 +68,7 @@ impl ConversationView {
                     Button::new(("quote-reply", id.0))
                         .debug_selector(move || format!("quote-reply-{}", id.0))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .icon(Icon::new(gpui_kit::assets::IconName::Quote))
                         .accessibility_label("Quote in draft")
                         .tooltip("Quote selection or full reply in draft")
@@ -86,7 +86,7 @@ impl ConversationView {
                 Button::new(("ask-side", id.0))
                     .debug_selector(move || format!("ask-side-{}", id.0))
                     .ghost()
-                    .xsmall()
+                    .small()
                     .icon(Icon::new(
                         gpui_kit::assets::IconName::MessageCircleQuestionMark,
                     ))

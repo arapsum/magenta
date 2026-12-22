@@ -29,7 +29,7 @@ impl ConversationView {
             .accessibility_label("Reply details")
             .toggled(open)
             .ghost()
-            .xsmall()
+            .small()
             .selected(open)
             .icon(IconName::Info)
             .tooltip(if open {

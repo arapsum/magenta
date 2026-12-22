@@ -555,8 +555,8 @@ impl Render for ConversationView {
                 .flex_grow_1()
                 .min_h_0()
                 .w_full()
-                .pt(px(24.))
-                .pb(px(26.)),
+                .pt(px(16.))
+                .pb(px(10.)),
             )
             .when(!self.reading_pane, |this| {
                 this.child(self.render_thread_footer(cx))

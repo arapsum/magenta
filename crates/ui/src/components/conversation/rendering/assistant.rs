@@ -43,7 +43,7 @@ impl ConversationView {
 
         v_flex()
             .w_full()
-            .gap(px(16.))
+            .gap(px(12.))
             .child(
                 h_flex()
                     .items_center()
@@ -51,9 +51,9 @@ impl ConversationView {
                     .child(crate::components::visual::brand_mark(19.))
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(px(13.))
                             .font_medium()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.theme().secondary_foreground)
                             .child("Magenta"),
                     ),
             )
@@ -133,9 +133,9 @@ impl ConversationView {
             .when(show_message_actions || details_button.is_some(), |this| {
                 this.child(
                     h_flex()
-                        .h(px(24.))
+                        .h(px(26.))
                         .items_center()
-                        .gap(px(2.))
+                        .gap(px(4.))
                         .when(show_message_actions, |row| {
                             row.child(copy)
                                 .when(
@@ -158,7 +158,7 @@ impl ConversationView {
                                 .child(
                                     Button::new(("regenerate-message", message_id.0))
                                         .ghost()
-                                        .xsmall()
+                                        .small()
                                         .icon(IconName::Redo2)
                                         .tooltip(action_label)
                                         .accessibility_id(format!(
@@ -198,7 +198,7 @@ impl ConversationView {
         Button::new(("branch-message", through.0))
             .debug_selector(move || format!("branch-message-{}", through.0))
             .ghost()
-            .xsmall()
+            .small()
             .icon(Icon::new(gpui_kit::assets::IconName::GitBranch))
             .tooltip("Branch through this response in a new chat without project access")
             .accessibility_id(format!("branch-message-{}", through.0))
@@ -225,7 +225,7 @@ impl ConversationView {
         Button::new(("create-note", id))
             .debug_selector(move || format!("create-note-{id}"))
             .ghost()
-            .xsmall()
+            .small()
             .icon(IconName::FileText)
             .tooltip("Create note from response or code block")
             .accessibility_label("Create note")

@@ -35,7 +35,7 @@ impl ConversationView {
             .id(("message", message.message.id.0))
             .w_full()
             .px(px(24.))
-            .py(px(18.))
+            .py(px(12.))
             .when(find_hit || question, |this| {
                 this.debug_selector(move || {
                     if find_hit {
@@ -67,7 +67,7 @@ impl ConversationView {
                     .w_full()
                     .max_w(MESSAGE_MAX_WIDTH)
                     .mx_auto()
-                    .gap(px(28.))
+                    .gap(px(18.))
                     .when_some(day_label, |this, label| {
                         this.child(
                             div()
@@ -175,15 +175,10 @@ impl ConversationView {
                 this.child(
                     div()
                         .max_w(USER_MESSAGE_MAX_WIDTH)
-                        .px(px(18.))
-                        .py(px(13.))
-                        .rounded(px(16.))
-                        .border_1()
-                        .border_color(cx.theme().border.opacity(0.6))
-                        .bg(crate::components::visual::surface(
-                            crate::components::visual::SurfaceLevel::Raised,
-                            cx,
-                        ))
+                        .px(px(16.))
+                        .py(px(11.))
+                        .rounded(px(11.))
+                        .bg(cx.theme().sidebar_accent)
                         .text_size(px(14.5))
                         .line_height(px(23.))
                         .text_color(cx.theme().foreground)
@@ -224,7 +219,7 @@ impl ConversationView {
                     )
                 })
                 .ghost()
-                .xsmall()
+                .small()
                 .selected(marked)
                 .icon(Icon::new(gpui_kit::assets::IconName::Star))
                 .tooltip(label)
@@ -246,9 +241,9 @@ impl ConversationView {
             .value(content.clone())
             .tooltip("Copy message");
         h_flex()
-            .h(px(24.))
+            .h(px(26.))
             .items_center()
-            .gap(px(2.))
+            .gap(px(4.))
             .child(copy)
             .children(self.bookmark_action(rendered, view))
             .children(Self::edit_branch_action(rendered, view))
@@ -262,7 +257,7 @@ impl ConversationView {
                     Button::new(("save-prompt", message_id))
                         .debug_selector(move || format!("save-prompt-{message_id}"))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .icon(Icon::new(gpui_kit::assets::IconName::BookmarkPlus))
                         .tooltip("Save to prompt library")
                         .accessibility_label("Save to prompt library")
@@ -277,7 +272,7 @@ impl ConversationView {
                     Button::new(("compare-prompt", message_id))
                         .debug_selector(move || format!("compare-prompt-{message_id}"))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .icon(Icon::new(gpui_kit::assets::IconName::Columns2))
                         .tooltip("Compare models")
                         .accessibility_label("Compare models")
@@ -291,7 +286,7 @@ impl ConversationView {
                     Button::new(("reuse-prompt", message_id))
                         .debug_selector(move || format!("reuse-prompt-{message_id}"))
                         .ghost()
-                        .xsmall()
+                        .small()
                         .icon(Icon::new(gpui_kit::assets::IconName::MessageSquarePlus))
                         .tooltip("Reuse prompt in new tab")
                         .accessibility_label("Reuse prompt in new tab")
@@ -329,7 +324,7 @@ impl ConversationView {
         let button = Button::new(("edit-branch-message", question.0))
             .debug_selector(move || format!("edit-branch-message-{}", question.0))
             .ghost()
-            .xsmall()
+            .small()
             .icon(Icon::new(gpui_kit::assets::IconName::Pencil))
             .tooltip(tooltip)
             .accessibility_label(label)

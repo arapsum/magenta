@@ -317,9 +317,9 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
         };
         v_flex()
             .w_full()
-            .mb(rems(0.75))
+            .mb(rems(0.35))
             .overflow_hidden()
-            .rounded(px(14.))
+            .rounded(px(10.))
             .border_1()
             .border_color(cx.theme().border.opacity(0.58))
             .bg(crate::components::visual::surface(
@@ -331,6 +331,8 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
                 div().w_full().min_w_0().overflow_x_scrollbar().child(
                     TextView::markdown(("premium-code-body", id), fenced)
                         .selectable(true)
+                        // The surrounding header already labels the language and owns Copy.
+                        .code_block_actions(|_, _, _| div())
                         .style(code_style)
                         .w_full()
                         .text_size(px(13.))
@@ -344,13 +346,13 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
 fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
     let (language_icon, is_branded_icon) = language_icon(&block.language);
     h_flex()
-        .h(px(38.))
+        .h(px(34.))
         .flex_none()
         .items_center()
         .justify_between()
         .px(px(12.))
         .border_b_1()
-        .border_color(cx.theme().border.opacity(0.42))
+        .border_color(cx.theme().border)
         .child(
             h_flex()
                 .items_center()
@@ -388,7 +390,7 @@ fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
 
 pub(super) fn conversation_text_style(cx: &App) -> TextViewStyle {
     TextViewStyle {
-        paragraph_gap: rems(1.05),
+        paragraph_gap: rems(0.85),
         heading_base_font_size: px(16.),
         heading_font_size: Some(Arc::new(|level, _| match level {
             1 => px(30.),
