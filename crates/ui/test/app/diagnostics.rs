@@ -56,14 +56,15 @@ fn fixture_readiness() -> SetupReadiness {
 #[test]
 fn diagnostics_use_only_allowlisted_readiness_fields() {
     let setup = fixture_readiness();
-    let overview = shareable_summary(ChatBackend::Ollama, &setup);
-    let expected: [&str; 8] = [
+    let overview = shareable_summary(ChatBackend::Ollama, &setup, "/private/display.sock");
+    let expected: [&str; 9] = [
         &format!("Magenta {VERSION}"),
         &format!(
             "Platform  {} ({})",
             std::env::consts::OS,
             std::env::consts::ARCH
         ),
+        "Display  Unavailable",
         "Provider  ollama",
         "Provider status  Ready",
         "Models  Ready",
@@ -90,7 +91,7 @@ fn directory_actions_use_only_matching_existing_local_locations() {
 #[gpui_kit::test]
 fn compact_settings_inspect_copy_and_report_without_sending_the_summary(cx: &mut TestAppContext) {
     let readiness = fixture_readiness();
-    let expected = shareable_summary(ChatBackend::OpenAi, &readiness);
+    let expected = shareable_summary(ChatBackend::OpenAi, &readiness, "");
     let (handle, _) = cx.update(|cx| {
         gpui_kit::init(cx);
         crate::init_settings(cx);

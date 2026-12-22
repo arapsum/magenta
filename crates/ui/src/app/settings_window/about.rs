@@ -45,7 +45,11 @@ impl SettingsWindow {
                 local_files_group(view, self.store.path(), locations),
                 diagnostics_group(
                     view,
-                    shareable_summary(crate::settings::active_backend(cx), &self.setup),
+                    shareable_summary(
+                        crate::settings::active_backend(cx),
+                        &self.setup,
+                        cx.compositor_name(),
+                    ),
                 ),
             ])
     }
@@ -274,11 +278,21 @@ fn diagnostics_group(view: &Entity<SettingsWindow>, summary: String) -> SettingG
     )
 }
 
-fn shareable_summary(backend: magenta_core::ChatBackend, setup: &SetupReadiness) -> String {
+fn shareable_summary(
+    backend: magenta_core::ChatBackend,
+    setup: &SetupReadiness,
+    compositor: &str,
+) -> String {
     // Only compile-time identifiers and typed readiness states belong here.
     // The settings view also holds account and project details, which can be private.
     let platform = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
+    let display = match compositor {
+        "Wayland" => "Wayland",
+        "X11" => "X11",
+        "headless" => "Headless",
+        _ => "Unavailable",
+    };
     let provider = backend.as_str();
     let provider_status = status_label(setup.account.state);
     let models = status_label(setup.models.state);
@@ -286,7 +300,7 @@ fn shareable_summary(backend: magenta_core::ChatBackend, setup: &SetupReadiness)
     let commands = status_label(setup.commands.state);
     let bubblewrap = status_label(setup.bubblewrap.state);
     format!(
-        "Magenta {VERSION}\nPlatform  {platform} ({arch})\nProvider  {provider}\nProvider status  {provider_status}\nModels  {models}\nFile tools  {files}\nCommands  {commands}\nBubblewrap  {bubblewrap}",
+        "Magenta {VERSION}\nPlatform  {platform} ({arch})\nDisplay  {display}\nProvider  {provider}\nProvider status  {provider_status}\nModels  {models}\nFile tools  {files}\nCommands  {commands}\nBubblewrap  {bubblewrap}",
     )
 }
 
@@ -301,4 +315,4 @@ const fn status_label(state: SetupItemState) -> &'static str {
 
 #[cfg(test)]
 #[path = "../../../test/app/diagnostics.rs"]
-mod tests;
+mod diagnostics_tests;
