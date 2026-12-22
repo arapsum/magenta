@@ -230,6 +230,15 @@ impl MainView {
                     };
                     menu = menu
                         .item(
+                            PopupMenuItem::new("Export conversation…")
+                                .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
+                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                                    cx.defer_in(window, move |main, window, cx| {
+                                        main.open_export(id, window, cx);
+                                    });
+                                })),
+                        )
+                        .item(
                             PopupMenuItem::new(find_label)
                                 .icon(Icon::new(IconName::Search))
                                 .disabled(!main.can_edit_history())
@@ -240,15 +249,6 @@ impl MainView {
                                             window,
                                             cx,
                                         );
-                                    });
-                                })),
-                        )
-                        .item(
-                            PopupMenuItem::new("Export conversation…")
-                                .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
-                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
-                                    cx.defer_in(window, move |main, window, cx| {
-                                        main.open_export(id, window, cx);
                                     });
                                 })),
                         )
