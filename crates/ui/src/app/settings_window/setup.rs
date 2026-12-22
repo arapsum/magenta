@@ -79,7 +79,11 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
         .title("Project tools")
         .description("Attach a project whenever you need access to files.")
         .items([
-            status_setting(workspace, Some(choose), view),
+            status_setting(
+                workspace,
+                (setup.file_tools.state == SetupItemState::Ready).then_some(choose),
+                view,
+            ),
             status_setting(file_tools, None, view),
             status_setting(commands, None, view),
             status_setting(bubblewrap, None, view),

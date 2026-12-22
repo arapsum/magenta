@@ -15,30 +15,32 @@ pub(super) fn models_page(
     cx: &App,
 ) -> SettingPage {
     let current = settings::current(cx);
-    SettingPage::new("Models and defaults")
+    let page = SettingPage::new("Models and defaults")
         .default_open(true)
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::component::IconName::Settings,
         ))
         .description("Choose defaults for new conversations. Automatic follows the live catalog.")
-        .groups([
-            generation_group(
-                view,
-                models,
-                model_catalog_loaded,
-                &current,
-                &ConversationMode::Chat,
-                "Without a project",
-            ),
-            generation_group(
-                view,
-                models,
-                model_catalog_loaded,
-                &current,
-                &ConversationMode::Agent,
-                "With a project",
-            ),
-        ])
+        .group(generation_group(
+            view,
+            models,
+            model_catalog_loaded,
+            &current,
+            &ConversationMode::Chat,
+            "Without a project",
+        ));
+    if settings::active_backend(cx).supports_projects() {
+        page.group(generation_group(
+            view,
+            models,
+            model_catalog_loaded,
+            &current,
+            &ConversationMode::Agent,
+            "With a project",
+        ))
+    } else {
+        page
+    }
 }
 
 fn generation_group(
@@ -53,10 +55,19 @@ fn generation_group(
     let effort_options = effort_options(models, settings, mode);
     let automatic = current_preference(settings, mode).is_none();
 
-    SettingGroup::new().title(title).items([
-        model_item(view, models, mode, model_options),
-        effort_item(view, models, mode, effort_options, automatic),
-    ])
+    let group =
+        SettingGroup::new()
+            .title(title)
+            .item(model_item(view, models, mode, model_options));
+    if !models.is_empty()
+        && models
+            .iter()
+            .all(|model| model.supported_efforts == [EffortLevel::None])
+    {
+        group
+    } else {
+        group.item(effort_item(view, models, mode, effort_options, automatic))
+    }
 }
 
 fn model_item(

@@ -1,0 +1,123 @@
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Sizable as _,
+    button::Button,
+    h_flex,
+    setting::{SettingGroup, SettingItem},
+    v_flex,
+};
+use gpui_kit::{
+    App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _, div,
+    px,
+};
+use magenta_core::ChatBackend;
+
+use super::{SettingsWindow, SettingsWindowEvent, SetupReadiness};
+use crate::{backend, settings};
+
+pub(super) fn choices(
+    view: &Entity<SettingsWindow>,
+    active: ChatBackend,
+    saving: bool,
+    cx: &App,
+) -> SettingGroup {
+    let selected = settings::current(cx).chat_backend;
+    let detail = if active == selected {
+        format!(
+            "Active now · {}. A change takes effect after you restart Magenta.",
+            backend::label(active)
+        )
+    } else {
+        format!(
+            "Active now · {}. Restart Magenta to use {}.",
+            backend::label(active),
+            backend::label(selected)
+        )
+    };
+    let mut group = SettingGroup::new()
+        .title("Chat provider")
+        .description(detail);
+    for choice in [
+        ChatBackend::OpenAi,
+        ChatBackend::Anthropic,
+        ChatBackend::Ollama,
+    ] {
+        let view = view.clone();
+        group = group.item(SettingItem::render(move |options, _, cx| {
+            let view = view.clone();
+            let id = choice.as_str();
+            h_flex()
+                .w_full()
+                .justify_between()
+                .gap(px(8.))
+                .items_center()
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(4.))
+                        .child(div().child(backend::label(choice)))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .line_height(px(17.))
+                                .text_color(cx.theme().muted_foreground)
+                                .child(backend::description(choice)),
+                        ),
+                )
+                .child(
+                    Button::new(format!("settings-provider-{id}"))
+                        .debug_selector(move || format!("settings-provider-{id}"))
+                        .outline()
+                        .with_size(options.size())
+                        .disabled(choice == selected || saving)
+                        .accessibility_label(format!("Select {}", backend::label(choice)))
+                        .label(if choice == selected {
+                            "Selected"
+                        } else {
+                            "Select"
+                        })
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |settings, cx| {
+                                settings.update_settings(|config| config.chat_backend = choice, cx);
+                            });
+                        }),
+                )
+                .into_any_element()
+        }));
+    }
+    group
+}
+
+pub(super) fn preview_status(
+    view: &Entity<SettingsWindow>,
+    setup: &SetupReadiness,
+) -> SettingGroup {
+    let view = view.clone();
+    let detail = setup.models.detail.clone();
+    SettingGroup::new()
+        .title("Available models")
+        .item(SettingItem::render(move |options, _, cx| {
+            let view = view.clone();
+            h_flex()
+                .w_full()
+                .gap(px(8.))
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(detail.clone()),
+                )
+                .child(
+                    Button::new("settings-reload-provider")
+                        .outline()
+                        .with_size(options.size())
+                        .label("Reload models")
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |_, cx| cx.emit(SettingsWindowEvent::ReloadModels));
+                        }),
+                )
+                .into_any_element()
+        }))
+}

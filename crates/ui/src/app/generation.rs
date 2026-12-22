@@ -66,6 +66,11 @@ impl MainView {
         }
 
         for mode in [&ConversationMode::Chat, &ConversationMode::Agent] {
+            if mode == &ConversationMode::Agent
+                && !crate::settings::active_backend(cx).supports_projects()
+            {
+                continue;
+            }
             let resolution =
                 resolve_generation_defaults(mode.clone(), &settings.generation, &self.models);
             self.update_fallback_notice(mode, resolution.fallback.as_ref(), window, cx);

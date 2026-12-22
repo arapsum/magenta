@@ -1,6 +1,7 @@
 mod appearance;
 mod configuration;
 mod models;
+mod providers;
 mod setup;
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
@@ -253,7 +254,7 @@ impl SettingsWindow {
             setup_page(&view, &self.setup, cx),
             Self::appearance_page(&view, cx),
             models_page(&view, &self.models, self.model_catalog_loaded, cx),
-            self.providers_page(&view),
+            self.providers_page(&view, cx),
         ]
     }
 
@@ -273,8 +274,26 @@ impl SettingsWindow {
             ])
     }
 
-    fn providers_page(&self, view: &Entity<Self>) -> SettingPage {
-        let header_style = settings_page_header_style();
+    fn providers_page(&self, view: &Entity<Self>, cx: &App) -> SettingPage {
+        let backend = settings::active_backend(cx);
+        let page = SettingPage::new("Providers")
+            .icon(provider_icon(Some(&ProviderId::new(backend.as_str()))))
+            .description("Choose where Magenta sends your messages.")
+            .resettable(false)
+            .header_style(&settings_page_header_style())
+            .group(providers::choices(
+                view,
+                backend,
+                self.save_task.is_some(),
+                cx,
+            ));
+        if backend != magenta_core::ChatBackend::OpenAi {
+            return page.group(providers::preview_status(view, &self.setup));
+        }
+        page.group(self.openai_account(view))
+    }
+
+    fn openai_account(&self, view: &Entity<Self>) -> SettingGroup {
         let (status, detail) = match &self.account {
             AccountState::Connected(account) => (
                 "Connected",
@@ -304,51 +323,45 @@ impl SettingsWindow {
         };
         let action = self.account.action();
         let event_view = view.clone();
-        SettingPage::new("Providers")
-            .icon(provider_icon(Some(&ProviderId::new("openai"))))
-            .description("Connect the accounts that supply models to Magenta.")
-            .header_style(&header_style)
-            .group(
-                SettingGroup::new().title("OpenAI").item(
-                    SettingItem::render(move |options, _, cx| {
-                        let label = action.map_or("Waiting…", AccountAction::label);
-                        let detail = detail.clone();
-                        let event_view = event_view.clone();
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .justify_between()
-                            .gap(px(16.))
+        SettingGroup::new().title("OpenAI").item(
+            SettingItem::render(move |options, _, cx| {
+                let label = action.map_or("Waiting…", AccountAction::label);
+                let detail = detail.clone();
+                let event_view = event_view.clone();
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.))
+                    .child(
+                        v_flex()
+                            .gap(px(3.))
+                            .child(div().font_medium().child(status))
                             .child(
-                                v_flex()
-                                    .gap(px(3.))
-                                    .child(div().font_medium().child(status))
-                                    .child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(detail),
-                                    ),
-                            )
-                            .child(
-                                Button::new("settings-openai-account")
-                                    .outline()
-                                    .with_size(options.size())
-                                    .disabled(action.is_none())
-                                    .label(label)
-                                    .on_click(move |_, _, cx| {
-                                        if let Some(action) = action {
-                                            event_view.update(cx, |_, cx| {
-                                                cx.emit(SettingsWindowEvent::Account(action));
-                                            });
-                                        }
-                                    }),
-                            )
-                            .into_any_element()
-                    })
-                    .description("Magenta stores your ChatGPT sign-in in the system keyring."),
-                ),
-            )
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(detail),
+                            ),
+                    )
+                    .child(
+                        Button::new("settings-openai-account")
+                            .outline()
+                            .with_size(options.size())
+                            .disabled(action.is_none())
+                            .label(label)
+                            .on_click(move |_, _, cx| {
+                                if let Some(action) = action {
+                                    event_view.update(cx, |_, cx| {
+                                        cx.emit(SettingsWindowEvent::Account(action));
+                                    });
+                                }
+                            }),
+                    )
+                    .into_any_element()
+            })
+            .description("Magenta stores your ChatGPT sign-in in the system keyring."),
+        )
     }
 }
 

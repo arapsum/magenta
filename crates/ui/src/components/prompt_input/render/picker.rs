@@ -49,13 +49,15 @@ impl PromptComposer {
                     .text_ellipsis()
                     .child(model_label),
             )
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(effort_label),
-            )
+            .when(!matches!(efforts.as_slice(), [EffortLevel::None]), |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(effort_label),
+                )
+            })
             .child(
                 Icon::new(IconName::ChevronDown)
                     .xsmall()
@@ -115,6 +117,7 @@ impl PromptComposer {
                 cx,
             )
         });
+        let show_effort = !matches!(efforts, [EffortLevel::None]);
         let effort_rows = efforts.iter().map(|effort| {
             Self::model_picker_effort_row(
                 effort,
@@ -128,7 +131,7 @@ impl PromptComposer {
 
         h_flex()
             .debug_selector(|| "prompt-model-picker-surface".into())
-            .w(px(424.))
+            .w(px(if show_effort { 424. } else { 256. }))
             .max_h(px(420.))
             .items_stretch()
             .overflow_hidden()
@@ -164,19 +167,21 @@ impl PromptComposer {
                     })
                     .children(model_rows),
             )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_h(px(150.))
-                    .max_h(px(418.))
-                    .overflow_y_scrollbar()
-                    .border_l_1()
-                    .border_color(cx.theme().foreground.opacity(0.07))
-                    .p(px(8.))
-                    .gap(px(3.))
-                    .child(picker_heading("Effort", cx))
-                    .children(effort_rows),
-            )
+            .when(show_effort, |this| {
+                this.child(
+                    v_flex()
+                        .flex_1()
+                        .min_h(px(150.))
+                        .max_h(px(418.))
+                        .overflow_y_scrollbar()
+                        .border_l_1()
+                        .border_color(cx.theme().foreground.opacity(0.07))
+                        .p(px(8.))
+                        .gap(px(3.))
+                        .child(picker_heading("Effort", cx))
+                        .children(effort_rows),
+                )
+            })
             .into_any_element()
     }
 

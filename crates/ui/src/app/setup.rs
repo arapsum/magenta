@@ -302,11 +302,15 @@ fn model_item(
                 },
                 |configuration| SetupItem {
                     title: "Default model",
-                    detail: format!(
-                        "{} · {} effort",
-                        configuration.model.0,
-                        configuration.effort.label()
-                    ),
+                    detail: if configuration.effort == magenta_core::EffortLevel::None {
+                        configuration.model.0
+                    } else {
+                        format!(
+                            "{} · {} effort",
+                            configuration.model.0,
+                            configuration.effort.label()
+                        )
+                    },
                     state: SetupItemState::Ready,
                 },
             )

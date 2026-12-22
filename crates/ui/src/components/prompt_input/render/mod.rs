@@ -121,9 +121,7 @@ impl Render for PromptComposer {
                         )
                     }),
             )
-            .when(backend != magenta_core::ChatBackend::OpenAi, |this| {
-                this.child(destination(backend, cx))
-            })
+            .children(destination(backend, cx))
             .when(show_project, |this| {
                 this.child(self.workspace_rail(submit_view.clone(), cx))
             })
@@ -172,11 +170,23 @@ const fn effort_description(effort: &EffortLevel) -> &'static str {
     }
 }
 
-fn destination(backend: magenta_core::ChatBackend, cx: &App) -> impl IntoElement {
-    div()
-        .debug_selector(|| "chat-destination".into())
-        .mt(px(4.))
-        .text_size(px(11.))
-        .text_color(cx.theme().muted_foreground)
-        .child(crate::backend::label(backend))
+fn destination(backend: magenta_core::ChatBackend, cx: &App) -> Option<AnyElement> {
+    let pending = crate::settings::provider_restart_pending(cx);
+    if backend == magenta_core::ChatBackend::OpenAi && !pending {
+        return None;
+    }
+    let label = crate::backend::label(backend);
+    Some(
+        div()
+            .debug_selector(|| "chat-destination".into())
+            .mt(px(4.))
+            .text_size(px(11.))
+            .text_color(cx.theme().muted_foreground)
+            .child(if pending {
+                format!("{label} until restart")
+            } else {
+                label.to_owned()
+            })
+            .into_any_element(),
+    )
 }

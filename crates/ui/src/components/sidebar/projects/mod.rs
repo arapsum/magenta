@@ -2,65 +2,16 @@ use super::*;
 
 impl SidebarView {
     pub(super) fn render_projects(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
-        let add_view = view.clone();
-
-        let toggle_view = view.clone();
+        let can_add = crate::settings::active_backend(cx).supports_projects();
+        if !can_add && self.projects.is_empty() {
+            return div().into_any_element();
+        }
         let expanded = self.projects_disclosure.is_expanded();
-
-        let mut section = v_flex().w_full().gap(px(2.0)).pt(px(7.0)).child(
-            h_flex()
-                .w_full()
-                .h(SECTION_LABEL_HEIGHT)
-                .items_center()
-                .child(
-                    div().flex_1().min_w_0().child(
-                        Button::new("projects-section-toggle")
-                            .ghost()
-                            .w_full()
-                            .h(SECTION_LABEL_HEIGHT)
-                            .px(px(7.))
-                            .rounded(px(6.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .gap(px(8.))
-                                    .child(Icon::new(IconName::Folder).xsmall())
-                                    .child(
-                                        div()
-                                            .text_size(px(13.))
-                                            .line_height(px(18.))
-                                            .font_medium()
-                                            .child("Projects"),
-                                    ),
-                            )
-                            .tooltip(if expanded {
-                                "Collapse projects"
-                            } else {
-                                "Expand projects"
-                            })
-                            .on_click(move |_, _, cx| {
-                                toggle_view.update(cx, |sidebar, cx| {
-                                    sidebar.toggle_projects_expanded(cx);
-                                });
-                            }),
-                    ),
-                )
-                .child(
-                    Button::new("add-project")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Plus)
-                        .tooltip("Add project")
-                        .accessibility_id("add-project")
-                        .on_click(move |_, _, cx| {
-                            add_view.update(cx, |_, cx| {
-                                cx.emit(SidebarEvent::AddProject);
-                            });
-                        }),
-                ),
-        );
+        let mut section = v_flex()
+            .w_full()
+            .gap(px(2.0))
+            .pt(px(7.0))
+            .child(Self::projects_header(view, can_add, expanded, cx));
 
         if !expanded {
             return section.into_any_element();
@@ -106,6 +57,68 @@ impl SidebarView {
             }
         }
         section.into_any_element()
+    }
+
+    fn projects_header(view: &Entity<Self>, can_add: bool, expanded: bool, cx: &App) -> AnyElement {
+        let add_view = view.clone();
+
+        let toggle_view = view.clone();
+
+        h_flex()
+            .w_full()
+            .h(SECTION_LABEL_HEIGHT)
+            .items_center()
+            .child(
+                div().flex_1().min_w_0().child(
+                    Button::new("projects-section-toggle")
+                        .ghost()
+                        .w_full()
+                        .h(SECTION_LABEL_HEIGHT)
+                        .px(px(7.))
+                        .rounded(px(6.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(
+                            h_flex()
+                                .w_full()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(Icon::new(IconName::Folder).xsmall())
+                                .child(
+                                    div()
+                                        .text_size(px(13.))
+                                        .line_height(px(18.))
+                                        .font_medium()
+                                        .child("Projects"),
+                                ),
+                        )
+                        .tooltip(if expanded {
+                            "Collapse projects"
+                        } else {
+                            "Expand projects"
+                        })
+                        .on_click(move |_, _, cx| {
+                            toggle_view.update(cx, |sidebar, cx| {
+                                sidebar.toggle_projects_expanded(cx);
+                            });
+                        }),
+                ),
+            )
+            .when(can_add, |this| {
+                this.child(
+                    Button::new("add-project")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Plus)
+                        .tooltip("Add project")
+                        .accessibility_id("add-project")
+                        .on_click(move |_, _, cx| {
+                            add_view.update(cx, |_, cx| {
+                                cx.emit(SidebarEvent::AddProject);
+                            });
+                        }),
+                )
+            })
+            .into_any_element()
     }
 
     fn project_row(

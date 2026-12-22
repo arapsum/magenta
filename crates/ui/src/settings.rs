@@ -24,6 +24,11 @@ pub fn active_backend(cx: &App) -> ChatBackend {
         .map_or_else(ChatBackend::default, |active| active.0)
 }
 
+pub fn provider_restart_pending(cx: &App) -> bool {
+    cx.try_global::<SettingsGlobal>()
+        .is_some_and(|settings| settings.0.chat_backend != active_backend(cx))
+}
+
 pub fn init(cx: &mut App) {
     cx.set_global(SettingsGlobal(AppSettings::default()));
 }

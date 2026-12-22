@@ -53,11 +53,7 @@ fn render_landing_content(
                             .text_size(px(13.))
                             .line_height(px(21.))
                             .text_color(cx.theme().muted_foreground)
-                            .child(if *mode == ConversationMode::Agent {
-                                "Ask a question or request a change. You can review edits before applying them."
-                            } else {
-                                "Ask a question, share an image, or attach a project to work with files."
-                            }),
+                            .child(landing_hint(mode, cx)),
                     )
                 }),
         )
@@ -69,6 +65,27 @@ fn render_landing_content(
             this.child(starters::render(mode, composer, cx))
         })
         .into_any_element()
+}
+
+fn landing_hint(mode: &ConversationMode, cx: &gpui_kit::App) -> &'static str {
+    use magenta_core::ChatBackend;
+    match crate::settings::active_backend(cx) {
+        ChatBackend::Ollama => {
+            "Ask a question using a local text model. Images and project tools are unavailable."
+        }
+        ChatBackend::Anthropic => {
+            "Ask Claude a question or share an image with a compatible model. Project tools are unavailable."
+        }
+        ChatBackend::Disabled => {
+            "Check the provider in Settings and restart Magenta to send messages."
+        }
+        ChatBackend::OpenAi if *mode == ConversationMode::Agent => {
+            "Ask a question or request a change. You can review edits before applying them."
+        }
+        ChatBackend::OpenAi => {
+            "Ask a question, share an image, or attach a project to work with files."
+        }
+    }
 }
 
 fn render_setup_panel(
