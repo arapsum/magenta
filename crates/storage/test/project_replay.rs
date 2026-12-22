@@ -22,7 +22,11 @@ impl Backend {
         }
     }
 
-    fn previous_version(self, connection: &Connection) {
+    fn prepare_pre_root_schema(self, connection: &Connection) {
+        // Neither legacy schema had the archive or branch tables.
+        connection
+            .execute_batch("DROP TABLE conversation_branches; DROP TABLE conversation_archives;")
+            .unwrap();
         connection
             .execute_batch(match self {
                 Self::Sqlite => "PRAGMA user_version=9;",
@@ -197,7 +201,7 @@ fn legacy_upgrade_backfills_runs_and_accepts_a_column_already_created() {
                         "ALTER TABLE agent_runs DROP COLUMN workspace_root;"
                     })
                     .unwrap();
-                backend.previous_version(&connection);
+                backend.prepare_pre_root_schema(&connection);
                 drop(connection);
 
                 let reopened = backend.store(&path);
