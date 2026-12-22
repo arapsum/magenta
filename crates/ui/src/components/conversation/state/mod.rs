@@ -1,5 +1,6 @@
 mod generation;
 mod math;
+mod questions;
 
 use super::*;
 
@@ -30,6 +31,7 @@ impl ConversationView {
         cx: &mut Context<'_, Self>,
     ) {
         self.reset_local_generation();
+        self.question_cursor = None;
         self.open_reply_details = None;
         self.live_commands.clear();
         self.trace_disclosure_overrides.clear();
@@ -180,7 +182,17 @@ impl ConversationView {
             self.list_state.remeasure_items(index..index + 1);
         }
 
-        let follow_stream = self.find_hit.is_none() && self.streaming_message.is_some();
+        self.follow_live_run(was_streaming);
+        cx.notify();
+    }
+
+    fn follow_live_run(&mut self, was_streaming: bool) {
+        if !was_streaming && self.streaming_message.is_some() {
+            self.question_cursor = None;
+        }
+        let follow_stream = self.question_cursor.is_none()
+            && self.find_hit.is_none()
+            && self.streaming_message.is_some();
         self.list_state.set_follow_mode(if follow_stream {
             FollowMode::Tail
         } else {
@@ -189,7 +201,6 @@ impl ConversationView {
         if follow_stream && !was_streaming {
             self.list_state.scroll_to_end();
         }
-        cx.notify();
     }
 
     pub(crate) fn earlier_cursor(&self) -> Option<magenta_core::MessageSequence> {
@@ -242,6 +253,7 @@ impl ConversationView {
         id: Option<MessageId>,
         cx: &mut Context<'_, Self>,
     ) -> bool {
+        self.question_cursor = None;
         self.find_hit = id.filter(|id| self.messages.iter().any(|item| item.message.id == *id));
         if let Some(id) = self.find_hit {
             self.list_state.set_follow_mode(FollowMode::Normal);
@@ -408,6 +420,7 @@ impl ConversationView {
             attachment_preview_focus: cx.focus_handle(),
             attachment_preview_return_focus: None,
             find_hit: None,
+            question_cursor: None,
             bookmarks: HashSet::new(),
             open_reply_details: None,
         }
@@ -669,6 +682,9 @@ impl ConversationView {
         {
             self.open_reply_details = None;
         }
+        self.question_cursor = self
+            .question_cursor
+            .filter(|id| self.messages.iter().any(|item| item.message.id == *id));
         self.origins.retain(|id, _| {
             self.messages
                 .iter()

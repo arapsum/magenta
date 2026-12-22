@@ -341,6 +341,7 @@ pub struct ConversationView {
     attachment_preview_focus: FocusHandle,
     attachment_preview_return_focus: Option<FocusHandle>,
     find_hit: Option<MessageId>,
+    question_cursor: Option<MessageId>,
     bookmarks: HashSet<MessageId>,
     open_reply_details: Option<MessageId>,
 }
@@ -477,6 +478,7 @@ impl ConversationView {
                             .accessibility_id("jump-to-latest-message")
                             .on_click(move |_, _, cx| {
                                 view.update(cx, |conversation, cx| {
+                                    conversation.question_cursor = None;
                                     conversation.list_state.set_follow_mode(FollowMode::Tail);
                                     conversation.list_state.scroll_to_end();
                                     cx.notify();

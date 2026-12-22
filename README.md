@@ -98,6 +98,7 @@ open conversations and actions for the selected chat.
 | Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
+| Previous or next question | Alt+Page Up / Page Down | Option+Page Up / Page Down |
 | Find in conversation | Ctrl+F | Cmd+F |
 | Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
@@ -156,6 +157,12 @@ Escape returns to the previous control. Actions that send text or write
 files still require a separate choice in the screen they open.
 
 ### Find and archive
+
+Use **Alt+Page Up** to jump to the latest question on the current page.
+Repeat to move backward, or use **Alt+Page Down** to move forward.
+On macOS use **Option**. The same actions appear under **F1**.
+Magenta marks the selected question, skips answers and loads adjacent
+pages as needed. Moving past the last question returns to the bottom.
 
 With a saved conversation focused, press **Ctrl+F** (**Cmd+F** on macOS).
 Find searches the whole thread, ignoring case and counting each matching

@@ -194,11 +194,11 @@ impl MainView {
             composer.set_generation_settings(crate::settings::generation(cx), cx);
             composer.refresh_instructions(cx);
             composer.set_generating(self.response_runs.has_active_for(self.tab.id), cx);
-            if !self.has_dialog() && !self.finder_open.is_open() {
-                composer.focus(window, cx);
-            }
             composer.workspace_root()
         });
+        if !self.has_dialog() && !self.finder_open.is_open() {
+            self.focus_conversation_input(window, cx);
+        }
         let project = root
             .as_ref()
             .map(|path| self.project_for_history(path.clone(), cx));

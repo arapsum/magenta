@@ -2,6 +2,7 @@ mod archive;
 mod branch;
 mod conversation_operations;
 mod operations;
+mod paging;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
@@ -337,96 +338,13 @@ impl MainView {
         self.tab
             .conversation
             .update(cx, |view, cx| view.load_page(loaded, cx));
+        // The loaded page can replace the composer with history controls.
+        if !self.has_dialog() && !self.finder_open.is_open() {
+            self.focus_conversation_input(window, cx);
+        }
         if let Some(run) = self.response_runs.run_for_conversation(id) {
             self.sync_run(run.assistant_id(), cx);
         }
-    }
-
-    pub(super) fn load_earlier(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.page_task.is_some()
-            || self.loading_conversation.is_some()
-            || self.thread_find.is_loading_message()
-            || self.operation == Operation::Branching
-        {
-            return;
-        }
-        let Some(id) = self.tab.id else {
-            return;
-        };
-        let Some(cursor) = self.tab.conversation.read(cx).earlier_cursor() else {
-            return;
-        };
-        let generation = self.load_generation;
-        let history = self.history.clone();
-        self.tab
-            .conversation
-            .update(cx, |view, cx| view.set_loading_earlier(true, cx));
-        self.page_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = history.earlier(id, cursor).await;
-            _ = view.update_in(window, |main, _window, cx| {
-                if main.tab.id != Some(id) || main.load_generation != generation {
-                    return;
-                }
-                main.page_task = None;
-                match result {
-                    Ok(page) => main
-                        .tab
-                        .conversation
-                        .update(cx, |view, cx| view.prepend_page(page, cx)),
-                    Err(source) => {
-                        main.tab
-                            .conversation
-                            .update(cx, |view, cx| view.set_loading_earlier(false, cx));
-                        main.history_error =
-                            Some(MagentaError::StorageLoad { source }.presentation());
-                    }
-                }
-            });
-        }));
-    }
-
-    pub(super) fn load_newer(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.page_task.is_some()
-            || self.loading_conversation.is_some()
-            || self.thread_find.is_loading_message()
-            || self.operation == Operation::Branching
-        {
-            return;
-        }
-        let Some(id) = self.tab.id else {
-            return;
-        };
-        let Some(cursor) = self.tab.conversation.read(cx).later_cursor() else {
-            return;
-        };
-        let generation = self.load_generation;
-        let history = self.history.clone();
-        self.tab
-            .conversation
-            .update(cx, |view, cx| view.set_loading_newer(true, cx));
-        self.page_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = history.later(id, cursor).await;
-            _ = view.update_in(window, |main, _window, cx| {
-                if main.tab.id != Some(id) || main.load_generation != generation {
-                    return;
-                }
-                main.page_task = None;
-                match result {
-                    Ok(page) => main
-                        .tab
-                        .conversation
-                        .update(cx, |view, cx| view.append_page(page, cx)),
-                    Err(source) => {
-                        main.tab
-                            .conversation
-                            .update(cx, |view, cx| view.set_loading_newer(false, cx));
-                        main.history_error =
-                            Some(MagentaError::StorageLoad { source }.presentation());
-                    }
-                }
-                main.update_composer_availability(cx);
-            });
-        }));
     }
 
     pub(super) fn submit(

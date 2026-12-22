@@ -30,6 +30,13 @@ loopback model. See [tabs and shortcuts](../README.md#conversation-tabs).
 | Ask on the side | [Ghostex side chats](https://ghostex.dev/docs/basics/chat-extras) | Review the included passage before sending. Keep the exchange separate and bring a chosen answer back as unsent text. |
 | Jump between questions | [Zed agent panel](https://zed.dev/docs/ai/agent-panel) | Navigate a long conversation from the keyboard without replacing the draft or leaving the chat. |
 
+**Verified** · The desktop tests cover mouse selection, undo, side-chat
+request contents and navigation across page loads, including a failed
+load followed by a retry. A native drag over one sentence produced
+that sentence in the [quote](../README.md#quote-a-reply) and the
+[side chat](../README.md#ask-on-the-side) preview. The captured local
+request contained the selected passage and the new question.
+
 ## O · Work with project files
 
 | Feature | First-party reference | Acceptance check |

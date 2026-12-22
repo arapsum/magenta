@@ -23,6 +23,7 @@ mod export;
 mod finder;
 mod notes;
 mod prompts;
+mod questions;
 mod reuse_prompt;
 mod review_inbox;
 mod split;
@@ -62,6 +63,8 @@ struct TestPorts {
     projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
+    earlier_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
+    later_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
     transcripts: Mutex<std::collections::HashMap<ConversationId, ConversationTranscript>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
     review_targets: Mutex<Vec<(Conversation, StoredMessage)>>,
@@ -288,10 +291,13 @@ impl ConversationStore for TestPorts {
         self.loads.lock().pop_front().unwrap_or_else(failure)
     }
     fn earlier(&self, _: ConversationId, _: MessageSequence) -> StorageFuture<MessagePage> {
-        failure()
+        self.earlier_pages
+            .lock()
+            .pop_front()
+            .unwrap_or_else(failure)
     }
     fn later(&self, _: ConversationId, _: MessageSequence) -> StorageFuture<MessagePage> {
-        failure()
+        self.later_pages.lock().pop_front().unwrap_or_else(failure)
     }
     fn begin_turn(&self, _: BeginTurn) -> StorageFuture<PreparedTurn> {
         let turn = self.prepared_turn.lock().take();

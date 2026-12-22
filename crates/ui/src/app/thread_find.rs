@@ -6,6 +6,8 @@ use magenta_core::{ConversationMatch, MessageId};
 #[action(namespace = magenta, no_json)]
 pub(super) enum FindInThread {
     Open,
+    PreviousQuestion,
+    NextQuestion,
     Close,
     Previous,
     Next,
@@ -20,6 +22,12 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
     let outside_editors = Some("!AgentWorkbench && !AttachmentPreview");
     let find_input = Some("ThreadFind > Input");
     cx.bind_keys([
+        KeyBinding::new(
+            "alt-pageup",
+            FindInThread::PreviousQuestion,
+            outside_editors,
+        ),
+        KeyBinding::new("alt-pagedown", FindInThread::NextQuestion, outside_editors),
         KeyBinding::new(shortcut, FindInThread::Open, outside_editors),
         KeyBinding::new("escape", FindInThread::Close, Some("ThreadFind")),
         KeyBinding::new("escape", FindInThread::Close, find_input),
@@ -120,6 +128,9 @@ impl MainView {
             return;
         }
         match action {
+            FindInThread::PreviousQuestion | FindInThread::NextQuestion => {
+                self.jump_question(action == FindInThread::NextQuestion, window, cx);
+            }
             FindInThread::Open => self.open_thread_find(window, cx),
             FindInThread::Close => self.close_thread_find(true, window, cx),
             FindInThread::Previous => self.step_thread_find(-1, window, cx),

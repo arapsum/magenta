@@ -14,6 +14,8 @@ pub(super) enum Command {
     TabSearch,
     Bookmarks,
     Find,
+    PreviousQuestion,
+    NextQuestion,
     Export,
     TogglePin,
     Split,
@@ -25,7 +27,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 20] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -36,6 +38,8 @@ impl Command {
         Self::TabSearch,
         Self::Bookmarks,
         Self::Find,
+        Self::PreviousQuestion,
+        Self::NextQuestion,
         Self::Export,
         Self::TogglePin,
         Self::Split,
@@ -58,6 +62,8 @@ impl Command {
             Self::TabSearch => "Search open tabs",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
+            Self::PreviousQuestion => "Previous question",
+            Self::NextQuestion => "Next question",
             Self::Export => "Export conversation…",
             Self::Split => "Toggle split view",
             Self::LatestUnread => "Go to latest unread reply",
@@ -82,6 +88,8 @@ impl Command {
             Self::TabSearch => "drafts open projects switch running",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
+            Self::PreviousQuestion => "jump earlier prompt turn",
+            Self::NextQuestion => "jump later prompt turn",
             Self::Export => "save copy transcript markdown json",
             Self::TogglePin => "window keep",
             Self::Split => "two conversations side by side panels",
@@ -107,6 +115,8 @@ impl Command {
             Self::ChatSearch => ("Ctrl+K", "⌘K"),
             Self::TabSearch => ("Ctrl+Shift+A", "⇧⌘A"),
             Self::Bookmarks => ("Ctrl+Shift+B", "⇧⌘B"),
+            Self::PreviousQuestion => ("Alt+Page Up", "⌥Page Up"),
+            Self::NextQuestion => ("Alt+Page Down", "⌥Page Down"),
             Self::Find => ("Ctrl+F", "⌘F"),
             Self::Export => ("Ctrl+Shift+S", "⇧⌘S"),
             _ => ("", ""),
@@ -118,7 +128,9 @@ impl Command {
         match self {
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
             Self::FocusOther => main.other_pane_key().is_some(),
-            Self::Find | Self::Export => main.tab.id.is_some() && main.can_edit_history(),
+            Self::PreviousQuestion | Self::NextQuestion | Self::Find | Self::Export => {
+                main.tab.id.is_some() && main.can_edit_history()
+            }
             _ => true,
         }
     }
@@ -171,6 +183,9 @@ impl MainView {
             Command::ChatSearch => self.open_finder(window, cx),
             Command::TabSearch => self.on_finder_action(&FinderAction::Tabs, window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
+            Command::PreviousQuestion | Command::NextQuestion => {
+                self.jump_question(command == Command::NextQuestion, window, cx);
+            }
             Command::Find => {
                 self.on_thread_find_action(thread_find::FindInThread::Open, window, cx);
             }

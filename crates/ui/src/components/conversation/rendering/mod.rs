@@ -28,27 +28,39 @@ impl ConversationView {
         };
         let day_label = self.message_day_label(index);
         let find_hit = self.find_hit == Some(message.message.id);
+        let id = message.message.id.0;
+        let question = !self.reading_pane && self.question_cursor == Some(message.message.id);
 
         div()
             .id(("message", message.message.id.0))
             .w_full()
             .px(px(24.))
             .py(px(18.))
-            .when(find_hit, |this| {
-                this.debug_selector(|| "thread-find-current-message".into())
-                    .role(Role::Group)
-                    .aria_label("Current find match")
-                    .relative()
-                    .bg(cx.theme().magenta.opacity(0.08))
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top_0()
-                            .bottom_0()
-                            .w(px(2.))
-                            .bg(cx.theme().magenta),
-                    )
+            .when(find_hit || question, |this| {
+                this.debug_selector(move || {
+                    if find_hit {
+                        "thread-find-current-message".into()
+                    } else {
+                        format!("current-question-{id}")
+                    }
+                })
+                .role(Role::Group)
+                .aria_label(if find_hit {
+                    "Current find match"
+                } else {
+                    "Selected question"
+                })
+                .relative()
+                .bg(cx.theme().magenta.opacity(0.08))
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .bottom_0()
+                        .w(px(2.))
+                        .bg(cx.theme().magenta),
+                )
             })
             .child(
                 v_flex()
