@@ -18,6 +18,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   a folder without leaving the thread or losing your draft.
 - Conversation tabs with separate drafts and file views, keyboard navigation,
   background replies and a way to reopen a closed draft in the same window.
+- Resizable split conversations, unread reply indicators and a searchable
+  list of open tabs with filters for drafts, pins, activity and reviews.
 - Inspect a saved reply’s model, stop reason and available token counts.
 - Review a local text file and insert its contents without granting access
   to a folder. Start a temporary text chat outside saved history.

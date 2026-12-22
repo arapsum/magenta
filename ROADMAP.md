@@ -13,6 +13,8 @@ The [desktop feature milestones](docs/feature-milestones.md) compare
 existing AI apps and sequence product work alongside these release gates.
 The [second round](docs/desktop-round-two.md) adds three groups of features
 for finding work, revising it and controlling context.
+The [third round](docs/desktop-round-three.md) covers concurrent chats,
+follow-up questions and project review.
 
 ## Implementation status — December 22, 2026
 

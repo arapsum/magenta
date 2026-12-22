@@ -10,6 +10,8 @@ support target is Ubuntu 24.04 on Wayland and X11. Read
 and [contribution guidance](CONTRIBUTING.md) alongside the [Alpha roadmap](ROADMAP.md)
 and the [desktop feature milestones](docs/feature-milestones.md).
 The [second round](docs/desktop-round-two.md) covers nine more features.
+The [third round](docs/desktop-round-three.md) focuses on working across
+chats and files.
 
 ![Magenta conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
 

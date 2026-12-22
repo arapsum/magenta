@@ -1,0 +1,39 @@
+# Working across chats and files
+
+22 December 2026
+
+This round extends the [previous desktop milestones](desktop-round-two.md).
+[MonoCode](https://www.usemono.dev/) and [Ghostex](https://ghostex.dev/docs/basics/sessions)
+both keep multiple sessions within reach. Magenta can use existing tabs,
+the local finder and reviewed project access for the same tasks. Each
+group below has a separate verification pass.
+
+## M · Keep track of concurrent work
+
+| Feature | First-party reference | Acceptance check |
+| --- | --- | --- |
+| Split conversations | [MonoCode sessions and panes](https://github.com/hardbeat920/monocode) and [Ghostex sessions](https://ghostex.dev/docs/basics/sessions) | Read two live chats, resize the panes, focus either composer and keep both drafts. Collapse to switchable headers on a narrow screen. |
+| Unread replies | [Ghostex notifications](https://ghostex.dev/docs/workflows/notifications) | Show background outcomes and jump to the newest. Keep unfinished reviews visible and leave stopped replies out. |
+| Search open tabs | [Ghostex Quick Access](https://ghostex.dev/docs/basics/quick-access) | Find a tab by title, project, model, draft text or activity. Keep unsent text out of saved history. |
+
+**Verified** · 24 focused desktop tests passed, including reopening a
+closed chat after a failed load. The built app on a 1280×800 X11 display
+showed two live transcripts, found an unsent draft and jumped back to a
+reply that arrived in the other pane. Native checks use an isolated
+loopback model. See [tabs and shortcuts](../README.md#conversation-tabs).
+
+## N · Ask follow-up questions
+
+| Feature | First-party reference | Acceptance check |
+| --- | --- | --- |
+| Quote a reply | [VS Code side questions](https://code.visualstudio.com/docs/agents/run/sessions/manage-sessions) | Append a selected passage or reply as a Markdown quote. Preserve existing draft text and allow undo. |
+| Ask on the side | [Ghostex side chats](https://ghostex.dev/docs/basics/chat-extras) | Review the included passage before sending. Keep the exchange separate and bring a chosen answer back as unsent text. |
+| Jump between questions | [Zed agent panel](https://zed.dev/docs/ai/agent-panel) | Navigate a long conversation from the keyboard without replacing the draft or leaving the chat. |
+
+## O · Work with project files
+
+| Feature | First-party reference | Acceptance check |
+| --- | --- | --- |
+| Quick open | [VS Code Quick Open](https://code.visualstudio.com/docs/getstarted/tips-and-tricks) and [Ghostex Quick Access](https://ghostex.dev/docs/basics/quick-access) | Search paths within the attached project and open a result using existing file access checks. |
+| Feedback on selected lines | [Ghostex file feedback](https://ghostex.dev/docs/views/files) | Turn selected file lines and a review request into a draft the user can inspect before sending. |
+| Discuss changes | [MonoCode review](https://github.com/hardbeat920/monocode) and [Ghostex changes](https://ghostex.dev/docs/views/changes) | Ask a focused question from a diff without applying, staging or committing changes. |
