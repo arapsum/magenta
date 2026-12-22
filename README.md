@@ -84,6 +84,7 @@ open conversations and actions for the selected chat.
 | New tab | Ctrl+T | Cmd+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
+| Open the action palette | F1 | F1 |
 | Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
@@ -102,6 +103,15 @@ You can also close a conversation with its **×** or a middle click. Closing
 keeps the chat in history and lets a running reply finish. Closing the last
 tab leaves an empty chat. Reopen a closed draft from the arrow menu or
 with the shortcut before you close the window.
+
+### Action palette
+
+Press **F1** or open **Search chats → Actions**. Type a name, shortcut or
+keyword, use ↑ and ↓ to select an action and press Enter. Try `template`
+to open the prompt library, `approval` for the inbox or `JSON` for
+conversation export. Export and Find appear when a saved chat is ready.
+Escape returns to the previous control. Actions that send text or write
+files still require a separate choice in the screen they open.
 
 ### Find and archive
 
@@ -137,6 +147,12 @@ bookmarks. A branch starts with its own bookmarks.
   its own copies of managed images. It starts with the project detached.
   Branching runs no commands or tools. **View source** returns to the
   original turn while it exists. Deleting either chat leaves the other intact.
+- **Revise an earlier question.** Choose the pencil under your question.
+  **Edit in new branch** keeps the earlier conversation and opens the
+  selected text as an unsent draft. Its attachments and command stay with
+  the original question. Add any files again and check the model before
+  sending. Editing the first question opens a blank chat with the text
+  prefilled. The original answer and draft stay intact.
 - **Try two models.** Choose **+ → Compare models** in the composer or the
   two-column icon under one of your questions. Edit the question, choose
   two different models and review each input estimate. **Send to both**
@@ -238,6 +254,19 @@ and 1 MiB of expanded UTF-8 text.
 Templates are stored locally in plain text. Avoid saving secrets. Filling in
 a preview leaves the template unchanged. Deleting a template leaves existing
 drafts and messages intact.
+
+### Move prompt templates between libraries
+
+In the prompt library choose **Export JSON…** to save all names and bodies
+to a new file. This plain-text file can contain sensitive text. It excludes
+filled variables, project access and chat history.
+
+Choose **Import JSON…** and select a Magenta prompt library. Inspect the
+template bodies and review the counts. **Import new prompts** adds only
+new names. Matching and conflicting names are skipped. If another window
+changed the library, choose **Reload and review** before confirming again.
+Version 1 accepts up to 1,000 templates in a file up to 4 MiB, with unique
+names and the usual template limits.
 
 ### Run a saved task
 

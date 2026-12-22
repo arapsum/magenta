@@ -67,6 +67,12 @@ values or oversized results block the edit. Expansion substitutes plain text
 once, without evaluating new placeholders inside the values. See the
 [user guide](../../README.md#prompt-library) and [tests](test/prompts.rs).
 
+The [portable JSON format](src/prompts/portable.rs) uses
+`format: "magenta.prompt-library"`, `version: 1` and a `templates` array
+of name and body pairs. Reads and new-file exports enforce 4 MiB and
+1,000 templates. Review incoming entries against the current snapshot
+with `prompt_import_statuses` before adding new names.
+
 `SendTarget::Task` starts a titled conversation. A task permits text alone
 or a registered project's read-only `/review`. Bind the project catalog to
 the agent for the launch and replay checks. See [task isolation](../../docs/repeatable-tasks.md).

@@ -45,6 +45,15 @@ is local and leaves the final send to the user.
 | K2 · Portable prompt libraries | [Open WebUI prompt import and export](https://docs.openwebui.com/features/prompts/) | Export named templates to versioned JSON. Preview and validate an import, handle duplicates explicitly and avoid overwriting other edits. Exclude filled values, credentials and run history. |
 | K3 · Edit a question in a branch | [Msty edit as branch](https://docs.msty.ai/studio/v3/conversations/responses-and-branches) | Start with the earlier turns and the selected question as a draft. Preserve the original answer, detach the project and run no tools. Handle the first question and older pages. |
 
+**Delivered** · [Action palette](../README.md#action-palette),
+[portable templates](../README.md#move-prompt-templates-between-libraries)
+and [branch editing](../README.md#find-and-archive). The combined desktop
+suite passed 29 tests, with another 11 for prompt validation and 13 for
+storage and history. On X11, F1 opened the library. Import kept a conflicting
+name and added the new template. Export produced a private JSON file with
+the original placeholders. Editing the first question recovered its text
+in a new draft without sending another request.
+
 ## L · Control context and retention
 
 Leave the provider and defaults unchanged. Make usage inspectable before

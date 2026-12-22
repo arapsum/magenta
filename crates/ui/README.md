@@ -31,6 +31,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Message bookmarks | [Finder](src/app/finder/mod.rs) searches bookmarked messages and opens their exact page. The conversation view tracks saved markers across page changes |
 | Working notes | [Notes](src/app/notes/mod.rs) opens a separate editor with revision history, export and a link back to the saved turn |
 | Provider selection | [Settings](src/app/settings_window/providers.rs) chooses the next provider. [Session state](src/settings.rs) pins the current destination until restart |
+| Action palette | [Local commands](src/app/finder/palette.rs) filter by label, alias and shortcut inside the finder and defer to the normal review screens |
 | Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
 | Thread navigation | [Find](src/app/thread_find.rs), [archives](src/app/history/archive.rs) and [branching](src/app/history/branch.rs) |
 | Temporary comparisons | [app/compare](src/app/compare/mod.rs) owns the choices, question, two streams and independent cancellation |
@@ -128,6 +129,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 
 | Action | Shortcut |
 | --- | --- |
+| Action palette | F1 |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
 | Message bookmarks | Ctrl+Shift+B or Cmd+Shift+B on macOS |
 | Move open tab in its group | Ctrl+Shift+Page Up / Page Down or Cmd+Shift+Page Up / Page Down on macOS |

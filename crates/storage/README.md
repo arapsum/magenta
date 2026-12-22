@@ -120,6 +120,11 @@ retain their paths. Commands, traces, project access and review records
 stay with the source. SQLite rolls back schema changes in one transaction.
 Turso stages and checks the upgrade before replacing the original.
 
+For a question edit, `edit_branch` copies only earlier turns and returns
+the question as a text draft. Editing the first question creates no rows.
+The selected question and its attachments remain on the source. Later
+branches link back to the selected question through the same source table.
+
 [Project instructions](src/agent_database/instructions.rs) use a private
 `instructions.txt` beside each project database. Check the expected text
 under a writer lock before atomic replacement. Reject stale, oversized or
