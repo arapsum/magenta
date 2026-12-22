@@ -107,6 +107,27 @@ impl Tabs {
 }
 
 impl MainView {
+    pub(super) fn idle_tab(&self, tab: &ConversationTab, cx: &gpui_kit::App) -> bool {
+        if tab.pinned
+            || tab.key() == self.tab.key()
+            || self.other_pane_key() == Some(tab.key())
+            || tab.workbench_open
+        {
+            return false;
+        }
+        let Some(id) = tab.id else {
+            return tab.is_empty(cx);
+        };
+        let composer = tab.composer.read(cx);
+        composer.workspace_root().is_none()
+            && !composer.saving_instructions()
+            && !composer.has_draft(cx)
+            && composer.prompt_text(cx).is_empty()
+            && !self.response_runs.blocks_deletion(id)
+            && !self.response_runs.has_unfinalized_for(Some(id))
+            && !self.response_runs.is_unread(id)
+    }
+
     pub(super) fn open_tabs(&self) -> impl Iterator<Item = &ConversationTab> {
         let (left, right) = self.tabs.inactive.split_at(self.tabs.index);
         left.iter().chain(std::iter::once(&self.tab)).chain(right)

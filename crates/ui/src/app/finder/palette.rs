@@ -12,6 +12,7 @@ pub(super) enum Command {
     Temporary,
     ChatSearch,
     TabSearch,
+    IdleTabs,
     QuickOpen,
     Bookmarks,
     Find,
@@ -28,7 +29,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -37,6 +38,7 @@ impl Command {
         Self::Temporary,
         Self::ChatSearch,
         Self::TabSearch,
+        Self::IdleTabs,
         Self::QuickOpen,
         Self::Bookmarks,
         Self::Find,
@@ -62,6 +64,7 @@ impl Command {
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
             Self::TabSearch => "Search open tabs",
+            Self::IdleTabs => "Review idle tabs",
             Self::QuickOpen => "Quick open project file",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
@@ -89,6 +92,7 @@ impl Command {
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
             Self::TabSearch => "drafts open projects switch running",
+            Self::IdleTabs => "clean up close inactive tabs",
             Self::QuickOpen => "search paths files workbench",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
@@ -187,6 +191,12 @@ impl MainView {
             Command::Temporary => self.open_temporary(window, cx),
             Command::ChatSearch => self.open_finder(window, cx),
             Command::QuickOpen => self.on_finder_action(&FinderAction::Files, window, cx),
+            Command::IdleTabs => {
+                self.on_finder_action(&FinderAction::Tabs, window, cx);
+                self.finder_input.update(cx, |input, cx| {
+                    input.set_value("is:idle ", window, cx);
+                });
+            }
             Command::TabSearch => self.on_finder_action(&FinderAction::Tabs, window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
             Command::PreviousQuestion | Command::NextQuestion => {

@@ -1,4 +1,5 @@
 mod files;
+mod idle;
 mod open_tabs;
 mod palette;
 mod rows;

@@ -27,6 +27,7 @@ impl MainView {
                 let other = self.other_pane_key() == Some(key);
                 if !filters.iter().all(|filter| match *filter {
                     "is:draft" => draft,
+                    "is:idle" => self.idle_tab(tab, cx),
                     "is:pinned" => tab.pinned,
                     "is:active" => current,
                     "is:unread" => unread,
@@ -220,7 +221,10 @@ impl MainView {
 
     pub(super) fn tab_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
         let rows = self.tab_results(query, cx);
-        self.finder_list()
+        let cleanup = Self::idle_query(query);
+        let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
+        let list = self
+            .finder_list()
             .when(rows.is_empty(), |list| {
                 list.child(
                     div()
@@ -229,21 +233,33 @@ impl MainView {
                         .text_center()
                         .text_size(px(13.))
                         .text_color(cx.theme().muted_foreground)
-                        .child("No matching tabs. Search a title, project or draft."),
+                        .child(if cleanup {
+                            "No idle tabs match this search."
+                        } else {
+                            "No matching tabs. Search a title, project or draft."
+                        }),
                 )
             })
             .children(
                 rows.into_iter()
                     .enumerate()
                     .map(|(index, row)| self.tab_row(index, row, cx)),
-            )
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground)
-                    .p(px(10.))
-                    .child("Alt+Enter to open beside · Try is:draft, is:running or is:unread"),
-            )
+            );
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(list)
+            .when(cleanup, |panel| panel.child(self.idle_footer(keys, cx)))
+            .when(!cleanup, |panel| {
+                panel.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .text_color(cx.theme().muted_foreground)
+                        .p(px(10.))
+                        .child("Alt+Enter to open beside · Try is:draft, is:idle or is:unread"),
+                )
+            })
             .into_any_element()
     }
 }

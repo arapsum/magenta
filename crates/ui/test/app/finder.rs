@@ -395,3 +395,105 @@ fn open_beside_picks_a_specific_tab_and_preserves_both_sides(cx: &mut TestAppCon
     assert!(visual.debug_bounds("finder-open-beside-0").is_none());
     assert!(view.read_with(cx, |main, _| main.finder_open.is_open()));
 }
+
+#[gpui_kit::test]
+fn review_idle_tabs_closes_only_listed_matches_and_keeps_history(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+    use super::reuse_prompt::click;
+    let ports = Arc::new(TestPorts::default());
+    for id in [1, 2, 3, 4, 5, 6, 3] {
+        ports
+            .loads
+            .lock()
+            .push_back(Box::pin(async move { Ok(page(id)) }));
+    }
+    let (window, view) = setup_at(cx, ports.clone(), size(px(560.), px(580.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    for id in 1..=6 {
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    main.navigate(Some(ConversationId(id)), window, cx);
+                });
+            })
+            .unwrap();
+        visual.run_until_parked();
+        if id == 1 {
+            visual.dispatch_action(TabAction::TogglePin);
+        }
+        if id == 4 {
+            visual.simulate_input("Draft four");
+        }
+    }
+    visual.dispatch_action(TabAction::Split);
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("review idle tabs");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-open-tab-1").is_some());
+    assert!(visual.debug_bounds("finder-open-tab-2").is_none());
+    let before = view.read_with(cx, |main, _| (main.tab.key(), main.other_pane_key()));
+    assert!(before.1.is_some());
+    click(&mut visual, "close-idle-tabs");
+    view.read_with(cx, |main, app| {
+        assert!(!main.finder_open.is_open());
+        assert_eq!((main.tab.key(), main.other_pane_key()), before);
+        let kept: Vec<_> = main
+            .open_tabs()
+            .filter_map(|tab| tab.id.map(|id| id.0))
+            .collect();
+        assert_eq!(kept, vec![1, 4, 5, 6]);
+        assert_eq!(
+            main.tab_for_conversation(ConversationId(4))
+                .unwrap()
+                .composer
+                .read(app)
+                .prompt_text(app),
+            "Draft four"
+        );
+    });
+    assert!(ports.deleted.lock().is_empty());
+    visual.dispatch_action(TabAction::Reopen);
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, _| main.tab.id),
+        Some(ConversationId(3))
+    );
+}
+
+#[gpui_kit::test]
+fn idle_filter_can_be_narrowed_to_one_title(cx: &mut TestAppContext) {
+    use super::reuse_prompt::click;
+    let ports = Arc::new(TestPorts::default());
+    for id in 1..=3 {
+        ports
+            .loads
+            .lock()
+            .push_back(Box::pin(async move { Ok(page(id)) }));
+    }
+    let (window, view) = setup(cx, ports);
+    cx.run_until_parked();
+    for id in 1..=3 {
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    main.navigate(Some(ConversationId(id)), window, cx);
+                });
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("IS:IDLE Thread 1");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-open-tab-0").is_some());
+    assert!(visual.debug_bounds("finder-open-tab-1").is_none());
+    click(&mut visual, "close-idle-tabs");
+    view.read_with(cx, |main, _| {
+        assert!(main.tab_for_conversation(ConversationId(1)).is_none());
+        assert!(main.tab_for_conversation(ConversationId(2)).is_some());
+        assert_eq!(main.tab.id, Some(ConversationId(3)));
+    });
+}

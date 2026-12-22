@@ -44,6 +44,7 @@ fn unread_jumps_follow_completion_order_and_leave_user_stops_alone(cx: &mut Test
                 let second = streaming(main, 2, window, cx);
                 let third = streaming(main, 3, window, cx);
                 let fourth = streaming(main, 4, window, cx);
+                assert!(!main.idle_tab(main.tab_for_conversation(ConversationId(1)).unwrap(), cx));
                 let outcome = GenerationOutcome::new(FinishReason::Stop, None);
                 main.complete_response_run(fourth, outcome.clone(), window, cx);
                 main.stop_run(third, window, cx);
@@ -64,8 +65,11 @@ fn unread_jumps_follow_completion_order_and_leave_user_stops_alone(cx: &mut Test
         .unwrap();
     cx.run_until_parked();
     assert_eq!(ports.saves.lock().len(), 4);
-    view.read_with(cx, |main, _| {
+    view.read_with(cx, |main, app| {
         assert!(main.response_runs.runs.is_empty());
+        for id in [1, 2] {
+            assert!(!main.idle_tab(main.tab_for_conversation(ConversationId(id)).unwrap(), app));
+        }
         assert_eq!(
             main.response_runs.indicator(ConversationId(1)),
             Some(RunIndicator::NewReply)

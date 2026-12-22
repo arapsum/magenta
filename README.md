@@ -135,6 +135,13 @@ filters include `is:active`, `is:running`, `is:review` and `is:failed`.
 Draft search stays in this window. It skips closed tabs, saved history
 and file contents.
 
+Press **F1 → Review idle tabs** or type `is:idle` in the tab search.
+Narrow the list by title, review the count, then click **Close … tabs**.
+The current chat, the other split pane, pinned tabs, drafts, attached
+projects, active runs, unread replies and unresolved reviews stay open.
+Closing a tab keeps saved chats in history. **Ctrl+Shift+T** reopens the
+most recently closed saved chat.
+
 ### Split view
 
 Choose **Split conversations** beside **+** to read the previously used
