@@ -207,7 +207,7 @@ fn location_setting(
                     .on_click(move |_, _, cx| {
                         if let Some(path) = path.clone() {
                             view.update(cx, |settings, cx| {
-                                settings.open_about_location(path, kind, cx)
+                                settings.open_about_location(path, kind, cx);
                             });
                         }
                     }),

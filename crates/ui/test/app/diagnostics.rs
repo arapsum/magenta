@@ -89,7 +89,7 @@ fn directory_actions_use_only_matching_existing_local_locations() {
 }
 
 #[gpui_kit::test]
-fn compact_settings_inspect_copy_and_report_without_sending_the_summary(cx: &mut TestAppContext) {
+fn compact_settings_inspect_copy_and_report_without_sending_the_summary(cx: &TestAppContext) {
     let readiness = fixture_readiness();
     let expected = shareable_summary(ChatBackend::OpenAi, &readiness, "");
     let (handle, _) = cx.update(|cx| {
