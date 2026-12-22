@@ -229,7 +229,7 @@ fn version_four_archive_migration_leaves_original_on_failure_and_can_retry() {
     configure("DROP TABLE conversation_branches;");
     smol::block_on(async {
         store.initialize().await.unwrap();
-        assert!(store.archived_summaries().await.unwrap().is_empty());
+        assert_eq!(store.archived_summaries().await.unwrap(), []);
     });
     assert_eq!(read_version(&path, "app"), 5);
     assert_eq!(backups(directory.path()).len(), 2);

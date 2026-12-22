@@ -145,7 +145,7 @@ fn archive_migration_from_version_ten_is_atomic_and_retries_after_failure() {
 
         configure("DROP TABLE conversation_branches;");
         store.initialize().await.unwrap();
-        assert!(store.archived_summaries().await.unwrap().is_empty());
+        assert_eq!(store.archived_summaries().await.unwrap(), []);
         assert_eq!(store.summaries().await.unwrap()[0].id, turn.conversation.id);
         store
             .set_archived(turn.conversation.id, true)

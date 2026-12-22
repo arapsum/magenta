@@ -157,8 +157,8 @@ impl FindQuery {
         content: &str,
     ) -> Option<ConversationMatch> {
         let lowered = content.to_lowercase();
-        let mut matches = lowered.match_indices(&self.0);
-        let (offset, matched) = matches.next()?;
+        let mut occurrences = lowered.match_indices(&self.0);
+        let (offset, matched) = occurrences.next()?;
 
         // Lowercasing can change byte lengths (for example, 'İ'). Keep
         // highlights on the original string's UTF-8 character boundaries.
@@ -188,7 +188,7 @@ impl FindQuery {
             snippet.push('…');
         }
         let snippet_highlights = std::iter::once((offset, matched))
-            .chain(matches)
+            .chain(occurrences)
             .take_while(|(offset, _)| *offset < boundaries[end].0)
             .map(|(offset, matched)| {
                 let from = boundaries.partition_point(|&(byte, _)| byte <= offset) - 1;

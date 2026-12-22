@@ -411,19 +411,13 @@ fn archives_preserve_saved_images_and_restore_to_global_search_after_restart() {
 
             let store = reopened_store(&path, use_turso);
             store.initialize().await.unwrap();
-            assert!(store.summaries().await.unwrap().is_empty());
+            assert_eq!(store.summaries().await.unwrap(), []);
             assert_eq!(
                 store.archived_summaries().await.unwrap(),
                 vec![summary.clone()]
             );
-            assert!(store.search("caption".into(), 10).await.unwrap().is_empty());
-            assert!(
-                store
-                    .search("attachment".into(), 10)
-                    .await
-                    .unwrap()
-                    .is_empty()
-            );
+            assert_eq!(store.search("caption".into(), 10).await.unwrap(), []);
+            assert_eq!(store.search("attachment".into(), 10).await.unwrap(), []);
             let hits = store
                 .find_in_conversation(id, "  CAPTION   ".into())
                 .await
@@ -435,7 +429,7 @@ fn archives_preserve_saved_images_and_restore_to_global_search_after_restart() {
             store.set_archived(id, false).await.unwrap();
             store.set_archived(id, false).await.unwrap();
             assert_eq!(store.summaries().await.unwrap(), vec![summary]);
-            assert!(store.archived_summaries().await.unwrap().is_empty());
+            assert_eq!(store.archived_summaries().await.unwrap(), []);
             assert_eq!(
                 store.search("caption".into(), 10).await.unwrap()[0].conversation_id,
                 id
@@ -542,7 +536,7 @@ async fn check_branch(
     assert_ne!(assistant.id, source.assistant_message.id);
     assert_eq!(assistant.content, "saved answer");
     assert_eq!(user.command_id, None);
-    assert!(assistant.assistant_trace.entries.is_empty());
+    assert_eq!(assistant.assistant_trace.entries, []);
     assert_eq!(
         store
             .command_for_response(branch, assistant.id)

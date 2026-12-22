@@ -110,7 +110,9 @@ impl ConversationStore for TursoAppStore {
         id: ConversationId,
         query: String,
     ) -> StorageFuture<Vec<ConversationMatch>> {
-        self.run(async move |connection| history::find(&connection, id, &query).await)
+        let find = self.run(async move |connection| history::find(&connection, id, &query).await);
+        // Buffered rows can be ready immediately for the whole uncapped scan.
+        Box::pin(smol::unblock(move || smol::block_on(find)))
     }
 
     fn branch(&self, id: ConversationId, through: MessageId) -> StorageFuture<ConversationPage> {

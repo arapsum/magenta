@@ -220,12 +220,9 @@ fn find_returns_literal_matches_and_utf8_highlights_in_the_matching_excerpt() {
                 .collect::<Vec<_>>(),
             ["İ%", "İ%"]
         );
-        assert!(
-            store
-                .find_in_conversation(id, "  ".into())
-                .await
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            store.find_in_conversation(id, "  ".into()).await.unwrap(),
+            []
         );
     });
 }
