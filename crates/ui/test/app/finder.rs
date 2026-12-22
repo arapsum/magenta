@@ -335,3 +335,63 @@ fn search_tabs_distinguishes_duplicate_titles_by_tab_identity(cx: &mut TestAppCo
     visual.run_until_parked();
     assert_eq!(view.read_with(cx, |main, _| main.tab.key()), second);
 }
+
+#[gpui_kit::test]
+fn open_beside_picks_a_specific_tab_and_preserves_both_sides(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+    use super::reuse_prompt::click;
+    let (window, view) = setup_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1440.), px(800.)),
+    );
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| main.focus_conversation_input(window, cx));
+        })
+        .unwrap();
+    visual.simulate_input("Notes");
+    let notes = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Checklist");
+    let checklist = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Plan");
+    let plan = view.read_with(cx, |main, _| main.tab.key());
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("Notes");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-open-beside-0").is_some());
+    visual.simulate_keystrokes("alt-enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert_eq!(main.tab.key(), plan);
+        assert_eq!(main.other_pane_key(), Some(notes));
+    });
+    visual.simulate_keystrokes("f6");
+    visual.run_until_parked();
+    let right = visual.debug_bounds("split-active").unwrap();
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("checklist");
+    visual.run_until_parked();
+    click(&mut visual, "finder-open-beside-0");
+    assert_eq!(visual.debug_bounds("split-active"), Some(right));
+    visual.simulate_input("!");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.key(), notes);
+        assert_eq!(main.other_pane_key(), Some(checklist));
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "Notes!");
+        assert_eq!(main.open_tabs().count(), 3);
+        let displaced = main.open_tabs().find(|tab| tab.key() == plan).unwrap();
+        assert_eq!(displaced.composer.read(app).prompt_text(app), "Plan");
+    });
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("is:active");
+    visual.simulate_keystrokes("alt-enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-open-beside-0").is_none());
+    assert!(view.read_with(cx, |main, _| main.finder_open.is_open()));
+}

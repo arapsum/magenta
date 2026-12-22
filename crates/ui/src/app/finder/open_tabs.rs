@@ -106,6 +106,118 @@ impl MainView {
         }
     }
 
+    pub(super) fn open_selected_beside(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.finder_open.is_open() || self.finder_scope != FinderScope::Tabs {
+            return;
+        }
+        let query = self.finder_input.read(cx).value().trim().to_owned();
+        if let Some(tab) = self.tab_results(&query, cx).get(self.finder_selected) {
+            self.open_beside(tab.key, window, cx);
+        }
+    }
+
+    fn open_beside(&mut self, key: u64, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.finder_open.is_open()
+            || self.finder_scope != FinderScope::Tabs
+            || key == self.tab.key()
+            || !self.open_tabs().any(|tab| tab.key() == key)
+        {
+            return;
+        }
+        self.close_finder(window, cx);
+        self.start_navigation(history::Navigation::Split(Some(key)), window, cx);
+    }
+
+    fn tab_row(&self, index: usize, row: TabResult, cx: &Context<'_, Self>) -> AnyElement {
+        let current = row.current;
+        let selected = self.finder_selected == index;
+        let key = row.key;
+        let select = Button::new(("finder-open-tab", key))
+            .debug_selector(move || format!("finder-open-tab-{index}"))
+            .ghost()
+            .small()
+            .selected(selected)
+            .role(Role::ListBoxOption)
+            .accessibility_label(format!(
+                "{}, {}{}",
+                row.title,
+                row.subtitle,
+                if row.current { ", current" } else { "" }
+            ))
+            .flex_1()
+            .min_w_0()
+            .h(px(51.))
+            .px(px(10.))
+            .rounded(px(8.))
+            .when(selected, |item| {
+                item.bg(cx.theme().accent)
+                    .text_color(cx.theme().accent_foreground)
+            })
+            .child(
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_medium()
+                                    .text_size(px(13.))
+                                    .child(row.title),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(11.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(row.subtitle),
+                            ),
+                    )
+                    .when(row.current, |item| {
+                        item.child(
+                            div()
+                                .flex_none()
+                                .text_size(px(11.))
+                                .text_color(cx.theme().muted_foreground)
+                                .child("Current"),
+                        )
+                    }),
+            )
+            .on_click(cx.listener(move |main, _, window, cx| {
+                main.select_finder_tab(key, window, cx);
+            }));
+        h_flex()
+            .w_full()
+            .min_w_0()
+            .flex_none()
+            .items_center()
+            .gap(px(4.))
+            .child(select)
+            .when(!current, |item| {
+                item.child(
+                    Button::new(("finder-open-beside", key))
+                        .debug_selector(move || format!("finder-open-beside-{index}"))
+                        .ghost()
+                        .small()
+                        .compact()
+                        .flex_none()
+                        .icon(Icon::new(gpui_kit::assets::IconName::Columns2))
+                        .accessibility_label("Open beside current chat")
+                        .tooltip("Open beside current chat (Alt+Enter)")
+                        .on_click(cx.listener(move |main, _, window, cx| {
+                            main.open_beside(key, window, cx);
+                        })),
+                )
+            })
+            .into_any_element()
+    }
+
     pub(super) fn tab_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
         let rows = self.tab_results(query, cx);
         self.finder_list()
@@ -120,76 +232,17 @@ impl MainView {
                         .child("No matching tabs. Search a title, project or draft."),
                 )
             })
-            .children(rows.into_iter().enumerate().map(|(index, row)| {
-                let selected = self.finder_selected == index;
-                let key = row.key;
-                Button::new(("finder-open-tab", key))
-                    .debug_selector(move || format!("finder-open-tab-{index}"))
-                    .ghost()
-                    .small()
-                    .selected(selected)
-                    .role(Role::ListBoxOption)
-                    .accessibility_label(format!(
-                        "{}, {}{}",
-                        row.title,
-                        row.subtitle,
-                        if row.current { ", current" } else { "" }
-                    ))
-                    .w_full()
-                    .flex_none()
-                    .h(px(51.))
-                    .px(px(10.))
-                    .rounded(px(8.))
-                    .when(selected, |item| {
-                        item.bg(cx.theme().accent)
-                            .text_color(cx.theme().accent_foreground)
-                    })
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .min_w_0()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap(px(2.))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_medium()
-                                            .text_size(px(13.))
-                                            .child(row.title),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_size(px(11.))
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(row.subtitle),
-                                    ),
-                            )
-                            .when(row.current, |item| {
-                                item.child(
-                                    div()
-                                        .flex_none()
-                                        .text_size(px(11.))
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child("Current"),
-                                )
-                            }),
-                    )
-                    .on_click(cx.listener(move |main, _, window, cx| {
-                        main.select_finder_tab(key, window, cx);
-                    }))
-            }))
+            .children(
+                rows.into_iter()
+                    .enumerate()
+                    .map(|(index, row)| self.tab_row(index, row, cx)),
+            )
             .child(
                 div()
                     .text_size(px(11.))
                     .text_color(cx.theme().muted_foreground)
                     .p(px(10.))
-                    .child("Try is:draft, is:pinned, is:running or is:unread"),
+                    .child("Alt+Enter to open beside · Try is:draft, is:running or is:unread"),
             )
             .into_any_element()
     }

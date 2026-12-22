@@ -25,7 +25,30 @@ impl MainView {
         self.tabs.split.as_ref().map(|split| split.other)
     }
 
-    pub(in crate::app) fn open_split(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(in crate::app) fn open_split(
+        &mut self,
+        requested: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        // Check the key again after an outstanding save finishes. A stale
+        // picker choice must never open an unrelated tab or create a new one.
+        if let Some(other) = requested {
+            if self.tabs.inactive.iter().any(|tab| tab.key() == other) {
+                let active_right = self
+                    .tabs
+                    .split
+                    .as_ref()
+                    .is_some_and(|split| split.active_right);
+                self.tabs.split = Some(Split {
+                    other,
+                    active_right,
+                });
+                self.focus_conversation_input(window, cx);
+                cx.notify();
+            }
+            return;
+        }
         let previous = self.tabs.previous;
         let peer = self
             .tabs

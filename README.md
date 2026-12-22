@@ -142,6 +142,11 @@ tab alongside the focused chat. With one tab, Magenta opens a new draft
 on the right. Drag the divider to resize the panes. Each side keeps its
 own draft and continues to receive replies.
 
+To choose the other pane, search open tabs with **Ctrl+Shift+A** and
+select **Open beside current chat** or press **Alt+Enter**. On macOS
+use **Cmd+Shift+A** and **Option+Enter**. The focused chat stays on its
+side. The previously displayed chat remains open in the tab strip.
+
 Click the other header or press **F6** to write there. You can scroll
 and copy on the reading side. Focus that side to send, edit or review a
 tool request. Selecting a third tab replaces the focused side. Narrow

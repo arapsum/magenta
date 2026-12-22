@@ -48,6 +48,11 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             Some("ConversationFinder"),
         ),
         KeyBinding::new(
+            "alt-enter",
+            finder::FinderAction::OpenBeside,
+            Some("ConversationFinder"),
+        ),
+        KeyBinding::new(
             "enter",
             finder::FinderAction::Confirm,
             Some("ConversationFinder"),

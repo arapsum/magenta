@@ -82,7 +82,7 @@ impl MainView {
                     cx.notify();
                     return;
                 }
-                Navigation::Split
+                Navigation::Split(None)
             }
             TabAction::LatestUnread => {
                 let Some(id) = self.response_runs.latest_unread() else {

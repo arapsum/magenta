@@ -22,6 +22,7 @@ pub(super) enum FinderAction {
     Next,
     Previous,
     Confirm,
+    OpenBeside,
     Bookmarks,
     Tabs,
     Files,
@@ -220,6 +221,7 @@ impl MainView {
             FinderAction::Close => self.close_finder(window, cx),
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
+            FinderAction::OpenBeside => self.open_selected_beside(window, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
             FinderAction::Files => {
                 if !self.finder_open.is_open() {
