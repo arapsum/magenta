@@ -2,14 +2,17 @@
 
 Research and implementation plan · 22 December 2026
 
-**Delivered in the current build** · [Portable transcripts](../README.md#export-a-conversation),
-[reuse in a new tab](../README.md#reuse-a-prompt) and the
-[prompt library](../README.md#prompt-library) cover A, B1 and B2.
+**Delivered in the current build** · A through E cover
+[portable transcripts](../README.md#export-a-conversation),
+[reusing a question](../README.md#reuse-a-prompt), the
+[prompt library](../README.md#prompt-library),
+[find and archive](../README.md#find-and-archive),
+[branch and compare](../README.md#branch-and-compare) and
+[project context](../README.md#project-context).
 
-**Next** · Start C with find in the current conversation. Navigate between
-matches across pages without losing a draft or a file view. Archive and
-restore can follow once the migration and rollback checks are in place.
-F can proceed alongside C.
+**Next** · Bring reviews across projects together in one inbox, preserve
+useful output as local documents, and test additional providers separately
+from the Alpha default.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
@@ -56,10 +59,10 @@ it would expose. The risk estimates describe relative engineering complexity.
 | --- | --- | --- | --- | --- |
 | A · Portable transcripts | Copy or save Markdown or JSON | Existing durable history | Low | Delivered for Alpha milestone 5 |
 | B · Reusable prompts | Reuse a question in a fresh tab, then save named templates | Existing tab and composer state | Low to medium | B1 and B2 delivered |
-| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | Next |
-| D · Branch and compare | Fork at a message, compare two replies | A, stable message identity, attachment ownership | High | After C |
-| E · Explicit project context | Attach a file excerpt, view the context budget, save project instructions | Existing workspace policy and context budgeting | High | After B |
-| F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Can proceed alongside C |
+| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | Delivered |
+| D · Branch and compare | Fork at a message, compare two replies | A, stable message identity, attachment ownership | High | Delivered |
+| E · Explicit project context | Attach a file excerpt, view the context budget, save project instructions | Existing workspace policy and context budgeting | High | Delivered |
+| F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Next |
 | G · Working documents | Keep an answer as a local note, compare revisions and export | A and verified migrations | Medium | After A and C |
 | H · Provider choice | Validate a second provider, then local models and presets | Alpha release and provider tests | High | Post-Alpha |
 | I · Repeatable tasks | Manually run a saved task, then consider schedules and isolated worktrees | B, E, F and a reviewed command sandbox | High | Post-Alpha |
@@ -107,26 +110,36 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** moving between results preserves drafts and file views,
   archiving preserves history and images across restart, and pending reviews
   remain reachable. Verify the migration and rollback on both stores.
+- **Evidence** · [Navigation and drafts](../crates/ui/test/app/thread_organization.rs),
+  [SQLite rollback](../crates/storage/test/persistence/migration.rs) and
+  [Turso upgrade retry](../crates/storage/test/turso/migration.rs).
 
 ### D · Branch and compare
 
 - Fork through an explicit saved turn in a new tab. Record its origin.
   Keep independent copies or reference-counted ownership of managed images.
-  Later compare two responses with separate model choices and explicit cost
-  and context disclosure before a second request.
+  Compare a reviewed question in two temporary streams with independent
+  model choices and input estimates. Explain the cost of both requests
+  before sending.
 - **Done when** deleting either chat leaves the other readable, forks never
   replay a tool, and either response can be canceled independently. The first
   comparison is read-only with respect to the project.
+- **Evidence** · [Managed image ownership](../crates/storage/test/attachments.rs),
+  [source navigation](../crates/ui/test/app/branch.rs) and
+  [independent cancellation](../crates/ui/test/app/compare.rs).
 
 ### E · Explicit project context
 
 - Select a file or lines from the workbench. Show a removable source chip,
   the excerpt and estimated budget before sending. Revalidate scope and
-  changes on submit. Treat file contents as data. Later allow visible,
+  changes on submit. Treat file contents as data. Allow visible,
   user-authored project instructions with a per-turn override.
 - **Done when** detaching or switching folders invalidates stale references,
   protected paths and oversized files fail safely, and a retry cannot gain
   access to a different folder. Keep automatic retrieval distinguishable.
+- **Evidence** · [Workspace reads](../crates/workspace/test/excerpt_files.rs),
+  [turn validation](../crates/application/test/work_regeneration.rs) and
+  [instruction overrides and conflicts](../crates/ui/test/components/prompt_input/instructions.rs).
 
 ### F · Review inbox
 
@@ -181,6 +194,13 @@ file picker and the same synthetic two-message conversation.
   in its body and filled in two variables. The inserted text matched byte
   for byte, including both uses of the first variable and a blank line.
   The owner-only library file retained the template without the filled values.
+- X11 found three matches across a 64-message chat, excluding another
+  chat containing the same word. Both clients branched at the first reply,
+  returned to the source draft and retained the two-message branch history
+  after restart. The archived chat survived restart and Wayland restored it.
+- X11 previewed lines 5–6 of a seven-line file with a token estimate.
+  Wayland read back the project instructions after restart. Temporary
+  comparison streams used a scripted provider in the desktop tests.
 
 Release qualification on Ubuntu 24.04 remains a separate check on the
 [Alpha roadmap](../ROADMAP.md).

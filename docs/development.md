@@ -180,6 +180,18 @@ Exercise the states affected by the change, including:
   updates in both places, insertion replaces the selection, and undo restores
   it. Verify `prompts.json` still contains the placeholders and no filled values.
   Repeat in a narrow window via **+**, then check a new tab and confirmed deletion.
+- In a long chat, find a term across pages with Ctrl+F or Cmd+F.
+  Try Enter, Shift+Enter, Escape and Return to latest. Verify the open
+  workbench and draft. Archive, restart and restore. Check that global
+  search hides the archived chat and recovered reviews remain reachable.
+- Branch through an older reply with an image. Verify the copy starts
+  detached, View source selects the saved turn and deleting either copy
+  leaves the other readable. Compare a question using a scripted provider.
+  Count zero requests before confirmation, two after it. Stop one side.
+- Attach a selection from Files and inspect the line numbers, preview and
+  estimate. Modify the file externally and confirm sending fails safely.
+  Try another project and check that the old attachment is gone. Save a
+  project instruction, restart, skip a turn and check that defaults return.
 - Export from the sidebar and the tab menu. Use Ctrl+Shift+S on Linux or
   Cmd+Shift+S on macOS. Check focus, arrow selection, Tab and Escape.
   Compare copied and saved text with older pages, partial replies and an

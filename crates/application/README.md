@@ -14,7 +14,7 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `SendMessage` | Validate input, persist a turn, return its generation stream; generate a title without overwriting a later manual rename | [send_message.rs](src/send_message.rs) |
 | `RegenerateMessage::execute` | Prepare replacement output for an addressed assistant message | [regenerate_message.rs](src/regenerate_message.rs) |
 | `RegenerateMessage::retry` | Append an assistant attempt while retaining failed output; optionally use a different generation configuration | [regenerate_message.rs](src/regenerate_message.rs) |
-| `ConversationHistory` | Initialize, page, search, finalize, rename, pin, and delete through the store port | [history.rs](src/history.rs) |
+| `ConversationHistory` | Initialize, page, search globally or in a thread, branch, archive, restore, finalize, rename, pin and delete through the store port | [history.rs](src/history.rs) |
 | `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete Markdown or versioned JSON transcript and publish new files without overwriting a destination | [export.rs](src/export.rs) |
 | `search_prompts`, `validate_prompt`, `PromptPattern` | Rank templates, check names and bodies, preview and expand variables | [prompts.rs](src/prompts.rs) |
 | `ProjectCatalog` | Canonicalize/register projects, update recency, forget registrations, browse files | [projects/mod.rs](src/projects/mod.rs) |
@@ -38,6 +38,20 @@ selects context before the failed assistant and retains the original record.
 Regeneration replaces the selected response. Both reject a change in project
 access before invoking the provider. Project replays check the saved root
 before indexing and again when preparing a turn in storage.
+
+## Comparisons and explicit context
+
+`SendMessage::comparison_budgets` and `compare_text` prepare the two
+text-only requests with the same limits. Both must validate before the
+first stream starts. Dropping a stream cancels only that side. Neither
+request participates in title generation, tools or history writes.
+
+[`ProjectCatalog::preview_excerpt`](src/projects/excerpts.rs) checks a
+whole file against the displayed text, keeps the selected lines and
+records a digest. `RunWorkspaceAgent::execute_with_context` rechecks the
+project and file before persistence. Explicit data is JSON in the provider
+question. Instructions, tool definitions and extra input count toward the
+budget. Saved user text and retries omit the extra data.
 
 ## Prompt templates
 

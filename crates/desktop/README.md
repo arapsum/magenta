@@ -17,7 +17,7 @@ It constructs and injects:
 | --- | --- |
 | `OpenAiProvider` | Shared chat, agent, authentication and model-catalog ports |
 | `TursoAppStore` | Conversation history, assistant traces, and project registration |
-| `TursoAgentDatabase`, `LocalEmbeddingProvider` | Project memory, indexed code, content cache, sessions, and local embeddings |
+| `TursoAgentDatabase`, `LocalEmbeddingProvider` | Project instructions, memory, indexed code, content cache, sessions and local embeddings |
 | `TomlSettingsStore` | Persistent appearance, typography, generation, and onboarding preferences |
 | `JsonPromptStore` | Named templates in `prompts.json` under the local Magenta data directory |
 | `LocalWorkspace`, `AgentFsWorkspace`, `WorkspaceCodeIndexer` | Read-only browsing, staged workspace tools, final review, and code indexing |

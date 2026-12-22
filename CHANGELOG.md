@@ -19,6 +19,12 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 - Save named prompt templates from drafts or sent questions. Search by
   name or content, fill in variables, then preview the text before inserting
   it in the current draft or opening it in a fresh tab.
+- Find matching messages across all pages of a chat with Ctrl+F. Archive
+  and restore chats while retaining their messages and images.
+- Branch from a completed reply in a new tab or send a reviewed question to
+  two models and stop either temporary answer independently.
+- Attach a file or selected lines with a preview and input estimate. Save
+  local project instructions, override them once or skip them for a turn.
 - Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.

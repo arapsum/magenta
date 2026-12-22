@@ -43,7 +43,7 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **4**. Immediate
+persistence with local Turso and `_magenta_schema` version **5**. Immediate
 transactions retain the existing atomic turn lifecycle. Search currently uses
 portable `LIKE` queries; FTS is not enabled in the application adapter.
 
@@ -107,14 +107,28 @@ search results with snippets and highlights; triggers keep indexes in sync
 with normal writes. Renaming preserves pin/recency state. Conditional rename
 prevents a generated title from replacing a concurrent manual rename.
 
+[Thread history](src/history/mod.rs) shares SQL and literal match semantics
+between stores. The [archive and branch tables](src/history/schema.sql)
+keep archived chats out of ordinary summaries and global search and keep
+source identities even after deletion. Branches copy the saved prefix,
+including independently owned managed files. Older unmanaged references
+retain their paths. Commands, traces, project access and review records
+stay with the source. SQLite rolls back schema changes in one transaction.
+Turso stages and checks the upgrade before replacing the original.
+
+[Project instructions](src/agent_database/instructions.rs) use a private
+`instructions.txt` beside each project database. Check the expected text
+under a writer lock before atomic replacement. Reject stale, oversized or
+invalid writes without replacing the previous file.
+
 ## Schema and attachments
 
-[schema.sql](src/schema.sql) defines legacy SQLite schema version **10**.
-[migrations](src/migrations/mod.rs) upgrade versions 1–9 transactionally:
-managed-attachment metadata (v2), agent runs/activity (v3), projects (v4), FTS
+[schema.sql](src/schema.sql) defines legacy SQLite schema version **11**.
+[migrations](src/migrations/mod.rs) upgrade versions 1–10 transactionally.
+They add managed-attachment metadata (v2), agent runs/activity (v3), projects (v4), FTS
 search (v5), omitted-context counts (v6), structured response failures (v7),
-unified assistant traces and thinking duration (v8), typed commands (v9), and
-project roots recorded on agent runs (v10).
+unified assistant traces and thinking duration (v8), typed commands (v9),
+project roots on agent runs (v10), and archives and branches (v11).
 Unknown schema versions are rejected. Update both fresh schema and migrations
 when changing persisted fields.
 

@@ -63,6 +63,7 @@ open conversations and actions for the selected chat.
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
+| Find in conversation | Ctrl+F | Cmd+F |
 | Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
 
@@ -71,6 +72,59 @@ You can also close a conversation with its **×** or a middle click. Closing
 keeps the chat in history and lets a running reply finish. Closing the last
 tab leaves an empty chat. Reopen a closed draft from the arrow menu or
 with the shortcut before you close the window.
+
+### Find and archive
+
+With a saved conversation focused, press **Ctrl+F** (**Cmd+F** on macOS).
+Find searches the whole thread, ignoring case and counting each matching
+message once. Use **Enter** or **Shift+Enter** to move forward or back.
+The bar shows a matching snippet and the conversation marks the message.
+Press **Escape** to close Find. Choose **Return to latest** to continue
+writing if you're viewing an older page. Your draft and file views stay open.
+
+Choose **Archive** in the sidebar **…** or tab menu to hide a conversation
+from recents and global search. Select **Archived** in the sidebar to browse
+it and **Restore** to resume sending. Archiving keeps messages, images and
+open tabs. Finish pending replies, saves and reviews before archiving.
+A recovered review in an archived chat also appears under **Needs attention**.
+
+### Branch and compare
+
+- **Continue from an earlier answer.** Choose the branch icon under a
+  completed reply. The new tab has its own history through that reply and
+  its own copies of managed images. It starts with the project detached.
+  Branching runs no commands or tools. **View source** returns to the
+  original turn while it exists. Deleting either chat leaves the other intact.
+- **Try two models.** Choose **+ → Compare models** in the composer or the
+  two-column icon under one of your questions. Edit the question, choose
+  two different models and review each input estimate. **Send to both**
+  starts two requests that can each consume quota or incur charges.
+  Each model receives only the displayed question. Chat history, images,
+  commands, instructions and project access stay out of both requests.
+  Stop or copy either answer independently. Closing the comparison cancels
+  outstanding requests and discards both temporary answers.
+
+### Project context
+
+1. With a project attached, open **Files**, open a file and optionally
+   select text. Choose **Attach context** to include the selected lines
+   or the entire file when nothing is selected. Review the source, text
+   and estimated input cost in the composer. Click the source to toggle
+   its preview or **×** to remove it.
+2. Attach up to four excerpts to a turn. Each must fit in 8 KiB including
+   the encoded source label and text. Use regular, unprotected UTF-8 files
+   up to 1 MiB. If a file changes, reopen it and attach the new version.
+   Switching or detaching the project clears the excerpts.
+3. Choose **Instructions** beside the project controls. **Save for project**
+   stores up to 8 KiB of plain text locally for future messages in that
+   folder. Save an empty value to clear it. **Use once** and **Skip this turn**
+   change only the next message. **Use saved** cancels an override.
+
+The agent receives attached excerpts as data alongside your question.
+Automatic project retrieval can still supply additional context. Excerpts
+and project instructions apply to new messages only. Retry and Regenerate
+check the original project and omit these additions. Earlier answers may
+still quote the text. Avoid including secrets.
 
 ### Reuse a prompt
 
@@ -137,7 +191,7 @@ for preserving images and other app data.
 - Up to four local image attachments per message, with validation and
   managed copies so moving the original file does not break history.
 - Local Turso history with pins, rename, confirmed deletion, generated titles,
-  text search, and navigation to matched messages. Pages contain up to
+  [find and archive](#find-and-archive), and navigation to matched messages. Pages contain up to
   50 messages. The conversation view retains at most 150 rendered messages.
 - Model-aware context budgeting that selects recent whole turns independently
   of the visible page and indicates when older context was omitted.
@@ -145,6 +199,8 @@ for preserving images and other app data.
   and effort choices, and indicators for running replies, reviews and failed saves.
 - A [searchable prompt library](#prompt-library) with named templates,
   reusable variables and live insertion previews.
+- [Conversation branches and temporary model comparisons](#branch-and-compare).
+- [Explicit file excerpts and project instructions](#project-context).
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
   folding. Each open conversation keeps its own workbench when you switch tabs.
@@ -238,6 +294,7 @@ original response. After changing projects, send a new message instead.
 | History upgrade backups | `<platform-local-data>/magenta/app-db-backup-*/` |
 | Managed image copies | `<platform-local-data>/magenta/attachments/` |
 | Project memory, code index, cache and session records | `<platform-local-data>/magenta/projects/<root-hash>/agent.db` |
+| Project instructions | `<platform-local-data>/magenta/projects/<root-hash>/instructions.txt` |
 | AgentFS review overlays | `<platform-local-data>/magenta/agentfs/` |
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
 | Prompt templates | `<platform-local-data>/magenta/prompts.json` |
@@ -415,8 +472,8 @@ Additional providers, non-image attachments, remote image URLs, clipboard image
 capture, raw/private reasoning, and rich citation events are not implemented.
 The Thinking timeline shows provider-authored reasoning summaries and observable
 execution steps only; it never renders encrypted or private reasoning content.
-The workbench does not provide direct editing/saving, branch operations or
-comparison, or side-by-side diffs. Repository operations are limited to status,
+The workbench does not provide direct editing, Git branch management,
+Git branch comparison or side-by-side diffs. Repository operations are limited to status,
 diffs, staging/unstaging, and commits. Closing a conversation tab releases its
 file views and diff previews. Open tabs and unsent drafts last only for the
 current window. Saved conversations remain available after restart.

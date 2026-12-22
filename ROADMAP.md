@@ -29,8 +29,10 @@ existing AI apps and sequence product work alongside these release gates.
 - Milestone 5 now includes [portable transcript export](README.md#export-a-conversation).
   Users can also reuse a message as an unsent draft in a new tab.
   The [prompt library](README.md#prompt-library) now supports local templates,
-  search, variables and insertion previews. Next up is finding text within
-  the active conversation.
+  search, variables and insertion previews. The desktop also offers
+  [find and archive](README.md#find-and-archive), [branching and model
+  comparisons](README.md#branch-and-compare), and [project context controls](README.md#project-context).
+  The next feature milestone is a review inbox across projects.
 - Unfinished reviews now reopen on the original response after a crash.
   Users can preview verified edits and explicitly apply or discard them.
   Subprocess tests cover intact, externally edited and moved projects,

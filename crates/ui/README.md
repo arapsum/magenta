@@ -28,6 +28,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
 | Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
 | Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
+| Thread navigation | [Find](src/app/thread_find.rs), [archives](src/app/history/archive.rs) and [branching](src/app/history/branch.rs) |
+| Temporary comparisons | [app/compare](src/app/compare/mod.rs) owns the choices, question, two streams and independent cancellation |
+| Explicit context | [Workbench selection](src/components/agent_workbench/excerpts.rs), [composer sources](src/components/prompt_input/state/project_excerpts.rs) and [project instructions](src/components/prompt_input/state/instructions.rs) |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
@@ -119,6 +122,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action | Shortcut |
 | --- | --- |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
+| Find in this chat | Ctrl+F or Cmd+F on macOS |
+| Next / previous matching message | Enter / Shift+Enter in Find |
 | New conversation tab | Ctrl+T or Cmd+T on macOS |
 | Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Close tab | Ctrl+W or Cmd+W on macOS |

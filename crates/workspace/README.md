@@ -28,6 +28,12 @@ commands stream start, stdout/stderr chunks, and terminal results.
 
 ## File access and previews
 
+[`read_context_document`](src/context.rs) checks files selected for a
+project prompt separately from ordinary previews. It rejects protected
+paths, symlinks, special files, invalid UTF-8 and sources over 1 MiB.
+On Unix it opens each component relative to the previous directory with
+symlink following disabled. See [attachment checks](test/excerpt_files.rs).
+
 [path.rs](src/path.rs) canonicalizes roots and validates relative paths. Absolute
 paths, parent traversal, `.git` components, and resolved paths outside the root
 are rejected. Creating a missing path also validates its nearest existing

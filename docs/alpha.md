@@ -113,6 +113,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
+| Project instructions and writer lock | Local data: `magenta/projects/<root-hash>/instructions.txt` and `instructions.lock` |
 | AgentFS overlays | Local data: `magenta/agentfs/` |
 | Downloaded embedding models | Local data: `magenta/models/` |
 | Daily rotating diagnostics, seven retained files | Local data: `magenta/logs/` |
@@ -131,10 +132,22 @@ puts the expanded text into a draft. Sending it saves a normal message.
 Removing a template leaves copies in chats intact. Deleting a chat also
 leaves any templates you saved from it intact.
 
+Archiving hides a conversation from ordinary search and keeps its data.
+A branch retains the copied text, managed images and source title even
+after you delete the source. Comparisons send two independent questions
+to the provider after confirmation. Magenta discards the results when
+the comparison closes. Provider retention policies still apply.
+
+Saved instructions are plain text in Magenta's data directory. Back them
+up with the project databases. Clearing them or forgetting a project cannot
+remove details quoted in previous messages. File excerpts and instructions
+go to the provider for the submitted turn and stay out of the saved user
+message. Automatic project context and tool results may also include files.
+
 Deleting a conversation removes its live records and managed image copies.
 Earlier backups may still contain the conversation. Original image files and
 project files remain. Forgetting a project removes its sidebar registration.
-Its database, memories, overlays and workspace remain on disk. Magenta
+Its database, instructions, memories, overlays and workspace remain on disk. Magenta
 has no general local-data clearing workflow yet.
 
 [Conversation export](../README.md#export-a-conversation) copies or saves
