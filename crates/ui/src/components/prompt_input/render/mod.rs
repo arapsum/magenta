@@ -81,12 +81,12 @@ impl Render for PromptComposer {
                         ready,
                         can_add_attachment,
                         cx,
-                    )),
+                    ))
+                    .when(self.workspace_root.is_some(), |this| {
+                        this.child(self.workspace_rail(submit_view, cx))
+                    }),
             )
             .children(destination(backend, cx))
-            .when(self.workspace_root.is_some(), |this| {
-                this.child(self.workspace_rail(submit_view.clone(), cx))
-            })
             .when_some(palette, |this, palette| {
                 this.child(div().w_full().mt(px(5.)).child(palette))
             })

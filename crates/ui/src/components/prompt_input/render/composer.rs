@@ -145,7 +145,15 @@ impl PromptComposer {
             ))
             .when(
                 self.workspace_root.is_some() || !self.narrow_layout,
-                |button| button.child(div().min_w_0().max_w(px(180.)).truncate().child(label)),
+                |button| {
+                    button.child(
+                        div()
+                            .min_w_0()
+                            .max_w(px(if self.narrow_layout { 128. } else { 180. }))
+                            .truncate()
+                            .child(label),
+                    )
+                },
             )
             .tooltip(tooltip)
             .on_click(move |_, window, cx| {

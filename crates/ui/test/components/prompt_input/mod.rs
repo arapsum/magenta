@@ -333,6 +333,17 @@ fn project_controls_allow_detaching_only_while_idle(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert_eq!(*events.borrow(), 0);
     assert!(visual.debug_bounds("prompt-workspace").is_some());
+    let surface = visual.debug_bounds("prompt-composer-surface").unwrap();
+    let row = visual.debug_bounds("project-tool-row").unwrap();
+    for id in [
+        "prompt-detach-project",
+        "prompt-open-files",
+        "prompt-open-changes",
+    ] {
+        let control = visual.debug_bounds(id).unwrap();
+        assert!(control.left() >= surface.left() && control.right() <= surface.right());
+        assert!(control.top() >= row.top() && control.bottom() <= surface.bottom());
+    }
     let button = visual.debug_bounds("prompt-detach-project").unwrap();
     visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
     visual.run_until_parked();

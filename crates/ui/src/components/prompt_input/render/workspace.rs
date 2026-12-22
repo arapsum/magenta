@@ -62,12 +62,13 @@ impl PromptComposer {
             )
     }
 
-    fn workspace_controls(&self, view: Entity<Self>, cx: &Context<'_, Self>) -> AnyElement {
+    fn project_tools(&self, view: Entity<Self>, cx: &Context<'_, Self>) -> AnyElement {
         let files_view = view.clone();
-        let changes_view = view.clone();
+        let changes_view = view;
         let narrow = self.narrow_layout;
         let utility_button = |id: &'static str, icon, label| {
             Button::new(id)
+                .debug_selector(move || id.into())
                 .ghost()
                 .compact()
                 .h(px(30.))
@@ -86,59 +87,89 @@ impl PromptComposer {
             .min_w_0()
             .items_center()
             .gap(px(6.))
-            .child(self.workspace_button(view.clone(), cx))
             .child(
-                Button::new("prompt-detach-project")
-                    .ghost()
-                    .compact()
-                    .size(px(24.))
-                    .p_0()
-                    .icon(IconName::CircleX)
-                    .debug_selector(|| "prompt-detach-project".into())
-                    .accessibility_label("Detach project")
-                    .tooltip("Detach project")
-                    .disabled(!self.can_change_project())
-                    .on_click(move |_, _, cx| {
-                        view.update(cx, |composer, cx| composer.detach_project(cx));
-                    })
-                    .map(|button| tabbable_button(button, self.can_change_project())),
+                utility_button(
+                    "prompt-open-files",
+                    gpui_kit::assets::IconName::Files,
+                    "Files",
+                )
+                .on_click(move |_, _, cx| {
+                    files_view.update(cx, |composer, cx| {
+                        composer.open_workspace_panel(PromptWorkspacePanel::Files, cx);
+                    });
+                })
+                .map(|button| tabbable_button(button, true)),
             )
             .child(
-                utility_button("prompt-open-files", IconName::FolderOpen, "Files")
-                    .on_click(move |_, _, cx| {
-                        files_view.update(cx, |composer, cx| {
-                            composer.open_workspace_panel(PromptWorkspacePanel::Files, cx);
-                        });
-                    })
-                    .map(|button| tabbable_button(button, true)),
-            )
-            .child(
-                utility_button("prompt-open-changes", IconName::File, "Changes")
-                    .on_click(move |_, _, cx| {
-                        changes_view.update(cx, |composer, cx| {
-                            composer.open_workspace_panel(PromptWorkspacePanel::Changes, cx);
-                        });
-                    })
-                    .map(|button| tabbable_button(button, true)),
+                utility_button(
+                    "prompt-open-changes",
+                    gpui_kit::assets::IconName::GitCompare,
+                    "Changes",
+                )
+                .on_click(move |_, _, cx| {
+                    changes_view.update(cx, |composer, cx| {
+                        composer.open_workspace_panel(PromptWorkspacePanel::Changes, cx);
+                    });
+                })
+                .map(|button| tabbable_button(button, true)),
             )
             .into_any_element()
     }
 
     pub(super) fn workspace_rail(&self, view: Entity<Self>, cx: &Context<'_, Self>) -> AnyElement {
+        let tools = self.project_tools(view.clone(), cx);
         h_flex()
             .w_full()
             .min_w_0()
-            .min_h(px(38.))
+            .id("project-tool-row")
+            .debug_selector(|| "project-tool-row".into())
+            .border_t_1()
+            .border_color(cx.theme().input.opacity(0.65))
+            .pt(px(8.))
             .items_center()
             .justify_between()
-            .gap(px(8.))
-            .px(px(10.))
-            .mt(px(7.))
             .flex_wrap()
-            .child(self.workspace_controls(view, cx))
-            .when(
-                self.workspace_root.is_some() && self.has_instruction_store(),
-                |row| row.child(self.instruction_button(cx)),
+            .gap(px(6.))
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .max_w_full()
+                    .items_center()
+                    .rounded(px(7.))
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .pr(px(3.))
+                    .bg(cx.theme().background)
+                    .child(self.workspace_button(view.clone(), cx))
+                    .child(
+                        Button::new("prompt-detach-project")
+                            .ghost()
+                            .compact()
+                            .size(px(24.))
+                            .p_0()
+                            .icon(IconName::Close)
+                            .text_color(cx.theme().muted_foreground)
+                            .debug_selector(|| "prompt-detach-project".into())
+                            .accessibility_label("Detach project")
+                            .tooltip("Detach project")
+                            .disabled(!self.can_change_project())
+                            .on_click(move |_, _, cx| {
+                                view.update(cx, |composer, cx| composer.detach_project(cx));
+                            })
+                            .map(|button| tabbable_button(button, self.can_change_project())),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .flex_wrap()
+                    .gap(px(4.))
+                    .items_center()
+                    .text_color(cx.theme().secondary_foreground)
+                    .child(tools)
+                    .when(self.has_instruction_store(), |row| {
+                        row.child(self.instruction_button(cx))
+                    }),
             )
             .into_any_element()
     }
