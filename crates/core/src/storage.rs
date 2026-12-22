@@ -4,7 +4,7 @@ use std::{error::Error, future::Future, ops::Range, pin::Pin};
 
 use crate::{
     AgentRunId, AssistantTrace, AttachmentDraft, CommandId, Conversation, ConversationId,
-    ConversationMode, GenerationConfig, Message, MessageId, ProviderId,
+    ConversationMode, GenerationConfig, Message, MessageId, MessageRole, MessageStatus, ProviderId,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -36,6 +36,24 @@ pub struct ConversationSearchResult {
     pub snippet: String,
     pub snippet_highlights: Vec<Range<usize>>,
     pub updated_at: Timestamp,
+}
+
+/// A single snapshot of the saved conversation in chronological order.
+/// Deliberately excludes project, provider and tool metadata.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConversationTranscript {
+    pub title: String,
+    pub messages: Vec<TranscriptMessage>,
+}
+
+/// The shareable fields of a saved message. Image names, bytes and paths
+/// stay private. Message text is verbatim and may itself be sensitive.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscriptMessage {
+    pub role: MessageRole,
+    pub status: MessageStatus,
+    pub content: String,
+    pub image_count: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,6 +145,9 @@ pub trait ConversationStore: Send + Sync {
     fn initialize(&self) -> StorageFuture<()>;
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>>;
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>>;
+    /// Read every message in one consistent snapshot, independently of the UI page.
+    /// Callers must check for streaming messages before exporting.
+    fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript>;
     fn load(&self, id: ConversationId) -> StorageFuture<ConversationPage>;
     fn load_around(
         &self,

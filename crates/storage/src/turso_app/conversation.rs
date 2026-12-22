@@ -6,6 +6,8 @@ use super::{
     as_i64, as_u64, db, decode_optional_path, highlights, migration, params, parse_mode, reading,
     run_status, status_name, trace, turns,
 };
+use crate::records;
+use magenta_core::{ConversationTranscript, TranscriptMessage};
 
 // A sibling lock stays valid across migrations that replace the database file.
 // Keep the file on disk so all contenders always lock the same inode.
@@ -146,6 +148,30 @@ impl ConversationStore for TursoAppStore {
             }
 
             Ok(result)
+        })
+    }
+
+    fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
+        self.run(async move |connection| {
+            let mut statement = connection.prepare(records::TRANSCRIPT).await.map_err(db)?;
+            let mut rows = statement.query(params![as_i64(id.0)?]).await.map_err(db)?;
+            let mut title = None;
+            let mut messages = Vec::new();
+            while let Some(row) = rows.next().await.map_err(db)? {
+                if title.is_none() {
+                    title = Some(row.get(0).map_err(db)?);
+                }
+                messages.push(TranscriptMessage {
+                    role: records::parse_role(&row.get::<String>(1).map_err(db)?)?,
+                    status: records::parse_status(&row.get::<String>(2).map_err(db)?)?,
+                    content: row.get(3).map_err(db)?,
+                    image_count: as_u64(row.get(4).map_err(db)?)?,
+                });
+            }
+            let title = title.ok_or_else(|| {
+                crate::failure(StorageErrorKind::NotFound, "conversation does not exist")
+            })?;
+            Ok(ConversationTranscript { title, messages })
         })
     }
 

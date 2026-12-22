@@ -76,8 +76,8 @@ pub use settings::{
 };
 pub use storage::{
     BeginTurn, ConversationPage, ConversationSearchResult, ConversationStore, ConversationSummary,
-    MessagePage, MessageSequence, PreparedTurn, StorageError, StorageErrorKind, StorageFuture,
-    StoredMessage, Timestamp,
+    ConversationTranscript, MessagePage, MessageSequence, PreparedTurn, StorageError,
+    StorageErrorKind, StorageFuture, StoredMessage, Timestamp, TranscriptMessage,
 };
 pub use workspace::{
     WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation,

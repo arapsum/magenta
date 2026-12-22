@@ -7,6 +7,39 @@ use rusqlite::{Connection, params};
 
 use crate::{Result, database_error, failure, invalid};
 
+// Both adapters use one ordered statement. Only project the fields needed
+// for a transcript, even for very long threads with large tool outputs.
+pub const TRANSCRIPT: &str = "
+    SELECT c.title, m.role, m.status, m.content,
+           (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id)
+    FROM conversations c JOIN messages m ON m.conversation_id = c.id
+    WHERE c.id = ?1 ORDER BY m.sequence
+";
+
+pub fn parse_role(value: &str) -> Result<MessageRole> {
+    match value {
+        "user" => Ok(MessageRole::User),
+        "assistant" => Ok(MessageRole::Assistant),
+        _ => Err(failure(
+            StorageErrorKind::InvalidData,
+            "unknown message role",
+        )),
+    }
+}
+
+pub fn parse_status(value: &str) -> Result<MessageStatus> {
+    match value {
+        "complete" => Ok(MessageStatus::Complete),
+        "streaming" => Ok(MessageStatus::Streaming),
+        "stopped" => Ok(MessageStatus::Stopped),
+        "failed" => Ok(MessageStatus::Failed),
+        _ => Err(failure(
+            StorageErrorKind::InvalidData,
+            "unknown message status",
+        )),
+    }
+}
+
 pub const REPLAY_TARGET: &str = "
     SELECT assistant.sequence, assistant.role, assistant.status,
            (SELECT user.command_id FROM messages user
@@ -259,28 +292,8 @@ fn read_message(
     let failure_json: Option<String> = row.get(7).map_err(database_error)?;
     let command_id: Option<String> = row.get(11).map_err(database_error)?;
 
-    let role = match role.as_str() {
-        "user" => MessageRole::User,
-        "assistant" => MessageRole::Assistant,
-        _ => {
-            return Err(failure(
-                magenta_core::StorageErrorKind::InvalidData,
-                "unknown message role",
-            ));
-        }
-    };
-    let status = match state.as_str() {
-        "complete" => MessageStatus::Complete,
-        "streaming" => MessageStatus::Streaming,
-        "stopped" => MessageStatus::Stopped,
-        "failed" => MessageStatus::Failed,
-        _ => {
-            return Err(failure(
-                magenta_core::StorageErrorKind::InvalidData,
-                "unknown message status",
-            ));
-        }
-    };
+    let role = parse_role(&role)?;
+    let status = parse_status(&state)?;
     let content = row.get(3).map_err(database_error)?;
     let attachments = attachments(connection, message_id)?;
     let thinking_duration_ms: Option<i64> = row.get(8).map_err(database_error)?;

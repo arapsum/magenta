@@ -345,3 +345,24 @@ fn encoded_path(path: &Path) -> Vec<u8> {
         .flat_map(u16::to_le_bytes)
         .collect()
 }
+
+#[test]
+fn transcripts_count_images_without_including_their_names_or_paths() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let sqlite = SqliteConversationStore::new(directory.path().join("legacy.db"));
+        let turso = magenta_storage::TursoAppStore::new(directory.path().join("magenta.db"));
+        for store in [&sqlite as &dyn ConversationStore, &turso] {
+            store.initialize().await.unwrap();
+            let path = write_png(directory.path(), "private-image.png");
+            let turn = store
+                .begin_turn(begin_turn(vec![draft(path)]))
+                .await
+                .unwrap();
+            let transcript = store.transcript(turn.conversation.id).await.unwrap();
+            assert_eq!(transcript.messages[0].image_count, 1);
+            assert_eq!(transcript.messages[1].image_count, 0);
+            assert!(!format!("{transcript:?}").contains(".png"));
+        }
+    });
+}

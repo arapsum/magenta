@@ -37,9 +37,9 @@ use std::{
 
 use magenta_core::{
     AssistantTrace, BeginTurn, CommandId, ConversationId, ConversationPage,
-    ConversationSearchResult, ConversationStore, ConversationSummary, Message, MessageId,
-    MessagePage, MessageSequence, PreparedTurn, Project, ProjectStore, StorageError,
-    StorageErrorKind, StorageFuture, Timestamp,
+    ConversationSearchResult, ConversationStore, ConversationSummary, ConversationTranscript,
+    Message, MessageId, MessagePage, MessageSequence, PreparedTurn, Project, ProjectStore,
+    StorageError, StorageErrorKind, StorageFuture, Timestamp, TranscriptMessage,
 };
 use rusqlite::{Connection, TransactionBehavior, params};
 
@@ -191,6 +191,34 @@ impl ConversationStore for SqliteConversationStore {
 
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {
         self.run(move |connection| search::search(connection, &query, limit))
+    }
+
+    fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
+        self.run(move |connection| {
+            let mut statement = connection
+                .prepare(records::TRANSCRIPT)
+                .map_err(database_error)?;
+            let mut rows = statement.query(params![id.0]).map_err(database_error)?;
+            let mut title = None;
+            let mut messages = Vec::new();
+            while let Some(row) = rows.next().map_err(database_error)? {
+                if title.is_none() {
+                    title = Some(row.get(0).map_err(database_error)?);
+                }
+                messages.push(TranscriptMessage {
+                    role: records::parse_role(&row.get::<_, String>(1).map_err(database_error)?)?,
+                    status: records::parse_status(
+                        &row.get::<_, String>(2).map_err(database_error)?,
+                    )?,
+                    content: row.get(3).map_err(database_error)?,
+                    image_count: row.get(4).map_err(database_error)?,
+                });
+            }
+            let title = title.ok_or_else(|| {
+                crate::failure(StorageErrorKind::NotFound, "conversation does not exist")
+            })?;
+            Ok(ConversationTranscript { title, messages })
+        })
     }
 
     fn load(&self, id: ConversationId) -> StorageFuture<ConversationPage> {

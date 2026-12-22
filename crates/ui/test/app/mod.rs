@@ -40,6 +40,7 @@ struct TestPorts {
     projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
+    transcripts: Mutex<std::collections::HashMap<ConversationId, ConversationTranscript>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
     review_target: Mutex<Option<(Conversation, StoredMessage)>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
@@ -114,6 +115,12 @@ impl ConversationStore for TestPorts {
             })
             .collect();
         Box::pin(async move { Ok(results) })
+    }
+    fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
+        let Some(transcript) = self.transcripts.lock().get(&id).cloned() else {
+            return failure();
+        };
+        Box::pin(async move { Ok(transcript) })
     }
     fn load(&self, _: ConversationId) -> StorageFuture<ConversationPage> {
         self.loads.lock().pop_front().unwrap_or_else(failure)

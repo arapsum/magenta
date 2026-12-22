@@ -3,6 +3,7 @@
 use smol::lock::OnceCell;
 use std::{fs::File, future::Future, path::PathBuf, sync::Arc};
 
+use crate::records::{parse_role, parse_status};
 use crate::{attachments, failure, invalid, now, records, unavailable};
 use magenta_core::{
     AgentRunId, AssistantTrace, AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus,
@@ -184,34 +185,12 @@ fn parse_mode(value: &str) -> Result<ConversationMode> {
         )),
     }
 }
-fn parse_role(value: &str) -> Result<MessageRole> {
-    match value {
-        "user" => Ok(MessageRole::User),
-        "assistant" => Ok(MessageRole::Assistant),
-        _ => Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "unknown message role",
-        )),
-    }
-}
 const fn status_name(value: MessageStatus) -> &'static str {
     match value {
         MessageStatus::Complete => "complete",
         MessageStatus::Streaming => "streaming",
         MessageStatus::Stopped => "stopped",
         MessageStatus::Failed => "failed",
-    }
-}
-fn parse_status(value: &str) -> Result<MessageStatus> {
-    match value {
-        "complete" => Ok(MessageStatus::Complete),
-        "streaming" => Ok(MessageStatus::Streaming),
-        "stopped" => Ok(MessageStatus::Stopped),
-        "failed" => Ok(MessageStatus::Failed),
-        _ => Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "unknown message status",
-        )),
     }
 }
 const fn run_status(value: MessageStatus) -> &'static str {

@@ -126,3 +126,57 @@ fn message_pages_move_in_both_directions() {
         assert!(!newest.has_newer);
     });
 }
+
+#[test]
+fn transcript_crosses_render_and_storage_pages_on_both_adapters() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let sqlite = SqliteConversationStore::new(directory.path().join("legacy.db"));
+        let turso = magenta_storage::TursoAppStore::new(directory.path().join("magenta.db"));
+        for store in [&sqlite as &dyn ConversationStore, &turso] {
+            store.initialize().await.unwrap();
+            let mut id = None;
+            for number in 1..=76 {
+                let mut turn = input(id);
+                turn.prompt = format!("Question {number}");
+                let pending = store.begin_turn(turn).await.unwrap();
+                id = Some(pending.conversation.id);
+                let mut response = pending.assistant_message;
+                response.content = format!("Answer {number}");
+                response.status = if number == 76 {
+                    MessageStatus::Stopped
+                } else {
+                    MessageStatus::Complete
+                };
+                store.finalize(response).await.unwrap();
+            }
+            let id = id.unwrap();
+            let another = store.begin_turn(input(None)).await.unwrap();
+            assert_eq!(
+                store
+                    .transcript(another.conversation.id)
+                    .await
+                    .unwrap()
+                    .messages[1]
+                    .status,
+                MessageStatus::Streaming
+            );
+            let transcript = store.transcript(id).await.unwrap();
+            assert_eq!(transcript.title, "Context and paging");
+            assert_eq!(transcript.messages.len(), 152);
+            for (number, turn) in (1..=76).zip(transcript.messages.chunks_exact(2)) {
+                assert_eq!(turn[0].content, format!("Question {number}"));
+                assert_eq!(turn[0].role, magenta_core::MessageRole::User);
+                assert_eq!(turn[1].content, format!("Answer {number}"));
+                assert_eq!(turn[1].role, magenta_core::MessageRole::Assistant);
+                assert_eq!(turn[1].image_count, 0);
+            }
+            assert_eq!(transcript.messages[151].status, MessageStatus::Stopped);
+            store.delete(id).await.unwrap();
+            assert_eq!(
+                store.transcript(id).await.unwrap_err().kind,
+                StorageErrorKind::NotFound
+            );
+        }
+    });
+}

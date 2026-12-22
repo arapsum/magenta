@@ -5,6 +5,15 @@ managed image attachments, local embeddings, and TOML settings. Core traits
 remain the public boundary.
 [Workspace overview](../../README.md).
 
+## Transcript snapshots
+
+Both conversation adapters implement `ConversationStore::transcript` with
+the same ordered query. Each read returns the saved title, message roles,
+text, statuses and image counts in one snapshot across all pages. The
+query leaves image data, paths, traces, provider settings and diagnostics
+out of the result. A streaming row is visible to the caller so it can
+decline an incomplete export.
+
 ## Public API and initialization
 
 - `TursoAppStore::new(path)` is the primary `ConversationStore` and
