@@ -164,12 +164,14 @@ fn transcript_crosses_render_and_storage_pages_on_both_adapters() {
             let transcript = store.transcript(id).await.unwrap();
             assert_eq!(transcript.title, "Context and paging");
             assert_eq!(transcript.messages.len(), 152);
-            for (number, turn) in (1..=76).zip(transcript.messages.chunks_exact(2)) {
-                assert_eq!(turn[0].content, format!("Question {number}"));
-                assert_eq!(turn[0].role, magenta_core::MessageRole::User);
-                assert_eq!(turn[1].content, format!("Answer {number}"));
-                assert_eq!(turn[1].role, magenta_core::MessageRole::Assistant);
-                assert_eq!(turn[1].image_count, 0);
+            let (turns, remainder) = transcript.messages.as_chunks::<2>();
+            assert_eq!(remainder, []);
+            for (number, [question, answer]) in (1..=76).zip(turns) {
+                assert_eq!(question.content, format!("Question {number}"));
+                assert_eq!(question.role, magenta_core::MessageRole::User);
+                assert_eq!(answer.content, format!("Answer {number}"));
+                assert_eq!(answer.role, magenta_core::MessageRole::Assistant);
+                assert_eq!(answer.image_count, 0);
             }
             assert_eq!(transcript.messages[151].status, MessageStatus::Stopped);
             store.delete(id).await.unwrap();
