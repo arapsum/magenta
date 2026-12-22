@@ -3,6 +3,7 @@ use super::{
     runs::{ReviewItem, ReviewState, ReviewTarget},
     *,
 };
+use crate::components::tabbable_button;
 use gpui_kit::component::Disableable as _;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
@@ -26,6 +27,8 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 
 pub(super) struct ReviewInbox {
     focus: FocusHandle,
+    entry_focus: FocusHandle,
+    initial_target: Option<ReviewTarget>,
     return_focus: Option<FocusHandle>,
 }
 
@@ -56,10 +59,19 @@ impl MainView {
             return;
         }
         let focus = cx.focus_handle();
+        let entry_focus = cx.focus_handle().tab_stop(true);
+        let initial_target = self
+            .response_runs
+            .inbox_items()
+            .into_iter()
+            .find(|item| item.state != ReviewState::Waiting)
+            .map(|item| item.target);
         let return_focus = window.focused(cx);
-        focus.focus(window, cx);
+        entry_focus.focus(window, cx);
         self.review_inbox = Some(ReviewInbox {
             focus,
+            entry_focus,
+            initial_target,
             return_focus,
         });
         cx.notify();
@@ -111,6 +123,11 @@ impl MainView {
     pub(super) fn render_review_inbox(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
         let inbox = self.review_inbox.as_ref()?;
         let items = self.response_runs.inbox_items();
+        let focus_target = inbox.initial_target.filter(|target| {
+            items
+                .iter()
+                .any(|item| item.target == *target && item.state != ReviewState::Waiting)
+        });
         let unavailable_projects = self.response_runs.unavailable_review_projects();
         let body = div()
             .id("review-inbox-items")
@@ -131,7 +148,15 @@ impl MainView {
                 v_flex()
                     .w_full()
                     .gap(px(6.))
-                    .children(items.iter().map(|item| self.review_inbox_row(item, cx))),
+                    .children(items.iter().map(|item| {
+                        tabbable_button(
+                            self.review_inbox_row(item, cx),
+                            item.state != ReviewState::Waiting,
+                        )
+                        .with_focus(
+                            (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
+                        )
+                    })),
             );
 
         Some(
@@ -167,6 +192,7 @@ impl MainView {
                                 .role(Role::Dialog)
                                 .aria_label("Review inbox")
                                 .track_focus(&inbox.focus)
+                                .tab_group()
                                 .key_context("ReviewInbox")
                                 .focus_trap("review-inbox-focus", &inbox.focus)
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -181,7 +207,10 @@ impl MainView {
                                 .bg(cx.theme().popover)
                                 .shadow_lg()
                                 .overflow_hidden()
-                                .child(Self::review_inbox_header(cx))
+                                .child(Self::review_inbox_header(
+                                    focus_target.is_none().then_some(&inbox.entry_focus),
+                                    cx,
+                                ))
                                 .child(body),
                         ),
                 )
@@ -189,7 +218,10 @@ impl MainView {
         )
     }
 
-    fn review_inbox_header(cx: &Context<'_, Self>) -> impl IntoElement {
+    fn review_inbox_header(
+        focus: Option<&FocusHandle>,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
         h_flex()
             .flex_none()
             .items_center()
@@ -215,7 +247,8 @@ impl MainView {
                     .icon(IconName::Close)
                     .on_click(cx.listener(|main, _, window, cx| {
                         main.close_review_inbox(window, cx);
-                    })),
+                    }))
+                    .map(|button| tabbable_button(button, true).with_focus(focus)),
             )
     }
 
@@ -342,7 +375,7 @@ impl MainView {
             )
     }
 
-    fn review_discovery_retry(&self, cx: &Context<'_, Self>) -> Button {
+    fn review_discovery_retry(&self, cx: &Context<'_, Self>) -> impl IntoElement {
         Button::new("retry-review-discovery")
             .outline()
             .small()
@@ -352,5 +385,6 @@ impl MainView {
             .on_click(cx.listener(|main, _, window, cx| {
                 main.load_history(window, cx);
             }))
+            .map(|button| tabbable_button(button, self.history_task.is_none()))
     }
 }

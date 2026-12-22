@@ -311,10 +311,10 @@ impl AgentWorkbench {
         } else {
             "Unknown origin"
         };
-        let action_label = if area == RepositoryDiffArea::Staged {
-            "−"
+        let (action_label, action_name, diff_area) = if area == RepositoryDiffArea::Staged {
+            ("−", "Unstage", "staged")
         } else {
-            "+"
+            ("+", "Stage", "working tree")
         };
 
         h_flex()
@@ -354,6 +354,7 @@ impl AgentWorkbench {
                     .ghost()
                     .xsmall()
                     .label("View")
+                    .accessibility_label(format!("View {diff_area} change for {open_path}"))
                     .on_click(move |_, window, cx| {
                         open.update(cx, |workbench, cx| {
                             workbench.open_repository_diff(open_path.clone(), area, window, cx);
@@ -365,6 +366,7 @@ impl AgentWorkbench {
                     .ghost()
                     .xsmall()
                     .label(action_label)
+                    .accessibility_label(format!("{action_name} {mutate_path}"))
                     .disabled(self.repository_operation.is_some())
                     .on_click(move |_, _, cx| {
                         mutate.update(cx, |workbench, cx| {

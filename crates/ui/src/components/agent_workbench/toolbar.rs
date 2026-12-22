@@ -30,16 +30,22 @@ impl AgentWorkbench {
                 );
             }
             let status = diff.status_label();
+            let tooltip = status.clone();
             return Some(
-                Button::new("workbench-change-status")
-                    .ghost()
-                    .xsmall()
-                    .compact()
-                    .icon(diff.status_icon())
-                    .when(!narrow, |this| this.label(status.clone()))
+                h_flex()
+                    .id("workbench-change-status")
+                    .role(gpui_kit::Role::Status)
+                    .aria_label(status.clone())
+                    .gap(px(4.))
+                    .text_size(px(10.))
+                    .font_medium()
                     .text_color(diff.status_color(cx))
-                    .accessibility_label(status.clone())
-                    .tooltip(status)
+                    .child(Icon::new(diff.status_icon()).xsmall())
+                    .when(!narrow, |this| this.child(status))
+                    .tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(tooltip.clone())
+                            .build(window, cx)
+                    })
                     .into_any_element(),
             );
         }

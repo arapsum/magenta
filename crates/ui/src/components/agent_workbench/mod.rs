@@ -53,6 +53,10 @@ struct SelectPreviousWorkbenchTab;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
+struct ConfirmWorkbenchFile;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta)]
 struct CloseActiveWorkbenchTab;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
@@ -236,6 +240,7 @@ pub struct AgentWorkbench {
     repository: Arc<dyn RepositoryAccess>,
     project: Option<Project>,
     tree_state: Entity<TreeState>,
+    files_focus: gpui_kit::FocusHandle,
     directories: HashMap<String, Vec<WorkspaceEntry>>,
     expanded: HashSet<String>,
     directory_tasks: HashMap<String, Task<()>>,

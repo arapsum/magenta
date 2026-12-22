@@ -1,4 +1,6 @@
 use super::*;
+use crate::components::visual::tabbable_button;
+use gpui_kit::{Role, StatefulInteractiveElement as _};
 
 impl PromptComposer {
     pub(super) fn render_input_content(&self, cx: &Context<'_, Self>) -> AnyElement {
@@ -12,6 +14,9 @@ impl PromptComposer {
             .when_some(self.inline_error(), |this, error| {
                 this.child(
                     h_flex()
+                        .id("prompt-inline-error")
+                        .role(Role::Alert)
+                        .aria_label(format!("{}. {}", error.title, error.message))
                         .items_start()
                         .gap(px(6.))
                         .text_size(px(12.))
@@ -31,6 +36,9 @@ impl PromptComposer {
             .when_some(self.blocking_error(), |this, error| {
                 this.child(
                     h_flex()
+                        .id("prompt-blocking-error")
+                        .role(Role::Status)
+                        .aria_label(format!("{}. {}", error.title, error.message))
                         .items_start()
                         .gap(px(6.))
                         .text_size(px(12.))
@@ -111,9 +119,10 @@ impl PromptComposer {
             || "Let Magenta read files and propose changes in a folder".to_owned(),
             |root| format!("Change project · {}", root.display()),
         );
+        let available = self.can_change_project() && self.agent_capability.available();
         let button = Button::new("prompt-workspace")
             .debug_selector(|| "prompt-workspace".into())
-            .disabled(!self.can_change_project() || !self.agent_capability.available())
+            .disabled(!available)
             .min_w_0()
             .ghost()
             .compact()
@@ -124,13 +133,16 @@ impl PromptComposer {
             .border_color(cx.theme().transparent)
             .bg(cx.theme().transparent)
             .icon(IconName::FolderOpen)
-            .accessibility_label(label.clone())
+            .accessibility_label(self.workspace_root.as_ref().map_or_else(
+                || label.clone(),
+                |root| format!("Change project, {}", root.display()),
+            ))
             .child(div().min_w_0().truncate().child(label))
             .tooltip(tooltip)
             .on_click(move |_, window, cx| {
                 view.update(cx, |composer, cx| composer.choose_workspace(window, cx));
             });
-        button.into_any_element()
+        tabbable_button(button, available).into_any_element()
     }
 
     fn attachment_strip(&self, cx: &Context<'_, Self>) -> impl IntoElement {
@@ -172,6 +184,7 @@ impl PromptComposer {
                         Button::new(("remove-prompt-attachment", attachment_id))
                             .ghost()
                             .accessibility_id(format!("remove-attachment-{name}"))
+                            .accessibility_label(format!("Remove attachment {name}"))
                             .tooltip(format!("Remove {name}"))
                             .absolute()
                             .top(px(1.))
@@ -185,7 +198,8 @@ impl PromptComposer {
                                 remove_view.update(cx, |composer, cx| {
                                     composer.remove_attachment(&remove_path, cx);
                                 });
-                            }),
+                            })
+                            .map(|button| tabbable_button(button, true)),
                     )
             }))
     }

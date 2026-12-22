@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::components::visual::tabbable_button;
 
 pub(super) fn render_approval_actions(
     message_id: MessageId,
@@ -21,6 +22,7 @@ pub(super) fn render_approval_actions(
                 .outline()
                 .small()
                 .label("Reject")
+                .accessibility_label("Reject this tool request")
                 .on_click(move |_, _, cx| {
                     reject_view.update(cx, |view, cx| {
                         view.decide_agent_approval(
@@ -30,12 +32,14 @@ pub(super) fn render_approval_actions(
                             cx,
                         );
                     });
-                }),
+                })
+                .map(|button| tabbable_button(button, true)),
         )
         .child(
             Button::new(("agent-approve", message_id.0))
                 .small()
                 .label(approve_label)
+                .accessibility_label("Approve this tool request")
                 .when(can_approve_for_run, Button::outline)
                 .when(!can_approve_for_run, Button::primary)
                 .tooltip("Allow this operation once")
@@ -48,7 +52,8 @@ pub(super) fn render_approval_actions(
                             cx,
                         );
                     });
-                }),
+                })
+                .map(|button| tabbable_button(button, true)),
         )
         .when(can_approve_for_run, |this| {
             this.child(
@@ -68,7 +73,8 @@ pub(super) fn render_approval_actions(
                                 cx,
                             );
                         });
-                    }),
+                    })
+                    .map(|button| tabbable_button(button, true)),
             )
         })
         .into_any_element()

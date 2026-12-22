@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::tabbable_button;
 use gpui_kit::StatefulInteractiveElement as _;
 
 impl PromptComposer {
@@ -80,6 +81,7 @@ impl PromptComposer {
                 .bg(cx.theme().transparent)
                 .icon(icon)
                 .tooltip(label)
+                .accessibility_label(label)
                 .when(!narrow, |button| button.label(label))
         };
 
@@ -101,25 +103,26 @@ impl PromptComposer {
                     .disabled(!self.can_change_project())
                     .on_click(move |_, _, cx| {
                         view.update(cx, |composer, cx| composer.detach_project(cx));
-                    }),
+                    })
+                    .map(|button| tabbable_button(button, self.can_change_project())),
             )
             .child(
-                utility_button("prompt-open-files", IconName::FolderOpen, "Files").on_click(
-                    move |_, _, cx| {
+                utility_button("prompt-open-files", IconName::FolderOpen, "Files")
+                    .on_click(move |_, _, cx| {
                         files_view.update(cx, |composer, cx| {
                             composer.open_workspace_panel(PromptWorkspacePanel::Files, cx);
                         });
-                    },
-                ),
+                    })
+                    .map(|button| tabbable_button(button, true)),
             )
             .child(
-                utility_button("prompt-open-changes", IconName::File, "Changes").on_click(
-                    move |_, _, cx| {
+                utility_button("prompt-open-changes", IconName::File, "Changes")
+                    .on_click(move |_, _, cx| {
                         changes_view.update(cx, |composer, cx| {
                             composer.open_workspace_panel(PromptWorkspacePanel::Changes, cx);
                         });
-                    },
-                ),
+                    })
+                    .map(|button| tabbable_button(button, true)),
             )
             .into_any_element()
     }
@@ -241,6 +244,7 @@ impl PromptComposer {
         let trigger = Button::new("prompt-add-menu")
             .ghost()
             .accessibility_id("prompt-add-menu")
+            .accessibility_label("Add context or choose a command")
             .debug_selector(|| "prompt-add-menu-trigger".into())
             .tooltip(if show_prompt_library {
                 "Add context, browse prompts or choose a command"
@@ -491,6 +495,13 @@ impl PromptComposer {
         ready: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        let submit_label = if generating {
+            "Stop response"
+        } else if self.is_model_retry() {
+            "Retry response"
+        } else {
+            "Send message"
+        };
         h_flex()
             .min_w_0()
             .items_center()
@@ -506,14 +517,11 @@ impl PromptComposer {
                     } else {
                         "prompt-submit"
                     })
-                    .tooltip(if generating {
-                        "Stop response"
-                    } else if self.is_model_retry() {
-                        "Retry response"
-                    } else if ready {
-                        "Send message"
-                    } else {
+                    .accessibility_label(submit_label)
+                    .tooltip(if !ready && !generating && !self.is_model_retry() {
                         "Add a message before sending"
+                    } else {
+                        submit_label
                     })
                     .size(px(36.))
                     .p_0()
@@ -531,7 +539,8 @@ impl PromptComposer {
                                 composer.submit(cx);
                             }
                         });
-                    }),
+                    })
+                    .map(|button| tabbable_button(button, ready || generating)),
             )
             .into_any_element()
     }

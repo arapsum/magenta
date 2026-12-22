@@ -289,7 +289,12 @@ fn inbox_recovers_two_projects_and_retries_only_the_failed_decision_write(cx: &m
             }
         ))
     );
-    click(&mut visual, "review-inbox-message-22");
+    visual.simulate_keystrokes("shift-tab tab enter");
+    visual.simulate_event(gpui_kit::KeyUpEvent {
+        keystroke: gpui_kit::Keystroke::parse("enter").unwrap(),
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("review-inbox").is_none());
     click(&mut visual, "workspace-review-primary");
     assert_only_second_applied(&workspace, &first_session, &second_session);
     visual.simulate_keystrokes(OPEN_INBOX);

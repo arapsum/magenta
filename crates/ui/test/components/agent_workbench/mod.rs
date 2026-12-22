@@ -1,3 +1,5 @@
+mod keyboard;
+
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -20,6 +22,7 @@ use super::{
 struct TestProjects {
     documents: Mutex<Vec<WorkspaceFuture<WorkspaceDocument>>>,
     excerpt_contents: Mutex<String>,
+    directory_entries: Mutex<Vec<WorkspaceEntry>>,
 }
 
 impl ProjectStore for TestProjects {
@@ -42,7 +45,8 @@ impl WorkspaceBrowser for TestProjects {
     }
 
     fn list_directory(&self, _: PathBuf, _: String) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
-        Box::pin(async { Ok(Vec::new()) })
+        let entries = self.directory_entries.lock().unwrap().clone();
+        Box::pin(async move { Ok(entries) })
     }
 
     fn read_document(&self, _: PathBuf, _: String) -> WorkspaceFuture<WorkspaceDocument> {

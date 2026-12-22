@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::components::visual::tabbable_button;
 
 impl ConversationView {
     pub(super) fn render_workspace_review(
@@ -79,7 +80,8 @@ impl ConversationView {
                                                         message_id, Discard, window, cx,
                                                     );
                                                 });
-                                            }),
+                                            })
+                                            .map(|button| tabbable_button(button, !busy)),
                                     ),
                             )
                         })
@@ -101,7 +103,8 @@ impl ConversationView {
                                                     cx,
                                                 );
                                             });
-                                        }),
+                                        })
+                                        .map(|button| tabbable_button(button, !busy)),
                                 ),
                         ),
                 )
@@ -158,7 +161,8 @@ fn recovered_paths(
                                             path.clone(),
                                         ));
                                     });
-                                }),
+                                })
+                                .map(|button| tabbable_button(button, true)),
                         )
                 })),
         )
@@ -168,11 +172,20 @@ fn review_heading(
     status: Option<WorkspaceReviewStatus>,
     controller: &AgentApprovalController,
     cx: &App,
-) -> gpui_kit::Div {
+) -> impl IntoElement {
     use WorkspaceReviewStatus::{Failed, Running};
 
     let (title, description) = review_copy(status, controller);
+    let announcement =
+        description.map_or_else(|| title.to_owned(), |details| format!("{title}. {details}"));
     h_flex()
+        .id("workspace-review-status")
+        .role(if matches!(status, Some(Failed(_))) {
+            Role::Alert
+        } else {
+            Role::Status
+        })
+        .aria_label(announcement)
         .p(px(13.))
         .items_start()
         .gap(px(9.))

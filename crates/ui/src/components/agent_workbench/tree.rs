@@ -1,7 +1,8 @@
 use super::*;
+use crate::components::visual::tabbable_button;
 
 impl AgentWorkbench {
-    pub(super) fn render_tree(&self, view: Entity<Self>, cx: &App) -> AnyElement {
+    pub(super) fn render_tree(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
         if let Some((_, error)) = self.tree_error.clone() {
             let retry_view = view;
             return v_flex()
@@ -36,7 +37,8 @@ impl AgentWorkbench {
             return Self::render_loading_lines(cx, 5);
         }
         let tree_state = self.tree_state.clone();
-        tree(&tree_state, move |index, entry, selected, _window, cx| {
+        let focused = self.files_focus.contains_focused(window, cx);
+        let entries = tree(&tree_state, move |index, entry, selected, _window, cx| {
             let item = entry.item().clone();
             let path = item.id.to_string();
             let depth = entry.depth();
@@ -73,18 +75,49 @@ impl AgentWorkbench {
                                 .child(item.label),
                         ),
                 )
-                .on_click(move |_, window, cx| {
-                    view.update(cx, |workbench, cx| {
-                        workbench
-                            .tree_state
-                            .update(cx, |state, cx| state.set_selected_index(Some(index), cx));
-                        if !is_folder {
+                .when(!is_folder && !entry.is_disabled(), |this| {
+                    this.on_click(move |_, window, cx| {
+                        view.update(cx, |workbench, cx| {
                             workbench.open_entry(path.clone(), window, cx);
-                        }
-                    });
+                        });
+                    })
                 })
-        })
-        .into_any_element()
+        });
+        div()
+            .id("workbench-file-tree")
+            .role(gpui_kit::Role::Group)
+            .aria_label("Project files")
+            .track_focus(&self.files_focus)
+            .tab_index(0)
+            .flex_1()
+            .min_h_0()
+            .border_1()
+            .border_color(if focused {
+                cx.theme().ring
+            } else {
+                cx.theme().transparent
+            })
+            .child(entries)
+            .into_any_element()
+    }
+
+    pub(super) fn confirm_file(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let selected = self
+            .tree_state
+            .read(cx)
+            .selected_entry()
+            .filter(|entry| !entry.is_disabled());
+        if let Some(entry) = selected {
+            if entry.is_folder() {
+                window.dispatch_action(
+                    Box::new(gpui_kit::base::actions::Confirm { secondary: false }),
+                    cx,
+                );
+            } else {
+                let path = entry.item().id.to_string();
+                self.open_entry(path, window, cx);
+            }
+        }
     }
 
     pub(super) fn render_tab_bar(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
@@ -142,13 +175,15 @@ impl AgentWorkbench {
                             .size(px(20.))
                             .p_0()
                             .icon(IconName::Close)
+                            .accessibility_label(format!("Close file {close_path}"))
                             .tooltip("Close file")
                             .on_click(move |_, _, cx| {
                                 cx.stop_propagation();
                                 close_view.update(cx, |workbench, cx| {
                                     workbench.close_tab(&close_path, cx);
                                 });
-                            }),
+                            })
+                            .map(|button| tabbable_button(button, true)),
                     )
             }))
             .into_any_element()

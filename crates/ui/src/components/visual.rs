@@ -1,5 +1,49 @@
-use gpui_kit::component::{ActiveTheme as _, Icon, box_shadow};
-use gpui_kit::{App, Hsla, IntoElement as _, ParentElement as _, Styled as _, div, px, rgba};
+use gpui_kit::component::{ActiveTheme as _, Icon, box_shadow, button::Button};
+use gpui_kit::{
+    App, FocusHandle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
+    Styled as _, Window, div, px, rgba,
+};
+
+#[derive(IntoElement)]
+pub struct TabbableButton {
+    button: Button,
+    enabled: bool,
+    focus: Option<FocusHandle>,
+}
+
+pub const fn tabbable_button(button: Button, enabled: bool) -> TabbableButton {
+    TabbableButton {
+        button,
+        enabled,
+        focus: None,
+    }
+}
+
+impl TabbableButton {
+    pub fn with_focus(mut self, focus: Option<&FocusHandle>) -> Self {
+        self.focus = focus.cloned();
+        self
+    }
+}
+
+impl RenderOnce for TabbableButton {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let focus = self.focus.unwrap_or_else(|| {
+            let id = self
+                .button
+                .interactivity()
+                .element_id
+                .clone()
+                .expect("a button has an element ID");
+            window
+                .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone()
+        });
+        // GPUI uses the tracked handle directly, so set the tab stop on it.
+        self.button.track_focus(&focus.tab_stop(self.enabled))
+    }
+}
 
 pub fn brand_mark(size: f32, cx: &App) -> gpui_kit::AnyElement {
     div()

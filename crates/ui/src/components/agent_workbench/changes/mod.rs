@@ -258,7 +258,12 @@ impl AgentWorkbench {
         .detach();
     }
 
-    pub(super) fn render_explorer(&self, view: Entity<Self>, cx: &App) -> AnyElement {
+    pub(super) fn render_explorer(
+        &self,
+        view: Entity<Self>,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
         let section = self.section;
         let switch_view = view.clone();
         v_flex()
@@ -317,7 +322,7 @@ impl AgentWorkbench {
                     ),
             )
             .child(if section == WorkbenchSection::Files {
-                self.render_tree(view, cx)
+                self.render_tree(view, window, cx)
             } else {
                 self.render_changes(view, cx)
             })

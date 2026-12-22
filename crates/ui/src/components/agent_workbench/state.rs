@@ -34,6 +34,11 @@ impl AgentWorkbench {
                 ),
                 gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),
                 gpui_kit::KeyBinding::new(
+                    "enter",
+                    ConfirmWorkbenchFile,
+                    Some("AgentWorkbench > Tree"),
+                ),
+                gpui_kit::KeyBinding::new(
                     "shift-f7",
                     PreviousWorkbenchHunk,
                     Some("AgentWorkbench"),
@@ -42,6 +47,19 @@ impl AgentWorkbench {
         }
 
         let tree_state = cx.new(|cx| TreeState::new(cx));
+        let files_focus = cx.focus_handle().tab_stop(true);
+        let files_focus_subscription =
+            cx.on_focus(&files_focus, window, |workbench, window, cx| {
+                workbench.tree_state.update(cx, |tree, cx| {
+                    if tree.selected_index().is_none() && tree.entry(0).is_some() {
+                        tree.set_selected_index(Some(0), cx);
+                    }
+                    tree.focus(window, cx);
+                });
+                cx.notify();
+            });
+        let files_blur_subscription =
+            cx.on_focus_out(&files_focus, window, |_, _, _, cx| cx.notify());
         let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
 
         let tree_subscription = cx.subscribe(&tree_state, move |view, _, event: &TreeEvent, cx| {
@@ -57,6 +75,7 @@ impl AgentWorkbench {
             repository,
             project: None,
             tree_state,
+            files_focus,
             directories: HashMap::new(),
             expanded: HashSet::new(),
             directory_tasks: HashMap::new(),
@@ -81,7 +100,11 @@ impl AgentWorkbench {
             last_commit: None,
             run_baseline: HashSet::new(),
             run_changes: HashMap::new(),
-            _subscriptions: vec![tree_subscription],
+            _subscriptions: vec![
+                tree_subscription,
+                files_focus_subscription,
+                files_blur_subscription,
+            ],
         }
     }
 
@@ -448,10 +471,9 @@ impl AgentWorkbench {
             if let Some(children) = self.directories.get(&entry.path) {
                 item = item.children(children.iter().map(|child| self.tree_item(child)));
             } else {
-                item = item.child(TreeItem::new(
-                    format!("{}/.loading", entry.path),
-                    "Loading…",
-                ));
+                item = item.child(
+                    TreeItem::new(format!("{}/.loading", entry.path), "Loading…").disabled(true),
+                );
             }
         }
         item

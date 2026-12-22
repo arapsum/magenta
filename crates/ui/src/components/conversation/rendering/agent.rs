@@ -132,6 +132,9 @@ impl ConversationView {
 
         Some(
             v_flex()
+                .id(("agent-approval", message_id.0))
+                .role(Role::Group)
+                .aria_label("Agent permission required")
                 .w_full()
                 .gap(px(8.))
                 .p(px(12.))

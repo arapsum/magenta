@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::tabbable_button;
 
 impl AgentWorkbench {
     #[allow(clippy::needless_pass_by_value, clippy::too_many_lines)]
@@ -160,6 +161,11 @@ impl AgentWorkbench {
         show_explorer: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        let explorer_label = if show_explorer {
+            "Hide file explorer"
+        } else {
+            "Show file explorer"
+        };
         h_flex()
             .flex_none()
             .h(px(44.))
@@ -181,14 +187,12 @@ impl AgentWorkbench {
                     } else {
                         IconName::PanelLeftOpen
                     })
-                    .tooltip(if show_explorer {
-                        "Hide file explorer"
-                    } else {
-                        "Show file explorer"
-                    })
+                    .accessibility_label(explorer_label)
+                    .tooltip(explorer_label)
                     .on_click(cx.listener(|workbench, _, _, cx| {
                         workbench.toggle_explorer(cx);
-                    })),
+                    }))
+                    .map(|button| tabbable_button(button, true)),
             )
             .child(
                 div()
@@ -217,8 +221,10 @@ impl AgentWorkbench {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Close)
+                    .accessibility_label("Close code view")
                     .tooltip("Close code view")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AgentWorkbenchEvent::Closed))),
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AgentWorkbenchEvent::Closed)))
+                    .map(|button| tabbable_button(button, true)),
             )
             .into_any_element()
     }
@@ -276,7 +282,7 @@ impl Render for AgentWorkbench {
             .map_or_else(|| "Code".to_owned(), |project| project.name.clone());
         let narrow = window.viewport_size().width < px(696.);
         let show_explorer = self.explorer_open;
-        let tree = self.render_explorer(view.clone(), cx);
+        let tree = self.render_explorer(view.clone(), window, cx);
         let editor = self.render_editor_pane(view, window, cx);
         let header = Self::render_header(project_name, show_explorer, cx);
         let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
@@ -284,6 +290,11 @@ impl Render for AgentWorkbench {
             .id("agent-workbench")
             .debug_selector(|| "agent-workbench".into())
             .key_context("AgentWorkbench")
+            .on_action(
+                cx.listener(|workbench, _: &ConfirmWorkbenchFile, window, cx| {
+                    workbench.confirm_file(window, cx);
+                }),
+            )
             .on_action(cx.listener(|workbench, _: &SelectNextWorkbenchTab, _, cx| {
                 workbench.cycle_tab(1, cx);
             }))

@@ -29,6 +29,11 @@ impl PromptComposer {
         let trigger = Button::new("prompt-model")
             .ghost()
             .accessibility_id("prompt-model-and-effort-selector")
+            .accessibility_label(if matches!(efforts.as_slice(), [EffortLevel::None]) {
+                format!("Model, {model_label}")
+            } else {
+                format!("Model, {model_label}. Effort, {effort_label}")
+            })
             .debug_selector(|| "prompt-model-selector".into())
             .h(px(32.))
             .max_w(px(260.))
