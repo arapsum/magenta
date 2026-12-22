@@ -10,6 +10,7 @@ mod attachments;
 mod database;
 mod embeddings;
 mod migrations;
+mod prompts;
 mod records;
 mod search;
 mod settings;
@@ -19,6 +20,7 @@ mod turso_schema;
 
 pub use agent_database::TursoAgentDatabase;
 pub use embeddings::LocalEmbeddingProvider;
+pub use prompts::JsonPromptStore;
 pub use settings::TomlSettingsStore;
 pub use turso_app::TursoAppStore;
 

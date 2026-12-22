@@ -17,6 +17,7 @@ mod identifiers;
 mod message;
 mod models;
 mod project;
+mod prompts;
 mod provider_commands;
 mod repository;
 mod settings;
@@ -61,6 +62,7 @@ pub use models::{ModelCatalog, ModelCatalogFuture, ModelDescriptor};
 pub use project::{
     Project, ProjectStore, WorkspaceBrowser, WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind,
 };
+pub use prompts::{PromptStore, PromptStoreError, PromptTemplate};
 pub use provider_commands::{
     AgentToolPolicy, CommandCatalog, CommandDescriptor, CommandId, CommandPromptRequirement,
     StaticCommandCatalog,
