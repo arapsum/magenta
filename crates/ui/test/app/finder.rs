@@ -258,3 +258,80 @@ fn f1_returns_to_the_previous_input_or_runs_the_chosen_local_action(cx: &mut Tes
         assert!(!main.finder_open.is_open());
     });
 }
+
+const TAB_SEARCH: &str = if cfg!(target_os = "macos") {
+    "cmd-shift-a"
+} else {
+    "ctrl-shift-a"
+};
+
+#[gpui_kit::test]
+fn tab_search_combines_filters_and_draft_text_without_opening_history(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_at(cx, ports.clone(), size(px(420.), px(550.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Agenda\nDüsseldorf meeting");
+    visual.dispatch_action(TabAction::TogglePin);
+    let target = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Agenda\nParis meeting");
+    visual.dispatch_action(TabAction::Split);
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("IS:DRAFT is:pinned DÜSSELDORF");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-open-tab-0").is_some());
+    assert!(visual.debug_bounds("finder-open-tab-1").is_none());
+    assert!(view.read_with(cx, |main, _| main.finder_search_task.is_none()));
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert!(!main.finder_open.is_open());
+        assert_eq!(main.tab.key(), target);
+        assert!(main.tab.pinned);
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Agenda\nDüsseldorf meeting"
+        );
+        assert_eq!(main.open_tabs().count(), 3);
+        assert_ne!(main.other_pane_key(), Some(target));
+    });
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("search open tabs");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    visual.simulate_input("is:running");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, _| main.finder_open.is_open()));
+    assert!(visual.debug_bounds("finder-open-tab-0").is_none());
+    visual.simulate_keystrokes("escape");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn search_tabs_distinguishes_duplicate_titles_by_tab_identity(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+    use super::reuse_prompt::click;
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Tasks");
+    let first = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::New);
+    visual.simulate_input("Tasks");
+    let second = view.read_with(cx, |main, _| main.tab.key());
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("tasks");
+    visual.run_until_parked();
+    click(&mut visual, "finder-open-tab-0");
+    assert_eq!(view.read_with(cx, |main, _| main.tab.key()), first);
+    visual.simulate_keystrokes(TAB_SEARCH);
+    visual.simulate_input("tasks");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    assert_eq!(view.read_with(cx, |main, _| main.tab.key()), second);
+}

@@ -11,6 +11,7 @@ pub(super) enum Command {
     Compare,
     Temporary,
     ChatSearch,
+    TabSearch,
     Bookmarks,
     Find,
     Export,
@@ -24,7 +25,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -32,6 +33,7 @@ impl Command {
         Self::Compare,
         Self::Temporary,
         Self::ChatSearch,
+        Self::TabSearch,
         Self::Bookmarks,
         Self::Find,
         Self::Export,
@@ -53,6 +55,7 @@ impl Command {
             Self::Compare => "Compare models",
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
+            Self::TabSearch => "Search open tabs",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
             Self::Export => "Export conversation…",
@@ -76,6 +79,7 @@ impl Command {
             Self::Compare => "answers side by side",
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
+            Self::TabSearch => "drafts open projects switch running",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
             Self::Export => "save copy transcript markdown json",
@@ -101,6 +105,7 @@ impl Command {
             Self::Notes => ("Ctrl+Shift+N", "⇧⌘N"),
             Self::Inbox => ("Ctrl+Shift+I", "⇧⌘I"),
             Self::ChatSearch => ("Ctrl+K", "⌘K"),
+            Self::TabSearch => ("Ctrl+Shift+A", "⇧⌘A"),
             Self::Bookmarks => ("Ctrl+Shift+B", "⇧⌘B"),
             Self::Find => ("Ctrl+F", "⌘F"),
             Self::Export => ("Ctrl+Shift+S", "⇧⌘S"),
@@ -164,6 +169,7 @@ impl MainView {
             }
             Command::Temporary => self.open_temporary(window, cx),
             Command::ChatSearch => self.open_finder(window, cx),
+            Command::TabSearch => self.on_finder_action(&FinderAction::Tabs, window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
             Command::Find => {
                 self.on_thread_find_action(thread_find::FindInThread::Open, window, cx);

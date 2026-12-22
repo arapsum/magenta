@@ -47,7 +47,16 @@ impl RenderOnce for TabMenu {
 
 impl MainView {
     pub(super) fn tab_label(&self, tab: &ConversationTab, cx: &gpui_kit::App) -> TabLabel {
-        let title = tab.id.map_or_else(
+        TabLabel {
+            key: tab.key(),
+            title: self.tab_title(tab, cx),
+            pinned: tab.pinned,
+            activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
+        }
+    }
+
+    pub(in crate::app) fn tab_title(&self, tab: &ConversationTab, cx: &App) -> String {
+        tab.id.map_or_else(
             || tab.composer.read(cx).draft_title(cx),
             |id| {
                 let title = self
@@ -63,13 +72,7 @@ impl MainView {
                     .unwrap_or_else(|| "New chat".into());
                 crate::components::conversation::polished_conversation_title(&title)
             },
-        );
-        TabLabel {
-            key: tab.key(),
-            title,
-            pinned: tab.pinned,
-            activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
-        }
+        )
     }
 
     pub(in crate::app) fn conversation_tabs(

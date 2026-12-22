@@ -89,6 +89,7 @@ open conversations and actions for the selected chat.
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
 | Toggle split view | Ctrl+Alt+S | Cmd+Alt+S |
 | Focus the other pane | F6 | F6 |
+| Search open tabs | Ctrl+Shift+A | Cmd+Shift+A |
 | Go to latest unread reply | Ctrl+Shift+U | Cmd+Shift+U |
 | Open the action palette | F1 | F1 |
 | Temporary chat | Ctrl+Shift+M | Cmd+Shift+M |
@@ -117,6 +118,18 @@ on macOS) repeatedly to visit them, newest first. Closing a running tab
 keeps the alert in the sidebar. Opening the chat clears its alert.
 Unsaved replies and reviews keep their warnings until resolved. These
 read markers last for the current window.
+
+### Search open tabs
+
+Press **Ctrl+Shift+A** (**Cmd+Shift+A** on macOS) or choose **Tabs**
+in the finder. Search a title, project name, model or words anywhere in
+an unsent draft. Use ↑ and ↓, then Enter to focus a result. The tab
+number and **Current** label distinguish tabs with the same name.
+
+Try `is:draft budget` or combine `is:pinned` with `is:unread`. Other
+filters include `is:active`, `is:running`, `is:review` and `is:failed`.
+Draft search stays in this window. It skips closed tabs, saved history
+and file contents.
 
 ### Split view
 

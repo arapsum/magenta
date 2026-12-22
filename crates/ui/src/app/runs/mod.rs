@@ -96,6 +96,10 @@ impl ResponseRunCoordinator {
         })
     }
 
+    pub(crate) fn is_unread(&self, conversation: ConversationId) -> bool {
+        self.unread.iter().any(|(id, _)| *id == conversation)
+    }
+
     pub(crate) fn latest_unread(&self) -> Option<ConversationId> {
         self.unread.back().map(|(id, _)| *id)
     }

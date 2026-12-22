@@ -4,6 +4,15 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     tabs::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-a"
+            } else {
+                "ctrl-shift-a"
+            },
+            finder::FinderAction::Tabs,
+            None,
+        ),
         KeyBinding::new("f1", finder::FinderAction::Actions, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {

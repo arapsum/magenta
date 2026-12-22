@@ -1,3 +1,4 @@
+mod open_tabs;
 mod palette;
 mod rows;
 
@@ -7,6 +8,7 @@ use super::*;
 pub(super) enum FinderScope {
     Chats,
     Bookmarks,
+    Tabs,
     Actions,
 }
 
@@ -18,6 +20,7 @@ pub(super) enum FinderAction {
     Previous,
     Confirm,
     Bookmarks,
+    Tabs,
     Actions,
 }
 
@@ -37,7 +40,9 @@ impl MainView {
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
-        if scope == FinderScope::Actions || (query.is_empty() && scope == FinderScope::Chats) {
+        if matches!(scope, FinderScope::Tabs | FinderScope::Actions)
+            || (query.is_empty() && scope == FinderScope::Chats)
+        {
             self.finder_search_status = FinderSearchStatus::Idle;
             cx.notify();
             return;
@@ -123,6 +128,7 @@ impl MainView {
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
         let count = match self.finder_scope {
+            FinderScope::Tabs => self.tab_results(&query, cx).len(),
             FinderScope::Actions => self.palette_results(&query).len(),
             FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
             FinderScope::Bookmarks => self.finder_rows(&query, cx).len(),
@@ -148,6 +154,12 @@ impl MainView {
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
         if self.finder_search_status == FinderSearchStatus::Searching {
+            return;
+        }
+        if self.finder_scope == FinderScope::Tabs {
+            if let Some(tab) = self.tab_results(&query, cx).get(self.finder_selected) {
+                self.select_finder_tab(tab.key, window, cx);
+            }
             return;
         }
         if self.finder_scope == FinderScope::Actions {
@@ -193,12 +205,14 @@ impl MainView {
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
-            FinderAction::Bookmarks | FinderAction::Actions => {
+            FinderAction::Bookmarks | FinderAction::Tabs | FinderAction::Actions => {
                 if !self.finder_open.is_open() {
                     self.open_finder(window, cx);
                 }
                 let scope = if *action == FinderAction::Bookmarks {
                     FinderScope::Bookmarks
+                } else if *action == FinderAction::Tabs {
+                    FinderScope::Tabs
                 } else {
                     FinderScope::Actions
                 };
@@ -364,6 +378,7 @@ impl MainView {
         h_flex().px(px(8.)).py(px(4.)).gap(px(4.)).children(
             [
                 (FinderScope::Chats, "finder-chats", "Chats"),
+                (FinderScope::Tabs, "finder-tabs", "Tabs"),
                 (FinderScope::Bookmarks, "finder-bookmarks", "Bookmarks"),
                 (FinderScope::Actions, "finder-actions", "Actions"),
             ]
@@ -374,6 +389,9 @@ impl MainView {
                     .small()
                     .ghost()
                     .label(label)
+                    .when(scope == FinderScope::Tabs, |row| {
+                        row.tooltip("Search open tabs and unsent drafts")
+                    })
                     .when(scope == FinderScope::Actions, |row| {
                         row.tooltip("Action palette (F1)")
                     })
@@ -404,7 +422,7 @@ impl MainView {
             .id("conversation-finder-dialog")
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats, bookmarks and actions")
+            .aria_label("Search chats, tabs, bookmarks and actions")
             .w(px(385.))
             .h(px(440.))
             .max_h_full()
@@ -427,7 +445,7 @@ impl MainView {
                         .rounded(px(10.))
                         .bg(cx.theme().muted.opacity(0.55))
                         .accessibility_id("conversation-finder-input")
-                        .aria_label("Search chats, bookmarks and actions")
+                        .aria_label("Search chats, tabs, bookmarks and actions")
                         .prefix(
                             Icon::new(IconName::Search)
                                 .xsmall()
@@ -460,6 +478,8 @@ impl MainView {
         let view = cx.entity();
         let result_rows = if self.finder_scope == FinderScope::Actions {
             self.palette_rows(&query, cx)
+        } else if self.finder_scope == FinderScope::Tabs {
+            self.tab_rows(&query, cx)
         } else {
             self.finder_results(&query, self.finder_rows(&query, cx), view.clone(), cx)
         };
