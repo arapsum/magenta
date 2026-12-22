@@ -1,4 +1,8 @@
-use gpui_kit::component::{ActiveTheme as _, Icon, box_shadow, button::Button};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, box_shadow,
+    button::{Button, ButtonCustomVariant, ButtonVariants as _},
+    v_flex,
+};
 use gpui_kit::{
     App, FocusHandle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
     Styled as _, Window, div, linear_color_stop, linear_gradient, px, rgb, rgba,
@@ -55,8 +59,8 @@ pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
         .rounded(px(size * 0.27))
         .bg(linear_gradient(
             135.,
-            linear_color_stop(rgb(0x8834_ed), 0.),
-            linear_color_stop(rgb(0xf340_87), 0.82),
+            linear_color_stop(rgb(0x88_34_ed), 0.),
+            linear_color_stop(rgb(0xf3_40_87), 0.82),
         ))
         .text_color(rgb(0xff_ff_ff))
         .child(
@@ -65,6 +69,44 @@ pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
                 .size(px(size * 0.78)),
         )
         .into_any_element()
+}
+
+pub fn composer_surface(focused: bool, cx: &App) -> gpui_kit::Div {
+    v_flex()
+        .w_full()
+        .gap(px(8.))
+        .py(px(10.))
+        .px(px(11.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if focused {
+            cx.theme().ring.opacity(0.72)
+        } else {
+            cx.theme().input.opacity(0.85)
+        })
+        .bg(surface(SurfaceLevel::Raised, cx))
+        .shadow(vec![box_shadow(0., 2., 4., -1., rgba(0x0000_0012).into())])
+}
+
+pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
+    let ink = cx.theme().foreground;
+    let paper = cx.theme().background;
+    button
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .color(ink)
+                .foreground(paper)
+                .hover(ink.opacity(0.88))
+                .active(ink.opacity(0.76)),
+        )
+        // The kit tints custom button backgrounds at rest. Keep the ready
+        // state opaque so the paper-colored glyph stays legible.
+        .bg(if enabled { ink } else { ink.opacity(0.42) })
+        .text_color(paper)
+        .size(px(32.))
+        .p_0()
+        .rounded(px(7.))
+        .icon(Icon::new(gpui_kit::assets::IconName::Send))
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

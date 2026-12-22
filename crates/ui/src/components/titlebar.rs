@@ -1,4 +1,4 @@
-pub(super) const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(46.);
+pub const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(46.);
 
 #[cfg(not(target_os = "linux"))]
 use gpui_kit::component::h_flex;

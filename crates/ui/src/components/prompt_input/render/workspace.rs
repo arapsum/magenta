@@ -1,7 +1,6 @@
 use super::*;
 use crate::components::visual::tabbable_button;
 use gpui_kit::StatefulInteractiveElement as _;
-use gpui_kit::component::button::ButtonCustomVariant;
 
 impl PromptComposer {
     pub(crate) fn code_preview(&self, cx: &Context<'_, Self>) -> impl IntoElement {
@@ -507,16 +506,16 @@ impl PromptComposer {
             .child(self.model_selector(submit_view.clone(), cx))
             .child(
                 Button::new("prompt-submit")
-                    .when(generating, ButtonVariants::secondary)
+                    .when(generating, |button| {
+                        button
+                            .secondary()
+                            .size(px(32.))
+                            .p_0()
+                            .rounded(px(7.))
+                            .icon(Icon::empty().path("icons/generation-stop.svg"))
+                    })
                     .when(!generating, |button| {
-                        let ink = cx.theme().foreground;
-                        button.custom(
-                            ButtonCustomVariant::new(cx)
-                                .color(ink)
-                                .foreground(cx.theme().background)
-                                .hover(ink.opacity(0.88))
-                                .active(ink.opacity(0.76)),
-                        )
+                        crate::components::visual::send_button(button, ready, cx)
                     })
                     .disabled(!ready && !generating)
                     .accessibility_id(if generating {
@@ -529,14 +528,6 @@ impl PromptComposer {
                         "Add a message before sending"
                     } else {
                         submit_label
-                    })
-                    .size(px(32.))
-                    .p_0()
-                    .rounded(px(7.))
-                    .icon(if generating {
-                        Icon::empty().path("icons/generation-stop.svg")
-                    } else {
-                        Icon::new(gpui_kit::assets::IconName::Send)
                     })
                     .on_click(move |_, _window, cx| {
                         submit_view.update(cx, |composer, cx| {

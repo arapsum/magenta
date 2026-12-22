@@ -51,11 +51,6 @@ impl Render for PromptComposer {
         } else {
             128.
         };
-        let border_color = if focused && !generating {
-            cx.theme().ring.opacity(0.72)
-        } else {
-            cx.theme().input.opacity(0.85)
-        };
         let palette = self.command_palette_element(&submit_view, cx);
 
         v_flex()
@@ -64,7 +59,7 @@ impl Render for PromptComposer {
             .mx_auto()
             .items_center()
             .child(
-                v_flex()
+                crate::components::visual::composer_surface(focused && !generating, cx)
                     .id("prompt-composer-surface")
                     .debug_selector(|| "prompt-composer-surface".into())
                     .on_prepaint(move |bounds, _, cx| {
@@ -77,27 +72,8 @@ impl Render for PromptComposer {
                         }
                     })
                     .relative()
-                    .w_full()
                     .min_h(px(min_height))
-                    .gap(px(8.))
                     .justify_between()
-                    .pt(px(10.))
-                    .px(px(11.))
-                    .pb(px(10.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(border_color)
-                    .bg(super::super::visual::surface(
-                        super::super::visual::SurfaceLevel::Raised,
-                        cx,
-                    ))
-                    .shadow(vec![gpui_kit::component::box_shadow(
-                        0.,
-                        2.,
-                        4.,
-                        -1.,
-                        gpui_kit::rgba(0x0000_0012).into(),
-                    )])
                     .child(self.render_input_content(cx))
                     .child(self.footer(
                         submit_view.clone(),

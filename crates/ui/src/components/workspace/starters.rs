@@ -49,7 +49,7 @@ pub(super) fn render(
         .w_full()
         .justify_center()
         // Keep the composer steady when suggestions disappear on the first keystroke.
-        .when(drafting, |this| this.invisible())
+        .when(drafting, gpui_kit::Styled::invisible)
         .flex_wrap()
         .items_center()
         .gap(px(10.))

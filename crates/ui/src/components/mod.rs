@@ -9,7 +9,7 @@ pub mod prompt_input;
 mod provider_icon;
 pub mod sidebar;
 pub mod titlebar;
-mod visual;
+pub mod visual;
 pub mod workspace;
 
 pub use premium_markdown::TemporaryReply;

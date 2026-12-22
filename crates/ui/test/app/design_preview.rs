@@ -79,6 +79,12 @@ fn preview(
         item.pinned = index < 2;
         ports.summaries.lock().push(item);
     }
+    ports.streams.lock().push_back(Box::pin(futures_util::stream::iter([
+        Ok(GenerationEvent::TextDelta(
+            "Try a title that names the action and the result.\n\n**Keep the send button in place while typing**\n\nIt tells a reviewer where to look. In the description, explain what changed and how to check it.\n\n1. Start a new chat.\n2. Type a short message.\n3. Check that the model picker and send button stay put.".into(),
+        )),
+        Ok(GenerationEvent::Completed(GenerationOutcome::new(FinishReason::Stop, None))),
+    ])));
     let slot = Rc::new(RefCell::new(None));
     let view_slot = slot.clone();
     let handle = cx
@@ -189,6 +195,27 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
     });
 }
 
+fn preview_temporary(appearance: AppearanceMode, name: &str) {
+    let (mut cx, handle, view) = preview(appearance, (1440., 900.), false);
+    populate_conversation(&mut cx, &view);
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |main, cx| main.open_temporary(window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let mut input = gpui_kit::Keystroke::parse_with_os("h", cx.platform_info().os).unwrap();
+        input.key_char = Some("How would you title a pull request about the new composer?".into());
+        assert!(window.dispatch_keystroke(input, cx));
+        view.update(cx, |main, cx| {
+            main.on_temporary_action(super::super::temporary::TemporaryAction::Send, window, cx);
+        });
+    })
+    .unwrap();
+    save(&mut cx, handle, &format!("{name}-temporary"));
+}
+
 #[test]
 #[ignore = "Exports PNG previews using the native text system and a GPU renderer"]
 fn export_design_previews() {
@@ -196,7 +223,7 @@ fn export_design_previews() {
         (AppearanceMode::Dark, "dark"),
         (AppearanceMode::Light, "light"),
     ] {
-        let (mut cx, handle, view) = preview(appearance, (1180., 800.), false);
+        let (mut cx, handle, view) = preview(appearance.clone(), (1180., 800.), false);
         save(&mut cx, handle, &format!("{name}-new-chat"));
         for root in [Some(PathBuf::from("/workspace/magenta")), None] {
             let attached = root.is_some();
@@ -229,6 +256,7 @@ fn export_design_previews() {
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-compare-efforts"));
+        preview_temporary(appearance, name);
     }
     let (mut cx, handle, _) = preview(AppearanceMode::Dark, (680., 640.), true);
     save(&mut cx, handle, "dark-compact-setup");

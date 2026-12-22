@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::tabbable_button;
+use crate::components::{tabbable_button, visual};
 use gpui_kit::component::{Disableable as _, clipboard::Clipboard, input::Textarea};
 use std::fmt::Write as _;
 
@@ -12,6 +12,7 @@ impl TemporaryChat {
     ) -> AnyElement {
         let theme = cx.theme();
         let compact = width < px(500.);
+        let floating = width >= px(1040.);
         let dialog = v_flex()
             .id("temporary-chat")
             .debug_selector(|| "temporary-chat".into())
@@ -21,15 +22,15 @@ impl TemporaryChat {
             .role(Role::Dialog)
             .aria_label(self.title())
             .size_full()
-            .max_w(px(724.))
-            .max_h(px(718.))
+            .max_w(px(if floating { 602. } else { 724. }))
+            .max_h(px(760.))
             .min_h_0()
             .min_w_0()
             .rounded(px(14.))
-            .shadow_lg()
+            .shadow(visual::floating_shadow(cx))
             .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
+            .border_color(theme.input)
+            .bg(theme.background)
             .text_size(px(13.))
             .overflow_hidden()
             .child(self.header(cx))
@@ -57,11 +58,15 @@ impl TemporaryChat {
             .absolute()
             .inset_0()
             .occlude()
-            .p(px(12.))
+            .p(px(if floating { 24. } else { 12. }))
+            .when(floating, |overlay| {
+                overlay.pt(crate::components::titlebar::TITLE_BAR_HEIGHT + px(16.))
+            })
             .flex()
             .items_center()
             .justify_center()
-            .bg(theme.background.opacity(0.72))
+            .when(floating, gpui_kit::Styled::justify_end)
+            .bg(theme.background.opacity(if floating { 0.38 } else { 0.72 }))
             .child(dialog)
             .into_any_element()
     }
@@ -74,15 +79,27 @@ impl TemporaryChat {
         );
         h_flex()
             .px(px(18.))
-            .h(px(68.))
+            .h(px(58.))
             .flex_none()
             .items_center()
-            .gap(px(8.))
+            .bg(cx.theme().secondary)
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .gap(px(10.))
+            .child(
+                Icon::new(if self.side.is_some() {
+                    gpui_kit::assets::IconName::MessageCircleQuestionMark
+                } else {
+                    gpui_kit::assets::IconName::MessageSquarePlus
+                })
+                .size(px(17.))
+                .text_color(cx.theme().magenta),
+            )
             .child(
                 v_flex()
                     .min_w_0()
                     .flex_1()
-                    .child(div().text_size(px(17.)).font_semibold().child(self.title()))
+                    .child(div().text_size(px(14.)).font_semibold().child(self.title()))
                     .child(
                         div()
                             .text_color(cx.theme().muted_foreground)
@@ -99,7 +116,8 @@ impl TemporaryChat {
                         .debug_selector(|| "temporary-close".into())
                         .ghost()
                         .small()
-                        .label("Close")
+                        .icon(IconName::Close)
+                        .accessibility_label("Close chat")
                         .tooltip("Close chat (Esc)")
                         .on_click(
                             cx.listener(|main, _, window, cx| main.temporary_back(window, cx)),
@@ -121,9 +139,9 @@ impl TemporaryChat {
             .px(px(18.))
             .child(
                 div()
-                    .font_semibold()
-                    .text_size(px(15.))
-                    .child("Start with a blank chat"),
+                    .font_family(crate::settings::display_font(cx))
+                    .text_size(px(24.))
+                    .child("What’s on your mind?"),
             )
             .child(
                 div()
@@ -159,11 +177,11 @@ impl TemporaryChat {
                     .child(
                         div()
                             .ml_auto()
-                            .max_w(gpui_kit::relative(0.91))
+                            .max_w(gpui_kit::relative(0.88))
                             .rounded(px(10.))
                             .px(px(12.))
                             .py(px(8.))
-                            .bg(cx.theme().muted)
+                            .bg(cx.theme().sidebar_accent)
                             .text_size(px(14.))
                             .line_height(px(21.))
                             .whitespace_normal()
@@ -174,6 +192,7 @@ impl TemporaryChat {
                             .w_full()
                             .items_center()
                             .gap(px(8.))
+                            .child(visual::brand_mark(18.))
                             .child(
                                 div()
                                     .flex_1()
@@ -276,20 +295,26 @@ impl TemporaryChat {
             )
         } else {
             tabbable_button(
-                Button::new("temporary-send")
+                visual::send_button(Button::new("temporary-send"), enabled, cx)
                     .debug_selector(|| "temporary-send".into())
-                    .primary()
-                    .label("Send")
+                    .accessibility_label("Send message")
                     .tooltip(format!("Send ({send_key})"))
                     .disabled(!enabled)
                     .on_click(cx.listener(|main, _, window, cx| main.send_temporary(window, cx))),
                 enabled,
             )
         };
-        Self::footer(cx)
+        visual::composer_surface(false, cx)
+            .flex_none()
+            .w_auto()
+            .m(px(14.))
             .child(
                 div().debug_selector(|| "temporary-input".into()).child(
                     Textarea::new(&self.input)
+                        .appearance(false)
+                        .bordered(false)
+                        .text_size(px(14.))
+                        .line_height(px(22.))
                         .w_full()
                         .aria_label("Temporary message"),
                 ),
@@ -297,6 +322,7 @@ impl TemporaryChat {
             .child(
                 h_flex()
                     .items_center()
+                    .pl(px(8.))
                     .gap(px(12.))
                     .child(
                         div()
