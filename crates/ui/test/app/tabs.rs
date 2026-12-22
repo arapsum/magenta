@@ -295,6 +295,28 @@ fn pointer_controls_open_switch_and_close_without_selecting_a_background_tab(
 }
 
 #[gpui_kit::test]
+fn sidebar_toggle_follows_the_tabs_when_the_sidebar_is_hidden(cx: &mut TestAppContext) {
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    for collapsed in [true, false] {
+        let toggle = visual.debug_bounds("titlebar-sidebar-toggle").unwrap();
+        let tab = visual.debug_bounds("conversation-tab-0").unwrap();
+        assert!(toggle.right() <= tab.left());
+        assert!((toggle.center().y - tab.center().y).abs() <= px(1.));
+        visual.simulate_click(toggle.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        view.read_with(cx, |main, cx| {
+            assert_eq!(main.sidebar.read(cx).is_collapsed(), collapsed);
+        });
+        assert_eq!(
+            visual.debug_bounds("account-dropdown-trigger").is_none(),
+            collapsed
+        );
+    }
+}
+
+#[gpui_kit::test]
 fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut TestAppContext) {
     let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
     cx.run_until_parked();

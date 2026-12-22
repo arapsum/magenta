@@ -48,7 +48,7 @@ impl ConversationView {
                 h_flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(crate::components::visual::brand_mark(24., cx))
+                    .child(crate::components::visual::brand_mark(19.))
                     .child(
                         div()
                             .text_size(px(12.))

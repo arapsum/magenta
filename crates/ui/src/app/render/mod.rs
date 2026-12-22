@@ -5,18 +5,6 @@ impl MainView {
     pub(super) const WORKBENCH_SPLIT_WIDTH: gpui_kit::Pixels = px(920.);
 
     fn titlebar_controls(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
-        let sidebar_view = self.sidebar.clone();
-        let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
-        let toggle_icon = if sidebar_collapsed {
-            IconName::PanelLeftOpen
-        } else {
-            IconName::PanelLeftClose
-        };
-        let toggle_label = if sidebar_collapsed {
-            "Show sidebar"
-        } else {
-            "Hide sidebar"
-        };
         h_flex()
             .id("titlebar-controls")
             .h_full()
@@ -24,17 +12,9 @@ impl MainView {
             .min_w_0()
             .gap(px(6.))
             .px(px(8.))
-            .child(
-                Button::new("titlebar-sidebar-toggle")
-                    .ghost()
-                    .small()
-                    .icon(toggle_icon)
-                    .tooltip(toggle_label)
-                    .accessibility_id("toggle-sidebar")
-                    .on_click(move |_, _, cx| {
-                        sidebar_view.update(cx, SidebarView::toggle_collapsed);
-                    }),
-            )
+            .when(self.sidebar.read(cx).is_collapsed(), |this| {
+                this.child(SidebarView::toggle_button(self.sidebar.clone(), true))
+            })
             .child(self.conversation_tabs(width, cx))
             .into_any_element()
     }

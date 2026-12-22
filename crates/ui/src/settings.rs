@@ -121,6 +121,7 @@ fn resolve_font(choice: &FontChoice, cx: &App) -> SharedString {
         FontChoice::SystemUi => preferred_installed_font(
             cx,
             &[
+                "Inter",
                 "Manrope",
                 "Avenir Next",
                 "Segoe UI Variable",

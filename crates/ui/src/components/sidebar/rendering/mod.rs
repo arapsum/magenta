@@ -3,41 +3,81 @@ use crate::components::provider_icon;
 use gpui_kit::component::spinner::Spinner;
 
 impl SidebarView {
-    fn brand_header(cx: &App) -> AnyElement {
+    pub(super) fn brand_header(view: Entity<Self>, cx: &App) -> AnyElement {
         h_flex()
-            .h(px(58.))
+            // Offset the built-in Sidebar header inset so the divider meets the tabs.
+            .mt(gpui_kit::rems(-0.75))
+            .mx(gpui_kit::rems(-0.75))
+            .h(crate::components::titlebar::TITLE_BAR_HEIGHT)
+            .flex_1()
+            .border_b_1()
+            .border_color(cx.theme().sidebar_border)
             .items_center()
-            .gap(px(10.))
-            .px(px(7.))
-            .child(crate::components::visual::brand_mark(30., cx))
+            .gap(px(9.))
+            .pl(px(18.))
+            .pr(px(12.))
+            .child(crate::components::visual::brand_mark(21.))
             .child(
                 div()
-                    .text_size(px(15.))
+                    .flex_1()
+                    .text_size(px(14.))
                     .font_semibold()
                     .text_color(cx.theme().foreground)
                     .child("Magenta"),
             )
+            .child(Self::toggle_button(view, false))
             .into_any_element()
     }
 
-    fn new_chat_button(view: Entity<Self>, cx: &App) -> AnyElement {
-        Button::new("sidebar-new-chat")
+    pub(crate) fn toggle_button(view: Entity<Self>, collapsed: bool) -> Button {
+        let (icon, label) = if collapsed {
+            (IconName::PanelLeftOpen, "Show sidebar")
+        } else {
+            (IconName::PanelLeftClose, "Hide sidebar")
+        };
+        Button::new("titlebar-sidebar-toggle")
+            .debug_selector(|| "titlebar-sidebar-toggle".into())
             .ghost()
-            .accessibility_id("new-chat")
+            .small()
+            .icon(icon)
+            .tooltip(label)
+            .accessibility_id("toggle-sidebar")
+            .accessibility_label(label)
+            .on_click(move |_, _, cx| view.update(cx, Self::toggle_collapsed))
+    }
+
+    fn navigation_button(id: &'static str, icon: Icon, label: &'static str, cx: &App) -> Button {
+        Button::new(id)
+            .ghost()
+            .accessibility_label(label)
             .w_full()
-            .h(px(38.))
-            .px(px(12.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().popover)
-            .text_color(cx.theme().foreground)
-            .icon(IconName::Plus)
-            .label("New chat")
-            .on_click(move |_, _window, cx| {
-                view.update(cx, |_, cx| Self::new_chat(cx));
-            })
-            .into_any_element()
+            .h(ROW_HEIGHT)
+            .px(px(8.))
+            .rounded(ROW_RADIUS)
+            .text_color(cx.theme().sidebar_foreground)
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(px(10.))
+                    .items_center()
+                    .text_size(px(14.))
+                    .child(icon.size(px(16.)).text_color(cx.theme().muted_foreground))
+                    .child(label),
+            )
+    }
+
+    fn new_chat_button(view: Entity<Self>, cx: &App) -> AnyElement {
+        Self::navigation_button(
+            "sidebar-new-chat",
+            Icon::new(IconName::Plus),
+            "New chat",
+            cx,
+        )
+        .accessibility_id("new-chat")
+        .on_click(move |_, _window, cx| {
+            view.update(cx, |_, cx| Self::new_chat(cx));
+        })
+        .into_any_element()
     }
 
     pub(super) fn conversation_row(
@@ -67,29 +107,11 @@ impl SidebarView {
             .h(ROW_HEIGHT)
             .items_center()
             .rounded(ROW_RADIUS)
-            .border_1()
-            .border_color(if selected {
-                cx.theme().foreground.opacity(0.035)
-            } else {
-                cx.theme().transparent
-            })
             .when(selected, |this| {
                 this.bg(selected_background)
                     .text_color(cx.theme().foreground)
             })
             .hover(move |this| this.bg(hover_background))
-            .when(selected, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .left(px(0.))
-                        .top(px(8.))
-                        .bottom(px(8.))
-                        .w(px(3.))
-                        .rounded_full()
-                        .bg(cx.theme().magenta),
-                )
-            })
             .child(rename.map_or_else(
                 || Self::conversation_title(conversation, selected, view.clone(), cx),
                 |rename| Self::conversation_rename_input(id, rename, cx),
@@ -147,8 +169,12 @@ impl SidebarView {
                     .gap(px(7.))
                     .child(
                         provider_icon(Some(&conversation.provider))
-                            .xsmall()
-                            .text_color(cx.theme().muted_foreground),
+                            .size(px(14.))
+                            .text_color(if selected {
+                                cx.theme().magenta
+                            } else {
+                                cx.theme().muted_foreground
+                            }),
                     )
                     .child(
                         div()
@@ -447,28 +473,29 @@ impl SidebarView {
     }
 
     fn search_button(&self, cx: &App) -> AnyElement {
-        let finder_shortcut = if cfg!(target_os = "macos") {
-            "⌘K"
+        let shortcut = if cfg!(target_os = "macos") {
+            "⌘"
         } else {
-            "Ctrl K"
+            "Ctrl"
         };
         Button::new("sidebar-search-chats")
             .ghost()
             .track_focus(&self.finder_launcher_focus)
             .accessibility_label("Search chats")
             .w_full()
-            .h(px(34.))
-            .rounded(px(8.))
+            .h(px(33.))
+            .px(px(8.))
+            .rounded(px(7.))
             .border_1()
-            .border_color(cx.theme().transparent)
-            .bg(cx.theme().transparent)
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
             .text_color(cx.theme().muted_foreground)
             .child(
                 h_flex()
                     .w_full()
                     .items_center()
-                    .gap(px(7.))
-                    .child(Icon::new(IconName::Search).xsmall())
+                    .gap(px(8.))
+                    .child(Icon::new(IconName::Search).size(px(15.)))
                     .child(
                         div()
                             .flex_1()
@@ -476,24 +503,18 @@ impl SidebarView {
                             .text_size(px(13.))
                             .child("Search chats"),
                     )
-                    .child(
+                    .child(h_flex().gap(px(3.)).children([shortcut, "K"].map(|key| {
                         h_flex()
                             .h(px(18.))
-                            .min_w(if cfg!(target_os = "macos") {
-                                px(24.)
-                            } else {
-                                px(38.)
-                            })
+                            .min_w(px(18.))
                             .justify_center()
-                            .px(px(5.))
-                            .rounded(px(5.))
-                            .border_1()
-                            .border_color(cx.theme().sidebar_border)
-                            .bg(cx.theme().sidebar)
-                            .text_size(px(9.5))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(finder_shortcut),
-                    ),
+                            .px(px(4.))
+                            .rounded(px(4.))
+                            .bg(cx.theme().sidebar_accent)
+                            .text_size(px(10.))
+                            .text_color(cx.theme().sidebar_foreground)
+                            .child(key)
+                    }))),
             )
             .focus_visible(|this| this.border_color(cx.theme().ring))
             .on_click(move |_, window, cx| {
@@ -511,7 +532,7 @@ impl SidebarView {
             .gap(px(3.))
             .p(px(3.))
             .rounded(px(8.))
-            .bg(cx.theme().muted.opacity(0.42))
+            .bg(cx.theme().muted)
             .children(
                 [
                     ("active-conversations-filter", "Chats", false),
@@ -533,6 +554,7 @@ impl SidebarView {
                         .text_color(cx.theme().muted_foreground)
                         .when(selected, |this| {
                             this.bg(cx.theme().popover)
+                                .shadow_sm()
                                 .text_color(cx.theme().foreground)
                         })
                         .on_click(move |_, _, cx| {
@@ -547,40 +569,36 @@ impl SidebarView {
     }
 
     fn review_inbox_button(view: Entity<Self>, cx: &App) -> AnyElement {
-        Button::new("sidebar-review-inbox")
-            .debug_selector(|| "sidebar-review-inbox".into())
-            .accessibility_id("sidebar-review-inbox")
-            .ghost()
-            .w_full()
-            .h(px(34.))
-            .px(px(8.))
-            .justify_start()
-            .text_color(cx.theme().muted_foreground)
-            .icon(gpui_kit::assets::IconName::Inbox)
-            .label("Review inbox")
-            .tooltip(if cfg!(target_os = "macos") {
-                "Review inbox (⌘⇧I)"
-            } else {
-                "Review inbox (Ctrl+Shift+I)"
-            })
-            .on_click(move |_, _, cx| {
-                view.update(cx, |_, cx| cx.emit(SidebarEvent::OpenReviewInbox));
-            })
-            .into_any_element()
+        Self::navigation_button(
+            "sidebar-review-inbox",
+            Icon::new(gpui_kit::assets::IconName::Inbox),
+            "Review inbox",
+            cx,
+        )
+        .debug_selector(|| "sidebar-review-inbox".into())
+        .accessibility_id("sidebar-review-inbox")
+        .tooltip(if cfg!(target_os = "macos") {
+            "Review inbox (⌘⇧I)"
+        } else {
+            "Review inbox (Ctrl+Shift+I)"
+        })
+        .on_click(move |_, _, cx| {
+            view.update(cx, |_, cx| cx.emit(SidebarEvent::OpenReviewInbox));
+        })
+        .into_any_element()
     }
 
     pub(super) fn render_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
         let controls = v_flex()
             .w_full()
-            .gap(px(8.))
-            .child(Self::brand_header(cx))
+            .gap(px(2.))
+            .child(div().mb(px(10.)).child(self.search_button(cx)))
             .child(Self::new_chat_button(view.clone(), cx))
-            .child(self.search_button(cx))
             .child(Self::review_inbox_button(view.clone(), cx));
-        let mut content = v_flex().w_full().gap(px(7.)).child(controls).child(
+        let mut content = v_flex().w_full().gap(px(3.)).child(controls).child(
             div()
                 .mx(px(4.))
-                .my(px(3.))
+                .my(px(9.))
                 .h(px(1.))
                 .bg(cx.theme().sidebar_border.opacity(0.72)),
         );

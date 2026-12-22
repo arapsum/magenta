@@ -1,7 +1,9 @@
+pub(super) const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(46.);
+
 #[cfg(not(target_os = "linux"))]
 use gpui_kit::component::h_flex;
 #[cfg(not(target_os = "linux"))]
-use gpui_kit::{AnyElement, IntoElement, ParentElement, Styled as _, px};
+use gpui_kit::{AnyElement, IntoElement, ParentElement, Styled as _};
 #[cfg(target_os = "linux")]
 mod linux {
     use std::rc::Rc;
@@ -9,12 +11,12 @@ mod linux {
     use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
     use gpui_kit::{
         AnyElement, App, Context, Decorations, Entity, Hsla, InteractiveElement, IntoElement,
-        MouseButton, ParentElement, Pixels, Render, RenderOnce, StatefulInteractiveElement as _,
-        Styled, Subscription, Window, WindowButton, WindowButtonLayout, WindowControls, div,
+        MouseButton, ParentElement, Render, RenderOnce, StatefulInteractiveElement as _, Styled,
+        Subscription, Window, WindowButton, WindowButtonLayout, WindowControls, div,
         prelude::FluentBuilder as _, px,
     };
 
-    const LINUX_TITLE_BAR_HEIGHT: Pixels = px(32.0);
+    use super::TITLE_BAR_HEIGHT;
     type CloseWindowHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
     pub fn render(controls: impl IntoElement) -> AnyElement {
@@ -72,7 +74,7 @@ mod linux {
                 if self.show_maximize {
                     return h_flex()
                         .id("title-bar")
-                        .h(LINUX_TITLE_BAR_HEIGHT)
+                        .h(TITLE_BAR_HEIGHT)
                         .w_full()
                         .flex_shrink_0()
                         .bg(cx.theme().title_bar)
@@ -158,7 +160,7 @@ mod linux {
             .flex_row()
             .items_center()
             .w_full()
-            .h(LINUX_TITLE_BAR_HEIGHT)
+            .h(TITLE_BAR_HEIGHT)
             .flex_shrink_0()
             .bg(cx.theme().title_bar)
             .border_b_1()
@@ -418,7 +420,7 @@ pub use linux::{render, render_minimize_close};
 #[cfg(not(target_os = "linux"))]
 pub fn render(controls: impl IntoElement) -> AnyElement {
     gpui_kit::component::TitleBar::new()
-        .h(px(32.))
+        .h(TITLE_BAR_HEIGHT)
         .child(
             h_flex()
                 .h_full()
@@ -436,7 +438,7 @@ pub fn render_minimize_close(
     on_close: impl Fn(&mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
 ) -> AnyElement {
     gpui_kit::component::TitleBar::new()
-        .h(px(32.))
+        .h(TITLE_BAR_HEIGHT)
         .on_close_window(move |_, window, cx| on_close(window, cx))
         .child(
             h_flex()

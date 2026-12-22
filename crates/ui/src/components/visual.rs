@@ -1,7 +1,7 @@
 use gpui_kit::component::{ActiveTheme as _, Icon, box_shadow, button::Button};
 use gpui_kit::{
     App, FocusHandle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Window, div, px, rgba,
+    Styled as _, Window, div, linear_color_stop, linear_gradient, px, rgb, rgba,
 };
 
 #[derive(IntoElement)]
@@ -45,20 +45,24 @@ impl RenderOnce for TabbableButton {
     }
 }
 
-pub fn brand_mark(size: f32, cx: &App) -> gpui_kit::AnyElement {
+pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(size))
-        .rounded(px(size * 0.3))
-        .bg(cx.theme().accent)
-        .text_color(cx.theme().magenta)
+        .rounded(px(size * 0.27))
+        .bg(linear_gradient(
+            135.,
+            linear_color_stop(rgb(0x8834_ed), 0.),
+            linear_color_stop(rgb(0xf340_87), 0.82),
+        ))
+        .text_color(rgb(0xff_ff_ff))
         .child(
             Icon::empty()
                 .path("icons/magenta.svg")
-                .size(px(size * 0.65)),
+                .size(px(size * 0.78)),
         )
         .into_any_element()
 }

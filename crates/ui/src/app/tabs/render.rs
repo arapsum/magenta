@@ -11,6 +11,7 @@ pub(super) struct TabLabel {
     key: u64,
     pub(super) title: String,
     pinned: bool,
+    project: bool,
     activity: Option<RunIndicator>,
 }
 
@@ -51,6 +52,7 @@ impl MainView {
             key: tab.key(),
             title: self.tab_title(tab, cx),
             pinned: tab.pinned,
+            project: tab.composer.read(cx).mode() == magenta_core::ConversationMode::Agent,
             activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
         }
     }
@@ -124,7 +126,7 @@ impl MainView {
                     .min_w_0()
                     .max_w(available)
                     .items_center()
-                    .gap(px(2.))
+                    .gap(px(4.))
                     .h_full()
                     .children(labels),
             )
@@ -163,20 +165,23 @@ impl MainView {
             .role(Role::Tab)
             .aria_selected(selected)
             .aria_label(tooltip.clone())
-            .w(px(182.))
+            .w(px(188.))
             .min_w_0()
-            .h(px(26.))
+            .h(px(32.))
             .items_center()
-            .rounded(px(6.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(theme.transparent)
             .pl(px(9.))
             .pr(px(3.))
             .gap(px(5.))
             .cursor_pointer()
-            .text_size(px(12.))
-            .text_color(theme.muted_foreground)
+            .text_size(px(13.))
+            .text_color(theme.tab_foreground)
             .when(selected, |tab| {
-                tab.bg(theme.magenta.opacity(0.10))
-                    .text_color(theme.foreground)
+                tab.bg(theme.tab_active)
+                    .border_color(theme.border)
+                    .text_color(theme.tab_active_foreground)
                     .font_medium()
             })
             .when(!selected, |tab| tab.hover(move |tab| tab.bg(hover)))
@@ -190,6 +195,18 @@ impl MainView {
                     main.start_navigation(Navigation::CloseTab(key), window, cx);
                 }),
             )
+            .when(!label.pinned && label.activity.is_none(), |tab| {
+                let icon = if label.project {
+                    Icon::new(IconName::Folder)
+                } else {
+                    Icon::new(gpui_kit::assets::IconName::MessageCircle)
+                };
+                tab.child(icon.size(px(14.)).text_color(if selected {
+                    theme.magenta
+                } else {
+                    theme.muted_foreground
+                }))
+            })
             .when(label.pinned, |tab| {
                 tab.child(
                     Icon::empty()
