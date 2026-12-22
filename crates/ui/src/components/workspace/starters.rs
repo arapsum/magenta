@@ -6,8 +6,43 @@ pub(super) fn render(
     composer: &Entity<PromptComposer>,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
-    let prompts = if *mode == ConversationMode::Agent {
-        [
+    let alternate = composer.read(cx).alternate_starters;
+    let prompts = match (mode, alternate) {
+        (ConversationMode::Agent, true) => [
+            (
+                IconName::Network,
+                "Trace a feature",
+                "Ask which feature I want to trace, then follow it through the project and explain how the pieces connect.",
+            ),
+            (
+                IconName::FlaskConical,
+                "Find test gaps",
+                "Review this project’s tests and suggest three missing cases. Tell me which behavior each case protects.",
+            ),
+            (
+                IconName::BookMarked,
+                "Write a guide",
+                "Draft a setup guide based on this project’s files. Flag any steps you cannot verify.",
+            ),
+        ],
+        (ConversationMode::Chat, true) => [
+            (
+                IconName::PenLine,
+                "Improve writing",
+                "Ask me for a draft and its audience. Help me make it clearer while keeping my voice.",
+            ),
+            (
+                IconName::Scale,
+                "Compare options",
+                "Help me choose between options. Ask which ones I’m considering and what matters most to me.",
+            ),
+            (
+                IconName::ScanText,
+                "Summarize text",
+                "Ask for the text, then summarize its main point, supporting evidence and open questions.",
+            ),
+        ],
+        (ConversationMode::Agent, false) => [
             (
                 IconName::FolderOpen,
                 "Explore project",
@@ -23,9 +58,8 @@ pub(super) fn render(
                 "Investigate issue",
                 "Help me investigate an issue in this project. Ask me what is going wrong before you start.",
             ),
-        ]
-    } else {
-        [
+        ],
+        (ConversationMode::Chat, false) => [
             (
                 IconName::Lightbulb,
                 "Explore an idea",
@@ -41,9 +75,11 @@ pub(super) fn render(
                 "Make a plan",
                 "Help me make a practical plan. Ask me about my goal and any constraints first.",
             ),
-        ]
+        ],
     };
 
+    let change_view = composer.clone();
+    let colors = [cx.theme().yellow, cx.theme().blue, cx.theme().magenta];
     let drafting = composer.read(cx).has_draft(cx);
     h_flex()
         .w_full()
@@ -75,11 +111,7 @@ pub(super) fn render(
                             h_flex()
                                 .items_center()
                                 .gap(px(8.))
-                                .child(
-                                    Icon::new(icon)
-                                        .size(px(15.))
-                                        .text_color(cx.theme().muted_foreground),
-                                )
+                                .child(Icon::new(icon).size(px(16.)).text_color(colors[index]))
                                 .child(div().text_size(px(13.)).child(title)),
                         )
                         .on_click(move |_, window, cx| {
@@ -89,6 +121,27 @@ pub(super) fn render(
                                 }
                             });
                         })
+                }),
+        )
+        .child(
+            Button::new("cycle-starters")
+                .debug_selector(|| "cycle-starters".into())
+                .ghost()
+                .size(px(32.))
+                .p_0()
+                .rounded(px(7.))
+                .disabled(drafting)
+                .icon(IconName::RefreshCw)
+                .text_color(cx.theme().muted_foreground)
+                .accessibility_label("Show other suggestions")
+                .tooltip("Show other suggestions")
+                .on_click(move |_, _, cx| {
+                    change_view.update(cx, |composer, cx| {
+                        if !composer.has_draft(cx) {
+                            composer.alternate_starters = !composer.alternate_starters;
+                            cx.notify();
+                        }
+                    });
                 }),
         )
         .into_any_element()

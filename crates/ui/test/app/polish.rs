@@ -50,3 +50,42 @@ fn recent_cards_use_unarchived_history_with_matching_project_and_resume_the_tab(
         Some(ConversationId(2))
     );
 }
+
+#[gpui_kit::test]
+fn changing_suggestions_only_fills_a_draft_after_picking_one(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    ports.summaries.lock().push(summary(1, "Earlier"));
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let editor = visual.debug_bounds("prompt-composer-surface").unwrap();
+    let refresh = visual.debug_bounds("cycle-starters").unwrap();
+    visual.simulate_click(refresh.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, cx| !main.tab.composer.read(cx).has_draft(cx)));
+    let pick = visual.debug_bounds("prompt-starter-0").unwrap();
+    visual.simulate_click(pick.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, cx| {
+        main.tab
+            .composer
+            .read(cx)
+            .prompt_text(cx)
+            .contains("audience")
+    }));
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(visual.debug_bounds("recent-chats").is_none());
+    assert_eq!(
+        editor.origin,
+        visual
+            .debug_bounds("prompt-composer-surface")
+            .unwrap()
+            .origin
+    );
+}

@@ -31,6 +31,7 @@ impl PromptComposer {
         )];
 
         Self {
+            alternate_starters: false,
             narrow_layout: false,
             input,
             preview,

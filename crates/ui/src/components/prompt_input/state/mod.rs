@@ -210,6 +210,7 @@ impl SlashMode {
 }
 
 pub struct PromptComposer {
+    pub(in crate::components) alternate_starters: bool,
     pub(super) narrow_layout: bool,
     pub(super) input: Entity<TextareaState>,
     pub(super) preview: Entity<TextViewState>,
