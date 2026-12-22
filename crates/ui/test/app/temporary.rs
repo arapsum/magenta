@@ -78,6 +78,7 @@ fn temporary_chat_keeps_completed_pairs_and_never_uses_the_open_project(cx: &mut
         ))))
         .unwrap();
     visual.run_until_parked();
+    assert!(visual.debug_bounds("temporary-answer-0").is_some());
     send(&mut visual, "Second question");
     second
         .unbounded_send(Ok(GenerationEvent::TextDelta("Partial".into())))

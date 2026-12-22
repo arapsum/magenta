@@ -10,19 +10,57 @@ use gpui_kit::component::{
     h_flex,
     scroll::ScrollableElement as _,
     text::{
-        MarkdownNode, MarkdownParseContext, MarkdownPlugin, TextView, TextViewStyle, markdown_ast,
+        MarkdownNode, MarkdownParseContext, MarkdownPlugin, TextView, TextViewState, TextViewStyle,
+        markdown_ast,
     },
     v_flex,
 };
 use gpui_kit::{
-    AnyElement, App, IntoElement, ParentElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, rems,
+    AnyElement, App, AppContext as _, Entity, IntoElement, ParentElement as _, Styled as _, Window,
+    div, prelude::FluentBuilder as _, px, rems,
 };
 
 use super::{
     inline_code::MarkdownInlineCodePlugin,
     math::{MarkdownMathPlugin, MathCache},
 };
+
+/// Keep parsed text and any rendered formulas on the temporary turn itself.
+/// A provider-supplied image must never make a request on this user's behalf.
+pub struct TemporaryReply {
+    markdown: Entity<TextViewState>,
+    math: Arc<MathCache>,
+}
+
+impl TemporaryReply {
+    pub(crate) fn new(text: &str, cx: &mut App) -> Self {
+        let source = super::markdown::normalize_for_text_view(text);
+        Self {
+            markdown: cx.new(|cx| TextViewState::markdown(&source, cx)),
+            math: Arc::new(MathCache::default()),
+        }
+    }
+
+    pub(crate) fn render(&self, cx: &App) -> AnyElement {
+        let id = self.markdown.entity_id().as_u64();
+        TextView::new(&self.markdown)
+            .image_source(|_| "icons/image-off.svg".into())
+            .selectable(true)
+            .plugin(MarkdownMathPlugin::new(self.math.clone()))
+            .plugin(MarkdownInlineCodePlugin)
+            .style(conversation_text_style(cx))
+            .w_full()
+            .text_size(px(14.))
+            .line_height(px(22.))
+            .code_block_actions(move |block, _, _| {
+                let offset = block.span.map_or(0, |span| span.start as u64);
+                Clipboard::new(("temporary-copy-code", id.wrapping_add(offset)))
+                    .value(block.code())
+                    .tooltip("Copy code")
+            })
+            .into_any_element()
+    }
+}
 
 const ORDERED_LIST_PLUGIN: &str = "magenta-premium-ordered-list";
 const CODE_BLOCK_PLUGIN: &str = "magenta-premium-code-block";

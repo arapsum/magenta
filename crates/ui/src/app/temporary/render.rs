@@ -47,7 +47,7 @@ impl TemporaryChat {
             .child(if self.confirming {
                 self.confirm_discard(compact, cx)
             } else {
-                self.composer(main, compact, cx)
+                self.composer(main, cx)
             });
         div()
             .absolute()
@@ -110,29 +110,33 @@ impl TemporaryChat {
             })
     }
 
+    fn empty(cx: &App) -> AnyElement {
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .items_center()
+            .justify_center()
+            .text_center()
+            .gap(px(6.))
+            .px(px(18.))
+            .child(
+                div()
+                    .font_semibold()
+                    .text_size(px(15.))
+                    .child("Start with a blank chat"),
+            )
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Text only. Saved chats, project files and tools stay out."),
+            )
+            .into_any_element()
+    }
+
     fn thread(&self, cx: &App) -> AnyElement {
         if self.turns.is_empty() {
-            return v_flex()
-                .flex_1()
-                .min_h_0()
-                .overflow_hidden()
-                .items_center()
-                .justify_center()
-                .text_center()
-                .gap(px(6.))
-                .px(px(18.))
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_size(px(15.))
-                        .child("Start with a blank chat"),
-                )
-                .child(
-                    div()
-                        .text_color(cx.theme().muted_foreground)
-                        .child("Text only. Saved chats, project files and tools stay out."),
-                )
-                .into_any_element();
+            return Self::empty(cx);
         }
         v_flex()
             .id("temporary-messages")
@@ -186,15 +190,25 @@ impl TemporaryChat {
                                 )
                             }),
                     )
-                    .when(!reply.text.is_empty(), |column| {
+                    .when_some(turn.formatted.as_ref(), |column, body| {
                         column.child(
                             div()
-                                .text_size(px(14.))
-                                .line_height(px(21.))
-                                .whitespace_normal()
-                                .child(reply.text.clone()),
+                                .debug_selector(move || format!("temporary-answer-{index}"))
+                                .child(body.render(cx)),
                         )
                     })
+                    .when(
+                        turn.formatted.is_none() && !reply.text.is_empty(),
+                        |column| {
+                            column.child(
+                                div()
+                                    .text_size(px(14.))
+                                    .line_height(px(21.))
+                                    .whitespace_normal()
+                                    .child(reply.text.clone()),
+                            )
+                        },
+                    )
                     .when(reply.status != Status::Complete, |column| {
                         column.child(
                             div()
@@ -219,7 +233,7 @@ impl TemporaryChat {
             .border_color(cx.theme().border)
     }
 
-    fn composer(&self, main: &MainView, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
+    fn composer(&self, main: &MainView, cx: &Context<'_, MainView>) -> AnyElement {
         let running = self.running();
         let send_key = if cfg!(target_os = "macos") {
             "⌘Enter"
@@ -271,11 +285,8 @@ impl TemporaryChat {
                 Button::new("temporary-send")
                     .debug_selector(|| "temporary-send".into())
                     .primary()
-                    .label(if compact {
-                        "Send".to_owned()
-                    } else {
-                        format!("Send  {send_key}")
-                    })
+                    .label("Send")
+                    .tooltip(format!("Send ({send_key})"))
                     .disabled(!enabled)
                     .on_click(cx.listener(|main, _, window, cx| main.send_temporary(window, cx))),
                 enabled,

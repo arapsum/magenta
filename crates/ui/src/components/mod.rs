@@ -12,6 +12,7 @@ pub mod titlebar;
 mod visual;
 pub mod workspace;
 
+pub use premium_markdown::TemporaryReply;
 pub use provider_icon::provider_icon;
 pub use visual::tabbable_button;
 
