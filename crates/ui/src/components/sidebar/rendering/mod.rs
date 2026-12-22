@@ -1,3 +1,5 @@
+mod periods;
+
 use super::*;
 use crate::components::provider_icon;
 use gpui_kit::component::spinner::Spinner;
@@ -654,41 +656,7 @@ impl SidebarView {
             }
         }
 
-        let recency: Vec<_> = self
-            .conversations
-            .iter()
-            .filter(|item| !item.pinned && !self.belongs_to_registered_project(item))
-            .collect();
-        let limited_recency: Vec<_> = recency.iter().take(self.recency_limit).copied().collect();
-        for period in ConversationPeriod::ALL {
-            let grouped: Vec<_> = limited_recency
-                .iter()
-                .copied()
-                .filter(|item| item.period == period)
-                .collect();
-            if !grouped.is_empty() {
-                content =
-                    content.child(Self::section_label(period.label(), None, view.clone(), cx));
-                for item in grouped {
-                    content = content.child(self.conversation_row(item, false, view.clone(), cx));
-                }
-            }
-        }
-
-        if recency.len() > limited_recency.len() {
-            let more_view = view;
-            content = content.child(
-                Button::new("show-more-conversations")
-                    .ghost()
-                    .w_full()
-                    .h(px(30.))
-                    .px(px(8.))
-                    .rounded(px(6.))
-                    .text_color(cx.theme().muted_foreground)
-                    .label("Show more")
-                    .on_click(move |_, _, cx| more_view.update(cx, Self::show_more)),
-            );
-        }
+        content = self.render_periods(content, view, cx);
 
         content.into_any_element()
     }

@@ -89,3 +89,48 @@ fn changing_suggestions_only_fills_a_draft_after_picking_one(cx: &mut TestAppCon
             .origin
     );
 }
+
+#[gpui_kit::test]
+fn folding_history_keeps_attention_items_and_finder_results(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let mut today = summary(3, "Today");
+    today.updated_at = Timestamp(chrono::Utc::now().timestamp_millis());
+    ports
+        .summaries
+        .lock()
+        .extend([today, summary(1, "Older"), summary(2, "Needs review")]);
+    let (window, view) = setup(cx, ports);
+    cx.run_until_parked();
+    let sidebar = view.read_with(cx, |main, _| main.sidebar.clone());
+    sidebar.update(cx, |sidebar, cx| {
+        sidebar.set_run_indicator(
+            ConversationId(2),
+            Some(crate::components::sidebar::ConversationActivity::AwaitingApproval),
+            cx,
+        )
+    });
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    for visible in [false, true] {
+        let toggle = visual.debug_bounds("history-section-Older").unwrap();
+        visual.simulate_click(toggle.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        assert_eq!(
+            visual.debug_bounds("sidebar-conversation-1").is_some(),
+            visible
+        );
+        assert!(visual.debug_bounds("sidebar-conversation-2").is_some());
+        assert!(visual.debug_bounds("sidebar-conversation-3").is_some());
+        assert_eq!(
+            sidebar.read_with(cx, |sidebar, _| sidebar
+                .matching_conversations("Older")
+                .len()),
+            1
+        );
+    }
+}
