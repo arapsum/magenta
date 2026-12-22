@@ -8,6 +8,11 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Resume up to three chats from the start screen, scoped to the current
+  project. Cycle through starter prompts and review one before sending.
+- Fold sidebar date groups while keeping active work and reviews visible.
+- Read the original model and effort beside replies, check how many fields
+  a template needs and preview the latest revision of each note.
 - Inspect the version, local files and a sanitized summary in Settings.
   Copy the summary or open the issue chooser without automatically sharing it.
 - Reduce motion and navigate the file tree and review inbox with the keyboard.
@@ -73,6 +78,10 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Changed
 
+- Keep project controls with the draft and show keyboard hints for the
+  current search or command. Compact layouts reserve space for results.
+- Separate decisions and unsaved work from running replies in the inbox.
+  Show chat readiness before optional project checks during setup.
 - Refresh Codex catalog compatibility to expose current account models,
   including GPT-6.1, and keep long model lists scrollable in the picker.
 - Refresh both themes with neutral surfaces, a fixed sidebar header and a

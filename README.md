@@ -32,8 +32,10 @@ Then run from the repository root:
 cargo run --locked
 ```
 
-Use the setup panel in your first conversation to connect your ChatGPT account
-and confirm a usable model. You can also check **Settings → Setup & readiness**.
+Use **Chat setup** in your first conversation to connect your ChatGPT account
+and confirm a usable model. **Ready** means you can chat. Expand **Project
+tools** to check file access, commands and sandbox support when you need them.
+You can revisit these checks in **Settings → Setup & readiness**.
 Finish sign-in in the newest browser tab within five minutes. If your keyring
 is unavailable, unlock it and choose **Retry keyring**. If **Disconnect**
 fails, choose **Retry disconnect** after unlocking it. The saved account
@@ -53,10 +55,17 @@ question. Detaching it stops further access to the folder. Earlier messages,
 including any project details they contain, stay in context. Choose **New chat**
 to start with separate history.
 
-The start screen offers suggestions that fill an empty draft for you to review.
+On the start screen, hover over a suggestion to read the prompt or use
+**Show other suggestions** to cycle through ideas. Pick one to fill the
+draft for review. You decide when to send it.
 As you type, the model and send controls stay below the text. For a longer
 message, the editor grows above them. In a narrow pane the folder icon
 attaches a project and the **+** menu includes the prompt library.
+
+On larger windows, the start screen shows up to three recent chats below
+an empty draft. Attach a project to see chats from that folder. With no
+project attached, only chats without a project appear. Choose **Search all
+chats** to look beyond that list.
 
 ### Choose a provider
 
@@ -85,6 +94,10 @@ Use **+** or **New chat** to open an independent draft. Pick a saved chat in
 the sidebar or search to focus its tab. If it needs a new tab, Magenta uses
 the current one when it is still empty. The arrow beside **+** lists
 open conversations and actions for the selected chat.
+
+Click a date heading in the sidebar to fold that group for this window.
+Its count shows how many chats are hidden. Ongoing work and pending reviews
+stay visible. Search still finds chats in folded groups.
 
 | Action | Linux | macOS |
 | --- | --- | --- |
@@ -280,9 +293,11 @@ sending it in the main chat.
 
 ### Reply details
 
-Choose the **ⓘ** button below a saved reply to see the model, provider
-and stop reason. Input and output tokens appear when the provider reported
-them. The counts cover the final request. A project run may have used
+The reply header shows the original model and effort when recorded. Changing
+the picker for your next question leaves earlier replies unchanged. Choose
+the **ⓘ** button below a saved reply for the provider, model and stop reason.
+Input and output token counts appear when the provider reports them.
+The counts cover the final request. A project run may have used
 additional requests. Magenta leaves missing counts unavailable and does
 not calculate a bill.
 
@@ -388,9 +403,10 @@ Protected paths, binary changes and passages over 8 KiB are unavailable.
 
 Choose **Review inbox** in the sidebar or press **Ctrl+Shift+I**
 (**Cmd+Shift+I** on macOS). Open an item to see its original message,
-including a recovered review in a closed chat. Requests for permission,
-failed saves and staged edits appear ahead of running responses. Resolve
-each request in the conversation. Opening an item grants no permissions.
+including a recovered review in a closed chat. **Needs attention** groups
+permission requests, failed saves and staged edits. **In progress** shows
+running responses. Resolve each request in the conversation. Opening an
+item grants no permissions.
 
 If a decision failed to save, retry it there. Magenta retries the record
 of the decision without applying the change twice. Later reviews for the
@@ -405,11 +421,11 @@ keeps a link to that reply. Editing a note leaves the transcript and
 project files alone.
 
 Choose **Notes** in the title bar, **Working notes** in the tab menu
-or press **Ctrl+Shift+N**.
-Type to search titles and the current Markdown. Press ↑ or ↓ to select a
-note, Enter to edit, or **Ctrl+Enter** to open the saved body as a fresh
-draft. The draft starts without project access or attachments. In the
-editor, save changes before choosing **Open as draft**.
+or press **Ctrl+Shift+N**. The list shows the revision count and an excerpt
+from the latest version. Type to search titles and the current Markdown.
+Press ↑ or ↓ to select a note, Enter to edit, or **Ctrl+Enter** to open
+the saved body as a fresh draft. The draft starts without project access
+or attachments. In the editor, save changes before choosing **Open as draft**.
 
 Use **Compare revisions** to see a previous version alongside the current
 one. **Restore earlier revision** makes a new saved copy and keeps both
@@ -441,7 +457,8 @@ You can use the library while signed out.
    in one undoable edit. **Open in new tab** starts a separate text-only
    draft. Review the draft and send it when ready.
 
-Search matches words across names and prompt text, ignoring case. Use ↑ and ↓
+Search matches words across names and prompt text, ignoring case. Each row
+shows **Ready** or the number of distinct fields to fill in. Use ↑ and ↓
 to choose a result and Enter to preview it. The preview also offers **Edit**,
 **Duplicate** and **Delete**. Escape goes back. **Ctrl+Enter** (**Cmd+Enter**
 on macOS) saves in the editor and inserts in the preview.
@@ -458,7 +475,10 @@ drafts and messages intact.
 
 ### Move prompt templates between libraries
 
-In the prompt library choose **Export JSON…** to save all names and bodies
+In a narrow window, use the down arrow beside search for **Import JSON…**
+and the up arrow for **Export JSON…**.
+
+Choose **Export JSON…** to save all names and bodies
 to a new file. This plain-text file can contain sensitive text. It excludes
 filled variables, project access and chat history.
 
@@ -559,7 +579,8 @@ then give way to tabs. Both commands stay in the tab menu.
 ![Magenta conversation beside the code workbench](assets/magenta-code-workbench.png)
 
 These interface previews use in-memory example conversations and account data.
-See the [design references](docs/desktop-design.md) and
+See the [ten design decisions](docs/desktop-design.md#ten-desktop-improvements),
+[full gallery](docs/desktop-design.md#native-previews) and
 [preview instructions](crates/ui/README.md#interface-previews) to regenerate them.
 
 ## Documentation and crate ownership

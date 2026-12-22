@@ -27,11 +27,12 @@ which ideas fit a desktop app that also reads and edits files.
 | [NeuroNest on Behance](https://www.behance.net/gallery/230621009/NeuroNest-Startup-LLM-AI-SaaS-Tool-Dashboard-Design) | Float temporary conversations on the right when there is room to see the original workspace. Keep the provider and retention notice visible. |
 | [Pinterest’s guide to chat themes](https://guide.pinterest.com/design/messenger-theme-ai-ideas/) | Check everyday messages, code, controls and longer replies together. Reserve saturated color for identity, focus and meaningful states. |
 
-## Ten priorities for the next pass
+## Ten desktop improvements
 
-These are ranked by how often the surface appears and how much work a
-change can save. The first five cover starting, continuing and reading
-conversations. The next five cover finding things and making decisions.
+These ten changes are implemented. The ranking reflects how often people
+use each part of the app and how many steps the change can save. The first
+five cover starting, continuing and reading conversations. The next five
+cover finding things and making decisions.
 
 | Rank | Change | What to check in Magenta | Reference |
 | --- | --- | --- | --- |
@@ -46,14 +47,33 @@ conversations. The next five cover finding things and making decisions.
 | 9 | Prioritize the review inbox | Separate items that need a decision from ongoing work. Use icons with state labels and distinguish an empty inbox from failed discovery. | [Linear Inbox](https://linear.app/docs/inbox) |
 | 10 | Clarify first launch | Separate chat readiness from optional project tools. Remove the repeated welcome and keep setup actions visible at laptop sizes. | [Apple onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding) |
 
+## Native previews
+
+These screenshots use in-memory examples and the same GPUI views as the
+desktop build. The [preview instructions](../crates/ui/README.md#interface-previews)
+cover both themes and compact layouts.
+
+| Area | Screens |
+| --- | --- |
+| Starting a chat | [Setup](../assets/magenta-setup.png) · [Dark](../assets/magenta-start-dark.png) · [Light](../assets/magenta-start-light.png) · [Project attached](../assets/magenta-start-project.png) |
+| Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
+| Finding and reusing work | [Action palette](../assets/magenta-actions.png) · [Prompt library](../assets/magenta-prompts.png) · [Working notes](../assets/magenta-notes.png) |
+| Reviewing and following up | [Review inbox](../assets/magenta-inbox.png) · [Temporary chat in dark](../assets/magenta-temporary.png) or [light](../assets/magenta-temporary-light.png) |
+
 ## Checking a change
 
-Use the [native preview exporter](../crates/ui/README.md#interface-previews)
-to compare both themes with the same sample data. Check the
-[dark start](../assets/magenta-start-dark.png), [light start](../assets/magenta-start-light.png),
-[conversation](../assets/magenta-conversation.png), temporary chat in
-[dark](../assets/magenta-temporary.png) and [light](../assets/magenta-temporary-light.png)
-and [workbench](../assets/magenta-code-workbench.png).
+Recent chats appear after setup in a single chat pane at least 680 pixels
+wide in a window at least 700 pixels tall, with the workbench closed.
+Only chats with the same project folder qualify. An unattached draft can
+resume chats without a folder. Typing hides these shortcuts and reserves
+their space so the editor stays put. Folded sidebar sections are local to
+the window and keep ongoing work and pending reviews visible.
+
+Compare the action palette in both themes. In a compact window, check
+that the current section, result selection and keyboard hints remain
+legible. The sample prompt with two distinct fields repeats one variable.
+Check that it still shows two fields. The inbox should separate a failed
+save from a reply in progress.
 
 Check a narrow window with several tabs, then a split chat with a long
 model name. With an empty draft, type a single character and then paste a
