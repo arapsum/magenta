@@ -321,6 +321,7 @@ impl MainView {
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         let narrow = window.viewport_size().width < px(696.);
         let compact_workbench = window.viewport_size().width < px(920.);

@@ -222,6 +222,8 @@ pub struct AppSettings {
     pub chat_backend: ChatBackend,
     pub version: u32,
     pub appearance: AppearanceMode,
+    #[serde(default)]
+    pub reduce_motion: bool,
     pub typography: TypographySettings,
     pub generation: GenerationSettings,
     #[serde(default)]
@@ -267,6 +269,7 @@ impl Default for AppSettings {
             chat_backend: ChatBackend::default(),
             version: SETTINGS_VERSION,
             appearance: AppearanceMode::default(),
+            reduce_motion: false,
             typography: TypographySettings::default(),
             generation: GenerationSettings::default(),
             anthropic_chat: None,

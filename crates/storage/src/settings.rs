@@ -145,6 +145,7 @@ fn read_settings(document: &DocumentMut) -> AppSettings {
         },
         version: version.max(1),
         appearance,
+        reduce_motion: bool_at(document, &["appearance", "reduce_motion"]).unwrap_or(false),
         typography: TypographySettings {
             ui_font,
             ui_size: size_at(document, "ui_size", typography.ui_size),
@@ -180,6 +181,7 @@ fn write_settings(document: &mut DocumentMut, settings: &AppSettings) {
         AppearanceMode::Light => "light",
         AppearanceMode::Dark => "dark",
     });
+    document["appearance"]["reduce_motion"] = value(settings.reduce_motion);
     document["typography"]["ui_font"] = value(settings.typography.ui_font.as_config_value());
     document["typography"]["ui_size"] = value(i64::from(settings.typography.ui_size));
     document["typography"]["monospace_font"] =

@@ -5,7 +5,10 @@ use magenta_core::{AppSettings, AppearanceMode, ChatBackend, FontChoice, MathFon
 use crate::theme::{self, BuiltInTheme};
 
 /// Process-wide settings that affect every Magenta window.
-pub struct SettingsGlobal(pub AppSettings);
+struct SettingsGlobal {
+    values: AppSettings,
+    desktop_motion: Option<bool>,
+}
 
 impl Global for SettingsGlobal {}
 
@@ -26,27 +29,52 @@ pub fn active_backend(cx: &App) -> ChatBackend {
 
 pub fn provider_restart_pending(cx: &App) -> bool {
     cx.try_global::<SettingsGlobal>()
-        .is_some_and(|settings| settings.0.chat_backend != active_backend(cx))
+        .is_some_and(|settings| settings.values.chat_backend != active_backend(cx))
 }
 
 pub fn init(cx: &mut App) {
-    cx.set_global(SettingsGlobal(AppSettings::default()));
+    cx.set_global(SettingsGlobal {
+        values: AppSettings::default(),
+        desktop_motion: None,
+    });
 }
 
 pub fn current(cx: &App) -> AppSettings {
-    cx.global::<SettingsGlobal>().0.clone()
+    cx.global::<SettingsGlobal>().values.clone()
 }
 
 pub fn generation(cx: &App) -> magenta_core::GenerationSettings {
     cx.global::<SettingsGlobal>()
-        .0
+        .values
         .generation_for(active_backend(cx))
 }
 
 pub fn replace(settings: AppSettings, cx: &mut App) {
     apply_appearance(&settings, cx);
-    cx.global_mut::<SettingsGlobal>().0 = settings;
+    cx.global_mut::<SettingsGlobal>().values = settings;
+    sync_motion_preference(cx);
     cx.refresh_windows();
+}
+
+pub fn sync_motion_preference(cx: &mut App) {
+    let Some(settings) = cx.try_global::<SettingsGlobal>() else {
+        return;
+    };
+    let reduced = cx.reduce_motion();
+    if settings.values.reduce_motion {
+        if settings.desktop_motion.is_none() || !reduced {
+            // GPUI follows supported system preferences on its own. Retain the
+            // last desktop state before temporarily taking over the flag.
+            cx.global_mut::<SettingsGlobal>().desktop_motion = Some(reduced);
+            cx.set_reduce_motion(true);
+        }
+    } else if let Some(desktop_motion) = settings.desktop_motion {
+        cx.global_mut::<SettingsGlobal>().desktop_motion = None;
+        if reduced {
+            cx.set_reduce_motion(desktop_motion);
+        }
+        gpui_kit::base::apply_system_reduce_motion(cx);
+    }
 }
 
 pub fn update(mutator: impl FnOnce(&mut AppSettings), cx: &mut App) -> AppSettings {
@@ -140,5 +168,46 @@ impl From<gpui_kit::WindowAppearance> for BuiltInTheme {
         } else {
             Self::Light
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+
+    #[gpui_kit::test]
+    fn app_reduced_motion_takes_effect_and_restores_the_desktop_preference(cx: &TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            init(cx);
+            for desktop_reduces in [false, true] {
+                cx.set_reduce_motion(desktop_reduces);
+                update(|settings| settings.reduce_motion = false, cx);
+                assert_eq!(cx.reduce_motion(), desktop_reduces);
+
+                update(|settings| settings.reduce_motion = true, cx);
+                assert!(cx.reduce_motion());
+                update(|settings| settings.reduce_motion = false, cx);
+                assert_eq!(cx.reduce_motion(), desktop_reduces);
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn app_override_survives_a_desktop_update_and_remembers_the_new_value(cx: &TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            init(cx);
+            cx.set_reduce_motion(true);
+            update(|settings| settings.reduce_motion = true, cx);
+            cx.set_reduce_motion(false);
+            sync_motion_preference(cx);
+            assert!(cx.reduce_motion());
+
+            update(|settings| settings.reduce_motion = false, cx);
+            assert!(!cx.reduce_motion());
+        });
     }
 }

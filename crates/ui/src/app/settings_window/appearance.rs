@@ -7,7 +7,8 @@ use crate::settings;
 
 pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
     let view = view.clone();
-    SettingGroup::new().title("Theme").item(
+    let motion_view = view.clone();
+    SettingGroup::new().title("Theme").items([
         SettingItem::new(
             "Color mode",
             SettingField::dropdown(
@@ -35,7 +36,20 @@ pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
             .default_value(appearance_value(&AppSettings::default().appearance)),
         )
         .description("Use the system appearance or keep Magenta light or dark."),
-    )
+        SettingItem::new(
+            "Reduce motion",
+            SettingField::switch(
+                |cx: &App| settings::current(cx).reduce_motion,
+                move |reduce, cx: &mut App| {
+                    motion_view.update(cx, |view, cx| {
+                        view.update_settings(|settings| settings.reduce_motion = reduce, cx);
+                    });
+                },
+            )
+            .default_value(false),
+        )
+        .description("Keep animated indicators still. When off, Magenta follows the system preference where available."),
+    ])
 }
 
 pub(super) fn typography_group(

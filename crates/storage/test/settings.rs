@@ -33,6 +33,27 @@ fn missing_file_uses_defaults() {
 }
 
 #[test]
+fn reduced_motion_round_trips_with_existing_appearance_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.toml");
+    fs::write(&path, "[appearance]\ntheme = 'light'\nfuture_key = true\n").unwrap();
+    let mut settings = TomlSettingsStore::load_sync(&path).unwrap();
+    assert!(!settings.reduce_motion);
+    for reduced in [true, false] {
+        settings.reduce_motion = reduced;
+        TomlSettingsStore::save_sync(&path, &settings).unwrap();
+        let reloaded = TomlSettingsStore::load_sync(&path).unwrap();
+        assert_eq!(reloaded.reduce_motion, reduced);
+        assert_eq!(reloaded.appearance, AppearanceMode::Light);
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("future_key = true")
+        );
+    }
+}
+
+#[test]
 fn version_one_ignores_generation_tables_until_an_explicit_save() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("settings.toml");
