@@ -270,17 +270,25 @@ impl ResponseRunCoordinator {
     pub(crate) fn decide_agent_approval(
         &mut self,
         message_id: MessageId,
+        request_id: &str,
         decision: magenta_core::AgentApprovalDecision,
     ) -> bool {
         let Some(run) = self.runs.get_mut(&message_id) else {
             return false;
         };
-        let Some((_, approval)) = run.pending_approval.take() else {
-            return false;
-        };
-        run.controller
+        let matches_request = run
+            .pending_approval
             .as_ref()
-            .is_some_and(|controller| controller.decide(approval.request_id, decision))
+            .is_some_and(|(id, approval)| *id == message_id && approval.request_id == request_id);
+        let sent = matches_request
+            && run
+                .controller
+                .as_ref()
+                .is_some_and(|controller| controller.decide(request_id, decision));
+        if sent {
+            run.pending_approval = None;
+        }
+        sent
     }
 
     pub(crate) fn insert_terminal(

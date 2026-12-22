@@ -286,7 +286,13 @@ fn apply_tool_result(run: &mut ResponseRun, result: &AgentToolOutput) {
         command.result = Some(command_result);
     }
 
-    run.pending_approval = None;
+    if run
+        .pending_approval
+        .as_ref()
+        .is_some_and(|(_, approval)| approval.tool_call_id == result.call_id)
+    {
+        run.pending_approval = None;
+    }
     let output = if tool_name == "run_command" {
         run.live_commands
             .get(&(run.assistant.message.id, result.call_id.clone()))

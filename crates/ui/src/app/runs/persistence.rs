@@ -125,12 +125,13 @@ impl MainView {
     pub(crate) fn decide_agent_approval(
         &mut self,
         message_id: MessageId,
+        request_id: &str,
         decision: AgentApprovalDecision,
         cx: &mut Context<'_, Self>,
     ) {
         if self
             .response_runs
-            .decide_agent_approval(message_id, decision)
+            .decide_agent_approval(message_id, request_id, decision)
         {
             self.sync_run(message_id, cx);
         }

@@ -169,7 +169,7 @@ pub enum ConversationViewEvent {
     GenerationStarted,
     GenerationFinished(Message),
     StopGeneration(MessageId),
-    AgentApproval(MessageId, magenta_core::AgentApprovalDecision),
+    AgentApproval(MessageId, String, magenta_core::AgentApprovalDecision),
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
     ReusePrompt(String),

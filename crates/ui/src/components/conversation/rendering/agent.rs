@@ -178,6 +178,7 @@ impl ConversationView {
                 })
                 .child(render_approval_actions(
                     message_id,
+                    &approval.request_id,
                     approve_label,
                     can_approve_for_run,
                     view,

@@ -191,22 +191,34 @@ impl ConversationView {
 
     pub(crate) fn decide_agent_approval(
         &mut self,
+        message_id: MessageId,
+        request_id: &str,
         decision: AgentApprovalDecision,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.generation_task.is_none() {
-            if let Some((message_id, _)) = self.pending_agent_approval.as_ref() {
-                cx.emit(ConversationViewEvent::AgentApproval(*message_id, decision));
-            }
-            return;
-        }
-        let Some((_, approval)) = self.pending_agent_approval.take() else {
+        let Some((_, approval)) = self
+            .pending_agent_approval
+            .as_ref()
+            .filter(|(id, approval)| *id == message_id && approval.request_id == request_id)
+        else {
             return;
         };
-        if let Some(controller) = &self.agent_controller {
-            let _ = controller.decide(approval.request_id, decision);
+        if self.generation_task.is_none() {
+            cx.emit(ConversationViewEvent::AgentApproval(
+                message_id,
+                approval.request_id.clone(),
+                decision,
+            ));
+            return;
         }
-        cx.notify();
+        if self
+            .agent_controller
+            .as_ref()
+            .is_some_and(|controller| controller.decide(request_id, decision))
+        {
+            self.pending_agent_approval = None;
+            cx.notify();
+        }
     }
 }
 
