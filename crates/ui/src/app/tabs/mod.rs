@@ -12,6 +12,7 @@ pub(super) use actions::{TabAction, bind_keys};
 /// Streams and persistence belong to the window and can outlive this view.
 pub(super) struct ConversationTab {
     pub(super) id: Option<ConversationId>,
+    pub(super) pinned: bool,
     pub(super) composer: Entity<PromptComposer>,
     pub(super) conversation: Entity<ConversationView>,
     pub(super) workbench: Option<Entity<AgentWorkbench>>,
@@ -85,6 +86,7 @@ impl Tabs {
         });
         ConversationTab {
             id: None,
+            pinned: false,
             composer,
             conversation,
             workbench,
@@ -103,6 +105,43 @@ impl MainView {
     pub(super) fn open_tabs(&self) -> impl Iterator<Item = &ConversationTab> {
         let (left, right) = self.tabs.inactive.split_at(self.tabs.index);
         left.iter().chain(std::iter::once(&self.tab)).chain(right)
+    }
+
+    fn pinned_tab_count(&self) -> usize {
+        self.open_tabs().take_while(|tab| tab.pinned).count()
+    }
+
+    fn toggle_active_tab_pin(&mut self, cx: &mut Context<'_, Self>) {
+        let pinned_count = self.pinned_tab_count();
+        self.tab.pinned = !self.tab.pinned;
+        // Moving the active tab moves the gap in the inactive tab list. Both
+        // the tab's view state and the relative order of its peers stay intact.
+        self.tabs.index = if self.tab.pinned {
+            pinned_count
+        } else {
+            pinned_count - 1
+        };
+        cx.notify();
+    }
+
+    fn tab_move_destination(&self, step: isize) -> Option<usize> {
+        let pinned_count = self.pinned_tab_count();
+        let group = if self.tab.pinned {
+            0..pinned_count
+        } else {
+            pinned_count..self.tabs.inactive.len() + 1
+        };
+        self.tabs
+            .index
+            .checked_add_signed(step)
+            .filter(|index| group.contains(index))
+    }
+
+    fn move_active_tab(&mut self, step: isize, cx: &mut Context<'_, Self>) {
+        if let Some(destination) = self.tab_move_destination(step) {
+            self.tabs.index = destination;
+            cx.notify();
+        }
     }
 
     pub(super) fn tab_for_conversation(&self, id: ConversationId) -> Option<&ConversationTab> {

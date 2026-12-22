@@ -1,27 +1,49 @@
 use super::super::runs::RunIndicator;
 use super::actions::TabAction;
 use super::*;
-use gpui_kit::Pixels;
 use gpui_kit::component::{
     menu::{DropdownMenu as _, PopupMenuItem},
     tooltip::Tooltip,
 };
+use gpui_kit::{App, Pixels, RenderOnce};
 
 struct TabLabel {
     key: u64,
     title: String,
+    pinned: bool,
     activity: Option<RunIndicator>,
 }
 
 impl TabLabel {
     fn accessible_title(&self) -> String {
-        let status = match self.activity {
-            None => return self.title.clone(),
-            Some(RunIndicator::Running) => "responding",
-            Some(RunIndicator::AwaitingApproval) => "needs review",
-            Some(RunIndicator::Unsaved) => "unsaved response",
-        };
-        format!("{}, {status}", self.title)
+        let mut title = self.title.clone();
+        if self.pinned {
+            title.push_str(", pinned tab");
+        }
+        title.push_str(match self.activity {
+            None => "",
+            Some(RunIndicator::Running) => ", responding",
+            Some(RunIndicator::AwaitingApproval) => ", needs review",
+            Some(RunIndicator::Unsaved) => ", unsaved response",
+        });
+        title
+    }
+}
+
+#[derive(gpui_kit::IntoElement)]
+struct TabMenu {
+    view: Entity<MainView>,
+}
+
+impl RenderOnce for TabMenu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let focus = window
+            .use_keyed_state("conversation-tab-menu-focus", cx, |_, cx| {
+                cx.focus_handle().tab_stop(true)
+            })
+            .read(cx)
+            .clone();
+        MainView::tab_menu(self.view, &focus)
     }
 }
 
@@ -47,6 +69,7 @@ impl MainView {
         TabLabel {
             key: tab.key(),
             title,
+            pinned: tab.pinned,
             activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
         }
     }
@@ -66,12 +89,25 @@ impl MainView {
             remaining -= px(116.);
             slots += 1;
         }
-        let start = self.tabs.index.saturating_sub(slots / 2).min(count - slots);
+        let pinned = self.pinned_tab_count();
+        let leading_pins = if self.tab.pinned {
+            0
+        } else {
+            pinned.min(slots - 1)
+        };
+        let remaining_slots = slots - leading_pins;
+        let start_minimum = if leading_pins > 0 { pinned } else { 0 };
+        let start = self
+            .tabs
+            .index
+            .saturating_sub(remaining_slots / 2)
+            .clamp(start_minimum, count - remaining_slots);
         let labels = self
             .open_tabs()
             .enumerate()
-            .skip(start)
-            .take(slots)
+            .filter(|(index, _)| {
+                *index < leading_pins || (start..start + remaining_slots).contains(index)
+            })
             .map(|(i, tab)| self.render_tab(i, &self.tab_label(tab, cx), cx));
 
         h_flex()
@@ -109,7 +145,7 @@ impl MainView {
                         main.on_tab_action(TabAction::New, window, cx);
                     })),
             )
-            .child(Self::tab_menu(cx))
+            .child(TabMenu { view: cx.entity() })
             .into_any_element()
     }
 
@@ -152,6 +188,14 @@ impl MainView {
                     main.start_navigation(Navigation::CloseTab(key), window, cx);
                 }),
             )
+            .when(label.pinned, |tab| {
+                tab.child(
+                    Icon::empty()
+                        .path("icons/conversation-pin.svg")
+                        .xsmall()
+                        .text_color(theme.magenta),
+                )
+            })
             .when_some(label.activity, |tab, activity| {
                 let color = match activity {
                     RunIndicator::Running => theme.magenta,
@@ -190,8 +234,7 @@ impl MainView {
             .into_any_element()
     }
 
-    fn tab_menu(cx: &Context<'_, Self>) -> AnyElement {
-        let view = cx.entity();
+    fn tab_menu(view: Entity<Self>, focus: &FocusHandle) -> AnyElement {
         Button::new("conversation-tab-menu")
             .debug_selector(|| "conversation-tab-menu".into())
             .ghost()
@@ -200,7 +243,9 @@ impl MainView {
             .p_0()
             .icon(IconName::ChevronDown)
             .tooltip("All tabs")
+            .accessibility_label("Tabs and conversation actions")
             .accessibility_id("conversation-tab-menu")
+            .track_focus(focus)
             .dropdown_menu(move |mut menu, window, cx| {
                 let main = view.read(cx);
                 menu = menu.scrollable(true);
@@ -269,6 +314,9 @@ impl MainView {
                             )),
                         );
                 }
+                for action in Self::tab_order_menu_items(main, &view, window) {
+                    menu = menu.item(action);
+                }
                 menu.item(
                     PopupMenuItem::new("Reopen closed tab")
                         .disabled(main.tabs.closed.is_empty())
@@ -286,6 +334,43 @@ impl MainView {
                 .item(Self::notes_menu_item(&view, window))
             })
             .into_any_element()
+    }
+
+    fn tab_order_menu_items(
+        main: &Self,
+        view: &Entity<Self>,
+        window: &Window,
+    ) -> [PopupMenuItem; 3] {
+        let item = |label, action, disabled| {
+            PopupMenuItem::new(label)
+                .action(Box::new(action))
+                .disabled(disabled)
+                .on_click(window.listener_for(view, move |main, _, window, cx| {
+                    main.on_tab_action(action, window, cx);
+                }))
+        };
+        [
+            item(
+                if main.tab.pinned {
+                    "Unpin tab"
+                } else {
+                    "Pin tab"
+                },
+                TabAction::TogglePin,
+                false,
+            )
+            .icon(Icon::empty().path("icons/conversation-pin.svg")),
+            item(
+                "Move tab left",
+                TabAction::MoveLeft,
+                main.tab_move_destination(-1).is_none(),
+            ),
+            item(
+                "Move tab right",
+                TabAction::MoveRight,
+                main.tab_move_destination(1).is_none(),
+            ),
+        ]
     }
 
     fn notes_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {

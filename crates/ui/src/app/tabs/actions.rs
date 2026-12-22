@@ -8,6 +8,9 @@ pub(in crate::app) enum TabAction {
     Reopen,
     Next,
     Previous,
+    TogglePin,
+    MoveLeft,
+    MoveRight,
 }
 
 pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
@@ -15,6 +18,10 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
     let (new, close, reopen) = ("cmd-t", "cmd-w", "cmd-shift-t");
     #[cfg(not(target_os = "macos"))]
     let (new, close, reopen) = ("ctrl-t", "ctrl-w", "ctrl-shift-t");
+    #[cfg(target_os = "macos")]
+    let (move_left, move_right) = ("cmd-shift-pageup", "cmd-shift-pagedown");
+    #[cfg(not(target_os = "macos"))]
+    let (move_left, move_right) = ("ctrl-shift-pageup", "ctrl-shift-pagedown");
     let outside_files = Some("!AgentWorkbench");
     cx.bind_keys([
         KeyBinding::new(new, TabAction::New, None),
@@ -22,6 +29,8 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
         KeyBinding::new(reopen, TabAction::Reopen, None),
         KeyBinding::new("ctrl-tab", TabAction::Next, outside_files),
         KeyBinding::new("ctrl-shift-tab", TabAction::Previous, outside_files),
+        KeyBinding::new(move_left, TabAction::MoveLeft, outside_files),
+        KeyBinding::new(move_right, TabAction::MoveRight, outside_files),
     ]);
 }
 
@@ -42,6 +51,15 @@ impl MainView {
             return;
         }
         let navigation = match action {
+            TabAction::TogglePin => {
+                self.toggle_active_tab_pin(cx);
+                return;
+            }
+            TabAction::MoveLeft | TabAction::MoveRight => {
+                let step = if action == TabAction::MoveLeft { -1 } else { 1 };
+                self.move_active_tab(step, cx);
+                return;
+            }
             TabAction::New => Navigation::New,
             TabAction::Close => Navigation::CloseTab(self.tab.key()),
             TabAction::Reopen => {

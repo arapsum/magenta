@@ -13,6 +13,121 @@ const CLOSE: &str = "ctrl-w";
 const REOPEN: &str = "cmd-shift-t";
 #[cfg(not(target_os = "macos"))]
 const REOPEN: &str = "ctrl-shift-t";
+#[cfg(target_os = "macos")]
+const MOVE_LEFT: &str = "cmd-shift-pageup";
+#[cfg(not(target_os = "macos"))]
+const MOVE_LEFT: &str = "ctrl-shift-pageup";
+#[cfg(target_os = "macos")]
+const MOVE_RIGHT: &str = "cmd-shift-pagedown";
+#[cfg(not(target_os = "macos"))]
+const MOVE_RIGHT: &str = "ctrl-shift-pagedown";
+
+fn open_tab_order(main: &MainView) -> Vec<u64> {
+    main.open_tabs()
+        .map(super::super::ConversationTab::key)
+        .collect()
+}
+
+#[gpui_kit::test]
+fn pinned_and_unpinned_tabs_reorder_independently_and_preserve_the_active_draft(
+    cx: &mut TestAppContext,
+) {
+    use super::super::tabs::TabAction;
+
+    let ports = Arc::new(TestPorts::default());
+    let mut thread = summary(7, "Pinned in sidebar");
+    thread.pinned = true;
+    ports.summaries.lock().push(thread);
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async { Ok(page(7)) }));
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.navigate(Some(ConversationId(7)), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let first = view.read_with(cx, |main, _| {
+        assert!(!main.tab.pinned);
+        main.tab.key()
+    });
+
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    let second = view.read_with(cx, |main, _| main.tab.key());
+    visual.simulate_input("Unsent question");
+    visual.simulate_keystrokes(NEW);
+    let third = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::TogglePin);
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, _| open_tab_order(main)),
+        vec![third, first, second]
+    );
+
+    visual.simulate_keystrokes(NEW);
+    let fourth = view.read_with(cx, |main, _| main.tab.key());
+    visual.dispatch_action(TabAction::TogglePin);
+    visual.run_until_parked();
+    visual.simulate_keystrokes(MOVE_LEFT);
+    visual.simulate_keystrokes(MOVE_LEFT);
+    assert_eq!(
+        view.read_with(cx, |main, _| open_tab_order(main)),
+        vec![fourth, third, first, second]
+    );
+
+    visual.simulate_keystrokes("ctrl-shift-tab");
+    visual.simulate_keystrokes(MOVE_LEFT);
+    visual.simulate_keystrokes(MOVE_LEFT);
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.key(), second);
+        assert_eq!(open_tab_order(main), vec![fourth, third, second, first]);
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Unsent question"
+        );
+    });
+    visual.simulate_keystrokes(MOVE_RIGHT);
+    visual.simulate_input(" remains editable");
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.key(), second);
+        assert_eq!(open_tab_order(main), vec![fourth, third, first, second]);
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Unsent question remains editable"
+        );
+        assert!(!main.tab_for_conversation(ConversationId(7)).unwrap().pinned);
+    });
+    assert!(ports.summaries.lock()[0].pinned);
+}
+
+#[gpui_kit::test]
+fn narrow_tab_menu_pins_and_unpins_without_switching_tabs(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
+    cx.run_until_parked();
+    let first = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    let second = view.read_with(cx, |main, _| main.tab.key());
+    for pinned in [true, false] {
+        let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+        visual.simulate_click(menu.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        visual.simulate_keystrokes("down down down enter");
+        visual.run_until_parked();
+        view.read_with(cx, |main, _| {
+            assert_eq!(main.tab.key(), second);
+            assert_eq!(main.tab.pinned, pinned);
+            assert_eq!(open_tab_order(main), vec![second, first]);
+        });
+        assert!(visual.debug_bounds("conversation-tab-0").is_some());
+    }
+}
 
 #[gpui_kit::test]
 fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppContext) {
@@ -259,6 +374,8 @@ fn keyboard_actions_in_an_editor_control_files_before_conversations(cx: &mut Tes
 
 #[gpui_kit::test]
 fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+
     let (window, view) = setup(cx, Arc::new(TestPorts::default()));
     cx.run_until_parked();
     window
@@ -266,6 +383,8 @@ fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut Test
             view.update(cx, |main, cx| {
                 let id = ConversationId(7);
                 let message_id = MessageId(77);
+                let other_tab = main.tab.key();
+                main.navigate(None, window, cx);
                 main.tab.id = Some(id);
                 let message = Message {
                     id: message_id,
@@ -287,6 +406,10 @@ fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut Test
                     .unwrap()
                     .streaming = true;
                 main.sync_run(message_id, cx);
+                main.on_tab_action(TabAction::MoveLeft, window, cx);
+                assert_eq!(open_tab_order(main), vec![main.tab.key(), other_tab]);
+                main.on_tab_action(TabAction::TogglePin, window, cx);
+                assert!(main.tab.pinned);
                 assert!(main.tab.composer.read(cx).is_generating());
                 main.navigate(None, window, cx);
                 let run = main.response_runs.runs.get_mut(&message_id).unwrap();
@@ -297,6 +420,7 @@ fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut Test
                 assert!(main.tab.conversation.read(cx).snapshot().is_none());
                 assert!(!main.tab.composer.read(cx).is_generating());
                 main.navigate(Some(id), window, cx);
+                assert!(main.tab.pinned);
                 let transcript = main.tab.conversation.read(cx).snapshot().unwrap();
                 assert_eq!(transcript.messages[0].content, "Final reply");
                 assert!(!main.tab.conversation.read(cx).is_streaming());
