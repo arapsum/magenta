@@ -3,8 +3,8 @@ use super::{
     ConversationSearchResult, ConversationStore, ConversationSummary, GenerationConfig, Message,
     MessageId, MessagePage, MessageRole, MessageSequence, MessageStatus, PreparedTurn, Result,
     StorageErrorKind, StorageFuture, StoredMessage, Timestamp, TransactionBehavior, TursoAppStore,
-    as_i64, as_u64, db, decode_optional_path, highlights, history, migration, params, parse_mode,
-    reading, run_status, status_name, trace, turns,
+    as_i64, as_u64, bookmarks, db, decode_optional_path, highlights, history, migration, params,
+    parse_mode, reading, run_status, status_name, trace, turns,
 };
 use crate::records;
 use magenta_core::{BranchOrigin, ConversationMatch, ConversationTranscript, TranscriptMessage};
@@ -126,6 +126,29 @@ impl ConversationStore for TursoAppStore {
 
     fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         self.run(async move |connection| history::branch_origin(&connection, id).await)
+    }
+
+    fn bookmarks(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        let search = self
+            .run(async move |connection| bookmarks::bookmarks(&connection, &query, limit).await);
+        Box::pin(smol::unblock(move || smol::block_on(search)))
+    }
+
+    fn set_bookmarked(
+        &self,
+        id: ConversationId,
+        message: MessageId,
+        bookmarked: bool,
+    ) -> StorageFuture<()> {
+        self.run(move |connection| bookmarks::set_bookmarked(connection, id, message, bookmarked))
+    }
+
+    fn bookmarked_messages(&self, id: ConversationId) -> StorageFuture<Vec<MessageId>> {
+        self.run(async move |connection| bookmarks::bookmarked_messages(&connection, id).await)
     }
 
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {

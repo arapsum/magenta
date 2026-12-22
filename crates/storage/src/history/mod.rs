@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use magenta_core::{ConversationMatch, MessageId, MessageSequence, StorageError, StorageErrorKind};
 
 use crate::{Result, failure, records};
@@ -150,6 +152,21 @@ impl FindQuery {
         (!query.is_empty()).then(|| Self(query.to_lowercase()))
     }
 
+    pub fn highlights(&self, content: &str) -> Vec<Range<usize>> {
+        let lowered = content.to_lowercase();
+        let mut occurrences = lowered.match_indices(&self.0).peekable();
+        if occurrences.peek().is_none() {
+            return Vec::new();
+        }
+        let boundaries = folded_boundaries(content, lowered.len());
+        occurrences
+            .map(|(offset, matched)| {
+                let chars = matched_chars(&boundaries, offset, matched.len());
+                boundaries[chars.start].1..boundaries[chars.end].1
+            })
+            .collect()
+    }
+
     pub fn matching(
         &self,
         message_id: MessageId,
@@ -160,22 +177,10 @@ impl FindQuery {
         let mut occurrences = lowered.match_indices(&self.0);
         let (offset, matched) = occurrences.next()?;
 
-        // Lowercasing can change byte lengths (for example, 'İ'). Keep
-        // highlights on the original string's UTF-8 character boundaries.
-        let mut lowered_offset = 0;
-        let mut boundaries: Vec<_> = content
-            .char_indices()
-            .map(|(offset, character)| {
-                let boundary = (lowered_offset, offset);
-                lowered_offset += character.to_lowercase().map(char::len_utf8).sum::<usize>();
-                boundary
-            })
-            .collect();
-        boundaries.push((lowered.len(), content.len()));
-        let first = boundaries.partition_point(|&(byte, _)| byte <= offset) - 1;
-        let last = boundaries.partition_point(|&(byte, _)| byte < offset + matched.len());
-        let start = first.saturating_sub(60);
-        let end = (start + 240).max(last).min(boundaries.len() - 1);
+        let boundaries = folded_boundaries(content, lowered.len());
+        let first = matched_chars(&boundaries, offset, matched.len());
+        let start = first.start.saturating_sub(60);
+        let end = (start + 240).max(first.end).min(boundaries.len() - 1);
         let start_byte = boundaries[start].1;
         let end_byte = boundaries[end].1;
         let mut snippet = String::new();
@@ -191,10 +196,9 @@ impl FindQuery {
             .chain(occurrences)
             .take_while(|(offset, _)| *offset < boundaries[end].0)
             .map(|(offset, matched)| {
-                let from = boundaries.partition_point(|&(byte, _)| byte <= offset) - 1;
-                let to = boundaries.partition_point(|&(byte, _)| byte < offset + matched.len());
-                boundaries[from].1 - start_byte + prefix
-                    ..boundaries[to.min(end)].1 - start_byte + prefix
+                let chars = matched_chars(&boundaries, offset, matched.len());
+                boundaries[chars.start].1 - start_byte + prefix
+                    ..boundaries[chars.end.min(end)].1 - start_byte + prefix
             })
             .collect();
         Some(ConversationMatch {
@@ -204,4 +208,26 @@ impl FindQuery {
             snippet_highlights,
         })
     }
+}
+
+fn folded_boundaries(content: &str, lowered_len: usize) -> Vec<(usize, usize)> {
+    // Lowercasing can change byte lengths (for example, 'İ'). Keep
+    // highlights on the original string's UTF-8 character boundaries.
+    let mut lowered_offset = 0;
+    let mut boundaries: Vec<_> = content
+        .char_indices()
+        .map(|(offset, character)| {
+            let boundary = (lowered_offset, offset);
+            lowered_offset += character.to_lowercase().map(char::len_utf8).sum::<usize>();
+            boundary
+        })
+        .collect();
+    boundaries.push((lowered_len, content.len()));
+    boundaries
+}
+
+fn matched_chars(boundaries: &[(usize, usize)], offset: usize, length: usize) -> Range<usize> {
+    let start = boundaries.partition_point(|&(byte, _)| byte <= offset) - 1;
+    let end = boundaries.partition_point(|&(byte, _)| byte < offset + length);
+    start..end
 }

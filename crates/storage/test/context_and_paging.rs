@@ -4,6 +4,9 @@ use magenta_core::{
 };
 use magenta_storage::SqliteConversationStore;
 
+#[path = "bookmarks.rs"]
+mod bookmarks;
+
 fn input(id: Option<ConversationId>) -> BeginTurn {
     BeginTurn {
         conversation_id: id,

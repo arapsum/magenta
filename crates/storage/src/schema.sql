@@ -127,4 +127,4 @@ CREATE TRIGGER message_fts_update AFTER UPDATE OF content ON messages BEGIN
     INSERT INTO message_fts(rowid, content) VALUES (new.id, new.content);
 END;
 
-PRAGMA user_version = 11;
+PRAGMA user_version = 12;

@@ -18,6 +18,7 @@ use turso::{
     transaction::{Transaction, TransactionBehavior},
 };
 
+mod bookmarks;
 mod conversation;
 mod history;
 mod migration;
@@ -27,7 +28,7 @@ mod trace;
 mod turns;
 
 type Result<T> = std::result::Result<T, StorageError>;
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 const PAGE_SIZE: usize = 50;
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 

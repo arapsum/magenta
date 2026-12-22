@@ -58,6 +58,10 @@ async fn initialize_empty(path: &Path) -> Result<()> {
         .execute_batch(crate::history::SCHEMA)
         .await
         .map_err(db)?;
+    transaction
+        .execute_batch(crate::bookmarks::SCHEMA)
+        .await
+        .map_err(db)?;
     write_version(&transaction).await?;
     transaction.commit().await.map_err(db)
 }
@@ -108,6 +112,12 @@ async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
         if version < 5 {
             connection
                 .execute_batch(crate::history::SCHEMA)
+                .await
+                .map_err(db)?;
+        }
+        if version < 6 {
+            connection
+                .execute_batch(crate::bookmarks::SCHEMA)
                 .await
                 .map_err(db)?;
         }

@@ -7,6 +7,7 @@
 
 mod agent_database;
 mod attachments;
+mod bookmarks;
 mod database;
 mod embeddings;
 mod history;
@@ -177,6 +178,9 @@ impl ConversationStore for SqliteConversationStore {
                 transaction
                     .execute_batch(history::SCHEMA)
                     .map_err(database_error)?;
+                transaction
+                    .execute_batch(bookmarks::SCHEMA)
+                    .map_err(database_error)?;
             } else {
                 migrations::apply(version, &transaction)?;
             }
@@ -228,6 +232,29 @@ impl ConversationStore for SqliteConversationStore {
 
     fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         self.run(move |connection| history::sqlite::branch_origin(connection, id))
+    }
+
+    fn bookmarks(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        self.run(move |connection| bookmarks::sqlite::bookmarks(connection, &query, limit))
+    }
+
+    fn set_bookmarked(
+        &self,
+        id: ConversationId,
+        message: MessageId,
+        bookmarked: bool,
+    ) -> StorageFuture<()> {
+        self.run(move |connection| {
+            bookmarks::sqlite::set_bookmarked(connection, id, message, bookmarked)
+        })
+    }
+
+    fn bookmarked_messages(&self, id: ConversationId) -> StorageFuture<Vec<MessageId>> {
+        self.run(move |connection| bookmarks::sqlite::bookmarked_messages(connection, id))
     }
 
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {

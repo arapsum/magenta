@@ -1,0 +1,5 @@
+CREATE TABLE message_bookmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+);

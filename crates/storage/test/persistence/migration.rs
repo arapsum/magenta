@@ -24,6 +24,7 @@ fn version_four_migration_backfills_full_text_indexes() {
                     DROP TABLE message_fts;
                     DROP TABLE conversation_archives;
                     DROP TABLE conversation_branches;
+                    DROP TABLE message_bookmarks;
                     DROP INDEX assistant_trace_order;
                     DROP TABLE assistant_traces;
                     CREATE TABLE agent_activities (
@@ -74,6 +75,7 @@ fn version_eight_migration_adds_nullable_command_ids() {
                 "ALTER TABLE messages DROP COLUMN command_id;
                  DROP TABLE conversation_archives;
                  DROP TABLE conversation_branches;
+                 DROP TABLE message_bookmarks;
                  PRAGMA user_version = 8;",
             )
             .unwrap();
@@ -96,7 +98,7 @@ fn version_eight_migration_adds_nullable_command_ids() {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
     });
 }
 
@@ -116,7 +118,9 @@ fn archive_migration_from_version_ten_is_atomic_and_retries_after_failure() {
                 .execute_batch(sql)
                 .unwrap();
         };
-        configure("DROP TABLE conversation_archives; PRAGMA user_version = 10;");
+        configure(
+            "DROP TABLE message_bookmarks; DROP TABLE conversation_archives; PRAGMA user_version = 10;",
+        );
         let store = SqliteConversationStore::new(path.clone());
         assert!(store.initialize().await.is_err());
 
@@ -155,5 +159,49 @@ fn archive_migration_from_version_ten_is_atomic_and_retries_after_failure() {
             store.archived_summaries().await.unwrap()[0].id,
             turn.conversation.id
         );
+    });
+}
+
+#[test]
+fn bookmark_migration_from_version_eleven_rolls_back_and_preserves_messages() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.sqlite3");
+        let store = SqliteConversationStore::new(path.clone());
+        store.initialize().await.unwrap();
+        let turn = store.begin_turn(input(None)).await.unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.pragma_update(None, "user_version", 11).unwrap();
+        drop(connection);
+        let store = SqliteConversationStore::new(path.clone());
+        // The new table name is occupied, as if a previous manual upgrade failed.
+        assert!(store.initialize().await.is_err());
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let status: String = connection
+            .query_row(
+                "SELECT status FROM messages WHERE id=?1",
+                [turn.assistant_message.id.0],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 11);
+        assert_eq!(status, "streaming");
+        connection
+            .execute_batch("DROP TABLE message_bookmarks;")
+            .unwrap();
+        drop(connection);
+
+        store.initialize().await.unwrap();
+        assert_eq!(store.bookmarks(String::new(), 50).await.unwrap(), []);
+        let id = turn.conversation.id;
+        let answer = turn.assistant_message.id;
+        store.set_bookmarked(id, answer, true).await.unwrap();
+        assert_eq!(store.bookmarked_messages(id).await.unwrap(), [answer]);
     });
 }

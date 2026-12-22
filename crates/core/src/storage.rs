@@ -196,6 +196,29 @@ pub trait ConversationStore: Send + Sync {
     fn branch_origin(&self, _id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         Box::pin(async { Ok(None) })
     }
+    /// Search saved bookmarks by message text or conversation title, newest first.
+    /// Archived conversations are excluded. `updated_at` is the bookmark time.
+    fn bookmarks(
+        &self,
+        _query: String,
+        _limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    /// Save or remove a bookmark on a message belonging to the conversation.
+    /// A message must have a terminal status to be bookmarked.
+    fn set_bookmarked(
+        &self,
+        _id: ConversationId,
+        _message: MessageId,
+        _bookmarked: bool,
+    ) -> StorageFuture<()> {
+        unsupported_history_operation()
+    }
+    /// Return bookmarked message IDs in sequence order, including in archived chats.
+    fn bookmarked_messages(&self, _id: ConversationId) -> StorageFuture<Vec<MessageId>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>>;
     /// Read every message in one consistent snapshot, independently of the UI page.
     /// Callers must check for streaming messages before exporting.

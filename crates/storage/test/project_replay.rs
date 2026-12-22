@@ -23,9 +23,13 @@ impl Backend {
     }
 
     fn prepare_pre_root_schema(self, connection: &Connection) {
-        // Neither legacy schema had the archive or branch tables.
+        // Neither legacy schema had archives, branches or bookmarks.
         connection
-            .execute_batch("DROP TABLE conversation_branches; DROP TABLE conversation_archives;")
+            .execute_batch(
+                "DROP TABLE message_bookmarks;
+                 DROP TABLE conversation_branches;
+                 DROP TABLE conversation_archives;",
+            )
             .unwrap();
         connection
             .execute_batch(match self {
