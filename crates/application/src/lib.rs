@@ -14,6 +14,7 @@ mod export;
 mod generation_defaults;
 mod history;
 mod projects;
+mod prompts;
 mod regenerate_message;
 mod send_message;
 pub mod trace;
@@ -35,6 +36,7 @@ pub use generation_defaults::{
 };
 pub use history::ConversationHistory;
 pub use projects::{ProjectCatalog, ProjectCatalogError};
+pub use prompts::{PromptExpansionError, PromptPattern, search_prompts, validate_prompt};
 pub use regenerate_message::{
     PendingRegeneration, PendingRetry, RegenerateMessage, RegenerateMessageInput, RetryMessageInput,
 };
