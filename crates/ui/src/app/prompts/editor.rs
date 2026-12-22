@@ -70,7 +70,12 @@ impl PromptLibrary {
         name.focus_handle(cx).focus(window, cx);
         name.update(cx, |input, cx| input.select_all(window, cx));
         self.error = None;
+        let previous_preview = match std::mem::replace(&mut self.screen, Screen::Browse) {
+            Screen::Preview(preview) => Some(preview),
+            _ => None,
+        };
         self.screen = Screen::Edit(Editor {
+            previous_preview,
             replacing,
             name,
             body,
@@ -181,17 +186,30 @@ impl PromptLibrary {
             }));
             fields.push(field);
         }
-        if let Some(field) = fields.first() {
+        self.show_preview(
+            Preview {
+                index,
+                pattern,
+                fields,
+                _subscriptions: subscriptions,
+            },
+            window,
+            cx,
+        );
+    }
+
+    pub(super) fn show_preview(
+        &mut self,
+        preview: Preview,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(field) = preview.fields.first() {
             field.focus_handle(cx).focus(window, cx);
         } else {
             self.focus.focus(window, cx);
         }
-        self.screen = Screen::Preview(Preview {
-            index,
-            pattern,
-            fields,
-            _subscriptions: subscriptions,
-        });
+        self.screen = Screen::Preview(preview);
         self.error = None;
         cx.notify();
     }

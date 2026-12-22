@@ -200,6 +200,7 @@ enum Screen {
 }
 
 struct Editor {
+    previous_preview: Option<Preview>,
     replacing: Option<usize>,
     name: Entity<InputState>,
     body: Entity<TextareaState>,

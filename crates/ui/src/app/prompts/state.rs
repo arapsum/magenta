@@ -123,6 +123,7 @@ impl PromptLibrary {
                         library.prompts = Arc::new(templates);
                         library.filter(cx);
                         if let Some(index) = saved {
+                            library.select_saved(index, window, cx);
                             library.preview(index, window, cx);
                         } else {
                             library.browse(window, cx);
@@ -148,6 +149,20 @@ impl PromptLibrary {
         cx.notify();
     }
 
+    // Keep the saved prompt selected when the user goes back to the list.
+    // Only clear a search when it would hide a new or renamed template.
+    fn select_saved(&mut self, index: usize, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.results.contains(&index) {
+            self.search
+                .update(cx, |search, cx| search.set_value("", window, cx));
+            self.filter(cx);
+        }
+        if let Some(pos) = self.results.iter().position(|item| *item == index) {
+            self.selected = pos;
+            self.scroll.scroll_to_item(pos);
+        }
+    }
+
     fn browse(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.error = None;
         self.screen = Screen::Browse;
@@ -160,22 +175,15 @@ impl PromptLibrary {
             return;
         }
         self.error = None;
-        match &self.screen {
+        match std::mem::replace(&mut self.screen, Screen::Browse) {
             Screen::Edit(Editor {
-                replacing: Some(index),
+                previous_preview: Some(preview),
                 ..
-            }) => self.preview(*index, window, cx),
-            Screen::Delete(_) => {
-                if let Screen::Delete(preview) = std::mem::replace(&mut self.screen, Screen::Browse)
-                {
-                    self.screen = Screen::Preview(preview);
-                    self.focus.focus(window, cx);
-                }
-            }
+            })
+            | Screen::Delete(preview) => self.show_preview(preview, window, cx),
             Screen::Edit(_) | Screen::Preview(_) => self.browse(window, cx),
             _ => cx.emit(LibraryEvent::Dismiss),
         }
-        cx.notify();
     }
 
     fn open_selected(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

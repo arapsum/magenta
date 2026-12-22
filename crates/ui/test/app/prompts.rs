@@ -294,3 +294,32 @@ fn preview_replaces_the_active_selection_with_one_undoable_edit(cx: &mut TestApp
     visual.run_until_parked();
     assert_eq!(draft(&view, cx), "Replace");
 }
+
+#[gpui_kit::test]
+fn renaming_keeps_the_saved_result_selected_and_cancel_restores_preview_values(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    ports.prompts.lock().extend([
+        template("Alpha", "Other"),
+        template("Beta", "Hello {{name}}"),
+    ]);
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.simulate_keystrokes(OPEN);
+    visual.run_until_parked();
+    visual.simulate_input("Beta");
+    visual.simulate_keystrokes("enter");
+    click(&mut visual, "library-edit");
+    visual.simulate_input("Gamma");
+    click(&mut visual, "library-save");
+    click(&mut visual, "library-back");
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("Ada");
+    for action in ["library-edit", "library-duplicate", "library-delete"] {
+        click(&mut visual, action);
+        click(&mut visual, "library-cancel");
+    }
+    click(&mut visual, "library-insert");
+    assert_eq!(draft(&view, cx), "Hello Ada");
+    assert_eq!(ports.prompts.lock()[1], template("Gamma", "Hello {{name}}"));
+}
