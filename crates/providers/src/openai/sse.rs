@@ -11,6 +11,10 @@ pub struct ServerSentEvent {
 }
 
 impl EventDecoder {
+    pub const fn buffered_len(&self) -> usize {
+        self.data.len()
+    }
+
     pub fn push_line(&mut self, line: &str) -> Option<ServerSentEvent> {
         let line = line.strip_suffix('\n').unwrap_or(line);
         let line = line.strip_suffix('\r').unwrap_or(line);

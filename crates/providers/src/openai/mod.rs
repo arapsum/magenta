@@ -6,6 +6,8 @@ mod http;
 mod sse;
 mod wire;
 
+pub use sse::EventDecoder;
+
 use chat::{
     assistant_text_phase, classify_status, provider_error, response_error_detail,
     response_error_message,
@@ -30,7 +32,6 @@ use url::Url;
 
 use self::{
     auth::{OpenAiAuth, openai_provider},
-    sse::EventDecoder,
     wire::{
         ModelsResponse, ResponseError, ResponsesRequest, StreamEvent, model_descriptors,
         parse_finish_reason, reasoning_summary_parts, usage,

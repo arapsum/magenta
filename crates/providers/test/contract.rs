@@ -1,7 +1,32 @@
 use futures_util::StreamExt as _;
 use magenta_core::{
-    ChatProvider, GenerationEvent, GenerationOutcome, GenerationRequest, ProviderError,
+    ChatProvider, ConversationId, EffortLevel, GenerationConfig, GenerationEvent,
+    GenerationOutcome, GenerationRequest, Message, MessageId, MessageRole, MessageStatus, ModelId,
+    ProviderError, ProviderId,
 };
+
+pub fn request(provider: &str, model: &str, prompt: &str) -> GenerationRequest {
+    GenerationRequest {
+        generation: GenerationConfig::new(
+            ProviderId::new(provider),
+            ModelId::new(model),
+            EffortLevel::None,
+        ),
+        messages: vec![Message {
+            id: MessageId::new(1),
+            conversation_id: ConversationId::new(1),
+            role: MessageRole::User,
+            command_id: None,
+            content: prompt.to_owned(),
+            status: MessageStatus::Complete,
+            attachments: Vec::new(),
+            generation_outcome: None,
+            failure: None,
+            assistant_trace: magenta_core::AssistantTrace::default(),
+        }],
+        instructions: None,
+    }
+}
 
 pub fn assert_success_contract(
     provider: &dyn ChatProvider,

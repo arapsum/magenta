@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 dirs.workspace = true
+futures-util.workspace = true
 magenta-application.workspace = true
 magenta-core.workspace = true
 magenta-providers.workspace = true
