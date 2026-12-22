@@ -10,7 +10,8 @@ state, rendering, background-task lifetimes, and recovery presentation.
 
 [src/lib.rs](src/lib.rs) exports `MainView`, `MainServices`, `init_settings`,
 `MagentaError`, `Result`, and error-presentation helpers. `MainServices` supplies
-account/model/settings ports plus optional agent and project workflows.
+account, model, settings and prompt storage ports plus optional agent and
+project workflows.
 
 The public [theme module](src/theme.rs) registers bundled themes and provides
 `init`, `available`, `apply`, `apply_named`, and `toggle`. `ThemeInitOutcome`
@@ -26,6 +27,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | --- | --- |
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
 | Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
+| Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
@@ -85,6 +87,11 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - **Reuse prompt in new tab** opens a text-only draft. Delegate to normal
   tab navigation so a pending turn can finish preparation first. Keep the source page and
   draft intact. Never submit on insertion.
+- Read and write prompt templates on background workers. Keep preview
+  values in the dialog and apply changes to the library only after a
+  successful save. Before insertion, recheck the tab, conversation, draft,
+  selection and write availability. Use one undoable edit and treat a
+  leading slash as literal text. A new tab follows the reuse path.
 - Capture the target conversation when opening export. Read its complete
   saved transcript on a background worker after the user picks a destination.
   Check for pending replies on that thread, skip clipboard writes if focus
@@ -117,6 +124,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Close tab | Ctrl+W or Cmd+W on macOS |
 | Reopen closed conversation tab | Ctrl+Shift+T or Cmd+Shift+T on macOS |
 | Export saved conversation | Ctrl+Shift+S or Cmd+Shift+S on macOS |
+| Prompt library | Ctrl+Shift+P or Cmd+Shift+P on macOS |
+| Save a template or insert its preview | Ctrl+Enter or Cmd+Enter on macOS |
 | Switch file/diff mode | Ctrl+Shift+D; Cmd+Shift+D on macOS |
 | Next / previous diff hunk | F7 / Shift+F7 |
 
@@ -168,6 +177,7 @@ cargo doc --locked -p magenta-ui --all-features --no-deps
 
 Tests use GPUI Kit's `test-support` feature and cover lifecycle, navigation,
 composer validation, [prompt reuse](test/app/reuse_prompt.rs),
+[template management](test/app/prompts.rs), [insertion and undo](test/components/prompt_input/library.rs),
 [transcript export](test/app/export.rs), workbench state and recovery.
 Layout, focus, contrast, system fonts and real windows also need the manual
 checks in the

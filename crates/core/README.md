@@ -15,6 +15,7 @@ All public types are re-exported from [src/lib.rs](src/lib.rs).
 | Accounts and models | `ProviderAuthenticator`, `AuthorizationSession`, `ModelCatalog`, `ModelDescriptor` | [auth.rs](src/auth.rs), [models.rs](src/models.rs) |
 | Persistence | `ConversationStore`, pages, summaries, search results, `ConversationTranscript`, `PreparedTurn`, `StorageError` | [storage.rs](src/storage.rs) |
 | Settings | `SettingsStore`, `AppSettings`, typography and appearance choices | [settings.rs](src/settings.rs) |
+| Prompt library | `PromptTemplate`, `PromptStore`, `PromptStoreError` | [prompts.rs](src/prompts.rs) |
 | Projects and browsing | `ProjectStore`, `WorkspaceBrowser`, `Project`, `WorkspaceDocument` | [project.rs](src/project.rs) |
 | Agent execution | `AgentProvider`, request/continuation types, tools, approvals and run events | [agent/mod.rs](src/agent/mod.rs) |
 | Workspace operations | `WorkspaceAccess`, `WorkspacePreview`, `WorkspaceMutation`, `WorkspaceCommandRunner` | [workspace.rs](src/workspace.rs), [command.rs](src/command.rs) |

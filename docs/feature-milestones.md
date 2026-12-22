@@ -2,17 +2,14 @@
 
 Research and implementation plan · 22 December 2026
 
-**Delivered in the current build** · [Portable transcripts](../README.md#export-a-conversation)
-and [reuse in a new tab](../README.md#reuse-a-prompt) cover A and B1.
+**Delivered in the current build** · [Portable transcripts](../README.md#export-a-conversation),
+[reuse in a new tab](../README.md#reuse-a-prompt) and the
+[prompt library](../README.md#prompt-library) cover A, B1 and B2.
 
-**Next** · B2 will add a searchable, local library of named prompts. Start with
-saving a question, finding it after restart and opening it as a draft. Add
-editing, duplication, variables and insertion at the cursor once that path
-preserves active drafts. C and F can follow without changing provider access.
-
-Export and reuse build on the unified composer, tabs and local history. A
-user can take a long investigation out of Magenta, turn one question into a
-fresh draft and explore an alternative without new provider permissions.
+**Next** · Start C with find in the current conversation. Navigate between
+matches across pages without losing a draft or a file view. Archive and
+restore can follow once the migration and rollback checks are in place.
+F can proceed alongside C.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
@@ -58,8 +55,8 @@ it would expose. The risk estimates describe relative engineering complexity.
 | Milestone | First usable change | Dependency | Risk | Release fit |
 | --- | --- | --- | --- | --- |
 | A · Portable transcripts | Copy or save Markdown or JSON | Existing durable history | Low | Delivered for Alpha milestone 5 |
-| B · Reusable prompts | Reuse a question in a fresh tab, then save named templates | Existing tab and composer state | Low to medium | B1 delivered, B2 next |
-| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | After B2 |
+| B · Reusable prompts | Reuse a question in a fresh tab, then save named templates | Existing tab and composer state | Low to medium | B1 and B2 delivered |
+| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | Next |
 | D · Branch and compare | Fork at a message, compare two replies | A, stable message identity, attachment ownership | High | After C |
 | E · Explicit project context | Attach a file excerpt, view the context budget, save project instructions | Existing workspace policy and context budgeting | High | After B |
 | F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Can proceed alongside C |
@@ -92,9 +89,12 @@ it would expose. The risk estimates describe relative engineering complexity.
   project, command, retry target or attachments. Preserve the source draft.
   A pending model retry clears on tab switch as usual. See the
   [paged project chat tests](../crates/ui/test/app/reuse_prompt.rs).
-- **B2** Save named prompts locally. Search, edit, duplicate and remove them.
-  Preview variable values before insertion. Offer insertion at the cursor
-  and a fresh tab. Keep built-in slash commands typed and distinct.
+- **B2** Save named templates from an editor, the current draft or a sent
+  question. Search names and bodies, edit, duplicate and confirm deletion.
+  Preview repeated variables, replace a selection, insert at the cursor or
+  open a fresh tab. See the [template rules](../crates/application/test/prompts.rs),
+  [persistence checks](../crates/storage/test/prompts.rs) and
+  [desktop interaction tests](../crates/ui/test/app/prompts.rs).
 - **Done when** B1 works from a paged or project chat without sending, and
   B2 survives restart, preserves unrelated drafts and never executes text
   as a tool instruction on insertion.
@@ -167,9 +167,9 @@ it would expose. The risk estimates describe relative engineering complexity.
 ## What has been verified
 
 On 22 December 2026 the Linux desktop checks used disposable profiles
-and the same synthetic two-message conversation under headless Mutter on
-Ubuntu 26.04.1. The X11 client ran through XWayland. The Wayland client
-ran directly. Both used the native file picker.
+under headless Mutter on Ubuntu 26.04.1. The X11 client ran through
+XWayland. The Wayland client ran directly. Export checks used the native
+file picker and the same synthetic two-message conversation.
 
 - The X11 client copied JSON and saved Markdown. The Wayland client
   copied Markdown and saved JSON. Clipboard text and saved files matched
@@ -177,6 +177,10 @@ ran directly. Both used the native file picker.
 - The X11 client also opened a prompt as an unsent draft in another tab
   and switched back to the original conversation. The automated tests
   cover images, project state, older pages and interrupted saves.
+- Both clients saved the example template, restarted, found it by a word
+  in its body and filled in two variables. The inserted text matched byte
+  for byte, including both uses of the first variable and a blank line.
+  The owner-only library file retained the template without the filled values.
 
 Release qualification on Ubuntu 24.04 remains a separate check on the
 [Alpha roadmap](../ROADMAP.md).

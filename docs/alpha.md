@@ -110,6 +110,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | Conversations, projects, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
 | History ownership lock | Local data: `magenta/magenta.db.lock` |
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
+| Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
 | AgentFS overlays | Local data: `magenta/agentfs/` |
@@ -118,10 +119,17 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | Appearance, generation, onboarding preferences | Configuration: `magenta/settings.toml` |
 | Provider credentials | OS keyring service `dev.magenta.desktop`, account `openai-codex` |
 
-History, backups, attachments, project context, overlays and diagnostics are
-local and unencrypted. Traces and caches can contain tool inputs, outputs
-and source code. The desktop uses Turso. It leaves an old
+History, backups, prompt templates, attachments, project context, overlays
+and diagnostics are local and unencrypted. Traces and caches can contain
+tool inputs, outputs and source code. The desktop uses Turso. It leaves an old
 `conversations.sqlite3` untouched. Preserve it if upgrading from a legacy build.
+
+The [prompt library](../README.md#prompt-library) stores template names
+and original text separately from history. Include `prompts.json` in a backup
+to keep templates. Filling in variables only changes the preview. Inserting
+puts the expanded text into a draft. Sending it saves a normal message.
+Removing a template leaves copies in chats intact. Deleting a chat also
+leaves any templates you saved from it intact.
 
 Deleting a conversation removes its live records and managed image copies.
 Earlier backups may still contain the conversation. Original image files and

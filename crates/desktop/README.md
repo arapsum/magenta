@@ -19,6 +19,7 @@ It constructs and injects:
 | `TursoAppStore` | Conversation history, assistant traces, and project registration |
 | `TursoAgentDatabase`, `LocalEmbeddingProvider` | Project memory, indexed code, content cache, sessions, and local embeddings |
 | `TomlSettingsStore` | Persistent appearance, typography, generation, and onboarding preferences |
+| `JsonPromptStore` | Named templates in `prompts.json` under the local Magenta data directory |
 | `LocalWorkspace`, `AgentFsWorkspace`, `WorkspaceCodeIndexer` | Read-only browsing, staged workspace tools, final review, and code indexing |
 | `BubblewrapCommandRunner` readiness probe | Reports local sandbox availability; commands remain disabled in the current desktop build |
 | `SendMessage`, `RegenerateMessage`, `RunWorkspaceAgent`, `ConversationHistory`, `ProjectCatalog` | Workflows passed into the UI |

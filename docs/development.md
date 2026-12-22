@@ -174,6 +174,12 @@ Exercise the states affected by the change, including:
 - Reuse a user message from an earlier project page. Verify the fresh tab
   contains only editable text and sends nothing. Return to the source tab
   and check the page, draft and project are intact.
+- In a disposable profile open **Prompt library** with Ctrl+Shift+P or
+  Cmd+Shift+P. Save the example and restart. Search for a word found only
+  in the prompt body. Fill in both variables. Check that the repeated value
+  updates in both places, insertion replaces the selection, and undo restores
+  it. Verify `prompts.json` still contains the placeholders and no filled values.
+  Repeat in a narrow window via **+**, then check a new tab and confirmed deletion.
 - Export from the sidebar and the tab menu. Use Ctrl+Shift+S on Linux or
   Cmd+Shift+S on macOS. Check focus, arrow selection, Tab and Escape.
   Compare copied and saved text with older pages, partial replies and an

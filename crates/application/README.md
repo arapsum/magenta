@@ -16,6 +16,7 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `RegenerateMessage::retry` | Append an assistant attempt while retaining failed output; optionally use a different generation configuration | [regenerate_message.rs](src/regenerate_message.rs) |
 | `ConversationHistory` | Initialize, page, search, finalize, rename, pin, and delete through the store port | [history.rs](src/history.rs) |
 | `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete Markdown or versioned JSON transcript and publish new files without overwriting a destination | [export.rs](src/export.rs) |
+| `search_prompts`, `validate_prompt`, `PromptPattern` | Rank templates, check names and bodies, preview and expand variables | [prompts.rs](src/prompts.rs) |
 | `ProjectCatalog` | Canonicalize/register projects, update recency, forget registrations, browse files | [projects/mod.rs](src/projects/mod.rs) |
 | `RunWorkspaceAgent` | Prepare a persisted agent turn or retry, then orchestrate provider steps, tools, and approvals | [agent/mod.rs](src/agent/mod.rs) |
 
@@ -37,6 +38,19 @@ selects context before the failed assistant and retains the original record.
 Regeneration replaces the selected response. Both reject a change in project
 access before invoking the provider. Project replays check the saved root
 before indexing and again when preparing a turn in storage.
+
+## Prompt templates
+
+Search requires every term to occur in the name or body. More name matches
+rank first, with ties ordered by name. Validate a new or edited template
+against the loaded library, excluding the edited entry from name checks.
+
+Parse the original template once with `PromptPattern::parse`. Collect one
+value per distinct variable in first-appearance order. `preview` keeps
+unfilled placeholders visible. Use `try_expand` for insertion so missing
+values or oversized results block the edit. Expansion substitutes plain text
+once, without evaluating new placeholders inside the values. See the
+[user guide](../../README.md#prompt-library) and [tests](test/prompts.rs).
 
 ## Transcript format
 

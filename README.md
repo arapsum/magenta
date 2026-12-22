@@ -63,6 +63,7 @@ open conversations and actions for the selected chat.
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
+| Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
 
 When the workbench has focus, next, previous and close act on file tabs.
@@ -78,6 +79,37 @@ Magenta puts the text in a fresh, editable draft and waits for you to send it.
 The original chat and its draft stay in place. The new tab starts without
 history, images, a project, a selected command or a retry target. As with
 other tab switches, switching away cancels a pending model retry.
+
+### Prompt library
+
+Open the book icon beside **+** in the composer or press **Ctrl+Shift+P**
+(**Cmd+Shift+P** on macOS). In narrow windows choose **+ → Prompt library**.
+You can use the library while signed out.
+
+1. Choose **New prompt** or **Save current draft** in the library. You can
+   also choose **Save to prompt library** under a question you sent. Only
+   the text is copied. Give the template a unique name of up to 100 characters.
+2. Write a prompt such as `Explain {{topic}} to {{audience}}. Give one example of {{topic}}.`
+   Choose **Save and preview**. Fill in each field once and check the result
+   as you type. To get started with an empty library, choose **Try an example**.
+3. Choose **Insert at cursor** or **Replace selection** to update your draft
+   in one undoable edit. **Open in new tab** starts a separate text-only
+   draft. Review the draft and send it when ready.
+
+Search matches words across names and prompt text, ignoring case. Use ↑ and ↓
+to choose a result and Enter to preview it. The preview also offers **Edit**,
+**Duplicate** and **Delete**. Escape goes back. **Ctrl+Enter** (**Cmd+Enter**
+on macOS) saves in the editor and inserts in the preview.
+
+Variable names are case-sensitive. They can contain letters, numbers, spaces,
+underscores and hyphens. Repeated names share a value. Write `\{{topic}}` to
+insert the literal text `{{topic}}`. Values are plain text and must contain
+at least one non-space character. A prompt supports up to 32 distinct variables
+and 1 MiB of expanded UTF-8 text.
+
+Templates are stored locally in plain text. Avoid saving secrets. Filling in
+a preview leaves the template unchanged. Deleting a template leaves existing
+drafts and messages intact.
 
 ### Export a conversation
 
@@ -111,6 +143,8 @@ for preserving images and other app data.
   of the visible page and indicates when older context was omitted.
 - Conversation tabs with independent drafts, optional project access, model
   and effort choices, and indicators for running replies, reviews and failed saves.
+- A [searchable prompt library](#prompt-library) with named templates,
+  reusable variables and live insertion previews.
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
   folding. Each open conversation keeps its own workbench when you switch tabs.
@@ -206,6 +240,7 @@ original response. After changing projects, send a new message instead.
 | Project memory, code index, cache and session records | `<platform-local-data>/magenta/projects/<root-hash>/agent.db` |
 | AgentFS review overlays | `<platform-local-data>/magenta/agentfs/` |
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
+| Prompt templates | `<platform-local-data>/magenta/prompts.json` |
 | Daily rotating logs | `<platform-local-data>/magenta/logs/` |
 | User preferences | `<platform-config>/magenta/settings.toml` |
 | Provider credentials | Operating system keyring |

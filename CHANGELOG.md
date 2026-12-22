@@ -16,6 +16,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   the sidebar or tab menu. Exports mark partial replies and omitted images.
 - Reuse a question as an editable draft in a new tab without sending it or
   passing along attachments, commands or project access.
+- Save named prompt templates from drafts or sent questions. Search by
+  name or content, fill in variables, then preview the text before inserting
+  it in the current draft or opening it in a fresh tab.
 - Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.

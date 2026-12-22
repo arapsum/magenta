@@ -1,8 +1,8 @@
 # magenta-storage
 
 Local persistence adapters for Magenta: Turso application and agent databases,
-managed image attachments, local embeddings, and TOML settings. Core traits
-remain the public boundary.
+managed image attachments, prompt templates, local embeddings, and TOML
+settings. Core traits remain the public boundary.
 [Workspace overview](../../README.md).
 
 ## Transcript snapshots
@@ -28,6 +28,13 @@ decline an incomplete export.
   and comparison. The desktop does not import the old `conversations.sqlite3`.
 - `TomlSettingsStore::new(path)` implements `SettingsStore`. It needs no separate
   initialization; loading a missing file returns `AppSettings::default()`.
+- [`JsonPromptStore::new(path)`](src/prompts.rs) implements `PromptStore`.
+  Reading a missing file returns an empty library. Version 1 stores a
+  `templates` array with a `name` and an unexpanded `body` for each entry.
+  Writers take the sibling `.lock`, compare the caller's snapshot to the
+  saved templates and atomically replace the file via a private temporary
+  file. Invalid data, unsupported versions and stale snapshots block writes.
+  See the [persistence and concurrency checks](test/prompts.rs).
 
 Constructors accept paths rather than choosing user directories. The desktop
 crate supplies the production locations listed in the
