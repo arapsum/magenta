@@ -220,13 +220,15 @@ impl MainView {
                 }
                 menu = menu.item(PopupMenuItem::separator());
                 if let Some(id) = main.tab.id {
-                    menu = menu.item(PopupMenuItem::new("Export conversation…").on_click(
-                        window.listener_for(&view, move |_, _, window, cx| {
-                            cx.defer_in(window, move |main, window, cx| {
-                                main.open_export(id, window, cx);
-                            });
-                        }),
-                    ));
+                    menu = menu.item(
+                        PopupMenuItem::new("Export conversation…")
+                            .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
+                            .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                                cx.defer_in(window, move |main, window, cx| {
+                                    main.open_export(id, window, cx);
+                                });
+                            })),
+                    );
                 }
                 menu.item(
                     PopupMenuItem::new("Reopen closed tab")

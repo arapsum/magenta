@@ -181,7 +181,7 @@ impl ConversationView {
                         .debug_selector(move || format!("reuse-prompt-{message_id}"))
                         .ghost()
                         .xsmall()
-                        .icon(IconName::ExternalLink)
+                        .icon(Icon::new(gpui_kit::assets::IconName::MessageSquarePlus))
                         .tooltip("Reuse prompt in new tab")
                         .accessibility_label("Reuse prompt in new tab")
                         .accessibility_id(format!("reuse-prompt-{message_id}"))

@@ -282,6 +282,7 @@ impl SidebarView {
                                 )
                                 .item(
                                     PopupMenuItem::new("Export conversation…")
+                                        .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
                                         .disabled(!history_actions_enabled)
                                         .on_click(window.listener_for(
                                             &view,
