@@ -165,7 +165,7 @@ impl ConversationView {
             .accessibility_label("Branch in new chat")
             .on_click(move |_, _, cx| {
                 view.update(cx, |_, cx| {
-                    cx.emit(ConversationViewEvent::Branch(id, through))
+                    cx.emit(ConversationViewEvent::Branch(id, through));
                 });
             })
     }

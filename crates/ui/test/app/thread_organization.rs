@@ -234,7 +234,7 @@ fn archive_filter_and_restore_keep_the_open_thread_and_draft(cx: &mut TestAppCon
             main.tab.conversation.read(app).snapshot().unwrap().messages[0].id,
             MessageId(201)
         );
-        assert!(main.sidebar.read(app).matching_conversations("").is_empty());
+        assert_eq!(main.sidebar.read(app).matching_conversations(""), vec![]);
     });
     click(&mut visual, "archived-conversations-filter");
     assert!(visual.debug_bounds("sidebar-conversation-7").is_some());

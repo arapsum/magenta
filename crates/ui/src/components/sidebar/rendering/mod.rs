@@ -212,20 +212,13 @@ impl SidebarView {
         view: Entity<Self>,
         cx: &App,
     ) -> AnyElement {
+        let menu = Self::conversation_menu(&actions, view, cx);
         let ConversationActionData {
-            id,
             selected,
             metadata,
             group_name,
-            pinned,
-            archived,
-            activity,
-            history_actions,
+            ..
         } = actions;
-        let history_actions_enabled = history_actions.is_enabled();
-        let next_pinned = !pinned;
-        let menu_label = if next_pinned { "Pin" } else { "Unpin" };
-
         div()
             .relative()
             .flex_none()
@@ -252,89 +245,87 @@ impl SidebarView {
                         this.invisible()
                             .group_hover(group_name, gpui_kit::Styled::visible)
                     })
-                    .child(
-                        Button::new(("conversation-more", id.0))
-                            .ghost()
-                            .xsmall()
-                            .size(px(30.))
-                            .p_0()
-                            .icon(IconName::Ellipsis)
-                            .tooltip("Conversation options")
-                            .accessibility_label("Conversation options")
-                            .accessibility_id(format!("conversation-more-{}", id.0))
-                            .text_color(cx.theme().muted_foreground)
-                            .dropdown_menu(move |menu, window, _cx| {
-                                menu.item(
-                                    PopupMenuItem::new(menu_label)
-                                        .icon(Icon::empty().path("icons/conversation-pin.svg"))
-                                        .disabled(!history_actions_enabled)
-                                        .on_click(window.listener_for(
-                                            &view,
-                                            move |sidebar, _, _, cx| {
-                                                sidebar.set_pinned(id, next_pinned, cx);
-                                            },
-                                        )),
-                                )
-                                .item(
-                                    PopupMenuItem::new("Rename")
-                                        .icon(Icon::empty().path("icons/conversation-rename.svg"))
-                                        .disabled(!history_actions_enabled)
-                                        .on_click(window.listener_for(
-                                            &view,
-                                            move |sidebar, _, window, cx| {
-                                                sidebar.start_rename(id, window, cx);
-                                            },
-                                        )),
-                                )
-                                .item(
-                                    PopupMenuItem::new("Export conversation…")
-                                        .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
-                                        .disabled(!history_actions_enabled)
-                                        .on_click(window.listener_for(
-                                            &view,
-                                            move |_, _, _, cx| {
-                                                cx.emit(SidebarEvent::ExportConversation(id));
-                                            },
-                                        )),
-                                )
-                                .item(
-                                    PopupMenuItem::new(if archived {
-                                        "Restore"
-                                    } else {
-                                        "Archive"
-                                    })
-                                    .icon(Icon::new(if archived {
-                                        gpui_kit::assets::IconName::ArchiveRestore
-                                    } else {
-                                        gpui_kit::assets::IconName::Archive
-                                    }))
-                                    .disabled(
-                                        !history_actions_enabled
-                                            || (!archived && activity.is_some()),
-                                    )
-                                    .on_click(
-                                        window.listener_for(&view, move |_, _, _, cx| {
-                                            cx.emit(SidebarEvent::SetArchived(id, !archived));
-                                        }),
-                                    ),
-                                )
-                                .item(PopupMenuItem::separator())
-                                .item(
-                                    PopupMenuItem::new("Delete")
-                                        .icon(Icon::empty().path("icons/conversation-delete.svg"))
-                                        .disabled(!history_actions_enabled)
-                                        .on_click(window.listener_for(
-                                            &view,
-                                            move |sidebar, _, _, cx| {
-                                                if sidebar.history_actions.is_enabled() {
-                                                    cx.emit(SidebarEvent::DeleteConversation(id));
-                                                }
-                                            },
-                                        )),
-                                )
-                            }),
-                    ),
+                    .child(menu),
             )
+            .into_any_element()
+    }
+
+    fn conversation_menu(
+        actions: &ConversationActionData,
+        view: Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
+        let ConversationActionData {
+            id,
+            pinned,
+            archived,
+            activity,
+            history_actions,
+            ..
+        } = *actions;
+        let history_actions_enabled = history_actions.is_enabled();
+        let next_pinned = !pinned;
+        let menu_label = if next_pinned { "Pin" } else { "Unpin" };
+
+        Button::new(("conversation-more", id.0))
+            .ghost()
+            .xsmall()
+            .size(px(30.))
+            .p_0()
+            .icon(IconName::Ellipsis)
+            .tooltip("Conversation options")
+            .accessibility_label("Conversation options")
+            .accessibility_id(format!("conversation-more-{}", id.0))
+            .text_color(cx.theme().muted_foreground)
+            .dropdown_menu(move |menu, window, _cx| {
+                menu.item(
+                    PopupMenuItem::new(menu_label)
+                        .icon(Icon::empty().path("icons/conversation-pin.svg"))
+                        .disabled(!history_actions_enabled)
+                        .on_click(window.listener_for(&view, move |sidebar, _, _, cx| {
+                            sidebar.set_pinned(id, next_pinned, cx);
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new("Rename")
+                        .icon(Icon::empty().path("icons/conversation-rename.svg"))
+                        .disabled(!history_actions_enabled)
+                        .on_click(window.listener_for(&view, move |sidebar, _, window, cx| {
+                            sidebar.start_rename(id, window, cx);
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new("Export conversation…")
+                        .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
+                        .disabled(!history_actions_enabled)
+                        .on_click(window.listener_for(&view, move |_, _, _, cx| {
+                            cx.emit(SidebarEvent::ExportConversation(id));
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(if archived { "Restore" } else { "Archive" })
+                        .icon(Icon::new(if archived {
+                            gpui_kit::assets::IconName::ArchiveRestore
+                        } else {
+                            gpui_kit::assets::IconName::Archive
+                        }))
+                        .disabled(!history_actions_enabled || (!archived && activity.is_some()))
+                        .on_click(window.listener_for(&view, move |_, _, _, cx| {
+                            cx.emit(SidebarEvent::SetArchived(id, !archived));
+                        })),
+                )
+                .item(PopupMenuItem::separator())
+                .item(
+                    PopupMenuItem::new("Delete")
+                        .icon(Icon::empty().path("icons/conversation-delete.svg"))
+                        .disabled(!history_actions_enabled)
+                        .on_click(window.listener_for(&view, move |sidebar, _, _, cx| {
+                            if sidebar.history_actions.is_enabled() {
+                                cx.emit(SidebarEvent::DeleteConversation(id));
+                            }
+                        })),
+                )
+            })
             .into_any_element()
     }
 
@@ -563,23 +554,7 @@ impl SidebarView {
         content = content.child(self.history_filter(&view, cx));
         if self.showing_archived {
             return content
-                .child(if self.archived.is_empty() {
-                    div()
-                        .p(px(9.))
-                        .text_size(px(12.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child("No archived conversations.")
-                        .into_any_element()
-                } else {
-                    v_flex()
-                        .w_full()
-                        .children(
-                            self.archived
-                                .iter()
-                                .map(|item| self.conversation_row(item, true, view.clone(), cx)),
-                        )
-                        .into_any_element()
-                })
+                .child(self.archived_list(&view, cx))
                 .into_any_element();
         }
 
@@ -661,5 +636,25 @@ impl SidebarView {
         }
 
         content.into_any_element()
+    }
+
+    fn archived_list(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
+        if self.archived.is_empty() {
+            div()
+                .p(px(9.))
+                .text_size(px(12.))
+                .text_color(cx.theme().muted_foreground)
+                .child("No archived conversations.")
+                .into_any_element()
+        } else {
+            v_flex()
+                .w_full()
+                .children(
+                    self.archived
+                        .iter()
+                        .map(|item| self.conversation_row(item, true, view.clone(), cx)),
+                )
+                .into_any_element()
+        }
     }
 }

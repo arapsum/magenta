@@ -15,7 +15,7 @@ impl MainView {
         &mut self,
         id: ConversationId,
         archived: bool,
-        window: &mut Window,
+        window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
         if !self.can_edit_history()

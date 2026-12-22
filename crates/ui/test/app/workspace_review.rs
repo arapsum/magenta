@@ -533,7 +533,7 @@ fn an_unreadable_review_store_only_blocks_affected_history_and_can_retry(cx: &mu
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.set_conversation_archived(THREAD, true, window, cx)
+                main.set_conversation_archived(THREAD, true, window, cx);
             });
         })
         .unwrap();
