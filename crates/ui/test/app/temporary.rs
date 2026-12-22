@@ -205,3 +205,123 @@ fn signed_out_chat_blocks_submission_and_esc_closes_an_empty_session(cx: &mut Te
     send(&mut visual, "Do not send");
     assert!(ports.captured.lock().is_empty());
 }
+
+fn complete_side_reply(sender: &Sender, content: &str, visual: &VisualTestContext) {
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta(content.into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn side_chat_sends_only_reviewed_text_and_returns_a_quote_once(cx: &mut TestAppContext) {
+    let ports = connected();
+    let first = queue(&ports);
+    let second = queue(&ports);
+    let mut thread = page(12);
+    thread.conversation.mode = ConversationMode::Agent;
+    thread.conversation.workspace_root = Some(std::env::temp_dir());
+    thread.page.messages = vec![
+        stored_message(&thread, 1, MessageRole::User, "Unrelated work"),
+        stored_message(&thread, 2, MessageRole::Assistant, "Answer\nwith context"),
+    ];
+    let (window, view) = load_page(cx, ports.clone(), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Unsent main draft");
+    visual.run_until_parked();
+    click(&mut visual, "ask-side-2");
+    assert!(visual.debug_bounds("side-passage").is_some());
+    visual.simulate_keystrokes(SEND);
+    visual.run_until_parked();
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    send(&mut visual, "Explain");
+    assert!(visual.debug_bounds("side-bring-back-0").is_none());
+    complete_side_reply(&first, "Short reply", &visual);
+    send(&mut visual, "Elaborate");
+    complete_side_reply(&second, "Another reply", &visual);
+    let captured = ports.captured.lock().clone();
+    assert_eq!(captured.len(), 2);
+    assert_eq!(captured[0].messages.len(), 1);
+    assert_eq!(
+        captured[1]
+            .messages
+            .iter()
+            .map(|m| m.content.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "> Answer\n> with context\n\nExplain",
+            "Short reply",
+            "Elaborate"
+        ]
+    );
+    for request in &captured {
+        assert!(request.instructions.is_none());
+        assert!(
+            request
+                .messages
+                .iter()
+                .all(|message| message.command_id.is_none() && message.attachments.is_empty())
+        );
+    }
+    click(&mut visual, "side-bring-back-0");
+    click(&mut visual, "side-bring-back-0");
+    click(&mut visual, "temporary-close");
+    click(&mut visual, "temporary-discard");
+    view.read_with(cx, |main, cx| {
+        assert!(main.temporary.is_none());
+        assert_eq!(main.tab.id, Some(ConversationId(12)));
+        assert_eq!(main.open_tabs().count(), 1);
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "Unsent main draft\n\n> Short reply\n\n"
+        );
+        assert!(main.tab.composer.read(cx).workspace_root().is_some());
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+    assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
+fn stopped_side_chat_retries_with_source_and_never_inserts_into_a_replaced_tab(
+    cx: &mut TestAppContext,
+) {
+    let ports = connected();
+    let first = queue(&ports);
+    let second = queue(&ports);
+    let mut thread = page(23);
+    thread
+        .page
+        .messages
+        .push(stored_message(&thread, 2, MessageRole::Assistant, "Quoted"));
+    let (window, view) = load_page(cx, ports.clone(), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    click(&mut visual, "ask-side-2");
+    send(&mut visual, "Stopped");
+    first
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Incomplete".into())))
+        .unwrap();
+    visual.run_until_parked();
+    click(&mut visual, "temporary-stop");
+    assert!(visual.debug_bounds("side-bring-back-0").is_none());
+    send(&mut visual, "Again");
+    complete_side_reply(&second, "Answer", &visual);
+    assert_eq!(
+        ports.captured.lock()[1].messages[0].content,
+        "> Quoted\n\nAgain"
+    );
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| main.new_tab(false, window, cx));
+        })
+        .unwrap();
+    visual.run_until_parked();
+    click(&mut visual, "side-bring-back-1");
+    assert!(!view.read_with(cx, |main, cx| main.tab.composer.read(cx).has_draft(cx)));
+    assert!(ports.saves.lock().is_empty());
+}

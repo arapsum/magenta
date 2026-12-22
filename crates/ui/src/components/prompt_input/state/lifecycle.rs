@@ -114,6 +114,10 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.append_follow_up(&Self::quoted_text(text), window, cx);
+    }
+
+    pub(crate) fn quoted_text(text: &str) -> String {
         let mut quote = String::new();
         for line in text.lines() {
             quote.push('>');
@@ -124,7 +128,7 @@ impl PromptComposer {
             quote.push('\n');
         }
         quote.push('\n');
-        self.append_follow_up(&quote, window, cx);
+        quote
     }
 
     pub(crate) fn insert_prompt(

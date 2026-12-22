@@ -627,6 +627,9 @@ impl MainView {
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
                 }
+                ConversationViewEvent::AskOnSide(text) => {
+                    main.ask_on_side(text, window, cx);
+                }
                 ConversationViewEvent::QuoteReply(text) => {
                     main.quote_reply(text, window, cx);
                 }

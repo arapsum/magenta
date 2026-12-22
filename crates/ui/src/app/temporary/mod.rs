@@ -1,5 +1,6 @@
 //! Temporary conversations have no conversation ID, stored draft or recovery path.
 mod render;
+mod side;
 
 use super::transient::{Answer, Status};
 use super::*;
@@ -37,11 +38,13 @@ pub(super) struct TemporaryChat {
     generation: Option<GenerationConfig>,
     turns: Vec<Turn>,
     confirming: bool,
+    side: Option<side::SideChat>,
 }
 
 struct Turn {
     question: String,
     answer: Answer,
+    added_to_draft: bool,
 }
 
 impl TemporaryChat {
@@ -77,7 +80,7 @@ impl TemporaryChat {
 
     fn budget(&self, main: &MainView, cx: &App) -> Result<ContextBudgetReport, &'static str> {
         let generation = self.destination(main, cx)?;
-        SendMessage::temporary_budget(generation, &self.completed(), &self.input.read(cx).value())
+        SendMessage::temporary_budget(generation, &self.completed(), &self.question(cx)?)
     }
 
     fn stop(&mut self) {
@@ -133,6 +136,7 @@ impl MainView {
             generation: self.available_generation(cx),
             turns: Vec::new(),
             confirming: false,
+            side: None,
         });
         cx.notify();
     }
@@ -147,7 +151,9 @@ impl MainView {
         let Ok(generation) = chat.destination(self, cx) else {
             return;
         };
-        let question = chat.input.read(cx).value().to_string();
+        let Ok(question) = chat.question(cx) else {
+            return;
+        };
         let Ok(stream) = self
             .send_message
             .temporary_chat(generation, &chat.completed(), &question)
@@ -156,7 +162,11 @@ impl MainView {
         };
         let answer = Answer::new(generation.model.0.clone(), Self::read_temporary(stream, cx));
         if let Some(chat) = &mut self.temporary {
-            chat.turns.push(Turn { question, answer });
+            chat.turns.push(Turn {
+                question,
+                answer,
+                added_to_draft: false,
+            });
             chat.scroll.scroll_to_bottom();
             chat.input
                 .update(cx, |input, cx| input.set_value("", window, cx));

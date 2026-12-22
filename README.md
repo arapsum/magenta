@@ -190,6 +190,21 @@ appears below your existing text with a blank line for your question.
 Even when part of your draft was selected, it stays intact. Use Undo
 to remove the quote, or edit it before sending.
 
+### Ask on the side
+
+Select text in a completed answer and choose **Ask on the side**. Without
+a selection, the side chat quotes the full reply. Check the preview and
+model, type your question and choose **Send** or **Ctrl+Enter** (**Cmd+Enter**
+on macOS). Only the displayed passage and your question go into the first
+request. The original conversation can keep running.
+
+Follow-ups use the same [context and retention rules](#temporary-chat) as a
+temporary chat. If the first exchange was stopped or failed, Magenta
+includes the passage with the next question. **Add to draft** appends a
+completed answer as a quote in the original tab when its draft is available.
+Discarding the side chat keeps those quotes. Review your draft before
+sending it in the main chat.
+
 ### Branch and compare
 
 - **Continue from an earlier answer.** Choose the branch icon under a

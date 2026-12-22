@@ -173,6 +173,7 @@ pub enum ConversationViewEvent {
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
     SetBookmark(magenta_core::ConversationId, MessageId, bool),
+    AskOnSide(String),
     QuoteReply(String),
     ReusePrompt(String),
     SavePrompt(String),

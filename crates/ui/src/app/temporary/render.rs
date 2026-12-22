@@ -19,7 +19,7 @@ impl TemporaryChat {
             .key_context("TemporaryChat")
             .focus_trap("temporary-chat-focus", &self.focus)
             .role(Role::Dialog)
-            .aria_label("Temporary chat")
+            .aria_label(self.title())
             .size_full()
             .max_w(px(724.))
             .max_h(px(718.))
@@ -41,9 +41,13 @@ impl TemporaryChat {
                     .bg(theme.muted.opacity(0.45))
                     .text_size(px(12.))
                     .line_height(px(18.))
-                    .child("Magenta keeps this chat in memory until you close it. Your provider receives the messages and may retain them."),
+                    .child(if self.side.is_some() {
+                        "This chat stays out of history. Your provider receives the quoted passage and side messages and may retain them."
+                    } else {
+                        "Magenta keeps this chat in memory until you close it. Your provider receives the messages and may retain them."
+                    }),
             )
-            .child(self.thread(cx))
+            .child(self.thread(main, cx))
             .child(if self.confirming {
                 self.confirm_discard(compact, cx)
             } else {
@@ -78,12 +82,7 @@ impl TemporaryChat {
                 v_flex()
                     .min_w_0()
                     .flex_1()
-                    .child(
-                        div()
-                            .text_size(px(17.))
-                            .font_semibold()
-                            .child("Temporary chat"),
-                    )
+                    .child(div().text_size(px(17.)).font_semibold().child(self.title()))
                     .child(
                         div()
                             .text_color(cx.theme().muted_foreground)
@@ -101,7 +100,7 @@ impl TemporaryChat {
                         .ghost()
                         .small()
                         .label("Close")
-                        .tooltip("Close temporary chat (Esc)")
+                        .tooltip("Close chat (Esc)")
                         .on_click(
                             cx.listener(|main, _, window, cx| main.temporary_back(window, cx)),
                         ),
@@ -134,9 +133,12 @@ impl TemporaryChat {
             .into_any_element()
     }
 
-    fn thread(&self, cx: &App) -> AnyElement {
+    fn thread(&self, main: &MainView, cx: &Context<'_, MainView>) -> AnyElement {
         if self.turns.is_empty() {
-            return Self::empty(cx);
+            return self
+                .side
+                .as_ref()
+                .map_or_else(|| Self::empty(cx), |side| side.preview(cx));
         }
         v_flex()
             .id("temporary-messages")
@@ -181,6 +183,10 @@ impl TemporaryChat {
                                     .text_ellipsis()
                                     .overflow_hidden()
                                     .child(reply.model.clone()),
+                            )
+                            .when_some(
+                                self.bring_back(index, main, cx),
+                                gpui_kit::ParentElement::child,
                             )
                             .when(!reply.text.is_empty(), |row| {
                                 row.child(
@@ -312,11 +318,11 @@ impl TemporaryChat {
             "Discard chat"
         };
         Self::footer(cx)
-            .child(
-                div()
-                    .font_medium()
-                    .child("Discard this temporary chat and draft? You can’t recover them."),
-            )
+            .child(div().font_medium().child(if self.side.is_some() {
+                "Discard this side chat? Quotes added to your draft will stay there."
+            } else {
+                "Discard this temporary chat and draft? You can’t recover them."
+            }))
             .child(
                 h_flex()
                     .gap(px(8.))

@@ -17,7 +17,7 @@ gpui_kit::assets::icon_assets!(
     pub UiIcons,
     [
         Archive, ArchiveRestore, BookmarkPlus, Columns2, CopyPlus, FileDown, GitBranch, Inbox, Lightbulb, ListTodo, MessageCircle,
-        MessageSquarePlus, Pencil, Quote, Sparkles, Star, Trash
+        MessageCircleQuestionMark, MessageSquarePlus, Pencil, Quote, Sparkles, Star, Trash
     ]
 );
 
