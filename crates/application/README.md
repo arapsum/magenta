@@ -38,6 +38,32 @@ Regeneration replaces the selected response. Both reject a change in project
 access before invoking the provider. Project replays check the saved root
 before indexing and again when preparing a turn in storage.
 
+## Transcript format
+
+Read `ConversationHistory::transcript` and call `TranscriptFormat::render`
+or `save` on a background worker. Both formats reject pending messages.
+The worker holds the transcript and rendered output in memory. Saving stages
+a private temporary file in the destination directory and publishes it only
+if the destination is new. Copying uses the same renderer.
+
+Markdown uses the title and speaker headings. It labels incomplete replies,
+counts omitted images and closes unfinished top-level code fences. Treat the
+content as untrusted Markdown when rendering it elsewhere.
+
+JSON preserves the title and message text exactly. The top-level object has
+`format` set to `magenta.transcript`, `version` set to `1`, a string `title`
+and a `messages` array in saved order. Each entry has four fields.
+
+| Field | Values |
+| --- | --- |
+| `role` | `user` or `assistant` |
+| `status` | `complete`, `stopped` or `failed` |
+| `content` | Message text, which can be empty |
+| `image_count` | Number of omitted image attachments |
+
+See the [format and file tests](test/export.rs) and
+[storage snapshot](../storage/README.md#transcript-snapshots).
+
 ## Agent loop and approvals
 
 [agent/stream.rs](src/agent/stream.rs) consumes a provider step, gathers tool

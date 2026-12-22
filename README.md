@@ -54,8 +54,8 @@ In narrow panes, the controls move below the input.
 
 Use **+** or **New chat** to open an independent draft. Pick a saved chat in
 the sidebar or search to focus its tab. If it needs a new tab, Magenta uses
-the current one when it is still empty. The arrow beside **+** lists open
-tabs when you have several.
+the current one when it is still empty. The arrow beside **+** lists
+open conversations and actions for the selected chat.
 
 | Action | Linux | macOS |
 | --- | --- | --- |
@@ -63,12 +63,40 @@ tabs when you have several.
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
+| Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
 
 When the workbench has focus, next, previous and close act on file tabs.
 You can also close a conversation with its **×** or a middle click. Closing
 keeps the chat in history and lets a running reply finish. Closing the last
 tab leaves an empty chat. Reopen a closed draft from the arrow menu or
 with the shortcut before you close the window.
+
+### Reuse a prompt
+
+Choose **Reuse prompt in new tab** beside Copy under one of your messages.
+Magenta puts the text in a fresh, editable draft and waits for you to send it.
+The original chat and its draft stay in place. The new tab starts without
+history, images, a project, a selected command or a retry target. As with
+other tab switches, switching away cancels a pending model retry.
+
+### Export a conversation
+
+Open **…** beside a saved chat in the sidebar, or use the arrow beside **+**
+for the current chat. Choose **Export conversation…** and select **Markdown**
+for reading or [**JSON**](crates/application/README.md#transcript-format)
+for structured data. Choose **Copy** for the clipboard or **Save as…** for a
+new file. Magenta leaves existing files untouched.
+
+The export includes the title and every saved message, even those outside
+the current page. It labels stopped and failed replies and counts omitted
+images. Finish or stop any active reply and retry a failed save first.
+You can still export another saved chat while that reply is running.
+
+Drafts, image files, project settings and tool activity stay out of the
+export. **Review the title and messages before sharing.** They can still
+contain private details, code or paths. Deleting the chat leaves exported
+files and clipboard copies in place. See the [backup guide](docs/alpha.md#local-data)
+for preserving images and other app data.
 
 ## Current features
 

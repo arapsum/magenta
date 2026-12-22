@@ -11,9 +11,8 @@ platform support.
 
 The [desktop feature milestones](docs/feature-milestones.md) compare
 existing AI apps and sequence product work alongside these release gates.
-The first feature addresses portable export in Milestone 5.
 
-## Implementation status — December 18, 2026
+## Implementation status — December 22, 2026
 
 - Milestone 1 now has the Alpha candidate version, shared package metadata,
   contribution guide, changelog, issue forms, and [support/privacy contract](docs/alpha.md).
@@ -27,6 +26,9 @@ The first feature addresses portable export in Milestone 5.
   reviews. History now has exclusive ownership, verified migration backups
   and checks for newer schemas. File reviews check conflicts before applying
   edits and preserve existing permissions.
+- Milestone 5 now includes [portable transcript export](README.md#export-a-conversation).
+  Users can also reuse a message as an unsent draft in a new tab.
+  The next desktop feature is a named prompt library.
 - Unfinished reviews now reopen on the original response after a crash.
   Users can preview verified edits and explicitly apply or discard them.
   Subprocess tests cover intact, externally edited and moved projects,
@@ -37,7 +39,7 @@ The first feature addresses portable export in Milestone 5.
   on Ubuntu 26.04 with a disposable keyring. Isolated Ubuntu 24.04 Wayland
   and X11 desktop checks used synthetic credentials. Both recovered from a
   failed lookup and a failed disconnect, then launched signed out.
-- **Next priority** is an end-to-end [desktop qualification](docs/development.md#desktop-qualification)
+- **Next release priority** is an end-to-end [desktop qualification](docs/development.md#desktop-qualification)
   on Ubuntu 24.04 under both display backends. Combine live sign-in, restart,
   an approved project edit and disconnect in the same disposable profile.
 - Remaining release work includes a security review, diagnostics,
@@ -149,8 +151,9 @@ struct GenerationSettings {
   retain the original if a migration fails.
 - Test abrupt shutdown during streaming, settings saves, attachment management,
   database migration, and agent mutations.
-- Add a portable conversation export before exposing destructive local-data
-  clearing. Import may remain a post-Alpha feature.
+- Keep Markdown and JSON transcript export available before any local-data
+  clearing workflow. Explain which data requires a full backup. Defer
+  conversation import until after Alpha.
 - Document local-data retention, backup, downgrade, and migration behavior.
 - Provide a confirmed workflow for clearing Magenta's local data. Workspace
   files and provider credentials must remain untouched unless explicitly

@@ -25,6 +25,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Area | Source and responsibility |
 | --- | --- |
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
+| Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
@@ -81,6 +82,13 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   until reopened, deleted with their saved conversation or the window closes.
   Restore text, image paths, commands, folder and generation choices. Cancel
   outstanding pickers and model retry targets on a switch.
+- **Reuse prompt in new tab** opens a text-only draft. Delegate to normal
+  tab navigation so a pending turn can finish preparation first. Keep the source page and
+  draft intact. Never submit on insertion.
+- Capture the target conversation when opening export. Read its complete
+  saved transcript on a background worker after the user picks a destination.
+  Check for pending replies on that thread, skip clipboard writes if focus
+  has moved to another app and restore focus when the dialog closes.
 - Keep project review actions inline with their response, including after
   Stop or a failed review check. Serialize review actions and prevent another
   send or a project change in that thread until the review is resolved.
@@ -108,6 +116,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Close tab | Ctrl+W or Cmd+W on macOS |
 | Reopen closed conversation tab | Ctrl+Shift+T or Cmd+Shift+T on macOS |
+| Export saved conversation | Ctrl+Shift+S or Cmd+Shift+S on macOS |
 | Switch file/diff mode | Ctrl+Shift+D; Cmd+Shift+D on macOS |
 | Next / previous diff hunk | F7 / Shift+F7 |
 
@@ -158,7 +167,9 @@ cargo doc --locked -p magenta-ui --all-features --no-deps
 ```
 
 Tests use GPUI Kit's `test-support` feature and cover lifecycle, navigation,
-composer validation, workbench state and recovery. Layout, focus, contrast,
-system fonts, and real windows also need the manual checks in the
+composer validation, [prompt reuse](test/app/reuse_prompt.rs),
+[transcript export](test/app/export.rs), workbench state and recovery.
+Layout, focus, contrast, system fonts and real windows also need the manual
+checks in the
 [development guide](../../docs/development.md). Error changes must follow the
 [error-handling guide](../../docs/error-handling.md).

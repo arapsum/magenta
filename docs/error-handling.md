@@ -26,6 +26,7 @@ it in a catch-all string merely to make propagation compile.
 | Invalid prompt, attachment, or oversized newest turn | Inline composer error; retain input for correction |
 | History initialization/load | Retain usable content and offer retry. A live owner must release history first. A newer schema needs a compatible build. |
 | Terminal response save | Keep visible text and offer Retry. Block new sends in that thread and defer close until the save succeeds. |
+| Transcript export | Block the affected chat while its reply is unsaved. Keep the export dialog open after picker cancellation, file conflicts, read errors or loss of clipboard focus. Leave existing files untouched. |
 | Project changed on replay | Keep the original response. Ask for a new message or a return to the saved project. |
 | Review check, apply or discard | Keep the review in the conversation, mark its sidebar entry and offer retry or discard. Defer close until resolved. |
 | Project session database unreadable | Offer Retry in the affected conversations. Keep other history available and block deletion and sends in those threads. |

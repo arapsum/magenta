@@ -2,11 +2,17 @@
 
 Research and implementation plan · 22 December 2026
 
-**Start with portable conversations, then make good prompts reusable.**
-A user should be able to take a long investigation out of Magenta, turn one
-of its questions into a fresh draft, and explore an alternative in another
-tab. Those workflows build on the unified composer and local history. They
-work without new provider permissions or a second sign-in.
+**Delivered in the current build** · [Portable transcripts](../README.md#export-a-conversation)
+and [reuse in a new tab](../README.md#reuse-a-prompt) cover A and B1.
+
+**Next** · B2 will add a searchable, local library of named prompts. Start with
+saving a question, finding it after restart and opening it as a draft. Add
+editing, duplication, variables and insertion at the cursor once that path
+preserves active drafts. C and F can follow without changing provider access.
+
+Export and reuse build on the unified composer, tabs and local history. A
+user can take a long investigation out of Magenta, turn one question into a
+fresh draft and explore an alternative without new provider permissions.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
@@ -14,10 +20,10 @@ in place. The later milestones are proposals for future releases.
 
 ## What to borrow
 
-I compared first-party documentation and release notes for desktop chat
-clients, local AI workspaces and coding tools. The selection favors breadth
-across conversation management, reusable context, long-form outputs, model
-choice and reviewable agent work. These are documented product patterns.
+This comparison uses first-party documentation and release notes for 12
+desktop chat clients, local AI workspaces and coding tools. The selection
+favors breadth across conversation management, reusable context, long-form
+outputs, model choice and reviewable agent work.
 Availability can vary by build, plan and operating system. This is a desk
 review, without comparative performance tests or an exhaustive market ranking.
 
@@ -28,6 +34,7 @@ review, without comparative performance tests or an exhaustive market ranking.
 | [BoltAI Prompt Library](https://help.boltai.com/en/help/articles/0616287-prompt-library-and-memories) and [Msty prompts](https://docs.msty.ai/studio/v3/prompts) | Store frequently used prompts and insert them for editing. Msty also supports variables. | Reuse the text of a prior question first. Add named, searchable snippets with an insertion preview. |
 | [ChatGPT projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) | Project instructions and sources stay with a project. Branches preserve the original discussion. | Tie visible project instructions to the attached folder. Keep file access separate from copied text. |
 | [Chatbox changelog](https://chatboxai.app/en/help-center/changelog) | Regeneration creates alternate responses with a branch selector. | Preserve an existing answer when trying a different approach. Keep tool execution out of branch creation. |
+| [Cursor agent workflows](https://cursor.com/blog/agent-best-practices) | Save plans in the workspace, write project rules and reuse custom commands. | Let users review and save a plan as a local note. Require an explicit choice to attach instructions or write a file into the project. |
 | [Zed Agent Panel](https://zed.dev/docs/ai/agent-panel) | Independent threads, archive, explicit context mentions and selected code as context. | Give users an explicit choice of project files or ranges, with a size preview and removal controls. |
 | [AnythingLLM documents](https://docs.anythingllm.com/chatting-with-documents/introduction) | A thread attachment, indexed workspace material and pinned context have different lifetimes. | Show which excerpts will go to the provider and why. Start with one-turn references. |
 | [Claude artifacts](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) and [Cherry Studio](https://github.com/CherryHQ/cherry-studio) | Claude separates an editable output from the dialog. Cherry Studio brings notes, attachments and knowledge search into a desktop client. | Let users keep useful answers as versioned Markdown notes beside the transcript. Start with inert text. |
@@ -50,9 +57,9 @@ it would expose. The risk estimates describe relative engineering complexity.
 
 | Milestone | First usable change | Dependency | Risk | Release fit |
 | --- | --- | --- | --- | --- |
-| A · Portable transcripts | Copy Markdown, save Markdown or JSON | Existing durable history | Low | Alpha roadmap §5 |
-| B · Reusable prompts | Reuse a question in a fresh tab, then save named templates | Existing tab and composer state | Low to medium | Now |
-| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | Next |
+| A · Portable transcripts | Copy or save Markdown or JSON | Existing durable history | Low | Delivered for Alpha milestone 5 |
+| B · Reusable prompts | Reuse a question in a fresh tab, then save named templates | Existing tab and composer state | Low to medium | B1 delivered, B2 next |
+| C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | After B2 |
 | D · Branch and compare | Fork at a message, compare two replies | A, stable message identity, attachment ownership | High | After C |
 | E · Explicit project context | Attach a file excerpt, view the context budget, save project instructions | Existing workspace policy and context budgeting | High | After B |
 | F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Can proceed alongside C |
@@ -62,24 +69,29 @@ it would expose. The risk estimates describe relative engineering complexity.
 
 ### A · Portable transcripts
 
-- Offer **Copy as Markdown**, **Export Markdown…** and **Export JSON…** from
-  a saved chat. Read the whole saved thread in order, including earlier pages.
-  Label failed and stopped messages and represent images by count.
+- Open **Export conversation…** from the sidebar or tab menu. Choose
+  Markdown or JSON and then **Copy** or **Save as…**. Include the whole
+  saved thread in order, label partial replies and represent images by count.
 - Use a dedicated projection containing only the title and conversation text
   with role, status and image count. Exclude drafts, credentials, project
   paths, attachments, provider diagnostics and tool traces as metadata.
   The typed message text can itself contain sensitive information.
 - **Done when** both stores agree on a thread longer than 150 messages, the
-  clipboard matches Markdown output, JSON has a version, cancel creates
+  clipboard and file contents agree, JSON has a version, cancel creates
   nothing, existing files survive collisions and active or unsaved replies
   cannot produce a silently incomplete transcript. Import and a full backup
   with media are separate work.
+- **Evidence** · [Both storage adapters](../crates/storage/test/context_and_paging.rs),
+  [format contract](../crates/application/README.md#transcript-format) and
+  [desktop interaction tests](../crates/ui/test/app/export.rs).
 
 ### B · Reusable prompts
 
-- **B1** Add a reuse action beside a user's message. Open its exact text in
-  a new editable tab. Preserve the source draft and leave the project,
-  command, retry, attachments and message history in the original chat.
+- **B1** Use **Reuse prompt in new tab** beside a user's message. Put the
+  exact text in a fresh editable draft without carrying over history, a
+  project, command, retry target or attachments. Preserve the source draft.
+  A pending model retry clears on tab switch as usual. See the
+  [paged project chat tests](../crates/ui/test/app/reuse_prompt.rs).
 - **B2** Save named prompts locally. Search, edit, duplicate and remove them.
   Preview variable values before insertion. Offer insertion at the cursor
   and a fresh tab. Keep built-in slash commands typed and distinct.
@@ -151,6 +163,23 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** interrupted jobs recover without duplicate execution, revoked
   access prevents a run, and no scheduled job can grant its own approvals.
   Keep desktop commands disabled until the Alpha sandbox requirement is met.
+
+## What has been verified
+
+On 22 December 2026 the Linux desktop checks used disposable profiles
+and the same synthetic two-message conversation under headless Mutter on
+Ubuntu 26.04.1. The X11 client ran through XWayland. The Wayland client
+ran directly. Both used the native file picker.
+
+- The X11 client copied JSON and saved Markdown. The Wayland client
+  copied Markdown and saved JSON. Clipboard text and saved files matched
+  byte for byte in both formats. Both new files had owner-only permissions.
+- The X11 client also opened a prompt as an unsent draft in another tab
+  and switched back to the original conversation. The automated tests
+  cover images, project state, older pages and interrupted saves.
+
+Release qualification on Ubuntu 24.04 remains a separate check on the
+[Alpha roadmap](../ROADMAP.md).
 
 ## Verification for each delivery
 

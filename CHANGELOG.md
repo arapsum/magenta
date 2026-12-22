@@ -12,6 +12,10 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   a folder without leaving the thread or losing your draft.
 - Conversation tabs with separate drafts and file views, keyboard navigation,
   background replies and a way to reopen a closed draft in the same window.
+- Copy or save an entire conversation as Markdown or versioned JSON from
+  the sidebar or tab menu. Exports mark partial replies and omitted images.
+- Reuse a question as an editable draft in a new tab without sending it or
+  passing along attachments, commands or project access.
 - Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.

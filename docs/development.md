@@ -171,6 +171,13 @@ Exercise the states affected by the change, including:
   closing a background tab, reopening a draft and deleting a saved chat.
   Switch during a reply and check that its text and file changes appear
   only in the originating tab. Verify file shortcuts with the editor focused.
+- Reuse a user message from an earlier project page. Verify the fresh tab
+  contains only editable text and sends nothing. Return to the source tab
+  and check the page, draft and project are intact.
+- Export from the sidebar and the tab menu. Use Ctrl+Shift+S on Linux or
+  Cmd+Shift+S on macOS. Check focus, arrow selection, Tab and Escape.
+  Compare copied and saved text with older pages, partial replies and an
+  image. Try cancel, an existing name, lost focus and an unsaved response.
 - Switch conversations with an unsent image and command. Check that unrelated
   threads open without them and the original draft returns with the same
   folder, model and effort. Check long conversations with paged history.

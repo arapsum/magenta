@@ -127,7 +127,14 @@ Deleting a conversation removes its live records and managed image copies.
 Earlier backups may still contain the conversation. Original image files and
 project files remain. Forgetting a project removes its sidebar registration.
 Its database, memories, overlays and workspace remain on disk. Magenta
-has no general local-data clearing or portable export workflow yet.
+has no general local-data clearing workflow yet.
+
+[Conversation export](../README.md#export-a-conversation) copies or saves
+one saved conversation as Markdown or JSON. The title and message text may
+include private material. The export omits image files, tool traces, project
+metadata, draft state and account details. A saved export is unencrypted.
+Deleting the conversation or signing out leaves these copies and any
+clipboard history outside Magenta's control. Import is unavailable.
 
 ## Network and diagnostics
 
@@ -164,7 +171,7 @@ overlays. Use the OS backup process for keyring credentials. Keep an untouched
 copy before upgrading. To downgrade, restore a matching closed-app backup
 with the old build.
 
-Conversation export, a full security review, performance and accessibility
+A full security review, performance and accessibility
 evidence, and installation and rollback rehearsals remain release work.
 A known data-loss, authentication, sandbox-escape or crash-on-launch defect
 blocks release regardless of other completed milestones.
