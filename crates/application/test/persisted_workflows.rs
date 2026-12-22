@@ -202,3 +202,37 @@ fn generated_title_is_persisted_without_overwriting_a_manual_rename() {
         );
     });
 }
+
+#[test]
+fn interrupted_tasks_reopen_as_stopped_without_replaying_and_each_run_is_independent() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("tasks.sqlite3");
+        let provider = Arc::new(RecordingProvider::default());
+        let task = || input(SendTarget::Task("Prepare brief".into()));
+        let id = {
+            let store = Arc::new(SqliteConversationStore::new(path.clone()));
+            store.initialize().await.unwrap();
+            let action = SendMessage::new(provider.clone(), store);
+            let run = action.execute(task()).await.unwrap();
+            assert_eq!(run.conversation.title, "Task · Prepare brief");
+            run.conversation.id
+        };
+
+        let store = Arc::new(SqliteConversationStore::new(path));
+        store.initialize().await.unwrap();
+        let saved = store.load(id).await.unwrap();
+        assert_eq!(
+            saved.page.messages[1].message.status,
+            MessageStatus::Stopped
+        );
+        assert_eq!(provider.0.lock().unwrap().len(), 1);
+        let action = SendMessage::new(provider.clone(), store);
+        let next = action.execute(task()).await.unwrap();
+        assert_ne!(next.conversation.id, id);
+        let calls = provider.0.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert!(calls.iter().all(|call| call.messages.len() == 1));
+        drop(calls);
+    });
+}

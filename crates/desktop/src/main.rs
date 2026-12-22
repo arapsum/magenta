@@ -377,6 +377,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
         command_runner,
     )
     .with_repository(Arc::clone(&repository))
+    .with_project_catalog(projects.clone())
     .with_command_catalog(Arc::clone(&command_catalog))
     .with_agent_context(memory_store, code_index, embeddings, content_cache)
     .with_code_indexer(code_indexer)

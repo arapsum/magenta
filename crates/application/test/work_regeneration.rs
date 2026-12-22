@@ -535,3 +535,81 @@ fn one_conversation_keeps_its_context_across_attach_detach_and_reopen() {
         assert_eq!(reopened.summaries().await.unwrap().len(), 1);
     });
 }
+
+fn review_commands(policy: magenta_core::AgentToolPolicy) -> Arc<dyn magenta_core::CommandCatalog> {
+    let review = magenta_core::CommandDescriptor {
+        id: magenta_core::CommandId::new("review"),
+        label: "Review".into(),
+        description: "Inspect changes".into(),
+        supported_modes: vec![ConversationMode::Agent],
+        prompt_requirement: magenta_core::CommandPromptRequirement::Required,
+        response_instructions: "Inspect only".into(),
+        agent_tool_policy: policy,
+    };
+    Arc::new(magenta_core::StaticCommandCatalog::new(
+        [(ProviderId::new("test"), vec![review])].into(),
+    ))
+}
+
+#[test]
+fn project_tasks_check_registration_and_read_only_policy_before_every_run() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let store = Arc::new(SqliteConversationStore::new(root.join("tasks.db")));
+        store.initialize().await.unwrap();
+        let workspace = Arc::new(magenta_workspace::LocalWorkspace);
+        let projects = ProjectCatalog::new(store.clone(), workspace.clone());
+        let provider = Arc::new(RecordingAgent::default());
+        let agent = RunWorkspaceAgent::new(provider.clone(), store.clone(), workspace, None)
+            .with_project_catalog(projects.clone())
+            .with_command_catalog(review_commands(magenta_core::AgentToolPolicy::ReadOnly));
+        let task = || SendMessageInput {
+            target: SendTarget::Task("Check release".into()),
+            command_id: Some(magenta_core::CommandId::new("review")),
+            ..project_input()
+        };
+
+        assert!(agent.execute(task(), root.clone()).await.is_err());
+        projects.add(root.clone()).await.unwrap();
+        let unsafe_catalog = agent
+            .clone()
+            .with_command_catalog(review_commands(magenta_core::AgentToolPolicy::Standard));
+        assert!(unsafe_catalog.execute(task(), root.clone()).await.is_err());
+        assert_eq!(store.summaries().await.unwrap().len(), 0);
+        let mut pending = agent.execute(task(), root.clone()).await.unwrap();
+        while let Some(event) = pending.stream.next().await {
+            event.unwrap();
+        }
+        let mut answer = pending.assistant_message;
+        answer.status = MessageStatus::Complete;
+        answer.content = "Reviewed".to_owned();
+        store.finalize(answer.clone()).await.unwrap();
+        projects.forget(root.clone()).await.unwrap();
+        assert!(agent.execute(task(), root).await.is_err());
+        assert!(matches!(
+            agent
+                .regenerate(RegenerateMessageInput {
+                    conversation_id: pending.conversation.id,
+                    target_message_id: answer.id,
+                })
+                .await,
+            Err(RetryMessageError::WorkspaceUnavailable)
+        ));
+        let requests = provider.0.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert!(
+            requests[0]
+                .tools
+                .iter()
+                .any(|tool| tool.name == "read_file")
+        );
+        assert!(
+            requests[0]
+                .tools
+                .iter()
+                .all(|tool| !tool.mutating && tool.name != "run_command")
+        );
+        drop(requests);
+    });
+}

@@ -36,6 +36,21 @@ impl ProjectCatalog {
         self.store.projects().await
     }
 
+    /// A repeatable task can only read an existing grant. Do not register or
+    /// touch the folder as part of checking access.
+    pub(crate) async fn is_registered_root(&self, root: &Path) -> Result<bool, StorageError> {
+        Ok(self
+            .list()
+            .await?
+            .iter()
+            .any(|project| project.root == root)
+            && self
+                .browser
+                .canonicalize_root(root.to_path_buf())
+                .await
+                .is_ok_and(|canonical| canonical == root))
+    }
+
     /// Canonicalizes and registers a workspace as a project.
     ///
     /// # Errors

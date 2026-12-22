@@ -14,9 +14,11 @@ use crate::{
     apply_provider_prompt, conversation_title, resolve_normal, resolve_submission,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SendTarget {
     New,
+    /// A manually confirmed run, always in its own conversation.
+    Task(String),
     Existing(ConversationId),
 }
 
@@ -60,12 +62,43 @@ impl SendMessageInput {
             }
             None => resolve_normal(&prompt),
         };
+        let (conversation_id, title) = match self.target {
+            SendTarget::Task(name) => {
+                let permits = match workspace_root {
+                    None => command.command_id.is_none(),
+                    Some(_) => {
+                        command.command_id == Some(CommandId::new("review"))
+                            && command.tool_policy == magenta_core::AgentToolPolicy::ReadOnly
+                    }
+                };
+                if !permits || !self.attachments.is_empty() {
+                    return Err(SendMessageError::WorkspaceUnavailable);
+                }
+                if prompt.is_empty() || name.trim().is_empty() {
+                    return Err(SendMessageError::EmptyPrompt);
+                }
+                let label = name.split_whitespace().collect::<Vec<_>>().join(" ");
+                let label = label
+                    .chars()
+                    .take(magenta_core::PromptTemplate::MAX_NAME_CHARS)
+                    .collect::<String>();
+                (None, format!("Task · {label}"))
+            }
+            target => {
+                let id = if let SendTarget::Existing(id) = target {
+                    Some(id)
+                } else {
+                    None
+                };
+                (
+                    id,
+                    title_from_prompt(&command.title_seed, &self.attachments),
+                )
+            }
+        };
         let turn = BeginTurn {
-            conversation_id: match self.target {
-                SendTarget::New => None,
-                SendTarget::Existing(id) => Some(id),
-            },
-            title: title_from_prompt(&command.title_seed, &self.attachments),
+            conversation_id,
+            title,
             prompt,
             command_id: command.command_id.clone(),
             attachments: self.attachments,

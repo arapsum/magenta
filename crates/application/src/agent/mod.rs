@@ -81,6 +81,7 @@ pub struct RunWorkspaceAgent {
     command_runner: Option<Arc<dyn WorkspaceCommandRunner>>,
     repository: Option<Arc<dyn RepositoryAccess>>,
     command_catalog: Option<Arc<dyn CommandCatalog>>,
+    project_catalog: Option<ProjectCatalog>,
     context_services: Option<AgentContextServices>,
     code_indexer: Option<Arc<dyn CodeIndexMaintainer>>,
     workspace_sessions: Option<(Arc<dyn WorkspaceSessionAccess>, Arc<dyn AgentSessionStore>)>,

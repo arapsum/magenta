@@ -32,6 +32,7 @@ impl RunWorkspaceAgent {
             command_runner,
             repository: None,
             command_catalog: None,
+            project_catalog: None,
             context_services: None,
             code_indexer: None,
             workspace_sessions: None,
@@ -47,6 +48,12 @@ impl RunWorkspaceAgent {
     #[must_use]
     pub fn with_repository(mut self, repository: Arc<dyn RepositoryAccess>) -> Self {
         self.repository = Some(repository);
+        self
+    }
+
+    #[must_use]
+    pub fn with_project_catalog(mut self, projects: crate::ProjectCatalog) -> Self {
+        self.project_catalog = Some(projects);
         self
     }
 
@@ -113,6 +120,18 @@ impl RunWorkspaceAgent {
         workspace_root: std::path::PathBuf,
         context: ProjectTurnContext<'_>,
     ) -> Result<PendingAgentGeneration, SendMessageError> {
+        if matches!(input.target, crate::SendTarget::Task(_)) {
+            let catalog = self
+                .project_catalog
+                .as_ref()
+                .ok_or(SendMessageError::WorkspaceUnavailable)?;
+            if !context.excerpts.is_empty()
+                || context.instructions.is_some()
+                || !catalog.is_registered_root(&workspace_root).await?
+            {
+                return Err(SendMessageError::WorkspaceUnavailable);
+            }
+        }
         let (mut turn, command) = input.into_turn(
             self.command_catalog.as_deref(),
             Some(workspace_root.clone()),
@@ -373,6 +392,20 @@ impl RunWorkspaceAgent {
             .workspace_root
             .filter(|root| is_original_workspace(root))
             .ok_or(RetryMessageError::WorkspaceUnavailable)?;
+        if command_id
+            .as_ref()
+            .is_some_and(|id| id.as_str() == "review")
+        {
+            let projects = self
+                .project_catalog
+                .as_ref()
+                .ok_or(RetryMessageError::WorkspaceUnavailable)?;
+            if command.tool_policy != magenta_core::AgentToolPolicy::ReadOnly
+                || !projects.is_registered_root(&root).await?
+            {
+                return Err(RetryMessageError::WorkspaceUnavailable);
+            }
+        }
         self.ensure_review_available(&root)
             .await
             .map_err(RetryMessageError::WorkspaceSession)?;
