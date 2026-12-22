@@ -1,6 +1,8 @@
 use std::ops::Range;
 
-use magenta_core::{ConversationMatch, MessageId, MessageSequence, StorageError, StorageErrorKind};
+use magenta_core::{
+    BranchOrigin, ConversationMatch, MessageId, MessageSequence, StorageError, StorageErrorKind,
+};
 
 use crate::{Result, failure, records};
 
@@ -26,7 +28,10 @@ pub const FIND_MESSAGES: &str = "
 ";
 
 pub const BRANCH_TARGET: &str = "
-    SELECT c.title, m.sequence, m.role, m.generation,
+    SELECT c.title, m.sequence, m.role, m.generation, m.status,
+           CASE WHEN m.role='user' THEN m.content ELSE '' END,
+           (SELECT MAX(previous.sequence) FROM messages previous
+            WHERE previous.conversation_id=c.id AND previous.sequence<m.sequence),
            EXISTS(SELECT 1 FROM messages active WHERE active.conversation_id=c.id
                   AND active.sequence<=m.sequence AND active.status='streaming')
     FROM conversations c JOIN messages m ON m.conversation_id=c.id
@@ -84,40 +89,55 @@ pub fn check_archive(archived: bool, streaming: bool) -> Result<()> {
 }
 
 pub struct BranchTarget {
-    pub title: String,
-    pub sequence: i64,
+    pub origin: BranchOrigin,
+    pub previous_sequence: Option<MessageSequence>,
     pub generation: String,
+    pub role: String,
+    pub status: String,
+    pub draft: String,
+    pub streaming: bool,
 }
 
 impl BranchTarget {
-    pub fn checked(
-        title: String,
-        sequence: i64,
-        role: &str,
-        generation: String,
-        streaming: bool,
-    ) -> Result<Self> {
-        if role != "assistant" {
+    pub fn check_response(&self) -> Result<()> {
+        if self.role != "assistant" {
             return Err(failure(
                 StorageErrorKind::InvalidData,
                 "branch target must be an assistant response",
             ));
         }
-        if streaming {
+        self.check_finalized()
+    }
+
+    pub fn check_question(&self) -> Result<()> {
+        if self.role != "user" {
+            return Err(failure(
+                StorageErrorKind::InvalidData,
+                "edit branch target must be a user question",
+            ));
+        }
+        self.check_finalized()?;
+        if self.status != "complete" || self.draft.trim().is_empty() {
+            return Err(failure(
+                StorageErrorKind::InvalidData,
+                "edit branch requires a saved question with text",
+            ));
+        }
+        Ok(())
+    }
+
+    fn check_finalized(&self) -> Result<()> {
+        if self.streaming {
             return Err(failure(
                 StorageErrorKind::Conflict,
                 "branch history includes a streaming response",
             ));
         }
-        Ok(Self {
-            title,
-            sequence,
-            generation,
-        })
+        Ok(())
     }
 
     pub fn branch_title(&self) -> String {
-        format!("Branch of {}", self.title)
+        format!("Branch of {}", self.origin.title)
     }
 }
 

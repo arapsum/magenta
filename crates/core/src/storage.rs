@@ -193,6 +193,15 @@ pub trait ConversationStore: Send + Sync {
     fn branch(&self, _id: ConversationId, _through: MessageId) -> StorageFuture<ConversationPage> {
         unsupported_history_operation()
     }
+    /// Return a saved text question as an unsent draft with its preceding history.
+    /// When the question has no preceding messages, return no saved conversation.
+    fn edit_branch(
+        &self,
+        _id: ConversationId,
+        _question: MessageId,
+    ) -> StorageFuture<(Option<ConversationPage>, String)> {
+        unsupported_history_operation()
+    }
     fn branch_origin(&self, _id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         Box::pin(async { Ok(None) })
     }

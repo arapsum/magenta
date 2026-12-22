@@ -230,6 +230,17 @@ impl ConversationStore for SqliteConversationStore {
         })
     }
 
+    fn edit_branch(
+        &self,
+        id: ConversationId,
+        question: MessageId,
+    ) -> StorageFuture<(Option<ConversationPage>, String)> {
+        let attachments_path = Arc::clone(&self.attachments_path);
+        self.run(move |connection| {
+            history::sqlite::edit_branch(connection, &attachments_path, id, question)
+        })
+    }
+
     fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         self.run(move |connection| history::sqlite::branch_origin(connection, id))
     }

@@ -3,7 +3,7 @@ use std::path::Path;
 use magenta_core::{BranchOrigin, ConversationMatch};
 
 use super::{
-    Connection, ConversationId, ConversationPage, MessageId, MessageSequence, Result,
+    Connection, ConversationId, ConversationPage, MessageId, MessageSequence, Result, Transaction,
     TransactionBehavior, as_i64, as_u64, db, params, reading,
 };
 use crate::{
@@ -101,34 +101,81 @@ pub(super) async fn branch(
     id: ConversationId,
     through: MessageId,
 ) -> Result<ConversationPage> {
-    let id = as_i64(id.0)?;
-    let through = as_i64(through.0)?;
-    let mut copies = BranchCopies::new(attachments_path);
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await
         .map_err(db)?;
-    let target = {
-        let mut statement = transaction
-            .prepare(history::BRANCH_TARGET)
-            .await
-            .map_err(db)?;
-        let mut rows = statement.query(params![id, through]).await.map_err(db)?;
-        let row = rows
-            .next()
-            .await
-            .map_err(db)?
-            .ok_or_else(history::missing_branch_target)?;
-        let target = BranchTarget::checked(
-            row.get(0).map_err(db)?,
-            row.get(1).map_err(db)?,
-            &row.get::<String>(2).map_err(db)?,
-            row.get(3).map_err(db)?,
-            row.get::<i64>(4).map_err(db)? != 0,
-        )?;
-        rows.next().await.map_err(db)?;
-        target
+    let target = read_branch_target(&transaction, id, through).await?;
+    target.check_response()?;
+    let sequence = target.origin.message_sequence;
+    write_branch(transaction, attachments_path, target, sequence).await
+}
+
+pub(super) async fn edit_branch(
+    mut connection: Connection,
+    attachments_path: &Path,
+    id: ConversationId,
+    question: MessageId,
+) -> Result<(Option<ConversationPage>, String)> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await
+        .map_err(db)?;
+    let mut target = read_branch_target(&transaction, id, question).await?;
+    target.check_question()?;
+    let draft = std::mem::take(&mut target.draft);
+    let page = if let Some(previous) = target.previous_sequence {
+        Some(write_branch(transaction, attachments_path, target, previous).await?)
+    } else {
+        transaction.commit().await.map_err(db)?;
+        None
     };
+    Ok((page, draft))
+}
+
+async fn read_branch_target(
+    connection: &Connection,
+    id: ConversationId,
+    target: MessageId,
+) -> Result<BranchTarget> {
+    let mut statement = connection
+        .prepare(history::BRANCH_TARGET)
+        .await
+        .map_err(db)?;
+    let mut rows = statement
+        .query(params![as_i64(id.0)?, as_i64(target.0)?])
+        .await
+        .map_err(db)?;
+    let row = rows
+        .next()
+        .await
+        .map_err(db)?
+        .ok_or_else(history::missing_branch_target)?;
+    let result = BranchTarget {
+        origin: BranchOrigin {
+            conversation_id: id,
+            message_id: target,
+            message_sequence: MessageSequence(row.get(1).map_err(db)?),
+            title: row.get(0).map_err(db)?,
+        },
+        role: row.get(2).map_err(db)?,
+        generation: row.get(3).map_err(db)?,
+        status: row.get(4).map_err(db)?,
+        draft: row.get(5).map_err(db)?,
+        previous_sequence: row.get::<Option<i64>>(6).map_err(db)?.map(MessageSequence),
+        streaming: row.get::<i64>(7).map_err(db)? != 0,
+    };
+    rows.next().await.map_err(db)?;
+    Ok(result)
+}
+
+async fn write_branch(
+    transaction: Transaction<'_>,
+    attachments_path: &Path,
+    target: BranchTarget,
+    through: MessageSequence,
+) -> Result<ConversationPage> {
+    let mut copies = BranchCopies::new(attachments_path);
     transaction
         .execute(
             history::CREATE_BRANCH,
@@ -137,18 +184,26 @@ pub(super) async fn branch(
         .await
         .map_err(db)?;
     let branch = transaction.last_insert_rowid();
+    let origin = target.origin;
+    let source = as_i64(origin.conversation_id.0)?;
     transaction
         .execute(
             history::WRITE_ORIGIN,
-            params![branch, id, through, target.sequence, target.title],
+            params![
+                branch,
+                source,
+                as_i64(origin.message_id.0)?,
+                origin.message_sequence.0,
+                origin.title
+            ],
         )
         .await
         .map_err(db)?;
     transaction
-        .execute(history::COPY_MESSAGES, params![branch, id, target.sequence])
+        .execute(history::COPY_MESSAGES, params![branch, source, through.0])
         .await
         .map_err(db)?;
-    copy_attachments(&transaction, branch, id, &mut copies).await?;
+    copy_attachments(&transaction, branch, source, &mut copies).await?;
 
     let branch = ConversationId(as_u64(branch)?);
     let conversation = reading::read_conversation(&transaction, branch).await?;

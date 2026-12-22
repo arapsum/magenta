@@ -71,6 +71,14 @@ impl ConversationHistory {
         self.store.branch(id, through)
     }
 
+    pub fn edit_branch(
+        &self,
+        id: ConversationId,
+        question: MessageId,
+    ) -> StorageFuture<(Option<ConversationPage>, String)> {
+        self.store.edit_branch(id, question)
+    }
+
     pub fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         self.store.branch_origin(id)
     }

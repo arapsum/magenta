@@ -3,7 +3,7 @@ use std::path::Path;
 use magenta_core::{
     BranchOrigin, ConversationId, ConversationMatch, ConversationPage, MessageId, MessageSequence,
 };
-use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension as _, Transaction, TransactionBehavior, params};
 
 use super::{BranchAttachment, BranchTarget, FindQuery};
 use crate::{Result, attachments::BranchCopies, database_error, invalid, now, records};
@@ -77,22 +77,73 @@ pub fn branch(
     id: ConversationId,
     through: MessageId,
 ) -> Result<ConversationPage> {
-    let mut copies = BranchCopies::new(attachments_path);
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
-    let (title, sequence, role, generation, streaming) = transaction
-        .query_row(super::BRANCH_TARGET, params![id.0, through.0], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get::<_, String>(2)?,
-                row.get(3)?,
-                row.get(4)?,
-            ))
-        })
+    let target = read_branch_target(&transaction, id, through)?;
+    target.check_response()?;
+    let sequence = target.origin.message_sequence;
+    write_branch(transaction, attachments_path, target, sequence)
+}
+
+pub fn edit_branch(
+    connection: &mut Connection,
+    attachments_path: &Path,
+    id: ConversationId,
+    question: MessageId,
+) -> Result<(Option<ConversationPage>, String)> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
-    let target = BranchTarget::checked(title, sequence, &role, generation, streaming)?;
+    let mut target = read_branch_target(&transaction, id, question)?;
+    target.check_question()?;
+    let draft = std::mem::take(&mut target.draft);
+    let page = if let Some(previous) = target.previous_sequence {
+        Some(write_branch(
+            transaction,
+            attachments_path,
+            target,
+            previous,
+        )?)
+    } else {
+        transaction.commit().map_err(database_error)?;
+        None
+    };
+    Ok((page, draft))
+}
+
+fn read_branch_target(
+    connection: &Connection,
+    id: ConversationId,
+    target: MessageId,
+) -> Result<BranchTarget> {
+    connection
+        .query_row(super::BRANCH_TARGET, params![id.0, target.0], |row| {
+            Ok(BranchTarget {
+                origin: BranchOrigin {
+                    conversation_id: id,
+                    message_id: target,
+                    message_sequence: MessageSequence(row.get(1)?),
+                    title: row.get(0)?,
+                },
+                role: row.get(2)?,
+                generation: row.get(3)?,
+                status: row.get(4)?,
+                draft: row.get(5)?,
+                previous_sequence: row.get::<_, Option<i64>>(6)?.map(MessageSequence),
+                streaming: row.get(7)?,
+            })
+        })
+        .map_err(database_error)
+}
+
+fn write_branch(
+    transaction: Transaction<'_>,
+    attachments_path: &Path,
+    target: BranchTarget,
+    through: MessageSequence,
+) -> Result<ConversationPage> {
+    let mut copies = BranchCopies::new(attachments_path);
     transaction
         .execute(
             super::CREATE_BRANCH,
@@ -100,19 +151,26 @@ pub fn branch(
         )
         .map_err(database_error)?;
     let branch = ConversationId(u64::try_from(transaction.last_insert_rowid()).map_err(invalid)?);
+    let origin = target.origin;
     transaction
         .execute(
             super::WRITE_ORIGIN,
-            params![branch.0, id.0, through.0, target.sequence, target.title],
+            params![
+                branch.0,
+                origin.conversation_id.0,
+                origin.message_id.0,
+                origin.message_sequence.0,
+                origin.title,
+            ],
         )
         .map_err(database_error)?;
     transaction
         .execute(
             super::COPY_MESSAGES,
-            params![branch.0, id.0, target.sequence],
+            params![branch.0, origin.conversation_id.0, through.0],
         )
         .map_err(database_error)?;
-    copy_attachments(&transaction, branch, id, &mut copies)?;
+    copy_attachments(&transaction, branch, origin.conversation_id, &mut copies)?;
 
     let conversation = records::conversation(&transaction, branch)?;
     let page = records::page(&transaction, branch, None)?;

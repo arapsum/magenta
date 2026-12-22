@@ -124,6 +124,18 @@ impl ConversationStore for TursoAppStore {
         Box::pin(smol::unblock(move || smol::block_on(branch)))
     }
 
+    fn edit_branch(
+        &self,
+        id: ConversationId,
+        question: MessageId,
+    ) -> StorageFuture<(Option<ConversationPage>, String)> {
+        let attachments_path = Arc::clone(&self.attachments_path);
+        let branch = self.run(async move |connection| {
+            history::edit_branch(connection, &attachments_path, id, question).await
+        });
+        Box::pin(smol::unblock(move || smol::block_on(branch)))
+    }
+
     fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         self.run(async move |connection| history::branch_origin(&connection, id).await)
     }
