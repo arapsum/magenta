@@ -18,6 +18,7 @@ mod projects;
 mod prompts;
 mod regenerate_message;
 mod send_message;
+mod text_files;
 pub mod trace;
 
 pub use agent::{
@@ -49,3 +50,4 @@ pub use regenerate_message::{
     PendingRegeneration, PendingRetry, RegenerateMessage, RegenerateMessageInput, RetryMessageInput,
 };
 pub use send_message::{PendingGeneration, SendMessage, SendMessageInput, SendTarget};
+pub use text_files::{MAX_TEXT_FILE_BYTES, TextFile, TextFileError, read_text_file};
