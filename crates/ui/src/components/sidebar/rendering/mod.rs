@@ -253,19 +253,17 @@ impl SidebarView {
                             .size(px(30.))
                             .p_0()
                             .icon(IconName::Ellipsis)
-                            .tooltip(format!("{menu_label} conversation"))
+                            .tooltip("Conversation options")
+                            .accessibility_label("Conversation options")
                             .accessibility_id(format!("conversation-more-{}", id.0))
                             .text_color(cx.theme().muted_foreground)
                             .dropdown_menu(move |menu, window, _cx| {
-                                let action_view = view.clone();
-                                let rename_view = view.clone();
-                                let delete_view = view.clone();
                                 menu.item(
                                     PopupMenuItem::new(menu_label)
                                         .icon(Icon::empty().path("icons/conversation-pin.svg"))
                                         .disabled(!history_actions_enabled)
                                         .on_click(window.listener_for(
-                                            &action_view,
+                                            &view,
                                             move |sidebar, _, _, cx| {
                                                 sidebar.set_pinned(id, next_pinned, cx);
                                             },
@@ -276,9 +274,19 @@ impl SidebarView {
                                         .icon(Icon::empty().path("icons/conversation-rename.svg"))
                                         .disabled(!history_actions_enabled)
                                         .on_click(window.listener_for(
-                                            &rename_view,
+                                            &view,
                                             move |sidebar, _, window, cx| {
                                                 sidebar.start_rename(id, window, cx);
+                                            },
+                                        )),
+                                )
+                                .item(
+                                    PopupMenuItem::new("Export conversation…")
+                                        .disabled(!history_actions_enabled)
+                                        .on_click(window.listener_for(
+                                            &view,
+                                            move |_, _, _, cx| {
+                                                cx.emit(SidebarEvent::ExportConversation(id));
                                             },
                                         )),
                                 )
@@ -288,7 +296,7 @@ impl SidebarView {
                                         .icon(Icon::empty().path("icons/conversation-delete.svg"))
                                         .disabled(!history_actions_enabled)
                                         .on_click(window.listener_for(
-                                            &delete_view,
+                                            &view,
                                             move |sidebar, _, _, cx| {
                                                 if sidebar.history_actions.is_enabled() {
                                                     cx.emit(SidebarEvent::DeleteConversation(id));

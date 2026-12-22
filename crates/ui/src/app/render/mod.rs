@@ -155,6 +155,48 @@ impl MainView {
             .into_any_element()
     }
 
+    fn unsaved_response_banner(cx: &Context<'_, Self>) -> impl IntoElement {
+        h_flex()
+            .absolute()
+            .top(px(36.))
+            .right(px(24.))
+            .items_center()
+            .gap(px(8.))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(cx.theme().danger.opacity(0.55))
+            .bg(cx.theme().background)
+            .child(Icon::new(IconName::CircleX).xsmall())
+            .child(
+                v_flex()
+                    .gap(px(1.))
+                    .child(div().font_medium().child("Response not saved"))
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("The response is still visible. Retry before leaving."),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Reference: MAG-STORAGE-WRITE"),
+                    ),
+            )
+            .child(
+                Button::new("retry-save")
+                    .outline()
+                    .small()
+                    .label("Retry")
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.retry_save(window, cx);
+                    })),
+            )
+    }
+
     fn render_frame(
         &self,
         content: AnyElement,
@@ -164,6 +206,11 @@ impl MainView {
     ) -> impl IntoElement {
         div()
             .track_focus(&self.focus_handle)
+            .on_action(cx.listener(|main, _: &export::OpenExport, window, cx| {
+                if let Some(id) = main.tab.id {
+                    main.open_export(id, window, cx);
+                }
+            }))
             .on_action(cx.listener(|main, action: &tabs::TabAction, window, cx| {
                 main.on_tab_action(*action, window, cx);
             }))
@@ -216,52 +263,11 @@ impl MainView {
             .when(
                 self.response_runs.has_unsaved_for(self.tab.id)
                     && self.operation == history::Operation::Idle,
-                |this| {
-                    this.child(
-                        h_flex()
-                            .absolute()
-                            .top(px(36.))
-                            .right(px(24.))
-                            .items_center()
-                            .gap(px(8.))
-                            .px(px(10.))
-                            .py(px(6.))
-                            .rounded(px(8.))
-                            .border_1()
-                            .border_color(cx.theme().danger.opacity(0.55))
-                            .bg(cx.theme().background)
-                            .child(Icon::new(IconName::CircleX).xsmall())
-                            .child(
-                                v_flex()
-                                    .gap(px(1.))
-                                    .child(div().font_medium().child("Response not saved"))
-                                    .child(
-                                        div()
-                                            .text_size(px(10.))
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(
-                                                "The response is still visible. Retry before leaving.",
-                                            ),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(10.))
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child("Reference: MAG-STORAGE-WRITE"),
-                                    ),
-                            )
-                            .child(
-                                Button::new("retry-save")
-                                    .outline()
-                                    .small()
-                                    .label("Retry")
-                                    .on_click(cx.listener(|main, _, window, cx| {
-                                        main.retry_save(window, cx);
-                                    })),
-                            ),
-                    )
-                },
+                |this| this.child(Self::unsaved_response_banner(cx)),
             )
+            .when_some(self.export.as_ref(), |this, dialog| {
+                this.child(dialog.render(cx))
+            })
     }
 }
 

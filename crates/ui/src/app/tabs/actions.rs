@@ -32,7 +32,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.finder_open.is_open() || self.pending_deletion.is_some() {
+        if self.finder_open.is_open() || self.pending_deletion.is_some() || self.export.is_some() {
             return;
         }
         let navigation = match action {

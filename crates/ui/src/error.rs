@@ -28,6 +28,18 @@ pub enum MagentaError {
         #[source]
         source: magenta_core::StorageError,
     },
+    #[error("failed to export a conversation")]
+    Export {
+        #[source]
+        source: magenta_application::ExportError,
+    },
+    #[error("window lost focus before copying the transcript")]
+    ExportFocus,
+    #[error("failed to open the export file picker")]
+    ExportPicker {
+        #[source]
+        source: anyhow::Error,
+    },
     #[error("failed to load theme definitions")]
     ThemeLoad {
         #[source]
@@ -146,6 +158,19 @@ impl MagentaError {
                     "Magenta could not open local history. ",
                     "Retry from the sidebar before sending messages."
                 ),
+            },
+            Self::Export { source } => export_error_presentation(source),
+            Self::ExportFocus => ErrorPresentation {
+                code: "MAG-EXPORT-FOCUS",
+                severity: ErrorSeverity::Warning,
+                title: "Copy interrupted",
+                message: "Return to Magenta and choose Copy again.",
+            },
+            Self::ExportPicker { .. } => ErrorPresentation {
+                code: "MAG-EXPORT-PICKER",
+                severity: ErrorSeverity::Error,
+                title: "Save dialog unavailable",
+                message: "Check the desktop file picker or copy the transcript instead.",
             },
             Self::StorageLoad { .. } => ErrorPresentation {
                 code: "MAG-STORAGE-LOAD",
@@ -436,6 +461,41 @@ const fn context_too_large_presentation() -> ErrorPresentation {
         severity: ErrorSeverity::Warning,
         title: "Context limit reached",
         message: "Shorten this message or remove some images and context, then try again.",
+    }
+}
+
+const fn export_error_presentation(error: &magenta_application::ExportError) -> ErrorPresentation {
+    use magenta_application::ExportError;
+    let (code, title, message) = match error {
+        ExportError::Pending => {
+            return ErrorPresentation {
+                code: "MAG-EXPORT-PENDING",
+                severity: ErrorSeverity::Warning,
+                title: "Wait for this reply to save",
+                message: "Finish or stop the reply and retry any failed save before exporting.",
+            };
+        }
+        ExportError::AlreadyExists => (
+            "MAG-EXPORT-EXISTS",
+            "File already exists",
+            "Choose a new filename. The existing file is unchanged.",
+        ),
+        ExportError::Write(_) => (
+            "MAG-EXPORT-WRITE",
+            "Couldn’t save the file",
+            "Check disk space or choose another folder.",
+        ),
+        ExportError::Read(_) | ExportError::Encode(_) => (
+            "MAG-EXPORT-READ",
+            "Couldn’t prepare this transcript",
+            "Check that the conversation is still in history and try again.",
+        ),
+    };
+    ErrorPresentation {
+        code,
+        title,
+        message,
+        severity: ErrorSeverity::Error,
     }
 }
 

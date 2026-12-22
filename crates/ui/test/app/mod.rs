@@ -16,6 +16,7 @@ mod account;
 mod behavior;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
+mod export;
 mod finder;
 mod tabs;
 mod workspace_review;

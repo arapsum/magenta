@@ -119,6 +119,9 @@ impl MainView {
         }
     }
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.export.is_some() || self.pending_deletion.is_some() {
+            return;
+        }
         if !self.finder_open.is_open() {
             self.finder_return_focus = window.focused(cx);
         }

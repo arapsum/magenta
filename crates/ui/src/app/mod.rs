@@ -1,5 +1,6 @@
 mod account;
 mod deletion;
+mod export;
 mod finder;
 mod generation;
 mod history;
@@ -113,6 +114,7 @@ pub struct MainView {
     deferred_navigation: Option<history::Navigation>,
     close_requested: CloseState,
     pending_deletion: Option<PendingDeletion>,
+    export: Option<export::ExportDialog>,
     account_state: AccountState,
     finder_open: PanelState,
     finder_input: Entity<InputState>,
@@ -197,7 +199,11 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
     tabs::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
-        KeyBinding::new("escape", CloseConversationFinder, None),
+        KeyBinding::new(
+            "escape",
+            CloseConversationFinder,
+            Some("ConversationFinder"),
+        ),
         KeyBinding::new("down", SelectNextFinderResult, Some("ConversationFinder")),
         KeyBinding::new("up", SelectPreviousFinderResult, Some("ConversationFinder")),
         KeyBinding::new("enter", ConfirmFinderResult, Some("ConversationFinder")),
@@ -212,6 +218,7 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
             Some("DeleteConversationDialog"),
         ),
     ]);
+    export::bind_keys(cx);
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -333,6 +340,7 @@ impl MainView {
             deferred_navigation: None,
             close_requested: CloseState::Open,
             pending_deletion: None,
+            export: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
             finder_input,
@@ -400,6 +408,12 @@ impl MainView {
                     }
                     SidebarEvent::SetPinned(id, pinned) => {
                         main.set_pinned(*id, *pinned, window, cx);
+                    }
+                    SidebarEvent::ExportConversation(id) => {
+                        let id = *id;
+                        cx.defer_in(window, move |main, window, cx| {
+                            main.open_export(id, window, cx);
+                        });
                     }
                     SidebarEvent::DeleteConversation(id) => {
                         main.confirm_delete_conversation(*id, window, cx);
