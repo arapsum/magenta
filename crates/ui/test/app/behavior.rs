@@ -639,8 +639,10 @@ fn workbench_layout_reserves_space_for_the_visible_sidebar(cx: &mut TestAppConte
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.sidebar
-                    .update(cx, |sidebar, cx| sidebar.toggle_collapsed(cx));
+                main.sidebar.update(
+                    cx,
+                    crate::components::sidebar::SidebarView::toggle_collapsed,
+                );
                 assert!(!main.compact_workbench(window, cx));
                 cx.notify();
             });
