@@ -155,26 +155,8 @@ impl SidebarView {
             .h(ROW_HEIGHT)
             .items_center()
             .rounded(ROW_RADIUS)
-            .border_1()
-            .border_color(if emphasized {
-                cx.theme().primary.opacity(0.3)
-            } else {
-                cx.theme().transparent
-            })
             .when(emphasized, |this| this.bg(active_background))
             .hover(move |this| this.bg(hover_background))
-            .when(emphasized, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .left(px(0.))
-                        .top(px(8.))
-                        .bottom(px(8.))
-                        .w(px(2.))
-                        .rounded_full()
-                        .bg(cx.theme().primary),
-                )
-            })
             .child(disclosure)
             .child(project_button)
             .child(actions)
@@ -253,9 +235,9 @@ impl SidebarView {
                         } else {
                             IconName::Folder
                         })
-                        .xsmall()
+                        .size(px(14.))
                         .text_color(if active {
-                            cx.theme().primary
+                            cx.theme().magenta
                         } else {
                             cx.theme().sidebar_foreground
                         }),
