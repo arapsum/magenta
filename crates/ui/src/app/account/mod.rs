@@ -267,9 +267,10 @@ impl MainView {
                             main.run_account_action(*action, window, cx);
                         }
                         SettingsWindowEvent::TypographyChanged => {
-                            main.tab.conversation.update(cx, |conversation, cx| {
-                                conversation.refresh_math_typography(cx);
-                            });
+                            for tab in main.open_tabs() {
+                                tab.conversation
+                                    .update(cx, ConversationView::refresh_math_typography);
+                            }
                         }
                         SettingsWindowEvent::GenerationDefaultsChanged => {
                             main.apply_generation_defaults(window, cx);

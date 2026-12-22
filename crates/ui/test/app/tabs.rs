@@ -203,3 +203,105 @@ fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut
         assert_ne!(main.tab.key(), main.open_tabs().last().unwrap().key());
     });
 }
+
+#[gpui_kit::test]
+fn keyboard_actions_in_an_editor_control_files_before_conversations(cx: &mut TestAppContext) {
+    let (window, view) = setup_with_projects_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1480.), px(800.)),
+    );
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.navigate(None, window, cx);
+                main.tab.id = Some(ConversationId(7));
+                for path in ["first.md", "second.md"] {
+                    main.show_workspace_change(
+                        ConversationId(7),
+                        AgentWorkspaceChange {
+                            call_id: path.into(),
+                            path: path.into(),
+                            kind: WorkspaceChangeKind::Modify,
+                            content: "Hello".into(),
+                            diff: String::new(),
+                            state: WorkspaceChangeState::Committed,
+                            error: None,
+                        },
+                        window,
+                        cx,
+                    );
+                }
+            });
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let bounds = visual.debug_bounds("agent-workbench").unwrap();
+    let editor = gpui_kit::point(bounds.right() - px(90.), bounds.center().y);
+    visual.simulate_click(editor, gpui_kit::Modifiers::default());
+    visual.simulate_keystrokes("ctrl-tab");
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 2);
+    });
+    visual.simulate_click(editor, gpui_kit::Modifiers::default());
+    visual.simulate_keystrokes(CLOSE);
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
+        assert_eq!(main.open_tabs().count(), 2);
+    });
+}
+
+#[gpui_kit::test]
+fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut TestAppContext) {
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let id = ConversationId(7);
+                let message_id = MessageId(77);
+                main.tab.id = Some(id);
+                let message = Message {
+                    id: message_id,
+                    conversation_id: id,
+                    role: MessageRole::Assistant,
+                    command_id: None,
+                    content: "Partial".into(),
+                    status: MessageStatus::Streaming,
+                    attachments: Vec::new(),
+                    generation_outcome: None,
+                    failure: None,
+                    assistant_trace: AssistantTrace::default(),
+                };
+                main.response_runs
+                    .insert_terminal(message, page(7).conversation);
+                main.response_runs
+                    .runs
+                    .get_mut(&message_id)
+                    .unwrap()
+                    .streaming = true;
+                main.sync_run(message_id, cx);
+                assert!(main.tab.composer.read(cx).is_generating());
+                main.navigate(None, window, cx);
+                let run = main.response_runs.runs.get_mut(&message_id).unwrap();
+                run.assistant.message.content = "Final reply".into();
+                run.mark_terminal(MessageStatus::Complete, None, None);
+                main.sync_run(message_id, cx);
+                assert!(main.response_runs.mark_saved(message_id));
+                assert!(main.tab.conversation.read(cx).snapshot().is_none());
+                assert!(!main.tab.composer.read(cx).is_generating());
+                main.navigate(Some(id), window, cx);
+                let transcript = main.tab.conversation.read(cx).snapshot().unwrap();
+                assert_eq!(transcript.messages[0].content, "Final reply");
+                assert!(!main.tab.conversation.read(cx).is_streaming());
+                assert!(main.can_write(cx));
+            });
+        })
+        .unwrap();
+}

@@ -247,7 +247,7 @@ impl ConversationView {
         )
     }
 
-    pub(super) fn close_attachment_preview(
+    pub(crate) fn close_attachment_preview(
         &mut self,
         window: &mut Window,
         cx: &mut Context<'_, Self>,

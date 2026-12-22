@@ -116,6 +116,9 @@ impl MainView {
         self.tab
             .composer
             .update(cx, |composer, cx| composer.suspend(window, cx));
+        self.tab.conversation.update(cx, |conversation, cx| {
+            conversation.close_attachment_preview(window, cx);
+        });
         if let Some(workbench) = &self.tab.workbench {
             workbench.update(cx, |workbench, _| workbench.suspend());
         }
