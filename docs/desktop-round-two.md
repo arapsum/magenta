@@ -47,7 +47,7 @@ is local and leaves the final send to the user.
 
 **Delivered** · [Action palette](../README.md#action-palette),
 [portable templates](../README.md#move-prompt-templates-between-libraries)
-and [branch editing](../README.md#find-and-archive). The combined desktop
+and [branch editing](../README.md#branch-and-compare). The combined desktop
 suite passed 29 tests, with another 11 for prompt validation and 13 for
 storage and history. On X11, F1 opened the library. Import kept a conflicting
 name and added the new template. Export produced a private JSON file with
@@ -64,6 +64,19 @@ introducing new ways to send and discard context.
 | L1 · Reply details and usage | [Msty Nexus token split](https://docs.msty.ai/nexus/usage) | Inspect the saved model and provider-reported input and output counts. Explain missing data and avoid inferring a bill. Reopening a saved reply gives the same values. |
 | L2 · Text file context | [Open WebUI file previews](https://docs.openwebui.com/features/chat/files-import-export/) and [Jan document context](https://docs.jan.ai/desktop/file-upload) | Choose a local UTF-8 file without granting folder access. Preview, limit and remove its contents before sending. Reject binary and oversized files. |
 | L3 · Temporary chat | [ChatGPT temporary chat](https://help.openai.com/en/articles/8914046-temporary-chat-in-chatgpt) and [Open WebUI chat modes](https://docs.openwebui.com/features/chat/) | Have a text conversation in memory, cancel a reply or discard the session. Keep it out of history and recovery. Explain that the selected provider still receives messages. |
+
+**Delivered** · [Reply details](../README.md#reply-details),
+[text file insertion](../README.md#insert-a-text-file) and
+[temporary chat](../README.md#temporary-chat). Ten combined desktop tests
+passed, including the existing comparison and the new cancellation,
+keyboard, narrow-window and sign-out cases. The application tests cover
+file limits, protected paths, complete-turn selection and stream lifetime.
+On X11, a saved reply reopened with 12 input and two output tokens from
+the fixture. The native picker inserted the reviewed text, and one Undo
+restored the original draft. Two temporary prompts sent only the expected
+history to the local fixture. Both X11 and Wayland restored the original
+draft on discard and showed zero saved messages after restart. The X11
+check also verified formatted Markdown and code blocks.
 
 ## Verification
 

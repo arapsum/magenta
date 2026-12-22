@@ -34,6 +34,21 @@ availability, but currently disables **all agent commands**, including when
 Bubblewrap is installed, until commands can run against the reviewed AgentFS
 overlay. Installing Bubblewrap alone does not enable commands in this candidate.
 
+## Temporary and file-based messages
+
+[Temporary chat](../README.md#temporary-chat) keeps a text session in
+memory. Discarding it or closing the app cancels pending generation and
+leaves no Magenta conversation to reopen. The selected provider receives
+the question and applicable earlier turns. Provider logs, OS swap and
+the clipboard can retain data outside the app. Signing out ends the
+ability to send from that session.
+
+[Inserting a text file](../README.md#insert-a-text-file) into an ordinary
+draft is separate from granting project access. The preview uses a
+snapshot of the selected file. Review and redact it before sending.
+Sent text is stored with the question, available to later turns, and
+included in conversation exports.
+
 ## Projects and recovery
 
 **Attach project** and the sidebar project shortcuts select a folder for the

@@ -47,6 +47,17 @@ text-only requests with the same limits. Both must validate before the
 first stream starts. Dropping a stream cancels only that side. Neither
 request participates in title generation, tools or history writes.
 
+`SendMessage::temporary_budget` and `temporary_chat` accept completed
+question and answer pairs from the caller. They select recent whole
+turns and append the current message exactly once. The caller owns
+the stream, cancellation and session lifetime. See the
+[temporary chat tests](test/send_message/temporary.rs).
+
+[`read_text_file`](src/text_files.rs) reads a bounded UTF-8 snapshot.
+`TextFile::insertion` wraps the file name and text in a fence long enough
+to contain nested code blocks. The composer inserts the previewed bytes.
+The eventual message has the same persistence rules as typed input.
+
 [`ProjectCatalog::preview_excerpt`](src/projects/excerpts.rs) checks a
 whole file against the displayed text, keeps the selected lines and
 records a digest. `RunWorkspaceAgent::execute_with_context` rechecks the

@@ -9,6 +9,7 @@ support target is Ubuntu 24.04 on Wayland and X11. Read
 [Alpha limitations and privacy](docs/alpha.md), [release notes](CHANGELOG.md),
 and [contribution guidance](CONTRIBUTING.md) alongside the [Alpha roadmap](ROADMAP.md)
 and the [desktop feature milestones](docs/feature-milestones.md).
+The [second round](docs/desktop-round-two.md) covers nine more features.
 
 ![Magenta conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
 
@@ -36,7 +37,9 @@ is unavailable, unlock it and choose **Retry keyring**. If **Disconnect**
 fails, choose **Retry disconnect** after unlocking it. The saved account
 may otherwise return when you restart.
 
-Start with a question or an image. When you need files, choose **Attach project**
+Start with a question or an image. For one document,
+[insert a text file](#insert-a-text-file). To give the agent access
+to a folder, choose **Attach project**
 below the prompt or select a project in the sidebar. **Files** opens the explorer
 and **Changes** shows Git changes. Use the folder name to switch projects or
 **Detach project** (×) to continue without file tools. Your prompt, images,
@@ -85,6 +88,7 @@ open conversations and actions for the selected chat.
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
 | Open the action palette | F1 | F1 |
+| Temporary chat | Ctrl+Shift+M | Cmd+Shift+M |
 | Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
@@ -161,6 +165,49 @@ bookmarks. A branch starts with its own bookmarks.
   commands, instructions and project access stay out of both requests.
   Stop or copy either answer independently. Closing the comparison cancels
   outstanding requests and discards both temporary answers.
+
+### Reply details
+
+Choose the **ⓘ** button below a saved reply to see the model, provider
+and stop reason. Input and output tokens appear when the provider reported
+them. The counts cover the final request. A project run may have used
+additional requests. Magenta leaves missing counts unavailable and does
+not calculate a bill.
+
+### Insert a text file
+
+Choose **+ → Text file** in the composer. Select a regular UTF-8 file up
+to 32 KiB. Check the entire preview for secrets. **Insert as text** places
+the reviewed contents and file name at your cursor or replaces the selection.
+One Undo restores the draft. Use **Cancel** to leave it untouched.
+
+This grants no folder access. You can edit or remove the text before
+sending. Once sent, it goes to the selected provider and becomes part of
+saved conversation history. You can still attach a project separately.
+Magenta rejects binary files, symlinks and common credential paths. These
+checks cannot identify every secret.
+
+### Temporary chat
+
+Choose **Temporary chat** from the tab menu or press **Ctrl+Shift+M**
+(**Cmd+Shift+M** on macOS). The dialog starts blank with the selected
+model. It leaves your current draft and project alone. Check the provider
+at the top, then click **Send** or press **Ctrl+Enter** (**Cmd+Enter** on
+macOS). Enter adds a line break. No project tools or commands run.
+
+The provider receives your message and the most recent completed turns
+that fit. An estimate shows when earlier messages will be omitted. **Stop**
+keeps a partial answer visible and excludes that exchange from future
+requests. A session accepts 32 questions. Each reply is limited to 1 MiB.
+
+Completed replies display selectable Markdown. Embedded images are
+blocked. Copy a reply to keep its original Markdown.
+
+Choose **Close** or press Escape, then confirm
+**Discard chat** to return to your draft. Closing the app also drops the
+session. Temporary chats stay out of history, reopened tabs and restart
+recovery. Your provider's retention policy and any clipboard history still
+apply.
 
 ### Project context
 

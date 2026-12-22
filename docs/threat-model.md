@@ -84,6 +84,17 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
   [Data locations and backup](alpha.md#local-data),
   [bookmark storage](../crates/core/src/storage.rs),
   [transcript export](../crates/application/src/export.rs).
+- **Temporary chat.** The [session](../crates/ui/src/app/temporary/mod.rs)
+  sends text to the active provider, omits incomplete turns and never
+  enters saved history or recovery. Embedded images in temporary replies
+  use a local placeholder. Discard drops the stream. Account
+  transitions prevent reuse across sign-ins. This provides no guarantee
+  of memory erasure or provider-side deletion.
+- **File insertion.** A [bounded reader](../crates/application/src/text_files.rs)
+  rejects special files and common credential locations. On Unix it
+  opens each component without following symlinks. Review still matters.
+  Any secret in a regular document can be sent, saved and exported with
+  the conversation. File insertion grants no project tools.
 - **Diagnostics.** Settings → About previews the allowlisted summary it can
   copy. Local paths, credentials, account details, message text and raw logs
   stay out of that summary. The issue action opens the public GitHub forms

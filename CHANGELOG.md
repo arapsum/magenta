@@ -18,6 +18,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   a folder without leaving the thread or losing your draft.
 - Conversation tabs with separate drafts and file views, keyboard navigation,
   background replies and a way to reopen a closed draft in the same window.
+- Inspect a saved reply’s model, stop reason and available token counts.
+- Review a local text file and insert its contents without granting access
+  to a folder. Start a temporary text chat outside saved history.
 - Search actions from the keyboard with F1. Move saved prompt templates
   between libraries using reviewed JSON imports and exports. Start a new
   branch with an earlier question open for editing.

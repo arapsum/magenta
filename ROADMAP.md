@@ -37,6 +37,11 @@ for finding work, revising it and controlling context.
   The [review inbox](README.md#review-inbox) now brings pending requests,
   unsaved answers and recovered project edits together. [Working notes](README.md#working-notes)
   retain Markdown revisions separately from conversations.
+- The [nine follow-up features](docs/desktop-round-two.md) are implemented.
+  F1 opens the action palette. Tabs can be pinned and reordered, saved notes
+  searched and individual messages bookmarked. Templates can move between
+  libraries. Earlier questions can be edited in a separate branch. Users
+  can inspect reply details, insert reviewed text and chat temporarily.
 - [Provider previews](README.md#choose-a-provider) support Claude and
   local Ollama chat. Both remain outside Alpha release qualification.
   [Repeatable tasks](docs/repeatable-tasks.md) use manual confirmation

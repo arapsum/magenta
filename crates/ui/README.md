@@ -34,6 +34,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action palette | [Local commands](src/app/finder/palette.rs) filter by label, alias and shortcut inside the finder and defer to the normal review screens |
 | Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
 | Thread navigation | [Find](src/app/thread_find.rs), [archives](src/app/history/archive.rs) and [branching](src/app/history/branch.rs) |
+| Reply details | [Inline disclosure](src/components/conversation/rendering/reply_details.rs) reads the saved model and outcome |
+| Text file context | [Picker and draft selection](src/components/prompt_input/state/text_files.rs) keep the preview bound to the original composer |
+| Temporary chat | [Session](src/app/temporary/mod.rs) owns temporary turns, the input and the cancellable stream independently of saved tabs |
 | Temporary comparisons | [app/compare](src/app/compare/mod.rs) owns the choices, question, two streams and independent cancellation |
 | Explicit context | [Workbench selection](src/components/agent_workbench/excerpts.rs), [composer sources](src/components/prompt_input/state/project_excerpts.rs) and [project instructions](src/components/prompt_input/state/instructions.rs) |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
@@ -130,6 +133,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action | Shortcut |
 | --- | --- |
 | Action palette | F1 |
+| Temporary chat | Ctrl+Shift+M or Cmd+Shift+M on macOS |
+| Send a temporary message | Ctrl+Enter or Cmd+Enter on macOS |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
 | Message bookmarks | Ctrl+Shift+B or Cmd+Shift+B on macOS |
 | Move open tab in its group | Ctrl+Shift+Page Up / Page Down or Cmd+Shift+Page Up / Page Down on macOS |

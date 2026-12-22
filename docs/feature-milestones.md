@@ -17,7 +17,10 @@ and separate model defaults. OpenAI remains the Alpha provider. I delivers
 [manually confirmed task runs](../README.md#run-a-saved-task). Scheduling
 and command execution remain outside this preview.
 
-This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
+The [second product round](desktop-round-two.md) covers the next nine
+features and their verification in groups J, K and L. The
+[Alpha release roadmap](../ROADMAP.md) tracks packaging and qualification
+separately.
 It leaves the Ubuntu qualification, review, reliability and packaging gates
 in place. [The next nine features](desktop-round-two.md) build on this work
 in groups of three.
