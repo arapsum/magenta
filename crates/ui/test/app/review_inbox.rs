@@ -367,6 +367,10 @@ fn inbox_lists_running_permission_and_unsaved_states_without_deciding(cx: &mut T
     visual.simulate_keystrokes(OPEN_INBOX);
     assert!(visual.debug_bounds("review-inbox").is_some());
     assert!(visual.debug_bounds("review-inbox-message-42").is_some());
+    let attention = visual.debug_bounds("review-section-true-2").unwrap();
+    let ongoing = visual.debug_bounds("review-section-false-1").unwrap();
+    let unsaved = visual.debug_bounds("review-inbox-message-43").unwrap();
+    assert!(attention.bottom() <= unsaved.top() && unsaved.bottom() <= ongoing.top());
     let expected = [
         (MessageId(42), ReviewState::Approval),
         (MessageId(43), ReviewState::ResponseUnsaved),

@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::components::tabbable_button;
-use gpui_kit::component::Disableable as _;
+use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
@@ -135,20 +135,53 @@ impl MainView {
             .when(!unavailable_projects.is_empty(), |this| {
                 this.child(self.unavailable_review_projects(cx))
             })
-            .child(
-                v_flex()
-                    .w_full()
-                    .gap(px(6.))
-                    .children(items.iter().map(|item| {
-                        tabbable_button(
-                            self.review_inbox_row(item, cx),
-                            item.state != ReviewState::Waiting,
+            .children([true, false].into_iter().filter_map(|attention| {
+                let group = items
+                    .iter()
+                    .filter(|item| item.state.needs_attention() == attention);
+                let count = group.clone().count();
+                (count > 0).then(|| {
+                    let label = if attention {
+                        "Needs attention"
+                    } else {
+                        "In progress"
+                    };
+                    v_flex()
+                        .w_full()
+                        .gap(px(4.))
+                        .pb(px(6.))
+                        .child(
+                            h_flex()
+                                .items_center()
+                                .px(px(6.))
+                                .py(px(7.))
+                                .gap(px(7.))
+                                .id(("review-section", usize::from(attention)))
+                                .debug_selector(move || {
+                                    format!("review-section-{attention}-{count}")
+                                })
+                                .text_color(cx.theme().muted_foreground)
+                                .child(div().font_medium().text_size(px(12.)).child(label))
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .px(px(5.))
+                                        .rounded(px(4.))
+                                        .bg(cx.theme().sidebar_accent)
+                                        .child(count.to_string()),
+                                ),
                         )
-                        .with_focus(
-                            (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
-                        )
-                    })),
-            );
+                        .children(group.map(|item| {
+                            tabbable_button(
+                                self.review_inbox_row(item, cx),
+                                item.state != ReviewState::Waiting,
+                            )
+                            .with_focus(
+                                (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
+                            )
+                        }))
+                })
+            }));
 
         Some(
             div()
@@ -223,10 +256,20 @@ impl MainView {
             .border_b_1()
             .border_color(cx.theme().border)
             .child(
-                div()
-                    .font_semibold()
-                    .text_size(px(16.))
-                    .child("Review inbox"),
+                h_flex()
+                    .items_center()
+                    .gap(px(9.))
+                    .child(
+                        Icon::new(Glyph::Inbox)
+                            .size(px(17.))
+                            .text_color(cx.theme().magenta),
+                    )
+                    .child(
+                        div()
+                            .font_semibold()
+                            .text_size(px(16.))
+                            .child("Review inbox"),
+                    ),
             )
             .child(
                 Button::new("close-review-inbox")
@@ -262,10 +305,15 @@ impl MainView {
             || format!("{title} · {label}"),
             |project| format!("{title} · {label} · {project}"),
         );
-        let state_color = if state.needs_attention() {
-            cx.theme().warning
-        } else {
-            cx.theme().muted_foreground
+        let (icon, state_color) = match state {
+            ReviewState::Approval => (Glyph::TriangleAlert, cx.theme().yellow),
+            ReviewState::PendingEdits => (Glyph::GitCompare, cx.theme().yellow),
+            ReviewState::DecisionUnsaved
+            | ReviewState::ResponseUnsaved
+            | ReviewState::ReviewFailed => (Glyph::CircleX, cx.theme().danger),
+            ReviewState::Waiting => (Glyph::Clock, cx.theme().muted_foreground),
+            ReviewState::Running => (Glyph::MessageSquare, cx.theme().blue),
+            _ => (Glyph::RefreshCw, cx.theme().blue),
         };
         let id = target.message.0;
         Button::new(("review-inbox-message", id))
@@ -274,7 +322,7 @@ impl MainView {
             .accessibility_label(accessibility_label)
             .ghost()
             .w_full()
-            .h(px(66.))
+            .h(px(if project.is_some() { 78. } else { 64. }))
             .rounded(px(9.))
             .border_1()
             .border_color(cx.theme().border)
@@ -284,7 +332,18 @@ impl MainView {
                     .w_full()
                     .min_w_0()
                     .items_center()
-                    .gap(px(10.))
+                    .gap(px(11.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(8.))
+                            .size(px(32.))
+                            .bg(state_color.opacity(0.10))
+                            .child(Icon::new(icon).size(px(16.)).text_color(state_color)),
+                    )
                     .child(
                         v_flex()
                             .flex_1()
@@ -304,8 +363,10 @@ impl MainView {
                             })
                             .child(
                                 div()
-                                    .text_size(px(11.))
-                                    .text_color(state_color)
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(cx.theme().secondary_foreground)
                                     .child(label),
                             ),
                     )
@@ -319,18 +380,22 @@ impl MainView {
     }
 
     fn empty_review_inbox(&self, cx: &Context<'_, Self>) -> impl IntoElement {
-        h_flex()
+        let (icon, title, detail) = match self.storage_ready {
+            StorageState::Ready => (
+                Glyph::Inbox,
+                "Nothing to review",
+                "Active replies, permission requests and proposed changes will appear here.",
+            ),
+            StorageState::Loading => (Glyph::Clock, "Checking saved reviews…", ""),
+            StorageState::Failed => (
+                Glyph::TriangleAlert,
+                "Couldn’t load saved reviews",
+                "Retry to check for unfinished work.",
+            ),
+        };
+        crate::components::visual::empty_state(icon, title, detail, cx)
             .id("review-inbox-empty")
             .role(Role::Status)
-            .py(px(18.))
-            .gap(px(12.))
-            .text_size(px(13.))
-            .text_color(cx.theme().muted_foreground)
-            .child(match self.storage_ready {
-                StorageState::Ready => "No active responses or reviews.",
-                StorageState::Loading => "Checking saved reviews…",
-                StorageState::Failed => "Couldn’t load saved reviews.",
-            })
             .when(self.storage_ready == StorageState::Failed, |this| {
                 this.child(self.review_discovery_retry(cx))
             })
