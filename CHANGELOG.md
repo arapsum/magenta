@@ -75,8 +75,10 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 - Refresh Codex catalog compatibility to expose current account models,
   including GPT-6.1, and keep long model lists scrollable in the picker.
-- Refine the interface with graphite and ivory themes, a custom Magenta mark,
-  quieter navigation, clearer conversation typography, and consistent surfaces.
+- Refresh both themes with neutral surfaces, a fixed sidebar header and a
+  composer that keeps its controls in place when typing starts.
+- Open temporary chats and working notes from the title bar. On wide
+  desktops, temporary and side chats float over the right of the workspace.
 - Adapt prompt suggestions and file controls to the attached project. Keep
   unsent drafts with each conversation for the lifetime of the window.
 - Add an opt-in native renderer for light, dark and compact interface previews.

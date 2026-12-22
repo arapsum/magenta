@@ -133,9 +133,10 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   On startup, show recovered reviews on the original response. Open the
   matching history page from the sidebar and load each verified diff on
   demand. Clear staged previews after Apply or Discard.
-- At widths below 520 px, the composer places its controls below the input.
-  Start-screen suggestions populate an empty draft and focus it; they never
-  submit a message or replace an existing draft.
+- Keep the editor above the composer controls, including on the first
+  keystroke. Below 560 px of composer width, put the library in the add
+  menu and use an icon for project attachment. Suggestions populate and
+  focus an empty draft without sending or replacing existing text.
 - Opening a file creates or focuses its tab. Each tab retains file and diff
   state; a new change for that path can update its preview. Closing the active
   tab selects a neighbor. Pause repository polling in hidden workbenches.
@@ -203,7 +204,8 @@ cargo test --locked -p magenta-ui export_activity_previews -- --ignored --nocapt
 ```
 
 The opt-in exporter writes light and dark start screens with and without a
-project (`*-new-project.png` and `*-new-chat.png`), conversations, comparisons
+project (`*-new-project.png` and `*-new-chat.png`), conversations, temporary
+chats (`*-temporary.png`), comparisons
 of two effort levels (`*-compare-efforts.png`), compact setup and a split
 workbench to `target/design-preview/`.
 The activity exporter adds loading and all four detail views in dark, light,

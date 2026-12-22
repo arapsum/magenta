@@ -13,7 +13,7 @@ The [second round](docs/desktop-round-two.md) covers nine more features.
 The [third round](docs/desktop-round-three.md) focuses on working across
 chats and files.
 
-![Magenta conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
+![Magenta conversation with structured Markdown, code, and the two-row composer](assets/magenta-conversation.png)
 
 It combines streaming conversations, local history, a Git-aware Changes panel,
 and an approval-controlled workspace agent in a native desktop window. Linux is
@@ -41,8 +41,8 @@ may otherwise return when you restart.
 
 Start with a question or an image. For one document,
 [insert a text file](#insert-a-text-file). To give the agent access
-to a folder, choose **Attach project**
-below the prompt or select a project in the sidebar. **Files** opens the explorer
+to a folder, choose **Attach project** in the composer or select a project
+in the sidebar. **Files** opens the explorer
 and **Changes** shows Git changes. Use the folder name to switch projects or
 **Detach project** (×) to continue without file tools. Your prompt, images,
 selected command, and explicit model and effort choices stay in place.
@@ -54,7 +54,9 @@ including any project details they contain, stay in context. Choose **New chat**
 to start with separate history.
 
 The start screen offers suggestions that fill an empty draft for you to review.
-In narrow panes, the controls move below the input.
+As you type, the model and send controls stay below the text. For a longer
+message, the editor grows above them. In a narrow pane the folder icon
+attaches a project and the **+** menu includes the prompt library.
 
 ### Choose a provider
 
@@ -299,9 +301,10 @@ checks cannot identify every secret.
 
 ### Temporary chat
 
-Choose **Temporary chat** from the tab menu or press **Ctrl+Shift+M**
-(**Cmd+Shift+M** on macOS). The dialog starts blank with the selected
-model. It leaves your current draft and project alone. Check the provider
+Choose **Temporary chat** in the title bar or the tab menu, or press
+**Ctrl+Shift+M** (**Cmd+Shift+M** on macOS). On wider windows the dialog
+opens on the right with the selected model. Your current draft and project
+stay in place. Check the provider
 at the top, then click **Send** or press **Ctrl+Enter** (**Cmd+Enter** on
 macOS). Enter adds a line break. No project tools or commands run.
 
@@ -401,7 +404,8 @@ Markdown, then choose **Save revision** or press **Ctrl+Enter**. The note
 keeps a link to that reply. Editing a note leaves the transcript and
 project files alone.
 
-Open **Working notes** from the tab menu or press **Ctrl+Shift+N**.
+Choose **Notes** in the title bar, **Working notes** in the tab menu
+or press **Ctrl+Shift+N**.
 Type to search titles and the current Markdown. Press ↑ or ↓ to select a
 note, Enter to edit, or **Ctrl+Enter** to open the saved body as a fresh
 draft. The draft starts without project access or attachments. In the
@@ -423,7 +427,7 @@ other tab switches, switching away cancels a pending model retry.
 
 ### Prompt library
 
-Open the book icon beside **+** in the composer or press **Ctrl+Shift+P**
+Choose **Prompts** beside **+** in the composer or press **Ctrl+Shift+P**
 (**Cmd+Shift+P** on macOS). In narrow windows choose **+ → Prompt library**.
 You can use the library while signed out.
 
@@ -538,22 +542,25 @@ for preserving images and other app data.
 - Provider-advertised `/plan`, `/review`, and `/explain` commands with a
   searchable, keyboard-accessible palette, one-turn command persistence, and
   read-only project tools for planning and review.
-- Graphite dark and warm ivory light themes, restrained magenta accents, and
+- Near-black and white themes, restrained magenta accents, and
   separate UI, code, and math typography preferences in a TOML-backed settings
   window.
 
-The sidebar spans the full height of the window. The titlebar stays within
-the main panel, beside the sidebar.
+The sidebar header stays visible as history scrolls. As tabs fill the
+title bar, the notes and temporary chat shortcuts switch to icons and
+then give way to tabs. Both commands stay in the tab menu.
 
 [Dark start screen](assets/magenta-start-dark.png) ·
 [Light start screen](assets/magenta-start-light.png) ·
 [Project attached](assets/magenta-start-project.png) ·
+[Temporary chat in dark](assets/magenta-temporary.png) or [light](assets/magenta-temporary-light.png) ·
 [Activity timeline](assets/magenta-activity.png)
 
 ![Magenta conversation beside the code workbench](assets/magenta-code-workbench.png)
 
 These interface previews use in-memory example conversations and account data.
-See the [preview instructions](crates/ui/README.md#interface-previews) to regenerate them.
+See the [design references](docs/desktop-design.md) and
+[preview instructions](crates/ui/README.md#interface-previews) to regenerate them.
 
 ## Documentation and crate ownership
 

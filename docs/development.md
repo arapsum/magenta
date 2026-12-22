@@ -237,7 +237,12 @@ Exercise the states affected by the change, including:
   respect manual open/closed choices after completion.
 - Cancel the project picker, select a folder in the sidebar and switch folders
   from the composer. Only the attached folder should appear in Files and
-  Changes. Resize the window until the controls move below the input.
+  Changes. The controls should stay below the editor. Type a single line,
+  then five lines. Check that the first keystroke leaves the controls in
+  place and that the editor grows for longer drafts.
+- On a wide window, open Temporary chat and Notes from the title bar.
+  Check dismissal and focus return. Open more tabs and verify that the
+  shortcuts collapse into the tab menu and split view stays reachable.
 - Stop after staging edits. Check that the sidebar still leads to the review
   and that closing waits for Apply or Discard. Test a nested file, an
   executable script and an external edit between approval and Apply.
