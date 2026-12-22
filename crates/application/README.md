@@ -15,6 +15,7 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `RegenerateMessage::execute` | Prepare replacement output for an addressed assistant message | [regenerate_message.rs](src/regenerate_message.rs) |
 | `RegenerateMessage::retry` | Append an assistant attempt while retaining failed output; optionally use a different generation configuration | [regenerate_message.rs](src/regenerate_message.rs) |
 | `ConversationHistory` | Initialize, page, search, finalize, rename, pin, and delete through the store port | [history.rs](src/history.rs) |
+| `ConversationHistory::export_transcript` and `save_transcript` | Render a complete Markdown or versioned JSON transcript and publish new files without overwriting a destination | [export.rs](src/export.rs) |
 | `ProjectCatalog` | Canonicalize/register projects, update recency, forget registrations, browse files | [projects/mod.rs](src/projects/mod.rs) |
 | `RunWorkspaceAgent` | Prepare a persisted agent turn or retry, then orchestrate provider steps, tools, and approvals | [agent/mod.rs](src/agent/mod.rs) |
 

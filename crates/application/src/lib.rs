@@ -10,6 +10,7 @@ mod agent;
 mod commands;
 mod conversation_title;
 mod error;
+mod export;
 mod generation_defaults;
 mod history;
 mod projects;
@@ -28,6 +29,7 @@ pub use commands::{
 pub use error::{
     RegenerateMessageError, RetryMessageError, SendMessageError, TitleConversationError,
 };
+pub use export::{ExportError, TranscriptFormat};
 pub use generation_defaults::{
     GenerationFallbackReason, GenerationResolution, resolve_generation_defaults,
 };

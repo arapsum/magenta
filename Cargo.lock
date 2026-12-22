@@ -5086,6 +5086,7 @@ dependencies = [
  "magenta-core",
  "magenta-storage",
  "magenta-workspace",
+ "serde",
  "serde_json",
  "sha2 0.11.1",
  "smol",
@@ -5185,6 +5186,7 @@ dependencies = [
  "ratex-svg",
  "ratex-types",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]

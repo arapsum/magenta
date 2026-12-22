@@ -33,6 +33,13 @@ impl ConversationHistory {
         self.store.search(query, limit)
     }
 
+    pub(super) fn transcript(
+        &self,
+        id: ConversationId,
+    ) -> StorageFuture<magenta_core::ConversationTranscript> {
+        self.store.transcript(id)
+    }
+
     pub fn load(&self, id: ConversationId) -> StorageFuture<ConversationPage> {
         self.store.load(id)
     }
