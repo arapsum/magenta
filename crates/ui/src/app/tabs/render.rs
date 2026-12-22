@@ -20,12 +20,10 @@ impl TabLabel {
         if self.pinned {
             title.push_str(", pinned tab");
         }
-        title.push_str(match self.activity {
-            None => "",
-            Some(RunIndicator::Running) => ", responding",
-            Some(RunIndicator::AwaitingApproval) => ", needs review",
-            Some(RunIndicator::Unsaved) => ", unsaved response",
-        });
+        if let Some(activity) = self.activity {
+            title.push_str(", ");
+            title.push_str(activity.label());
+        }
         title
     }
 }
@@ -201,7 +199,8 @@ impl MainView {
                 let color = match activity {
                     RunIndicator::Running => theme.magenta,
                     RunIndicator::AwaitingApproval => theme.warning,
-                    RunIndicator::Unsaved => theme.danger,
+                    RunIndicator::Unsaved | RunIndicator::FailedReply => theme.danger,
+                    RunIndicator::NewReply => theme.success,
                 };
                 tab.child(div().size(px(7.)).flex_none().rounded_full().bg(color))
             })

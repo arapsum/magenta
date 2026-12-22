@@ -181,6 +181,9 @@ impl MainView {
         self.tab
             .conversation
             .update(cx, |view, cx| view.set_reading_pane(false, cx));
+        if let Some(id) = self.tab.id {
+            self.acknowledge_reply(id, cx);
+        }
         self.tab_subscriptions = Self::subscribe_to_tab(&self.tab, window, cx);
         let root = self.tab.composer.update(cx, |composer, cx| {
             if self.model_catalog_state.is_loaded() {
@@ -361,6 +364,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.acknowledge_reply(id, cx);
         self.title_tasks.remove(&id);
         self.tabs.take_draft(Some(id));
         if matches!(&self.deferred_navigation, Some(Navigation::Conversation(target) | Navigation::Latest(target)) if *target == id)

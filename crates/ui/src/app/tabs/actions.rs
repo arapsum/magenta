@@ -11,6 +11,7 @@ pub(in crate::app) enum TabAction {
     TogglePin,
     Split,
     FocusOther,
+    LatestUnread,
     MoveLeft,
     MoveRight,
 }
@@ -34,6 +35,15 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
                 "ctrl-alt-s"
             },
             TabAction::Split,
+            None,
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-u"
+            } else {
+                "ctrl-shift-u"
+            },
+            TabAction::LatestUnread,
             None,
         ),
         KeyBinding::new("f6", TabAction::FocusOther, None),
@@ -73,6 +83,19 @@ impl MainView {
                     return;
                 }
                 Navigation::Split
+            }
+            TabAction::LatestUnread => {
+                let Some(id) = self.response_runs.latest_unread() else {
+                    return;
+                };
+                if self
+                    .tab_for_conversation(id)
+                    .is_some_and(|tab| tab.conversation.read(cx).is_viewing_older_messages())
+                {
+                    Navigation::Latest(id)
+                } else {
+                    Navigation::Conversation(id)
+                }
             }
             TabAction::FocusOther => {
                 let Some(other) = self.other_pane_key() else {

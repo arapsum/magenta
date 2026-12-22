@@ -124,6 +124,11 @@ impl SidebarView {
             .ghost()
             .debug_selector(move || format!("sidebar-conversation-{}", id.0))
             .accessibility_id(format!("conversation-{}", id.0))
+            .when_some(conversation.activity, |button, status| {
+                button
+                    .accessibility_label(format!("{}, {}", conversation.title, status.label()))
+                    .tooltip(status.label())
+            })
             .flex_1()
             .min_w_0()
             .h_full()
@@ -168,10 +173,18 @@ impl SidebarView {
                                 .xsmall()
                                 .text_color(cx.theme().warning)
                                 .into_any_element(),
-                            ConversationActivity::Unsaved => Icon::new(IconName::CircleX)
-                                .xsmall()
-                                .text_color(cx.theme().danger)
+                            ConversationActivity::NewReply => div()
+                                .flex_none()
+                                .rounded_full()
+                                .size(px(7.))
+                                .bg(cx.theme().success)
                                 .into_any_element(),
+                            ConversationActivity::FailedReply | ConversationActivity::Unsaved => {
+                                Icon::new(IconName::CircleX)
+                                    .xsmall()
+                                    .text_color(cx.theme().danger)
+                                    .into_any_element()
+                            }
                         })
                     }),
             )

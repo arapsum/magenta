@@ -46,6 +46,20 @@ pub enum ConversationActivity {
     Running,
     AwaitingApproval,
     Unsaved,
+    NewReply,
+    FailedReply,
+}
+
+impl ConversationActivity {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Running => "Responding",
+            Self::AwaitingApproval => "Needs review",
+            Self::Unsaved => "Unsaved response",
+            Self::NewReply => "New reply",
+            Self::FailedReply => "Reply failed",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

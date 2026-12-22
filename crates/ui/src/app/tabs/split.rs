@@ -1,8 +1,8 @@
 //! A split references two existing tab entities. Only the focused tab owns
 //! send, history and workspace subscriptions, even during deferred navigation.
 use super::*;
-use gpui_kit::{App, Pixels};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::{App, Pixels};
 
 const MIN_PANE: f32 = 420.;
 
@@ -243,11 +243,7 @@ impl MainView {
                         "Reading"
                     }
                 },
-                |state| match state {
-                    super::super::runs::RunIndicator::Running => "Responding…",
-                    super::super::runs::RunIndicator::AwaitingApproval => "Needs review",
-                    super::super::runs::RunIndicator::Unsaved => "Unsaved reply",
-                },
+                super::super::runs::RunIndicator::label,
             )
     }
 

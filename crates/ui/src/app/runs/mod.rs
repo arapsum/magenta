@@ -17,15 +17,13 @@ use crate::components::conversation::{LiveRunMessage, LiveRunSnapshot};
 pub(super) use inbox::{ReviewItem, ReviewState, ReviewTarget};
 pub use state::{ResponseRun, RunSaveState};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RunIndicator {
-    Running,
-    AwaitingApproval,
-    Unsaved,
-}
+pub use crate::components::sidebar::ConversationActivity as RunIndicator;
 
 #[derive(Default)]
 pub struct ResponseRunCoordinator {
+    // Keep only the latest outcome per chat. Closing a tab or saving its
+    // response must not remove a notification before the user sees it.
+    unread: VecDeque<(ConversationId, RunIndicator)>,
     preview_task: Option<Task<()>>,
     unavailable_reviews: HashSet<ConversationId>,
     unavailable_review_projects: Vec<std::path::PathBuf>,
@@ -90,6 +88,27 @@ impl ResponseRunCoordinator {
     }
 
     pub(crate) fn indicator(&self, conversation_id: ConversationId) -> Option<RunIndicator> {
+        self.run_indicator(conversation_id).or_else(|| {
+            self.unread
+                .iter()
+                .find(|(id, _)| *id == conversation_id)
+                .map(|(_, indicator)| *indicator)
+        })
+    }
+
+    pub(crate) fn latest_unread(&self) -> Option<ConversationId> {
+        self.unread.back().map(|(id, _)| *id)
+    }
+
+    pub(crate) fn mark_read(&mut self, id: ConversationId) -> bool {
+        let Some(position) = self.unread.iter().position(|(target, _)| *target == id) else {
+            return false;
+        };
+        self.unread.remove(position);
+        true
+    }
+
+    fn run_indicator(&self, conversation_id: ConversationId) -> Option<RunIndicator> {
         let run = self.run_for_conversation(conversation_id)?;
         if run.is_unsaved() {
             Some(RunIndicator::Unsaved)

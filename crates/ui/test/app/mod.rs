@@ -29,6 +29,7 @@ mod split;
 mod tabs;
 mod temporary;
 mod thread_organization;
+mod unread;
 mod workspace_review;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};
 use magenta_core::*;

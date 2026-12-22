@@ -89,6 +89,7 @@ open conversations and actions for the selected chat.
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
 | Toggle split view | Ctrl+Alt+S | Cmd+Alt+S |
 | Focus the other pane | F6 | F6 |
+| Go to latest unread reply | Ctrl+Shift+U | Cmd+Shift+U |
 | Open the action palette | F1 | F1 |
 | Temporary chat | Ctrl+Shift+M | Cmd+Shift+M |
 | Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
@@ -109,6 +110,13 @@ You can also close a conversation with its **×** or a middle click. Closing
 keeps the chat in history and lets a running reply finish. Closing the last
 tab leaves an empty chat. Reopen a closed draft from the arrow menu or
 with the shortcut before you close the window.
+
+A green dot marks a reply that finished in another tab. A failed reply
+also appears in the unread list. Press **Ctrl+Shift+U** (**Cmd+Shift+U**
+on macOS) repeatedly to visit them, newest first. Closing a running tab
+keeps the alert in the sidebar. Opening the chat clears its alert.
+Unsaved replies and reviews keep their warnings until resolved. These
+read markers last for the current window.
 
 ### Split view
 

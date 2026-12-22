@@ -4,10 +4,7 @@ use magenta_core::{
 };
 
 use super::super::MainView;
-use crate::components::{
-    conversation::{WorkspaceReviewAction, WorkspaceReviewStatus},
-    sidebar::ConversationActivity,
-};
+use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStatus};
 
 impl MainView {
     pub(crate) fn sync_run(&self, assistant_id: MessageId, cx: &mut Context<'_, Self>) {
@@ -43,18 +40,28 @@ impl MainView {
         self.sidebar.update(cx, |sidebar, cx| {
             sidebar.set_run_indicator(
                 conversation_id,
-                self.response_runs
-                    .indicator(conversation_id)
-                    .map(|indicator| match indicator {
-                        super::RunIndicator::Running => ConversationActivity::Running,
-                        super::RunIndicator::AwaitingApproval => {
-                            ConversationActivity::AwaitingApproval
-                        }
-                        super::RunIndicator::Unsaved => ConversationActivity::Unsaved,
-                    }),
+                self.response_runs.indicator(conversation_id),
                 cx,
             );
         });
+    }
+
+    fn notify_background_result(&mut self, id: ConversationId, activity: super::RunIndicator) {
+        if Some(id) != self.tab.id {
+            self.response_runs.mark_read(id);
+            self.response_runs.unread.push_back((id, activity));
+        }
+    }
+
+    pub(in crate::app) fn acknowledge_reply(
+        &mut self,
+        id: ConversationId,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.response_runs.mark_read(id) {
+            self.sync_sidebar_activity(id, cx);
+            cx.notify();
+        }
     }
 
     pub(crate) fn complete_response_run(
@@ -64,7 +71,8 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.response_runs.complete(assistant_id, outcome).is_some() {
+        if let Some(message) = self.response_runs.complete(assistant_id, outcome) {
+            self.notify_background_result(message.conversation_id, super::RunIndicator::NewReply);
             // The agent stream finishes the review before emitting completion.
             if let Some(run) = self.response_runs.runs.get_mut(&assistant_id)
                 && !run.has_workspace_review()
@@ -90,7 +98,11 @@ impl MainView {
             operation = "conversation.generate",
             "provider generation failed"
         );
-        if self.response_runs.fail(assistant_id, error).is_some() {
+        if let Some(message) = self.response_runs.fail(assistant_id, error) {
+            self.notify_background_result(
+                message.conversation_id,
+                super::RunIndicator::FailedReply,
+            );
             self.resolve_workspace_review(assistant_id, WorkspaceReviewAction::Finish, window, cx);
             self.save_run(assistant_id, window, cx);
         }
