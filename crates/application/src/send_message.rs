@@ -4,8 +4,8 @@ use futures_util::StreamExt as _;
 use magenta_core::{
     AssistantTrace, AttachmentDraft, BeginTurn, ChatProvider, CommandCatalog, CommandId,
     ContextBudgetReport, Conversation, ConversationId, ConversationMode, ConversationStore,
-    GenerationConfig, GenerationEvent, GenerationRequest, GenerationStream, Message, MessageId,
-    MessageRole, MessageStatus, ModelDescriptor, select_context,
+    EffortLevel, GenerationConfig, GenerationEvent, GenerationRequest, GenerationStream, Message,
+    MessageId, MessageRole, MessageStatus, ModelDescriptor, select_context,
 };
 
 use crate::trace::traced_generation_stream;
@@ -144,30 +144,60 @@ impl SendMessage {
         self
     }
 
-    /// Estimate each independent text-only request before the user confirms.
+    /// Estimate each text-only comparison request using each model's default effort.
     ///
     /// # Errors
-    /// Rejects an empty prompt, duplicate or incompatible models, and a prompt
-    /// that cannot fit in both models' input budgets.
+    /// Rejects an empty or oversized prompt and invalid comparison choices.
     pub fn comparison_budgets(
         prompt: &str,
         models: [&ModelDescriptor; 2],
     ) -> Result<[ContextBudgetReport; 2], &'static str> {
-        comparison_requests(prompt, models).map(|requests| requests.map(|(_, budget)| budget))
+        Self::comparison_budgets_with_efforts(
+            prompt,
+            models,
+            models.map(|model| &model.default_effort),
+        )
     }
 
-    /// Start two temporary plain chat streams after explicit confirmation. No
-    /// history, title request, command resolution or project tools participate.
-    /// Drop either stream to cancel that request independently.
+    /// Estimate each text-only comparison request with the effort selected for its side.
     ///
     /// # Errors
-    /// Both budgets and model choices must be valid before either request starts.
+    /// Rejects an empty or oversized prompt, unsupported efforts, identical
+    /// model and effort choices, and models from different providers.
+    pub fn comparison_budgets_with_efforts(
+        prompt: &str,
+        models: [&ModelDescriptor; 2],
+        efforts: [&EffortLevel; 2],
+    ) -> Result<[ContextBudgetReport; 2], &'static str> {
+        comparison_requests(prompt, models, efforts)
+            .map(|requests| requests.map(|(_, budget)| budget))
+    }
+
+    /// Start a plain chat comparison using each model's default effort.
+    ///
+    /// # Errors
+    /// Both budgets and choices must be valid before either request starts.
     pub fn compare_text(
         &self,
         prompt: &str,
         models: [&ModelDescriptor; 2],
     ) -> Result<[GenerationStream; 2], &'static str> {
-        let requests = comparison_requests(prompt, models)?;
+        self.compare_text_with_efforts(prompt, models, models.map(|model| &model.default_effort))
+    }
+
+    /// Start two temporary plain chat streams with independently selected efforts.
+    /// Each stream consists of a provider request for the prompt alone.
+    /// Drop either stream to cancel that request independently.
+    ///
+    /// # Errors
+    /// Both budgets and choices must be valid before either request starts.
+    pub fn compare_text_with_efforts(
+        &self,
+        prompt: &str,
+        models: [&ModelDescriptor; 2],
+        efforts: [&EffortLevel; 2],
+    ) -> Result<[GenerationStream; 2], &'static str> {
+        let requests = comparison_requests(prompt, models, efforts)?;
         Ok(requests.map(|(request, _)| self.provider.stream(request)))
     }
 
@@ -324,24 +354,34 @@ fn temporary_context(
 fn comparison_requests(
     prompt: &str,
     [left, right]: [&ModelDescriptor; 2],
+    [left_effort, right_effort]: [&EffortLevel; 2],
 ) -> Result<[(GenerationRequest, ContextBudgetReport); 2], &'static str> {
     if prompt.trim().is_empty() {
         return Err("Enter the question you want to compare.");
     }
-    if left.provider != right.provider || left.id == right.id {
-        return Err("Choose two different models from the connected provider.");
+    if left.provider != right.provider {
+        return Err("Choose both models from the same provider.");
+    }
+    if left.id == right.id && left_effort.wire_value() == right_effort.wire_value() {
+        return Err("Choose a different model or effort for one side.");
     }
     let question = plain_message(MessageRole::User, prompt);
-    let request = |model: &ModelDescriptor| {
+    let request = |model: &ModelDescriptor, effort: &EffortLevel| {
+        let available_efforts = if model.supported_efforts.is_empty() {
+            std::slice::from_ref(&model.default_effort)
+        } else {
+            &model.supported_efforts
+        };
+        let effort = available_efforts
+            .iter()
+            .find(|supported| supported.wire_value() == effort.wire_value())
+            .ok_or("A selected model no longer supports its chosen effort.")?;
         let (messages, report) =
             select_context(std::slice::from_ref(&question), model.limits, 0)
                 .map_err(|_| "This question exceeds a selected model’s input budget.")?;
-        let generation = GenerationConfig::new(
-            model.provider.clone(),
-            model.id.clone(),
-            model.default_effort.clone(),
-        )
-        .with_limits(model.limits);
+        let generation =
+            GenerationConfig::new(model.provider.clone(), model.id.clone(), effort.clone())
+                .with_limits(model.limits);
         Ok::<_, &'static str>((
             GenerationRequest {
                 generation,
@@ -351,7 +391,7 @@ fn comparison_requests(
             report,
         ))
     };
-    Ok([request(left)?, request(right)?])
+    Ok([request(left, left_effort)?, request(right, right_effort)?])
 }
 
 fn plain_message(role: MessageRole, content: &str) -> Message {
