@@ -334,6 +334,8 @@ impl PromptComposer {
             );
         }
 
+        content = content.child(Self::text_file_row(view, popover.clone(), window, cx));
+
         if can_choose_project {
             let dismiss = popover.clone();
             content = content.child(
@@ -427,6 +429,28 @@ impl PromptComposer {
         .on_click(window.listener_for(view, move |_, _, window, cx| {
             popover.update(cx, |state, cx| state.dismiss(window, cx));
             cx.emit(PromptComposerEvent::OpenPromptLibrary);
+        }))
+    }
+
+    fn text_file_row(
+        view: &Entity<Self>,
+        popover: Entity<PopoverState>,
+        window: &Window,
+        cx: &App,
+    ) -> Button {
+        Self::add_menu_row(
+            "prompt-add-text-file",
+            IconName::FileText,
+            "Text file",
+            "Preview and insert a UTF-8 file up to 32 KiB",
+            cx,
+        )
+        .debug_selector(|| "prompt-add-text-file".into())
+        .accessibility_label("Choose a text file to preview")
+        .disabled(view.read(cx).text_file_picker.is_some())
+        .on_click(window.listener_for(view, move |composer, _, window, cx| {
+            popover.update(cx, |state, cx| state.dismiss(window, cx));
+            composer.choose_text_file(window, cx);
         }))
     }
 

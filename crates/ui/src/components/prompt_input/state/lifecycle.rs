@@ -18,6 +18,7 @@ impl PromptComposer {
                 InputEvent::Change => {
                     composer.inline_error = None;
                     composer.retry_target = None;
+                    composer.clear_text_file_picker();
                     composer.schedule_code_preview(window, cx);
                     composer.sync_command_input(window, cx);
                 }
@@ -58,6 +59,7 @@ impl PromptComposer {
             inline_error: None,
             blocking_error: None,
             attachment_task: None,
+            text_file_picker: None,
             workspace_task: None,
             preview_task: None,
             preview_generation: 0,
@@ -172,6 +174,7 @@ impl PromptComposer {
         self.retry_target = None;
         self.inline_error = None;
         if self.workspace_root != root {
+            self.clear_text_file_picker();
             self.clear_project_excerpts();
             self.workspace_root = root;
             self.reset_instructions(None, cx);
@@ -269,6 +272,7 @@ impl PromptComposer {
     }
 
     pub fn clear_after_submit(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.clear_text_file_picker();
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
         self.preview_generation = self.preview_generation.wrapping_add(1);

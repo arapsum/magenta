@@ -30,6 +30,7 @@ pub(super) mod instructions;
 mod lifecycle;
 mod project_excerpts;
 mod submission;
+pub(super) mod text_files;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ReferenceImage {
@@ -237,6 +238,7 @@ pub struct PromptComposer {
     pub(super) inline_error: Option<ErrorPresentation>,
     blocking_error: Option<ErrorPresentation>,
     pub(super) attachment_task: Option<Task<()>>,
+    pub(super) text_file_picker: Option<text_files::TextFilePicker>,
     workspace_task: Option<Task<()>>,
     preview_task: Option<Task<()>>,
     preview_generation: u64,

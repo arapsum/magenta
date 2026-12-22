@@ -24,6 +24,7 @@ mod composer;
 mod excerpts;
 mod instructions;
 mod picker;
+mod text_files;
 mod workspace;
 
 impl Render for PromptComposer {
@@ -46,6 +47,7 @@ impl Render for PromptComposer {
             || !self.attachments.is_empty()
             || !self.project_excerpts.is_empty()
             || self.project_excerpt_task.is_some()
+            || self.text_file_picker.is_some()
             || !self.preview_source.is_empty();
         let has_text = !self.input.read(cx).value().is_empty();
         let narrow_layout = self.narrow_layout;

@@ -83,9 +83,11 @@ impl PromptComposer {
             .when(!self.is_model_retry(), |this| {
                 this.children(self.project_excerpt_strip(cx))
             })
-            .when(!self.preview_source.is_empty(), |this| {
-                this.child(self.code_preview(cx))
-            })
+            .children(self.text_file_review(cx))
+            .when(
+                self.text_file_picker.is_none() && !self.preview_source.is_empty(),
+                |this| this.child(self.code_preview(cx)),
+            )
             .child(
                 Textarea::new(&self.input)
                     .appearance(false)

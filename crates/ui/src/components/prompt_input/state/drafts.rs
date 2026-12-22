@@ -62,6 +62,7 @@ impl PromptComposer {
             && self.workspace_root.is_none()
             && self.workspace_task.is_none()
             && self.attachment_task.is_none()
+            && self.text_file_picker.is_none()
             && matches!(self.selection, GenerationSelection::Default)
     }
 
@@ -69,6 +70,7 @@ impl PromptComposer {
         self.toggle_instructions(false, window, cx);
         self.dismiss_command_palette(window, cx);
         self.attachment_task.take();
+        self.clear_text_file_picker();
         self.project_excerpt_task.take();
         self.workspace_task.take();
         self.clear_model_retry(cx);
@@ -96,6 +98,7 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.clear_text_file_picker();
         self.clear_project_excerpts();
         self.workspace_root = draft.workspace_root;
         self.reset_instructions(draft.instruction_override, cx);

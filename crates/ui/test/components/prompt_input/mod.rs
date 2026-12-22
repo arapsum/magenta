@@ -13,6 +13,7 @@ mod drafts;
 mod instructions;
 mod library;
 mod model_picker;
+mod text_files;
 
 fn model(id: &str, default_effort: EffortLevel) -> ModelDescriptor {
     ModelDescriptor {
