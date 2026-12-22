@@ -545,41 +545,56 @@ impl MainView {
             Self::subscribe_to_conversation(&tab.conversation, window, cx),
         ];
         if let Some(workbench) = &tab.workbench {
-            subscriptions.push(cx.subscribe_in(
-                workbench,
-                window,
-                |main, _, event: &AgentWorkbenchEvent, window, cx| match event {
-                    AgentWorkbenchEvent::Closed => {
-                        main.tab.workbench_open = false;
-                        if let Some(workbench) = &main.tab.workbench {
-                            workbench.update(cx, |workbench, _| workbench.suspend());
-                        }
-                        main.focus_conversation_input(window, cx);
-                        cx.notify();
-                    }
-                    AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
-                        if main.can_write(cx)
-                            && !main.has_dialog()
-                            && !main.finder_open.is_open()
-                            && let Some(catalog) = main.projects.clone()
-                        {
-                            let added = main.tab.composer.update(cx, |composer, cx| {
-                                composer.attach_project_excerpt(catalog, excerpt.clone(), cx)
-                            });
-                            if added && window.viewport_size().width < px(920.) {
-                                main.tab.workbench_open = false;
-                                if let Some(workbench) = &main.tab.workbench {
-                                    workbench.update(cx, |workbench, _| workbench.suspend());
-                                }
-                                main.focus_conversation_input(window, cx);
-                                cx.notify();
-                            }
-                        }
-                    }
-                },
-            ));
+            subscriptions.push(Self::subscribe_to_workbench(workbench, window, cx));
         }
         subscriptions
+    }
+
+    fn subscribe_to_workbench(
+        workbench: &Entity<AgentWorkbench>,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Subscription {
+        cx.subscribe_in(
+            workbench,
+            window,
+            |main, _, event: &AgentWorkbenchEvent, window, cx| match event {
+                AgentWorkbenchEvent::Closed => {
+                    main.tab.workbench_open = false;
+                    if let Some(workbench) = &main.tab.workbench {
+                        workbench.update(cx, |workbench, _| workbench.suspend());
+                    }
+                    main.focus_conversation_input(window, cx);
+                    cx.notify();
+                }
+                AgentWorkbenchEvent::DiscussChange { root, passage } => {
+                    if main.tab.workbench_open
+                        && main.tab.composer.read(cx).workspace_root().as_ref() == Some(root)
+                    {
+                        main.ask_on_side(passage, window, cx);
+                    }
+                }
+                AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
+                    if main.can_write(cx)
+                        && !main.has_dialog()
+                        && !main.finder_open.is_open()
+                        && let Some(catalog) = main.projects.clone()
+                    {
+                        let added = main.tab.composer.update(cx, |composer, cx| {
+                            composer.attach_project_excerpt(catalog, excerpt.clone(), cx)
+                        });
+                        if added && window.viewport_size().width < px(920.) {
+                            main.tab.workbench_open = false;
+                            if let Some(workbench) = &main.tab.workbench {
+                                workbench.update(cx, |workbench, _| workbench.suspend());
+                            }
+                            main.focus_conversation_input(window, cx);
+                            cx.notify();
+                        }
+                    }
+                }
+            },
+        )
     }
 
     fn focus_conversation_input(&self, window: &mut Window, cx: &mut Context<'_, Self>) {

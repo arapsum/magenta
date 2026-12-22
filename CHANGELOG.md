@@ -22,6 +22,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   list of open tabs with filters for drafts, pins, activity and reviews.
 - Quote selected text or a full reply, ask about it in a temporary side
   chat, and jump between questions across conversation pages.
+- Quick open project files, draft questions about attached lines and
+  discuss one reviewed change in a side chat.
 - Inspect a saved reply’s model, stop reason and available token counts.
 - Review a local text file and insert its contents without granting access
   to a folder. Start a temporary text chat outside saved history.

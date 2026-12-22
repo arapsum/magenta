@@ -208,7 +208,9 @@ impl AgentWorkbench {
             if mode == WorkbenchViewMode::Diff
                 && let Some(diff) = tab.diff.as_ref()
             {
-                bar = bar.child(Self::render_hunk_controls(view, diff, cx));
+                bar = bar
+                    .child(self.discuss_change_button(&view, tab, diff))
+                    .child(Self::render_hunk_controls(view, diff, cx));
             }
         }
         bar.into_any_element()

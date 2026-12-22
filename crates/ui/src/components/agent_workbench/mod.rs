@@ -2,6 +2,7 @@
 
 mod changes;
 mod content;
+mod discussion;
 mod excerpts;
 mod navigation;
 mod state;
@@ -84,6 +85,10 @@ const TOGGLE_VIEW_MODE_KEY: &str = "ctrl-shift-d";
 pub enum AgentWorkbenchEvent {
     Closed,
     AttachExcerpt(WorkbenchExcerpt),
+    DiscussChange {
+        root: std::path::PathBuf,
+        passage: String,
+    },
 }
 
 #[derive(Clone, Debug)]

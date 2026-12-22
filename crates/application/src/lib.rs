@@ -50,4 +50,6 @@ pub use regenerate_message::{
     PendingRegeneration, PendingRetry, RegenerateMessage, RegenerateMessageInput, RetryMessageInput,
 };
 pub use send_message::{PendingGeneration, SendMessage, SendMessageInput, SendTarget};
-pub use text_files::{MAX_TEXT_FILE_BYTES, TextFile, TextFileError, read_text_file};
+pub use text_files::{
+    MAX_TEXT_FILE_BYTES, TextFile, TextFileError, protected_text_path, read_text_file,
+};

@@ -92,7 +92,7 @@ pub fn read_text_file(path: &Path) -> Result<TextFile, TextFileError> {
         return Err(TextFileError::NotRegular);
     }
     let name = path.file_name().ok_or(TextFileError::NotRegular)?;
-    if path.components().any(protected_component) {
+    if protected_text_path(path) {
         return Err(TextFileError::Protected);
     }
     check_metadata(&fs::symlink_metadata(path)?)?;
@@ -126,6 +126,12 @@ fn check_metadata(metadata: &fs::Metadata) -> Result<(), TextFileError> {
         return Err(TextFileError::TooLarge);
     }
     Ok(())
+}
+
+/// Returns true for paths that should not be offered as prompt context.
+#[must_use]
+pub fn protected_text_path(path: &Path) -> bool {
+    path.components().any(protected_component)
 }
 
 fn protected_component(part: Component<'_>) -> bool {

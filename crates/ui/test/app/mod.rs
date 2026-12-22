@@ -19,6 +19,7 @@ mod branch;
 mod compare;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
+mod discuss_change;
 mod export;
 mod finder;
 mod notes;

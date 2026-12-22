@@ -332,6 +332,15 @@ and project instructions apply to new messages only. Retry and Regenerate
 check the original project and omit these additions. Earlier answers may
 still quote the text. Avoid including secrets.
 
+### Discuss a change
+
+In the workbench **Diff** view, use the previous and next change arrows
+to select a hunk. Choose **Ask about this change** to preview its path,
+position and patch in a [side chat](#ask-on-the-side). Check the quoted
+lines and type a question before sending. This keeps other hunks and
+project context out of the request and leaves the working tree untouched.
+Protected paths, binary changes and passages over 8 KiB are unavailable.
+
 ### Review inbox
 
 Choose **Review inbox** in the sidebar or press **Ctrl+Shift+I**

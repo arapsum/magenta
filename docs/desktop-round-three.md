@@ -44,3 +44,9 @@ request contained the selected passage and the new question.
 | Quick open | [VS Code Quick Open](https://code.visualstudio.com/docs/getstarted/tips-and-tricks) and [Ghostex Quick Access](https://ghostex.dev/docs/basics/quick-access) | Search paths within the attached project and open a result using existing file access checks. |
 | Feedback on selected lines | [Ghostex file feedback](https://ghostex.dev/docs/views/files) | Turn selected file lines and a review request into a draft the user can inspect before sending. |
 | Discuss changes | [MonoCode review](https://github.com/hardbeat920/monocode) and [Ghostex changes](https://ghostex.dev/docs/views/changes) | Ask a focused question from a diff without applying, staging or committing changes. |
+
+**Verified** · Nineteen focused desktop and workspace tests passed for
+file search, workbench handling and [diff discussion](../README.md#discuss-a-change).
+The captured side request contained the second of three hunks, its label
+and the question. Separate editor tests cover the selection, attachment,
+draft and undo steps for [file feedback](../README.md#project-context).

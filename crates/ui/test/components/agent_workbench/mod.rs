@@ -554,6 +554,7 @@ fn narrow_diff_toolbar_keeps_review_controls_in_the_workbench(cx: &mut TestAppCo
         "workbench-view-mode",
         "workbench-previous-hunk",
         "workbench-next-hunk",
+        "discuss-workbench-change",
     ] {
         let bounds = visual
             .debug_bounds(selector)
