@@ -20,8 +20,10 @@ mod compare;
 mod design_preview;
 mod export;
 mod finder;
+mod notes;
 mod prompts;
 mod reuse_prompt;
+mod review_inbox;
 mod tabs;
 mod thread_organization;
 mod workspace_review;
@@ -43,6 +45,7 @@ struct TestPorts {
     login_requests: AtomicUsize,
     fail_settings_save: AtomicBool,
     prompts: Mutex<Vec<PromptTemplate>>,
+    notes: Mutex<Vec<WorkingNote>>,
     fail_prompt_load: AtomicBool,
     fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
@@ -54,7 +57,7 @@ struct TestPorts {
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
     transcripts: Mutex<std::collections::HashMap<ConversationId, ConversationTranscript>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
-    review_target: Mutex<Option<(Conversation, StoredMessage)>>,
+    review_targets: Mutex<Vec<(Conversation, StoredMessage)>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
     branches: Mutex<Vec<(ConversationId, MessageId)>>,
     branch_result: Mutex<Option<ConversationPage>>,
@@ -149,12 +152,13 @@ impl ConversationStore for TestPorts {
         message: MessageId,
     ) -> StorageFuture<Option<(Conversation, StoredMessage)>> {
         let target = self
-            .review_target
+            .review_targets
             .lock()
-            .clone()
-            .filter(|(thread, assistant)| {
+            .iter()
+            .find(|(thread, assistant)| {
                 thread.id == conversation && assistant.message.id == message
-            });
+            })
+            .cloned();
         Box::pin(async move { Ok(target) })
     }
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {
@@ -551,6 +555,7 @@ fn setup_with_project_agent(
                     settings_store: ports.clone(),
                     instruction_store: None,
                     prompt_store: ports.clone(),
+                    note_store: ports.clone(),
                     agent,
                     projects: Some(project_catalog),
                     repository: Some(ports.clone()),
@@ -591,6 +596,7 @@ fn setup_at(
                     settings_store: ports.clone(),
                     instruction_store: None,
                     prompt_store: ports.clone(),
+                    note_store: ports.clone(),
                     agent: None,
                     projects: None,
                     repository: None,

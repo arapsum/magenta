@@ -109,10 +109,7 @@ impl MainView {
                         main.on_tab_action(TabAction::New, window, cx);
                     })),
             )
-            .when(
-                count > 1 || self.tab.id.is_some() || !self.tabs.closed.is_empty(),
-                |row| row.child(Self::tab_menu(cx)),
-            )
+            .child(Self::tab_menu(cx))
             .into_any_element()
     }
 
@@ -279,7 +276,23 @@ impl MainView {
                             main.on_tab_action(TabAction::Reopen, window, cx);
                         })),
                 )
+                .item(
+                    PopupMenuItem::new("Review inbox")
+                        .icon(Icon::new(gpui_kit::assets::IconName::Inbox))
+                        .on_click(window.listener_for(&view, |_, _, window, cx| {
+                            cx.defer_in(window, Self::open_review_inbox);
+                        })),
+                )
+                .item(Self::notes_menu_item(&view, window))
             })
             .into_any_element()
+    }
+
+    fn notes_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {
+        PopupMenuItem::new("Working notes")
+            .icon(Icon::new(IconName::FileText))
+            .on_click(window.listener_for(view, |_, _, window, cx| {
+                cx.defer_in(window, |main, window, cx| main.open_notes(None, window, cx));
+            }))
     }
 }

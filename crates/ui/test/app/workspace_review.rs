@@ -448,7 +448,10 @@ fn reopen(
         generation: loaded.conversation.generation.clone(),
         omitted_context_messages: 0,
     };
-    *ports.review_target.lock() = Some((loaded.conversation.clone(), assistant.clone()));
+    ports
+        .review_targets
+        .lock()
+        .push((loaded.conversation.clone(), assistant.clone()));
     loaded.page.messages.push(assistant);
     ports
         .loads

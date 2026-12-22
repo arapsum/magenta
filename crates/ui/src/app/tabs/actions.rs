@@ -34,6 +34,7 @@ impl MainView {
     ) {
         if self.library.is_some()
             || self.comparison.is_some()
+            || self.has_review_or_notes()
             || self.finder_open.is_open()
             || self.pending_deletion.is_some()
             || self.export.is_some()

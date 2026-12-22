@@ -9,7 +9,7 @@ use magenta_application::{
     PendingAgentGeneration, PendingGeneration, ProjectTurnContext, SendMessageError,
     SendMessageInput, SendTarget,
 };
-use magenta_core::{AttachmentDraft, ConversationId, ConversationSearchResult};
+use magenta_core::{AttachmentDraft, ConversationId, ConversationPage, ConversationSearchResult};
 
 use super::{AccountState, CloseState, MainView, StorageState};
 use crate::{MagentaError, components::prompt_input::PromptRequest, notification_for_error};
@@ -35,6 +35,12 @@ pub(super) enum Navigation {
     Conversation(ConversationId),
     Latest(ConversationId),
     Origin(magenta_core::BranchOrigin),
+    Turn(
+        ConversationId,
+        magenta_core::MessageSequence,
+        magenta_core::MessageId,
+    ),
+    Review(super::runs::ReviewTarget),
     SearchResult(ConversationSearchResult),
 }
 
@@ -193,12 +199,21 @@ impl MainView {
         };
         let reload = matches!(id, Navigation::Latest(_));
         let open_thread = matches!(id, Navigation::Conversation(_));
+        let review_message = match &id {
+            Navigation::Review(target) => Some(target.message),
+            _ => None,
+        };
         let (id, target) = match id {
             Navigation::Conversation(id) => (id, self.response_runs.recovered_review_target(id)),
             Navigation::Latest(id) => (id, None),
             Navigation::Origin(origin) => (
                 origin.conversation_id,
                 Some((origin.message_sequence, origin.message_id)),
+            ),
+            Navigation::Turn(id, sequence, message) => (id, Some((sequence, message))),
+            Navigation::Review(review) => (
+                review.conversation,
+                review.sequence.map(|sequence| (sequence, review.message)),
             ),
             Navigation::SearchResult(result) => (
                 result.conversation_id,
@@ -228,6 +243,9 @@ impl MainView {
                 .map(super::ConversationTab::key)
         {
             self.select_tab(key, window, cx);
+            if let Some(message) = review_message {
+                self.show_review_message(message, window, cx);
+            }
             return;
         }
         let generation = self.load_generation;
@@ -248,20 +266,10 @@ impl MainView {
                 main.loading_conversation = None;
                 match result {
                     Ok(loaded) => {
-                        let loaded = main.response_runs.overlay_page(loaded);
-                        main.history_error = None;
-                        main.activate_loaded(&loaded.conversation, window, cx);
-                        main.tab
-                            .conversation
-                            .update(cx, |view, cx| view.load_page(loaded, cx));
-                        if let Some(run) = main
-                            .response_runs
-                            .run_for_conversation(id)
-                            .map(super::runs::ResponseRun::assistant_id)
-                        {
-                            main.sync_run(run, cx);
-                        }
-                        if let Some((_, message_id)) = target {
+                        main.install_navigation_page(loaded, window, cx);
+                        if let Some(message) = review_message {
+                            main.show_review_message(message, window, cx);
+                        } else if let Some((_, message_id)) = target {
                             main.tab.conversation.update(cx, |view, cx| {
                                 view.scroll_to_message(message_id, cx);
                             });
@@ -280,6 +288,24 @@ impl MainView {
             });
         }));
         cx.notify();
+    }
+
+    fn install_navigation_page(
+        &mut self,
+        loaded: ConversationPage,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let loaded = self.response_runs.overlay_page(loaded);
+        let id = loaded.conversation.id;
+        self.history_error = None;
+        self.activate_loaded(&loaded.conversation, window, cx);
+        self.tab
+            .conversation
+            .update(cx, |view, cx| view.load_page(loaded, cx));
+        if let Some(run) = self.response_runs.run_for_conversation(id) {
+            self.sync_run(run.assistant_id(), cx);
+        }
     }
 
     pub(super) fn load_earlier(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
@@ -451,6 +477,7 @@ impl MainView {
 
     pub(super) fn can_write(&self, cx: &Context<'_, Self>) -> bool {
         self.storage_ready.is_ready()
+            && self.notes.is_none()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()
             && !self.response_runs.has_active_for(self.tab.id)
@@ -483,6 +510,13 @@ impl MainView {
     }
 
     pub(super) fn request_close(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
+        if self
+            .notes
+            .as_ref()
+            .is_some_and(|notes| notes.blocks_close(cx))
+        {
+            return false;
+        }
         if self
             .open_tabs()
             .any(|tab| tab.composer.read(cx).saving_instructions())

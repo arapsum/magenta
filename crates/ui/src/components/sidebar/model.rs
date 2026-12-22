@@ -62,6 +62,7 @@ pub enum SidebarEvent {
     ExportConversation(ConversationId),
     DeleteConversation(ConversationId),
     RetryHistory,
+    OpenReviewInbox,
     AddProject,
     ActivateProject(magenta_core::Project),
     ForgetProject(std::path::PathBuf),

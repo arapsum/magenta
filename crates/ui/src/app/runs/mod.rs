@@ -1,3 +1,4 @@
+mod inbox;
 mod persistence;
 mod recovery;
 mod state;
@@ -13,6 +14,7 @@ use magenta_core::{
 
 use crate::components::conversation::{LiveRunMessage, LiveRunSnapshot};
 
+pub(super) use inbox::{ReviewItem, ReviewState, ReviewTarget};
 pub use state::{ResponseRun, RunSaveState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +28,7 @@ pub enum RunIndicator {
 pub struct ResponseRunCoordinator {
     preview_task: Option<Task<()>>,
     unavailable_reviews: HashSet<ConversationId>,
+    unavailable_review_projects: Vec<std::path::PathBuf>,
     queued_reviews:
         HashMap<ConversationId, VecDeque<magenta_application::RecoveredWorkspaceReview>>,
     pub(crate) runs: HashMap<MessageId, ResponseRun>,
@@ -68,6 +71,7 @@ impl ResponseRunCoordinator {
 
     pub(crate) fn blocks_deletion(&self, conversation_id: ConversationId) -> bool {
         self.unavailable_reviews.contains(&conversation_id)
+            || self.queued_reviews.contains_key(&conversation_id)
             || self
                 .run_for_conversation(conversation_id)
                 .is_some_and(|run| {
@@ -78,6 +82,7 @@ impl ResponseRunCoordinator {
     pub(crate) fn has_workspace_review_for(&self, conversation_id: Option<ConversationId>) -> bool {
         conversation_id.is_some_and(|id| {
             self.unavailable_reviews.contains(&id)
+                || self.queued_reviews.contains_key(&id)
                 || self
                     .run_for_conversation(id)
                     .is_some_and(ResponseRun::has_workspace_review)

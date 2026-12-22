@@ -1,0 +1,356 @@
+use super::{
+    history::Navigation,
+    runs::{ReviewItem, ReviewState, ReviewTarget},
+    *,
+};
+use gpui_kit::component::Disableable as _;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta, no_json)]
+pub(super) enum ReviewInboxAction {
+    Open,
+    Close,
+}
+
+pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
+    let open = if cfg!(target_os = "macos") {
+        "cmd-shift-i"
+    } else {
+        "ctrl-shift-i"
+    };
+    cx.bind_keys([
+        KeyBinding::new(open, ReviewInboxAction::Open, None),
+        KeyBinding::new("escape", ReviewInboxAction::Close, Some("ReviewInbox")),
+    ]);
+}
+
+pub(super) struct ReviewInbox {
+    focus: FocusHandle,
+    return_focus: Option<FocusHandle>,
+}
+
+impl MainView {
+    pub(super) fn on_review_inbox_action(
+        &mut self,
+        action: ReviewInboxAction,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        match action {
+            ReviewInboxAction::Open => self.open_review_inbox(window, cx),
+            ReviewInboxAction::Close => self.close_review_inbox(window, cx),
+        }
+    }
+
+    pub(super) fn open_review_inbox(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.has_review_or_notes()
+            || self.finder_open.is_open()
+            || self.export.is_some()
+            || self.library.is_some()
+            || self.comparison.is_some()
+            || self.pending_deletion.is_some()
+            || self.sidebar.read(cx).rename_is_open()
+            || self.tab.conversation.read(cx).attachment_preview_is_open()
+            || self.close_requested.is_requested()
+        {
+            return;
+        }
+        let focus = cx.focus_handle();
+        let return_focus = window.focused(cx);
+        focus.focus(window, cx);
+        self.review_inbox = Some(ReviewInbox {
+            focus,
+            return_focus,
+        });
+        cx.notify();
+    }
+
+    fn close_review_inbox(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(inbox) = self.review_inbox.take() {
+            inbox
+                .return_focus
+                .unwrap_or_else(|| self.focus_handle.clone())
+                .focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn open_review_target(
+        &mut self,
+        target: ReviewTarget,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.storage_ready.is_ready() || self.review_inbox.is_none() {
+            return;
+        }
+        self.close_review_inbox(window, cx);
+        self.start_navigation(Navigation::Review(target), window, cx);
+    }
+
+    pub(super) fn show_review_message(
+        &mut self,
+        message: magenta_core::MessageId,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.tab.workbench_open && window.viewport_size().width < px(920.) {
+            self.tab.workbench_open = false;
+            if let Some(workbench) = &self.tab.workbench {
+                workbench.update(cx, |workbench, _| workbench.suspend());
+            }
+        }
+        self.tab.conversation.update(cx, |conversation, cx| {
+            conversation.scroll_to_message(message, cx);
+        });
+        // Older pages omit the composer, which normally takes focus when a tab opens.
+        self.focus_handle.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn render_review_inbox(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
+        let inbox = self.review_inbox.as_ref()?;
+        let items = self.response_runs.inbox_items();
+        let unavailable_projects = self.response_runs.unavailable_review_projects();
+        let body = div()
+            .id("review-inbox-items")
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .overflow_y_scrollbar()
+            .px(px(12.))
+            .py(px(8.))
+            .when(
+                items.is_empty() && unavailable_projects.is_empty(),
+                |this| this.child(self.empty_review_inbox(cx)),
+            )
+            .when(!unavailable_projects.is_empty(), |this| {
+                this.child(self.unavailable_review_projects(cx))
+            })
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap(px(6.))
+                    .children(items.iter().map(|item| self.review_inbox_row(item, cx))),
+            );
+
+        Some(
+            div()
+                .id("review-inbox-overlay")
+                .absolute()
+                .inset_0()
+                .on_scroll(|_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .bg(cx.theme().background.opacity(0.72))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|main, _, window, cx| {
+                                main.close_review_inbox(window, cx);
+                            }),
+                        ),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .p(px(18.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            v_flex()
+                                .id("review-inbox")
+                                .debug_selector(|| "review-inbox".into())
+                                .role(Role::Dialog)
+                                .aria_label("Review inbox")
+                                .track_focus(&inbox.focus)
+                                .key_context("ReviewInbox")
+                                .focus_trap("review-inbox-focus", &inbox.focus)
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .w_full()
+                                .max_w(px(580.))
+                                .h_full()
+                                .max_h(px(524.))
+                                .min_h_0()
+                                .rounded(px(14.))
+                                .border_1()
+                                .border_color(cx.theme().border)
+                                .bg(cx.theme().popover)
+                                .shadow_lg()
+                                .overflow_hidden()
+                                .child(Self::review_inbox_header(cx))
+                                .child(body),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn review_inbox_header(cx: &Context<'_, Self>) -> impl IntoElement {
+        h_flex()
+            .flex_none()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
+            .px(px(18.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .font_semibold()
+                    .text_size(px(16.))
+                    .child("Review inbox"),
+            )
+            .child(
+                Button::new("close-review-inbox")
+                    .accessibility_id("close-review-inbox")
+                    .accessibility_label("Close review inbox")
+                    .tooltip("Close review inbox")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Close)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.close_review_inbox(window, cx);
+                    })),
+            )
+    }
+
+    fn review_inbox_row(&self, item: &ReviewItem<'_>, cx: &Context<'_, Self>) -> Button {
+        let target = item.target;
+        let state = item.state;
+        let label = if item.also_unsaved {
+            format!("{} · Response not saved", state.label())
+        } else {
+            state.label().to_owned()
+        };
+        let project = item.project.map(|path| path.display().to_string());
+        let title = self
+            .sidebar
+            .read(cx)
+            .title_for(target.conversation)
+            .unwrap_or_else(|| item.title.to_owned());
+        let title = crate::components::conversation::polished_conversation_title(&title);
+        let accessibility_label = project.as_ref().map_or_else(
+            || format!("{title} · {label}"),
+            |project| format!("{title} · {label} · {project}"),
+        );
+        let state_color = if state.needs_attention() {
+            cx.theme().warning
+        } else {
+            cx.theme().muted_foreground
+        };
+        let id = target.message.0;
+        Button::new(("review-inbox-message", id))
+            .debug_selector(move || format!("review-inbox-message-{id}"))
+            .accessibility_id(format!("review-inbox-message-{id}"))
+            .accessibility_label(accessibility_label)
+            .ghost()
+            .w_full()
+            .h(px(66.))
+            .rounded(px(9.))
+            .border_1()
+            .border_color(cx.theme().border)
+            .disabled(state == ReviewState::Waiting)
+            .child(
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_start()
+                            .gap(px(2.))
+                            .child(div().w_full().truncate().font_medium().child(title))
+                            .when_some(project, |this, project| {
+                                this.child(
+                                    div()
+                                        .w_full()
+                                        .truncate()
+                                        .text_size(px(11.))
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(project),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .text_size(px(11.))
+                                    .text_color(state_color)
+                                    .child(label),
+                            ),
+                    )
+                    .when(state != ReviewState::Waiting, |this| {
+                        this.child(Icon::new(IconName::ChevronRight).xsmall())
+                    }),
+            )
+            .on_click(cx.listener(move |main, _, window, cx| {
+                main.open_review_target(target, window, cx);
+            }))
+    }
+
+    fn empty_review_inbox(&self, cx: &Context<'_, Self>) -> impl IntoElement {
+        h_flex()
+            .id("review-inbox-empty")
+            .role(Role::Status)
+            .py(px(18.))
+            .gap(px(12.))
+            .text_size(px(13.))
+            .text_color(cx.theme().muted_foreground)
+            .child(match self.storage_ready {
+                StorageState::Ready => "No active responses or reviews.",
+                StorageState::Loading => "Checking saved reviews…",
+                StorageState::Failed => "Couldn’t load saved reviews.",
+            })
+            .when(self.storage_ready == StorageState::Failed, |this| {
+                this.child(self.review_discovery_retry(cx))
+            })
+    }
+
+    fn unavailable_review_projects(&self, cx: &Context<'_, Self>) -> impl IntoElement {
+        v_flex()
+            .id("review-inbox-unavailable")
+            .gap(px(6.))
+            .pb(px(10.))
+            .text_size(px(12.))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .font_medium()
+                            .child("Couldn’t check these projects for reviews"),
+                    )
+                    .child(self.review_discovery_retry(cx)),
+            )
+            .children(
+                self.response_runs
+                    .unavailable_review_projects()
+                    .iter()
+                    .map(|root| {
+                        div()
+                            .truncate()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(root.display().to_string())
+                    }),
+            )
+    }
+
+    fn review_discovery_retry(&self, cx: &Context<'_, Self>) -> Button {
+        Button::new("retry-review-discovery")
+            .outline()
+            .small()
+            .label("Retry")
+            .accessibility_label("Retry checking for saved reviews")
+            .disabled(self.history_task.is_some())
+            .on_click(cx.listener(|main, _, window, cx| {
+                main.load_history(window, cx);
+            }))
+    }
+}

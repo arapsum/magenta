@@ -122,6 +122,7 @@ impl MainView {
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if self.library.is_some()
             || self.comparison.is_some()
+            || self.has_review_or_notes()
             || self.export.is_some()
             || self.pending_deletion.is_some()
         {

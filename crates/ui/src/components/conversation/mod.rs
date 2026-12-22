@@ -176,6 +176,7 @@ pub enum ConversationViewEvent {
     SavePrompt(String),
     CompareModels(String),
     Branch(magenta_core::ConversationId, MessageId),
+    CreateNote(magenta_core::NoteSource),
     LoadEarlier,
     LoadNewer,
     ReturnToLatest,

@@ -219,6 +219,18 @@ impl MainView {
         div()
             .track_focus(&self.focus_handle)
             .on_action(
+                cx.listener(|main, action: &notes::NotesAction, window, cx| {
+                    if *action == notes::NotesAction::Open {
+                        main.open_notes(None, window, cx);
+                    }
+                }),
+            )
+            .on_action(cx.listener(
+                |main, action: &review_inbox::ReviewInboxAction, window, cx| {
+                    main.on_review_inbox_action(*action, window, cx);
+                },
+            ))
+            .on_action(
                 cx.listener(|main, action: &thread_find::FindInThread, window, cx| {
                     main.on_thread_find_action(*action, window, cx);
                 }),
@@ -297,6 +309,12 @@ impl MainView {
             })
             .when_some(self.comparison.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, width, cx))
+            })
+            .when_some(self.notes.as_ref(), |this, notes| {
+                this.child(notes.view.clone())
+            })
+            .when_some(self.render_review_inbox(cx), |this, inbox| {
+                this.child(inbox)
             })
     }
 }

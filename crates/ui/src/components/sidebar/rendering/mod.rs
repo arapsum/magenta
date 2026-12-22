@@ -533,13 +533,37 @@ impl SidebarView {
             .into_any_element()
     }
 
+    fn review_inbox_button(view: Entity<Self>, cx: &App) -> AnyElement {
+        Button::new("sidebar-review-inbox")
+            .debug_selector(|| "sidebar-review-inbox".into())
+            .accessibility_id("sidebar-review-inbox")
+            .ghost()
+            .w_full()
+            .h(px(34.))
+            .px(px(8.))
+            .justify_start()
+            .text_color(cx.theme().muted_foreground)
+            .icon(gpui_kit::assets::IconName::Inbox)
+            .label("Review inbox")
+            .tooltip(if cfg!(target_os = "macos") {
+                "Review inbox (⌘⇧I)"
+            } else {
+                "Review inbox (Ctrl+Shift+I)"
+            })
+            .on_click(move |_, _, cx| {
+                view.update(cx, |_, cx| cx.emit(SidebarEvent::OpenReviewInbox));
+            })
+            .into_any_element()
+    }
+
     pub(super) fn render_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
         let controls = v_flex()
             .w_full()
             .gap(px(8.))
             .child(Self::brand_header(cx))
             .child(Self::new_chat_button(view.clone(), cx))
-            .child(self.search_button(cx));
+            .child(self.search_button(cx))
+            .child(Self::review_inbox_button(view.clone(), cx));
         let mut content = v_flex().w_full().gap(px(7.)).child(controls).child(
             div()
                 .mx(px(4.))

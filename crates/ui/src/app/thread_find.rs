@@ -50,6 +50,22 @@ enum FindStatus {
 }
 
 impl ThreadFind {
+    pub(super) fn subscribe(
+        &self,
+        window: &Window,
+        cx: &mut Context<'_, MainView>,
+    ) -> Subscription {
+        cx.subscribe_in(
+            &self.input,
+            window,
+            |main, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    main.search_thread(window, cx);
+                }
+            },
+        )
+    }
+
     pub(super) const fn is_loading_message(&self) -> bool {
         matches!(self.status, FindStatus::LoadingMessage)
     }
@@ -103,6 +119,7 @@ impl MainView {
         if self.finder_open.is_open()
             || self.export.is_some()
             || self.library.is_some()
+            || self.has_review_or_notes()
             || self.comparison.is_some()
             || self.pending_deletion.is_some()
             || self.sidebar.read(cx).rename_is_open()

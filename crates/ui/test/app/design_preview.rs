@@ -96,6 +96,7 @@ fn preview(
                         settings_store: ports.clone(),
                         instruction_store: None,
                         prompt_store: ports.clone(),
+                        note_store: ports.clone(),
                         agent: None,
                         projects: Some(project_catalog),
                         repository: Some(ports),

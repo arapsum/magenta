@@ -5,9 +5,11 @@ mod export;
 mod finder;
 mod generation;
 mod history;
+mod notes;
 mod projects;
 mod prompts;
 mod render;
+mod review_inbox;
 mod runs;
 mod settings_window;
 pub mod setup;
@@ -120,7 +122,10 @@ pub struct MainView {
     export: Option<export::ExportDialog>,
     prompt_store: Arc<dyn magenta_core::PromptStore>,
     library: Option<prompts::OpenLibrary>,
+    note_store: Arc<dyn magenta_core::NoteStore>,
+    notes: Option<notes::Notes>,
     comparison: Option<compare::Comparison>,
+    review_inbox: Option<review_inbox::ReviewInbox>,
     account_state: AccountState,
     finder_open: PanelState,
     finder_input: Entity<InputState>,
@@ -158,6 +163,7 @@ pub struct MainServices {
     pub settings_store: Arc<dyn SettingsStore>,
     pub instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
     pub prompt_store: Arc<dyn magenta_core::PromptStore>,
+    pub note_store: Arc<dyn magenta_core::NoteStore>,
     pub agent: Option<RunWorkspaceAgent>,
     pub projects: Option<ProjectCatalog>,
     pub repository: Option<Arc<dyn RepositoryAccess>>,
@@ -229,6 +235,8 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
     ]);
     export::bind_keys(cx);
     prompts::bind_keys(cx);
+    notes::bind_keys(cx);
+    review_inbox::bind_keys(cx);
     compare::bind_keys(cx);
     thread_find::bind_keys(cx);
 }
@@ -325,15 +333,7 @@ impl MainView {
         focus_handle.focus(window, cx);
         bind_main_keys(cx);
         let mut subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
-        subscriptions.push(cx.subscribe_in(
-            &thread_find.input,
-            window,
-            |main, _, event: &InputEvent, window, cx| {
-                if matches!(event, InputEvent::Change) {
-                    main.search_thread(window, cx);
-                }
-            },
-        ));
+        subscriptions.push(thread_find.subscribe(window, cx));
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
             sidebar,
@@ -369,7 +369,10 @@ impl MainView {
             export: None,
             prompt_store: services.prompt_store,
             library: None,
+            note_store: services.note_store,
+            notes: None,
             comparison: None,
+            review_inbox: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
             finder_input,
@@ -452,6 +455,7 @@ impl MainView {
                         main.confirm_delete_conversation(*id, window, cx);
                     }
                     SidebarEvent::RetryHistory => main.load_history(window, cx),
+                    SidebarEvent::OpenReviewInbox => main.open_review_inbox(window, cx),
                     SidebarEvent::AddProject => main.choose_project(window, cx),
                     SidebarEvent::ActivateProject(project) => {
                         main.activate_project(project.clone(), window, cx);
@@ -506,7 +510,10 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::Submit(request) => {
-                        if main.library.is_some() || main.comparison.is_some() {
+                        if main.library.is_some()
+                            || main.comparison.is_some()
+                            || main.has_review_or_notes()
+                        {
                             return;
                         }
                         if let Some(target) = request.retry_target {
@@ -570,6 +577,7 @@ impl MainView {
                         if main.can_write(cx)
                             && main.library.is_none()
                             && main.comparison.is_none()
+                            && !main.has_review_or_notes()
                             && let Some(catalog) = main.projects.clone()
                         {
                             let added = main.tab.composer.update(cx, |composer, cx| {
@@ -624,6 +632,9 @@ impl MainView {
                 }
                 ConversationViewEvent::Branch(id, through) => {
                     main.branch(*id, *through, window, cx);
+                }
+                ConversationViewEvent::CreateNote(source) => {
+                    main.open_notes(Some(source.clone()), window, cx);
                 }
                 ConversationViewEvent::SavePrompt(prompt) => {
                     main.open_prompt_library(Some(prompt.clone()), window, cx);

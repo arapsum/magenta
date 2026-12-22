@@ -109,6 +109,13 @@ impl MainView {
         recovery: WorkspaceReviewRecovery,
         cx: &mut Context<'_, Self>,
     ) {
+        self.response_runs
+            .unavailable_review_projects
+            .clone_from(&recovery.unavailable_projects);
+        self.response_runs
+            .unavailable_review_projects
+            .sort_unstable();
+        self.response_runs.unavailable_review_projects.dedup();
         self.response_runs.unavailable_reviews = summaries
             .iter()
             .chain(&archived)
@@ -127,6 +134,20 @@ impl MainView {
 
         for review in recovery.reviews {
             let id = review.conversation.id;
+            let message = review.assistant.message.id;
+            if self.response_runs.runs.contains_key(&message)
+                || self
+                    .response_runs
+                    .queued_reviews
+                    .get(&id)
+                    .is_some_and(|queue| {
+                        queue
+                            .iter()
+                            .any(|queued| queued.assistant.message.id == message)
+                    })
+            {
+                continue;
+            }
             if self.response_runs.run_for_conversation(id).is_some() {
                 self.response_runs
                     .queued_reviews
@@ -166,7 +187,11 @@ impl MainView {
         }
         if let Some(next) = next {
             self.install_review(next, cx);
-            if self.tab.id == Some(id) && self.loading_conversation.is_none() {
+            if self.tab.id == Some(id)
+                && self.loading_conversation.is_none()
+                && self.deferred_navigation.is_none()
+                && !self.has_review_or_notes()
+            {
                 self.navigate(Some(id), window, cx);
             }
         }

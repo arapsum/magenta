@@ -92,7 +92,10 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.can_edit_history() || self.response_runs.blocks_deletion(id) {
+        if self.has_review_or_notes()
+            || !self.can_edit_history()
+            || self.response_runs.blocks_deletion(id)
+        {
             return;
         }
         let Some(title) = self.sidebar.read(cx).title_for(id) else {

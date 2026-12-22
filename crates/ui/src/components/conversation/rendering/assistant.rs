@@ -129,6 +129,14 @@ impl ConversationView {
                             .when(message.status == MessageStatus::Complete, |row| {
                                 row.child(Self::branch_action(message, view))
                             })
+                            .when_some(
+                                rendered
+                                    .sequence
+                                    .filter(|_| !message.content.trim().is_empty()),
+                                |row, sequence| {
+                                    row.child(Self::note_action(message, sequence, view))
+                                },
+                            )
                             .child(
                                 Button::new(("regenerate-message", message_id.0))
                                     .ghost()
@@ -166,6 +174,32 @@ impl ConversationView {
             .on_click(move |_, _, cx| {
                 view.update(cx, |_, cx| {
                     cx.emit(ConversationViewEvent::Branch(id, through));
+                });
+            })
+    }
+
+    fn note_action(
+        message: &Message,
+        sequence: magenta_core::MessageSequence,
+        view: &Entity<Self>,
+    ) -> Button {
+        let view = view.clone();
+        let source = magenta_core::NoteSource {
+            conversation_id: message.conversation_id,
+            message_id: message.id,
+            message_sequence: sequence,
+        };
+        let id = message.id.0;
+        Button::new(("create-note", id))
+            .debug_selector(move || format!("create-note-{id}"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::FileText)
+            .tooltip("Create note from response or code block")
+            .accessibility_label("Create note")
+            .on_click(move |_, _, cx| {
+                view.update(cx, |_, cx| {
+                    cx.emit(ConversationViewEvent::CreateNote(source.clone()));
                 });
             })
     }

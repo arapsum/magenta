@@ -1,0 +1,153 @@
+use std::{cmp::Reverse, path::Path};
+
+use magenta_application::AgentApprovalController;
+use magenta_core::{ConversationId, MessageId, MessageSequence, Timestamp};
+
+use super::{ResponseRun, ResponseRunCoordinator, RunSaveState};
+use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStatus};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct ReviewTarget {
+    pub(in crate::app) conversation: ConversationId,
+    pub(in crate::app) message: MessageId,
+    pub(in crate::app) sequence: Option<MessageSequence>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::app) enum ReviewState {
+    Approval,
+    DecisionUnsaved,
+    ResponseUnsaved,
+    ReviewFailed,
+    PendingEdits,
+    CheckingEdits,
+    RecordingDecision,
+    SavingResponse,
+    Running,
+    Waiting,
+}
+
+impl ReviewState {
+    pub(in crate::app) const fn label(self) -> &'static str {
+        match self {
+            Self::Approval => "Permission needed",
+            Self::DecisionUnsaved => "Decision not saved",
+            Self::ResponseUnsaved => "Response not saved",
+            Self::ReviewFailed => "Review needs retry",
+            Self::PendingEdits => "Edits need review",
+            Self::CheckingEdits => "Updating review",
+            Self::RecordingDecision => "Resolving review",
+            Self::SavingResponse => "Saving response",
+            Self::Running => "Responding",
+            Self::Waiting => "Waiting for earlier review",
+        }
+    }
+
+    pub(in crate::app) const fn needs_attention(self) -> bool {
+        matches!(
+            self,
+            Self::Approval
+                | Self::DecisionUnsaved
+                | Self::ResponseUnsaved
+                | Self::ReviewFailed
+                | Self::PendingEdits
+        )
+    }
+}
+
+pub(in crate::app) struct ReviewItem<'a> {
+    pub(in crate::app) target: ReviewTarget,
+    pub(in crate::app) state: ReviewState,
+    pub(in crate::app) title: &'a str,
+    pub(in crate::app) project: Option<&'a Path>,
+    pub(in crate::app) also_unsaved: bool,
+    created_at: Timestamp,
+}
+
+impl ResponseRun {
+    fn inbox_state(&self) -> Option<ReviewState> {
+        if self.is_awaiting_approval() {
+            return Some(ReviewState::Approval);
+        }
+        if self.is_active() {
+            return Some(ReviewState::Running);
+        }
+        if let Some(status) = self.workspace_review_status {
+            return Some(match status {
+                WorkspaceReviewStatus::Running(WorkspaceReviewAction::Finish) => {
+                    ReviewState::CheckingEdits
+                }
+                WorkspaceReviewStatus::Running(_) => ReviewState::RecordingDecision,
+                WorkspaceReviewStatus::Failed(_) if self.saving_review_decision() => {
+                    ReviewState::DecisionUnsaved
+                }
+                WorkspaceReviewStatus::Failed(_) => ReviewState::ReviewFailed,
+            });
+        }
+        if self.has_workspace_review() {
+            return Some(ReviewState::PendingEdits);
+        }
+        match self.save_state {
+            RunSaveState::Pending | RunSaveState::Saving => Some(ReviewState::SavingResponse),
+            RunSaveState::Failed => Some(ReviewState::ResponseUnsaved),
+            RunSaveState::Saved => None,
+        }
+    }
+
+    fn saving_review_decision(&self) -> bool {
+        self.controller
+            .as_ref()
+            .and_then(AgentApprovalController::unsaved_review_decision)
+            .is_some()
+    }
+}
+
+impl ResponseRunCoordinator {
+    pub(in crate::app) fn inbox_items(&self) -> Vec<ReviewItem<'_>> {
+        let active = self.runs.values().filter_map(|run| {
+            let state = run.inbox_state()?;
+            Some(ReviewItem {
+                target: ReviewTarget {
+                    conversation: run.conversation.id,
+                    message: run.assistant_id(),
+                    sequence: run.assistant.sequence,
+                },
+                state,
+                title: &run.conversation.title,
+                project: run.conversation.workspace_root.as_deref(),
+                also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
+                created_at: run.assistant.created_at,
+            })
+        });
+        let waiting = self
+            .queued_reviews
+            .values()
+            .flatten()
+            .map(|queued| ReviewItem {
+                target: ReviewTarget {
+                    conversation: queued.conversation.id,
+                    message: queued.assistant.message.id,
+                    sequence: Some(queued.assistant.sequence),
+                },
+                state: ReviewState::Waiting,
+                title: &queued.conversation.title,
+                project: queued.conversation.workspace_root.as_deref(),
+                also_unsaved: false,
+                created_at: queued.assistant.created_at,
+            });
+        let mut items = active.chain(waiting).collect::<Vec<_>>();
+        items.sort_unstable_by_key(|item| {
+            (
+                item.state,
+                Reverse(item.created_at.0),
+                item.target.conversation.0,
+                item.target.message.0,
+            )
+        });
+        items
+    }
+
+    pub(in crate::app) fn unavailable_review_projects(&self) -> &[std::path::PathBuf] {
+        &self.unavailable_review_projects
+    }
+}

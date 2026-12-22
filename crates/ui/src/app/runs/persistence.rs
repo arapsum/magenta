@@ -245,9 +245,12 @@ impl MainView {
                             .response_runs
                             .run_for_message(message_id)
                             .map(|run| run.conversation.id);
-                        main.response_runs.mark_saved(message_id);
+                        let removed = main.response_runs.mark_saved(message_id);
                         if let Some(conversation_id) = conversation_id {
                             main.sync_sidebar_activity(conversation_id, cx);
+                            if removed {
+                                main.show_next_review(conversation_id, window, cx);
+                            }
                         }
                         main.refresh_summaries(window, cx);
                         main.continue_navigation(window, cx);
