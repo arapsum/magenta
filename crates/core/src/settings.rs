@@ -177,8 +177,49 @@ impl GenerationSettings {
     }
 }
 
+/// The explicit destination selected for the next desktop session.
+/// Unknown settings disable inference so they cannot route data to a default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatBackend {
+    #[default]
+    OpenAi,
+    Anthropic,
+    Ollama,
+    Disabled,
+}
+
+impl ChatBackend {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenAi => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Ollama => "ollama",
+            Self::Disabled => "disabled",
+        }
+    }
+
+    #[must_use]
+    pub fn matches(self, provider: &ProviderId) -> bool {
+        self != Self::Disabled && provider.0 == self.as_str()
+    }
+
+    #[must_use]
+    pub const fn accepts_images(self) -> bool {
+        matches!(self, Self::OpenAi | Self::Anthropic)
+    }
+
+    #[must_use]
+    pub const fn supports_projects(self) -> bool {
+        matches!(self, Self::OpenAi)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppSettings {
+    #[serde(default)]
+    pub chat_backend: ChatBackend,
     pub version: u32,
     pub appearance: AppearanceMode,
     pub typography: TypographySettings,
@@ -189,6 +230,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            chat_backend: ChatBackend::default(),
             version: SETTINGS_VERSION,
             appearance: AppearanceMode::default(),
             typography: TypographySettings::default(),

@@ -74,7 +74,7 @@ pub use repository::{
     RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
 };
 pub use settings::{
-    AppSettings, AppearanceMode, FontChoice, GenerationPreference, GenerationSettings,
+    AppSettings, AppearanceMode, ChatBackend, FontChoice, GenerationPreference, GenerationSettings,
     MathFontStyle, OnboardingSettings, SETTINGS_VERSION, SettingsError, SettingsFuture,
     SettingsStore, TypographySettings,
 };

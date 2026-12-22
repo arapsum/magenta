@@ -189,3 +189,33 @@ fn configured_generation_save_preserves_existing_comments() {
     assert!(saved.contains("# Keep provider context"));
     assert!(saved.contains("model = \"new-model\""));
 }
+
+#[test]
+fn provider_choice_survives_reset_and_invalid_settings_disable_generation() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.toml");
+        let store = TomlSettingsStore::new(path.clone());
+        assert_eq!(store.startup_backend(), ChatBackend::OpenAi);
+        for choice in [ChatBackend::Anthropic, ChatBackend::Ollama] {
+            store
+                .save(AppSettings {
+                    chat_backend: choice,
+                    ..AppSettings::default()
+                })
+                .await
+                .unwrap();
+            assert_eq!(store.startup_backend(), choice);
+            assert_eq!(store.reset().await.unwrap().chat_backend, choice);
+            assert_eq!(store.load().await.unwrap().chat_backend, choice);
+        }
+        for invalid in [
+            "chat_backend = 2",
+            "chat_backend = 'unknown'",
+            "chat_backend = ",
+        ] {
+            fs::write(&path, invalid).unwrap();
+            assert_eq!(store.startup_backend(), ChatBackend::Disabled);
+        }
+    });
+}

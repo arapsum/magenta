@@ -7,9 +7,9 @@ use std::{
 };
 
 use magenta_core::{
-    AppSettings, AppearanceMode, EffortLevel, FontChoice, GenerationPreference, GenerationSettings,
-    MathFontStyle, OnboardingSettings, SETTINGS_VERSION, SettingsError, SettingsFuture,
-    SettingsStore, TypographySettings,
+    AppSettings, AppearanceMode, ChatBackend, EffortLevel, FontChoice, GenerationPreference,
+    GenerationSettings, MathFontStyle, OnboardingSettings, SETTINGS_VERSION, SettingsError,
+    SettingsFuture, SettingsStore, TypographySettings,
 };
 use parking_lot::Mutex;
 use toml_edit::{DocumentMut, Item, Table, TableLike, value};
@@ -35,12 +35,21 @@ impl TomlSettingsStore {
         }
     }
 
-    fn load_sync(path: &Path) -> Result<AppSettings> {
-        if !path.exists() {
-            return Ok(AppSettings::default());
-        }
+    /// Read the destination before constructing any clients or restoring an account.
+    /// Only a missing settings file or an absent key selects the Alpha default.
+    #[must_use]
+    pub fn startup_backend(&self) -> ChatBackend {
+        Self::load_sync(&self.path).map_or(ChatBackend::Disabled, |settings| settings.chat_backend)
+    }
 
-        let contents = fs::read_to_string(path).map_err(SettingsError::new)?;
+    fn load_sync(path: &Path) -> Result<AppSettings> {
+        let contents = match fs::read_to_string(path) {
+            Ok(contents) => contents,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(AppSettings::default());
+            }
+            Err(error) => return Err(SettingsError::new(error)),
+        };
         let document = contents
             .parse::<DocumentMut>()
             .map_err(SettingsError::new)?;
@@ -89,7 +98,11 @@ impl SettingsStore for TomlSettingsStore {
                 let backup = backup_path(&path)?;
                 fs::copy(&*path, backup).map_err(SettingsError::new)?;
             }
-            let settings = AppSettings::default();
+            // Resetting appearance and defaults must never change a local destination to a cloud one.
+            let settings = AppSettings {
+                chat_backend: Self::load_sync(&path)?.chat_backend,
+                ..AppSettings::default()
+            };
             Self::save_sync(&path, &settings)?;
             Ok(settings)
         }))
@@ -124,6 +137,12 @@ fn read_settings(document: &DocumentMut) -> AppSettings {
     );
 
     AppSettings {
+        chat_backend: match document.get("chat_backend").map(Item::as_str) {
+            None | Some(Some("openai")) => ChatBackend::OpenAi,
+            Some(Some("anthropic")) => ChatBackend::Anthropic,
+            Some(Some("ollama")) => ChatBackend::Ollama,
+            Some(_) => ChatBackend::Disabled,
+        },
         version: version.max(1),
         appearance,
         typography: TypographySettings {
@@ -153,6 +172,7 @@ fn read_settings(document: &DocumentMut) -> AppSettings {
 
 fn write_settings(document: &mut DocumentMut, settings: &AppSettings) {
     document["version"] = value(i64::from(SETTINGS_VERSION));
+    document["chat_backend"] = value(settings.chat_backend.as_str());
     document["appearance"]["theme"] = value(match settings.appearance {
         AppearanceMode::System => "system",
         AppearanceMode::Light => "light",
