@@ -115,7 +115,7 @@ jobs:
           cargo install --locked --version '=0.23.0' cargo-audit
           cargo install --locked --version '=0.7.8' cargo-auditable
           cargo install --locked --version '=0.5.4' rust-audit-info
-          cargo install --locked --version '=0.9.3' cargo-about
+          cargo install --locked --features cli --version '=0.9.3' cargo-about
 
       - name: Build package, audit dependencies and generate release assets
         run: bash scripts/release-bundle.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/magenta-release"

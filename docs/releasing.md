@@ -12,6 +12,9 @@ its locked toolchain. The release workflow uses the build dependencies
 listed in [packaging/linux/build-dependencies.txt](../packaging/linux/build-dependencies.txt).
 Install those packages and the exact release-tool versions from
 [release.yml](../.github/workflows/release.yml) inside the builder.
+Keep `--features cli` when installing `cargo-about` 0.9.3. Its default
+features omit the executable. Check `cargo about generate --help` before
+starting the release build.
 
 ```bash
 output="$(mktemp -d)"
