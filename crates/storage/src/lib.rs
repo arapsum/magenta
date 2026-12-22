@@ -11,6 +11,7 @@ mod database;
 mod embeddings;
 mod history;
 mod migrations;
+mod notes;
 mod prompts;
 mod records;
 mod search;
@@ -21,6 +22,7 @@ mod turso_schema;
 
 pub use agent_database::TursoAgentDatabase;
 pub use embeddings::LocalEmbeddingProvider;
+pub use notes::JsonNoteStore;
 pub use prompts::JsonPromptStore;
 pub use settings::TomlSettingsStore;
 pub use turso_app::TursoAppStore;

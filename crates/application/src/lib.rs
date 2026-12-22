@@ -13,6 +13,7 @@ mod error;
 mod export;
 mod generation_defaults;
 mod history;
+mod notes;
 mod projects;
 mod prompts;
 mod regenerate_message;
@@ -35,6 +36,7 @@ pub use generation_defaults::{
     GenerationFallbackReason, GenerationResolution, resolve_generation_defaults,
 };
 pub use history::ConversationHistory;
+pub use notes::{NoteDraft, NoteSourceError, note_source, save_note_as, verify_note_source};
 pub use projects::{
     MAX_PROJECT_EXCERPTS, ProjectCatalog, ProjectCatalogError, ProjectExcerpt, ProjectExcerptError,
 };

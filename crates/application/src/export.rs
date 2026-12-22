@@ -68,9 +68,9 @@ impl TranscriptFormat {
     }
 }
 
-fn write_new(path: &Path, contents: &str) -> Result<(), ExportError> {
+pub fn write_new(path: &Path, contents: &str) -> Result<(), ExportError> {
     // Stage next to the destination. A dropped or failed write must not
-    // publish a partial transcript or truncate an existing file.
+    // publish a partial document or truncate an existing file.
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

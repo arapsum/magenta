@@ -17,6 +17,7 @@ mod identifiers;
 mod instructions;
 mod message;
 mod models;
+mod notes;
 mod project;
 mod prompts;
 mod provider_commands;
@@ -61,6 +62,7 @@ pub use message::{
     MessageFailureDetail, MessageRole, MessageStatus,
 };
 pub use models::{ModelCatalog, ModelCatalogFuture, ModelDescriptor};
+pub use notes::{NoteRevision, NoteSource, NoteStore, NoteStoreError, WorkingNote};
 pub use project::{
     Project, ProjectStore, WorkspaceBrowser, WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind,
 };
