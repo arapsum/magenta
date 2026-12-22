@@ -3,6 +3,7 @@ mod idle;
 mod open_tabs;
 mod palette;
 mod rows;
+mod shell;
 
 use super::*;
 pub(super) use files::FileSearch;
@@ -204,6 +205,9 @@ impl MainView {
         }
         self.finder_files = None;
         self.finder_scope = scope;
+        self.finder_input.update(cx, |input, cx| {
+            input.set_placeholder(scope.placeholder(), window, cx)
+        });
         self.finder_selected = 0;
         self.schedule_finder_search(window, cx);
         self.finder_input
@@ -265,6 +269,7 @@ impl MainView {
         self.finder_results.clear();
         self.finder_search_status = FinderSearchStatus::Idle;
         self.finder_input.update(cx, |input, cx| {
+            input.set_placeholder(FinderScope::Chats.placeholder(), window, cx);
             input.set_value("", window, cx);
         });
         self.finder_input
@@ -329,7 +334,7 @@ impl MainView {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.finder_scroll)
-            .p(px(4.))
+            .p(px(7.))
     }
 
     fn finder_results(
@@ -351,33 +356,49 @@ impl MainView {
             ));
         }
         if !has_matches {
-            result_rows = result_rows.child(
-                div()
-                    .w_full()
-                    .px(px(10.))
-                    .py(px(20.))
-                    .text_center()
-                    .text_size(px(13.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(
-                        match (
-                            self.finder_search_status,
-                            self.finder_scope,
-                            query.is_empty(),
-                        ) {
-                            (FinderSearchStatus::Searching, ..) => "Searching…",
-                            (FinderSearchStatus::Failed, ..) => "Search is unavailable. Try again.",
-                            (_, FinderScope::Bookmarks, true) => {
-                                "Choose the star beside a message to bookmark it."
-                            }
-                            (_, FinderScope::Bookmarks, false) => "No bookmarks match your search.",
-                            (_, _, true) => "No conversations yet.",
-                            _ => "No conversations match your search.",
-                        },
-                    ),
-            );
+            use gpui_kit::assets::IconName as Glyph;
+            let (icon, title, description) = match (
+                self.finder_search_status,
+                self.finder_scope,
+                query.is_empty(),
+            ) {
+                (FinderSearchStatus::Searching, ..) => (Glyph::Search, "Searching…", ""),
+                (FinderSearchStatus::Failed, ..) => (
+                    Glyph::TriangleAlert,
+                    "Search unavailable",
+                    "Try searching again.",
+                ),
+                (_, FinderScope::Bookmarks, true) => (
+                    Glyph::Star,
+                    "No bookmarks yet",
+                    "Select the star beside a message to save it here.",
+                ),
+                (_, FinderScope::Bookmarks, false) => (
+                    Glyph::Search,
+                    "No matching bookmarks",
+                    "Try a word from the message or clear the search.",
+                ),
+                (_, _, true) => (
+                    Glyph::MessageSquare,
+                    "No conversations yet",
+                    "Start a chat to build your history.",
+                ),
+                _ => (
+                    Glyph::Search,
+                    "No matching chats",
+                    "Try another title or a phrase from a message.",
+                ),
+            };
+            result_rows = result_rows.child(crate::components::visual::empty_state(
+                icon,
+                title,
+                description,
+                cx,
+            ));
         }
-        if self.finder_scope == FinderScope::Bookmarks {
+        if self.finder_scope == FinderScope::Bookmarks
+            || self.finder_search_status == FinderSearchStatus::Searching
+        {
             return result_rows
                 .when(self.finder_results.len() > BOOKMARK_LIMIT, |rows| {
                     rows.child(
@@ -401,131 +422,39 @@ impl MainView {
             .into_any_element()
     }
 
-    fn finder_scopes(&self, cx: &Context<'_, Self>) -> gpui_kit::Div {
-        h_flex().px(px(8.)).py(px(4.)).gap(px(4.)).children(
-            [
-                (FinderScope::Chats, "finder-chats", "Chats"),
-                (FinderScope::Tabs, "finder-tabs", "Tabs"),
-                (FinderScope::Files, "finder-files", "Files"),
-                (FinderScope::Bookmarks, "finder-bookmarks", "Bookmarks"),
-                (FinderScope::Actions, "finder-actions", "Actions"),
-            ]
-            .into_iter()
-            .filter(|(scope, _, _)| {
-                *scope != FinderScope::Files
-                    || self.finder_scope == FinderScope::Files
-                    || self.finder_project(cx).is_some()
-            })
-            .map(|(scope, id, label)| {
-                Button::new(id)
-                    .debug_selector(move || id.into())
-                    .small()
-                    .ghost()
-                    .label(label)
-                    .when(scope == FinderScope::Files, |row| {
-                        row.tooltip("Open a project file by name")
-                    })
-                    .when(scope == FinderScope::Tabs, |row| {
-                        row.tooltip("Search open tabs and unsent drafts")
-                    })
-                    .when(scope == FinderScope::Actions, |row| {
-                        row.tooltip("Action palette (F1)")
-                    })
-                    .selected(self.finder_scope == scope)
-                    .on_click(cx.listener(move |main, _, window, cx| {
-                        main.switch_finder_scope(scope, window, cx);
-                    }))
-            }),
-        )
-    }
-
-    fn finder_popover(&self, result_rows: AnyElement, cx: &Context<'_, Self>) -> AnyElement {
-        let keycap = |label: &'static str| {
-            h_flex()
-                .h(px(18.))
-                .min_w(px(24.))
-                .justify_center()
-                .px(px(5.))
-                .rounded(px(5.))
-                .border_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().background)
-                .font_family(cx.theme().mono_font_family.clone())
-                .text_size(px(10.))
-                .child(label)
-        };
-        v_flex()
-            .id("conversation-finder-dialog")
-            .key_context("ConversationFinder")
-            .role(Role::Dialog)
-            .aria_label("Search chats, tabs, files, bookmarks and actions")
-            .w(if self.finder_scope == FinderScope::Files {
-                px(508.)
-            } else {
-                px(403.)
-            })
-            .h(px(440.))
-            .max_h_full()
-            .max_w_full()
-            .overflow_hidden()
-            .rounded(px(14.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().popover)
-            .shadow_lg()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                div().p(px(4.)).child(
-                    Input::new(&self.finder_input)
-                        .appearance(false)
-                        .bordered(false)
-                        .h(px(36.))
-                        .w_full()
-                        .px(px(8.))
-                        .rounded(px(10.))
-                        .bg(cx.theme().muted.opacity(0.55))
-                        .accessibility_id("conversation-finder-input")
-                        .aria_label("Search chats, tabs, files, bookmarks and actions")
-                        .prefix(
-                            Icon::new(IconName::Search)
-                                .xsmall()
-                                .text_color(cx.theme().muted_foreground),
-                        ),
-                ),
-            )
-            .child(self.finder_scopes(cx))
-            .child(result_rows)
-            .child(
-                h_flex()
-                    .h(px(36.))
-                    .px(px(14.))
-                    .gap(px(14.))
-                    .border_t_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().muted.opacity(0.4))
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(h_flex().gap(px(5.)).child(keycap("↑↓")).child("Navigate"))
-                    .child(h_flex().gap(px(5.)).child(keycap("↵")).child("Open")),
-            )
-            .track_focus(&self.finder_focus_handle)
-            .focus_trap("conversation-finder-trap", &self.finder_focus_handle)
-            .into_any_element()
-    }
-
-    pub(crate) fn finder_overlay(&self, cx: &Context<'_, Self>) -> AnyElement {
+    pub(crate) fn finder_overlay(
+        &self,
+        width: gpui_kit::Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let query = self.finder_input.read(cx).value().trim().to_owned();
         let view = cx.entity();
-        let result_rows = if self.finder_scope == FinderScope::Actions {
-            self.palette_rows(&query, cx)
-        } else if self.finder_scope == FinderScope::Tabs {
-            self.tab_rows(&query, cx)
-        } else if self.finder_scope == FinderScope::Files {
-            self.file_rows(cx)
-        } else {
-            self.finder_results(&query, self.finder_rows(&query, cx), view.clone(), cx)
+        let mut beside = false;
+        let (results, count) = match self.finder_scope {
+            FinderScope::Actions => {
+                let commands = self.palette_results(&query, cx);
+                let count = commands.len();
+                (self.palette_rows(commands, cx), count)
+            }
+            FinderScope::Tabs => {
+                let tabs = self.tab_results(&query, cx);
+                beside = tabs
+                    .get(self.finder_selected)
+                    .is_some_and(|tab| tab.key != self.tab.key());
+                let count = tabs.len();
+                (self.tab_rows(tabs, &query, cx), count)
+            }
+            FinderScope::Files => (self.file_rows(cx), self.file_matches(cx).len()),
+            FinderScope::Chats | FinderScope::Bookmarks => {
+                let matches = self.finder_rows(&query, cx);
+                let count = matches.len();
+                (
+                    self.finder_results(&query, matches, view.clone(), cx),
+                    count,
+                )
+            }
         };
-        let popover = self.finder_popover(result_rows, cx);
+        let popover = self.finder_popover(results, count, beside, width, cx);
 
         div()
             .id("conversation-finder-overlay")

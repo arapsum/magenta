@@ -302,7 +302,7 @@ impl MainView {
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
             .child(self.main_panel(content, panel_width, cx))
             .when(self.finder_open.is_open(), |this| {
-                this.child(self.finder_overlay(cx))
+                this.child(self.finder_overlay(viewport_width, cx))
             })
             .when(self.pending_deletion.is_some(), |this| {
                 this.child(self.delete_confirmation_overlay(cx))

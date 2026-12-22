@@ -94,6 +94,34 @@ impl Command {
         }
     }
 
+    const fn icon(self) -> gpui_kit::assets::IconName {
+        use gpui_kit::assets::IconName as Glyph;
+        match self {
+            Self::NewTab => Glyph::MessageSquarePlus,
+            Self::Library => Glyph::BookOpen,
+            Self::Notes => Glyph::NotebookPen,
+            Self::Inbox => Glyph::Inbox,
+            Self::Compare => Glyph::GitCompare,
+            Self::Temporary => Glyph::Clock,
+            Self::ChatSearch | Self::Find => Glyph::Search,
+            Self::TabSearch => Glyph::AppWindow,
+            Self::IdleTabs => Glyph::Layers,
+            Self::QuickOpen => Glyph::Files,
+            Self::ReopenFile => Glyph::FolderOpen,
+            Self::Bookmarks => Glyph::Star,
+            Self::PreviousQuestion => Glyph::ArrowUp,
+            Self::NextQuestion => Glyph::ArrowDown,
+            Self::Export => Glyph::Download,
+            Self::Quiet | Self::Standard | Self::Expanded => Glyph::ListTodo,
+            Self::TogglePin => Glyph::Pin,
+            Self::Split | Self::FocusOther => Glyph::Columns2,
+            Self::LatestUnread => Glyph::MessageSquare,
+            Self::Sidebar => Glyph::PanelLeft,
+            Self::Settings => Glyph::Settings,
+            Self::Setup => Glyph::ListChecks,
+        }
+    }
+
     const fn terms(self) -> &'static str {
         match self {
             Self::NewTab => "create conversation draft",
@@ -254,19 +282,19 @@ impl MainView {
         }
     }
 
-    pub(super) fn palette_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
-        let commands = self.palette_results(query, cx);
+    pub(super) fn palette_rows(
+        &self,
+        commands: Vec<Command>,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         self.finder_list()
             .when(commands.is_empty(), |list| {
-                list.child(
-                    div()
-                        .px(px(12.))
-                        .py(px(20.))
-                        .text_center()
-                        .text_size(px(13.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child("No matching actions. Try a different search."),
-                )
+                list.child(crate::components::visual::empty_state(
+                    gpui_kit::assets::IconName::Command,
+                    "No matching actions",
+                    "Try a command name or a keyboard shortcut.",
+                    cx,
+                ))
             })
             .children(commands.into_iter().enumerate().map(|(index, command)| {
                 let selected = self.finder_selected == index;
@@ -292,7 +320,14 @@ impl MainView {
                         h_flex()
                             .w_full()
                             .items_center()
-                            .gap(px(6.))
+                            .gap(px(11.))
+                            .child(Icon::new(command.icon()).size(px(16.)).text_color(
+                                if selected {
+                                    cx.theme().magenta
+                                } else {
+                                    cx.theme().muted_foreground
+                                },
+                            ))
                             .child(
                                 div()
                                     .min_w_0()
@@ -302,18 +337,42 @@ impl MainView {
                                     .truncate()
                                     .child(label),
                             )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(11.))
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(command.shortcut()),
-                            ),
+                            .when(!command.shortcut().is_empty(), |row| {
+                                row.child(super::shell::keycap(command.shortcut(), cx))
+                            }),
                     )
                     .on_click(cx.listener(move |main, _, window, cx| {
                         main.run_palette_command(command, window, cx);
                     }))
             }))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Command;
+    use gpui_kit::{
+        AssetSource as _,
+        assets::{Assets, IconName},
+    };
+
+    #[test]
+    fn finder_glyphs_are_in_the_desktop_bundle() {
+        let scopes = [
+            IconName::MessageSquare,
+            IconName::AppWindow,
+            IconName::Files,
+            IconName::Star,
+            IconName::Command,
+        ];
+        for icon in Command::ALL.map(Command::icon).into_iter().chain(scopes) {
+            let path = icon.path();
+            assert!(
+                crate::UiIcons.load(&path).unwrap().is_some()
+                    || Assets.load(&path).is_ok_and(|icon| icon.is_some()),
+                "missing {path}"
+            );
+        }
     }
 }

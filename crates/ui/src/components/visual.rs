@@ -155,3 +155,45 @@ pub fn floating_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
         ),
     ]
 }
+
+pub(crate) fn empty_state(
+    icon: gpui_kit::assets::IconName,
+    title: &'static str,
+    detail: &'static str,
+    cx: &App,
+) -> gpui_kit::Div {
+    v_flex()
+        .w_full()
+        .items_center()
+        .justify_center()
+        .text_center()
+        .gap(px(6.))
+        .py(px(26.))
+        .px(px(16.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(38.))
+                .mb(px(4.))
+                .rounded(px(11.))
+                .bg(cx.theme().accent)
+                .text_color(cx.theme().magenta)
+                .child(Icon::new(icon).size(px(19.))),
+        )
+        .child(
+            div()
+                .text_size(px(15.))
+                .text_color(cx.theme().foreground)
+                .child(title),
+        )
+        .child(
+            div()
+                .max_w(px(345.))
+                .text_size(px(13.))
+                .line_height(px(19.))
+                .text_color(cx.theme().muted_foreground)
+                .child(detail),
+        )
+}

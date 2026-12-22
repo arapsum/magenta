@@ -22,7 +22,7 @@ impl MainView {
         let has_snippet = !result.snippet.is_empty();
         let snippet = highlighted_text(result.snippet.clone(), result.snippet_highlights.clone());
         let selected_result = result;
-        let content = Self::finder_conversation_content(title, snippet, has_snippet, updated, cx);
+        let content = self.finder_conversation_content(title, snippet, has_snippet, updated, cx);
         Button::new((prefix, id))
             .ghost()
             .small()
@@ -51,6 +51,7 @@ impl MainView {
     }
 
     fn finder_conversation_content(
+        &self,
         title: StyledText,
         snippet: StyledText,
         has_snippet: bool,
@@ -62,31 +63,13 @@ impl MainView {
             .items_center()
             .gap(px(12.))
             .child(
-                div()
-                    .relative()
-                    .flex_none()
-                    .size(px(14.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(1.))
-                            .left(px(1.))
-                            .size(px(11.))
-                            .rounded(px(3.))
-                            .border_1()
-                            .border_color(cx.theme().muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .bottom(px(0.))
-                            .left(px(3.))
-                            .size(px(3.))
-                            .border_l_1()
-                            .border_b_1()
-                            .border_color(cx.theme().muted_foreground),
-                    ),
+                Icon::new(if self.finder_scope == FinderScope::Bookmarks {
+                    gpui_kit::assets::IconName::Star
+                } else {
+                    gpui_kit::assets::IconName::MessageSquare
+                })
+                .size(px(16.))
+                .text_color(cx.theme().muted_foreground),
             )
             .child(
                 v_flex()
@@ -165,17 +148,6 @@ impl MainView {
                             .font_medium()
                             .text_size(px(13.))
                             .child("New chat"),
-                    )
-                    .child(
-                        div()
-                            .font_family(cx.theme().mono_font_family.clone())
-                            .text_size(px(11.))
-                            .text_color(cx.theme().muted_foreground.opacity(0.8))
-                            .child(if cfg!(target_os = "macos") {
-                                "⌘N"
-                            } else {
-                                "Ctrl N"
-                            }),
                     ),
             )
             .on_click(move |_, window, cx| {

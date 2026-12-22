@@ -1,0 +1,249 @@
+use super::*;
+use gpui_kit::assets::IconName as Glyph;
+
+impl FinderScope {
+    pub(super) const fn placeholder(self) -> &'static str {
+        match self {
+            Self::Chats => "Search titles and messages…",
+            Self::Bookmarks => "Search bookmarked messages…",
+            Self::Files => "Search paths or jump to file:line…",
+            Self::Actions => "Search actions and shortcuts…",
+            Self::Tabs => "Search titles, projects and drafts…",
+        }
+    }
+}
+
+pub(super) fn keycap(label: &'static str, cx: &gpui_kit::App) -> gpui_kit::Div {
+    h_flex()
+        .h(px(20.))
+        .min_w(px(22.))
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .px(px(5.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(cx.theme().background.opacity(0.8))
+        .text_color(cx.theme().secondary_foreground)
+        .text_size(px(11.))
+        .child(label)
+}
+
+impl MainView {
+    fn finder_scopes(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> gpui_kit::Div {
+        let compact = width < px(534.);
+        h_flex()
+            .flex_none()
+            .items_center()
+            .px(px(10.))
+            .pb(px(9.))
+            .gap(px(4.))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .children(
+                [
+                    (
+                        FinderScope::Chats,
+                        "finder-chats",
+                        "Chats",
+                        Glyph::MessageSquare,
+                    ),
+                    (FinderScope::Tabs, "finder-tabs", "Tabs", Glyph::AppWindow),
+                    (FinderScope::Files, "finder-files", "Files", Glyph::Files),
+                    (
+                        FinderScope::Bookmarks,
+                        "finder-bookmarks",
+                        "Bookmarks",
+                        Glyph::Star,
+                    ),
+                    (
+                        FinderScope::Actions,
+                        "finder-actions",
+                        "Actions",
+                        Glyph::Command,
+                    ),
+                ]
+                .into_iter()
+                .filter(|(scope, ..)| {
+                    *scope != FinderScope::Files
+                        || self.finder_scope == FinderScope::Files
+                        || self.finder_project(cx).is_some()
+                })
+                .map(|(scope, id, label, icon)| {
+                    let active = scope == self.finder_scope;
+                    let labeled = !compact || (active && width >= px(322.));
+                    Button::new(id)
+                        .debug_selector(move || id.into())
+                        .ghost()
+                        .small()
+                        .h(px(29.))
+                        .rounded(px(6.))
+                        .accessibility_label(label)
+                        .tooltip(scope.placeholder().trim_end_matches('…'))
+                        .selected(active)
+                        .when(active, |button| {
+                            button
+                                .bg(cx.theme().sidebar_accent)
+                                .text_color(cx.theme().foreground)
+                        })
+                        .when(!active, |button| {
+                            button.text_color(cx.theme().muted_foreground)
+                        })
+                        .when(!labeled, |button| button.w(px(33.)).p_0())
+                        .child(
+                            h_flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(
+                                    Icon::new(icon)
+                                        .size(px(14.))
+                                        .when(active, |icon| icon.text_color(cx.theme().magenta)),
+                                )
+                                .when(labeled, |row| {
+                                    row.child(div().text_size(px(12.)).child(label))
+                                }),
+                        )
+                        .on_click(cx.listener(move |main, _, window, cx| {
+                            main.switch_finder_scope(scope, window, cx)
+                        }))
+                }),
+            )
+    }
+
+    fn finder_footer(
+        &self,
+        count: usize,
+        beside: bool,
+        width: gpui_kit::Pixels,
+        cx: &gpui_kit::App,
+    ) -> gpui_kit::Div {
+        let searching = self.finder_search_status == FinderSearchStatus::Searching;
+        let new_chat = self.finder_scope == FinderScope::Chats && self.finder_selected == count;
+        let action = if new_chat {
+            "New chat"
+        } else if self.finder_scope == FinderScope::Actions {
+            "Run"
+        } else {
+            "Open"
+        };
+        let hint = |key, label: &'static str| {
+            h_flex()
+                .items_center()
+                .gap(px(5.))
+                .child(keycap(key, cx))
+                .child(label)
+        };
+        h_flex()
+            .h(px(40.))
+            .flex_none()
+            .px(px(13.))
+            .gap(px(14.))
+            .items_center()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().muted.opacity(0.4))
+            .text_size(px(11.))
+            .text_color(cx.theme().muted_foreground)
+            .when(count > 0 && width >= px(395.), |row| {
+                row.child(if count == 1 {
+                    "1 result".to_owned()
+                } else {
+                    format!("{count} results")
+                })
+            })
+            .child(div().flex_1())
+            .when(
+                !searching
+                    && count + usize::from(self.finder_scope == FinderScope::Chats) > 1
+                    && (!beside || width >= px(480.)),
+                |row| row.child(hint("↑ ↓", "Navigate")),
+            )
+            .when(beside && width >= px(313.), |row| {
+                row.child(hint(
+                    if cfg!(target_os = "macos") {
+                        "⌥ ↵"
+                    } else {
+                        "Alt ↵"
+                    },
+                    "Open beside",
+                ))
+            })
+            .when(
+                !searching && (new_chat || self.finder_selected < count),
+                |row| row.child(hint("↵", action)),
+            )
+    }
+
+    pub(super) fn finder_popover(
+        &self,
+        result_rows: AnyElement,
+        count: usize,
+        beside: bool,
+        width: gpui_kit::Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
+        v_flex()
+            .id("conversation-finder-dialog")
+            .debug_selector(|| "finder-dialog".into())
+            .key_context("ConversationFinder")
+            .role(Role::Dialog)
+            .aria_label("Search chats, tabs, files, bookmarks and actions")
+            .w_full()
+            .max_w(px(560.))
+            .h(px(452.))
+            .max_h_full()
+            .overflow_hidden()
+            .rounded(px(14.))
+            .border_1()
+            .border_color(cx.theme().input)
+            .bg(cx.theme().popover)
+            .shadow(crate::components::visual::floating_shadow(cx))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(
+                h_flex()
+                    .flex_none()
+                    .w_full()
+                    .items_center()
+                    .h(px(56.))
+                    .px(px(11.))
+                    .gap(px(4.))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Input::new(&self.finder_input)
+                                .appearance(false)
+                                .bordered(false)
+                                .cleanable(true)
+                                .h(px(40.))
+                                .w_full()
+                                .px(px(6.))
+                                .accessibility_id("conversation-finder-input")
+                                .aria_label(self.finder_scope.placeholder().trim_end_matches('…'))
+                                .prefix(
+                                    Icon::new(IconName::Search)
+                                        .size(px(17.))
+                                        .text_color(cx.theme().muted_foreground),
+                                ),
+                        ),
+                    )
+                    .child(
+                        Button::new("close-finder")
+                            .debug_selector(|| "close-finder".into())
+                            .accessibility_label("Close search")
+                            .ghost()
+                            .small()
+                            .p_0()
+                            .child(keycap("Esc", cx))
+                            .on_click(
+                                cx.listener(|main, _, window, cx| main.close_finder(window, cx)),
+                            ),
+                    ),
+            )
+            .child(self.finder_scopes(width, cx))
+            .child(result_rows)
+            .child(self.finder_footer(count, beside, width, cx))
+            .track_focus(&self.finder_focus_handle)
+            .focus_trap("conversation-finder-trap", &self.finder_focus_handle)
+            .into_any_element()
+    }
+}

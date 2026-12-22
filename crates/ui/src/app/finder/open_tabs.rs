@@ -219,26 +219,27 @@ impl MainView {
             .into_any_element()
     }
 
-    pub(super) fn tab_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
-        let rows = self.tab_results(query, cx);
+    pub(super) fn tab_rows(
+        &self,
+        rows: Vec<TabResult>,
+        query: &str,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let cleanup = Self::idle_query(query);
         let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
         let list = self
             .finder_list()
             .when(rows.is_empty(), |list| {
-                list.child(
-                    div()
-                        .px(px(12.))
-                        .py(px(20.))
-                        .text_center()
-                        .text_size(px(13.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(if cleanup {
-                            "No idle tabs match this search."
-                        } else {
-                            "No matching tabs. Search a title, project or draft."
-                        }),
-                )
+                list.child(crate::components::visual::empty_state(
+                    gpui_kit::assets::IconName::AppWindow,
+                    if cleanup {
+                        "No matching idle tabs"
+                    } else {
+                        "No matching tabs"
+                    },
+                    "Try a different title, project or draft.",
+                    cx,
+                ))
             })
             .children(
                 rows.into_iter()
@@ -257,7 +258,7 @@ impl MainView {
                         .text_size(px(11.))
                         .text_color(cx.theme().muted_foreground)
                         .p(px(10.))
-                        .child("Alt+Enter to open beside · Try is:draft, is:idle or is:unread"),
+                        .child("Filter by status with is:draft, is:idle or is:unread"),
                 )
             })
             .into_any_element()

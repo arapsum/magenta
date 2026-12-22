@@ -525,3 +525,34 @@ fn activity_view_is_local_to_the_focused_conversation(cx: &mut TestAppContext) {
     visual.dispatch_action(TabAction::Previous);
     assert_eq!(mode(), ActivityView::Quiet);
 }
+
+#[gpui_kit::test]
+fn compact_finder_keeps_every_scope_and_close_control_inside_the_dialog(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(344.), px(456.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.dispatch_action(super::super::finder::FinderAction::Files);
+    visual.run_until_parked();
+    let dialog = visual.debug_bounds("finder-dialog").unwrap();
+    assert!(dialog.left() >= px(0.) && dialog.right() <= px(344.) && dialog.bottom() <= px(456.));
+    for selector in [
+        "finder-chats",
+        "finder-tabs",
+        "finder-files",
+        "finder-bookmarks",
+        "finder-actions",
+        "close-finder",
+    ] {
+        let button = visual.debug_bounds(selector).unwrap();
+        assert!(
+            button.left() >= dialog.left() && button.right() <= dialog.right(),
+            "{selector}"
+        );
+    }
+    for selector in ["finder-actions", "close-finder"] {
+        let button = visual.debug_bounds(selector).unwrap();
+        visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+    }
+    assert!(!view.read_with(cx, |main, _| main.finder_open.is_open()));
+}

@@ -297,3 +297,22 @@ fn export_design_previews() {
     }).unwrap();
     save(&mut cx, handle, "dark-workbench");
 }
+
+#[test]
+#[ignore = "Exports the desktop search panel through the native renderer"]
+fn export_search_previews() {
+    for (appearance, name, viewport) in [
+        (AppearanceMode::Dark, "dark", (1180., 800.)),
+        (AppearanceMode::Light, "light", (1180., 800.)),
+        (AppearanceMode::Dark, "compact", (344., 456.)),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, viewport, false);
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.on_finder_action(&super::super::finder::FinderAction::Actions, window, cx)
+            })
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-actions"));
+    }
+}
