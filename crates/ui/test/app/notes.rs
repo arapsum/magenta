@@ -193,6 +193,9 @@ fn notes_searches_only_current_revisions_and_reuses_a_match_with_the_keyboard(
     visual.run_until_parked();
 
     search(&mut visual, "CAFÉ PLAN");
+    let preview = visual.debug_bounds("note-snippet-1-2").unwrap();
+    assert!(preview.size.width > px(0.));
+    assert!(preview.right() <= visual.debug_bounds("note-open-draft-1").unwrap().left());
     assert!(visual.debug_bounds("open-note-1").is_some());
     assert!(visual.debug_bounds("open-note-2").is_none());
     let button = visual.debug_bounds("note-open-draft-1").unwrap();

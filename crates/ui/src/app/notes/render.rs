@@ -1,5 +1,17 @@
 use super::*;
-use gpui_kit::component::Disableable as _;
+use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
+
+fn excerpt(revision: &NoteRevision) -> String {
+    let line = revision
+        .markdown
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("```") && !line.starts_with("~~~"))
+        .map(|line| line.trim_start_matches('#').trim_start())
+        .find(|line| !line.is_empty() && *line != revision.title.trim())
+        .unwrap_or("No additional text");
+    line.chars().take(140).collect()
+}
 
 impl Render for NotesPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
@@ -42,14 +54,14 @@ impl Render for NotesPanel {
                         },
                     ))
                     .w_full()
-                    .max_w(px(780.))
+                    .max_w(px(if go_back { 780. } else { 620. }))
                     .h_full()
-                    .max_h(px(640.))
+                    .max_h(px(if go_back { 640. } else { 508. }))
                     .overflow_hidden()
                     .rounded(px(14.))
                     .border_1()
                     .border_color(theme.border)
-                    .shadow_lg()
+                    .shadow(crate::components::visual::floating_shadow(cx))
                     .bg(theme.popover)
                     .child(self.header(label, go_back, busy, cx))
                     .when_some(self.error.as_ref(), |dialog, error| {
@@ -110,7 +122,17 @@ impl NotesPanel {
             .py(px(10.))
             .border_b_1()
             .border_color(cx.theme().border)
-            .child(div().font_semibold().child(label))
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap(px(9.))
+                    .child(
+                        Icon::new(Glyph::NotebookPen)
+                            .size(px(17.))
+                            .text_color(cx.theme().magenta),
+                    )
+                    .child(div().font_semibold().text_size(px(16.)).child(label)),
+            )
             .child(
                 button(
                     "notes-back",
@@ -123,6 +145,7 @@ impl NotesPanel {
                     },
                 )
                 .ghost()
+                .when(discard, |button| button.text_color(cx.theme().danger))
                 .disabled(busy)
                 .on_click(cx.listener(|panel, _, window, cx| panel.back(true, window, cx))),
             )
@@ -138,18 +161,14 @@ impl NotesPanel {
             .gap(px(4.))
             .p(px(12.))
             .when(self.results.is_empty(), |rows| {
-                rows.child(
-                    div()
-                        .id("notes-empty-results")
-                        .debug_selector(|| "notes-empty-results".into())
-                        .px(px(4.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(if self.notes.is_empty() {
-                            "Use Create note on a saved response to start a working note."
-                        } else {
-                            "No notes match your search."
-                        }),
-                )
+                let (icon,title,detail) = if self.notes.is_empty() {
+                    (Glyph::NotebookPen, "Keep a reply as a note", "Choose Create note below a saved reply to edit it here and keep a link to the conversation.")
+                } else {
+                    (Glyph::Search, "No matching notes", "Try a title or a phrase from the latest revision.")
+                };
+                rows.child(crate::components::visual::empty_state(icon,title,detail,cx)
+                    .id("notes-empty-results")
+                    .debug_selector(|| "notes-empty-results".into()))
             })
             .children(self.results.iter().enumerate().map(|(position, &index)| {
                 self.note_row(index, self.selected == position, compact, cx)
@@ -168,12 +187,39 @@ impl NotesPanel {
                     .pt(px(12.))
                     .child(
                         Input::new(&self.search)
+                            .cleanable(true)
                             .prefix(IconName::Search)
                             .w_full()
                             .aria_label("Search note titles and Markdown"),
                     ),
             )
             .child(rows)
+            .when(!self.results.is_empty(), |panel| {
+                panel.child(
+                    h_flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_between()
+                        .h(px(40.))
+                        .px(px(15.))
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .text_size(px(12.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(if self.results.len() == 1 {
+                            "1 note".to_owned()
+                        } else {
+                            format!("{} notes", self.results.len())
+                        })
+                        .child(if compact {
+                            "↵ Edit"
+                        } else if cfg!(target_os = "macos") {
+                            "↵ Edit     ⌘ ↵ Open as draft"
+                        } else {
+                            "↵ Edit     Ctrl ↵ Open as draft"
+                        }),
+                )
+            })
             .into_any_element()
     }
 
@@ -186,29 +232,92 @@ impl NotesPanel {
     ) -> impl IntoElement {
         let note = &self.notes[index];
         let id = note.id;
-        let title = note
-            .revisions
-            .last()
-            .map_or("", |revision| revision.title.as_str());
+        // Filtering only returns notes that have a current revision.
+        let Some(revision) = note.revisions.last() else {
+            return div().into_any_element();
+        };
+        let title = &revision.title;
+        let count = note.revisions.len();
+        let versions = if count == 1 {
+            "1 revision".to_owned()
+        } else {
+            format!("{count} revisions")
+        };
         let theme = cx.theme();
         h_flex()
             .id(("note-row", id))
             .w_full()
             .min_w_0()
             .gap(px(4.))
-            .rounded(px(7.))
-            .when(selected, |row| row.bg(theme.accent))
+            .items_center()
+            .flex_none()
+            .pr(px(6.))
+            .rounded(px(8.))
+            .when(selected, |row| row.bg(theme.sidebar_accent))
             .child(
                 Button::new(("open-note", id))
                     .debug_selector(move || format!("open-note-{id}"))
                     .accessibility_id(format!("open-note-{id}"))
-                    .accessibility_label(format!("Edit note {title}"))
+                    .accessibility_label(format!("Edit note {title}, {versions}"))
                     .ghost()
                     .small()
                     .flex_1()
                     .min_w_0()
                     .justify_start()
-                    .child(div().min_w_0().truncate().child(title.to_owned()))
+                    .h(px(62.))
+                    .px(px(9.))
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(Icon::new(Glyph::FileText).size(px(16.)).text_color(
+                                if selected {
+                                    theme.magenta
+                                } else {
+                                    theme.muted_foreground
+                                },
+                            ))
+                            .child(
+                                v_flex()
+                                    .min_w_0()
+                                    .flex_1()
+                                    .gap(px(4.))
+                                    .child(
+                                        h_flex()
+                                            .w_full()
+                                            .items_center()
+                                            .gap(px(8.))
+                                            .child(
+                                                div()
+                                                    .min_w_0()
+                                                    .truncate()
+                                                    .font_medium()
+                                                    .text_size(px(13.))
+                                                    .child(title.clone()),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_none()
+                                                    .text_size(px(11.))
+                                                    .text_color(theme.muted_foreground)
+                                                    .child(versions),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .id(("note-snippet", id))
+                                            .debug_selector(move || {
+                                                format!("note-snippet-{id}-{count}")
+                                            })
+                                            .truncate()
+                                            .text_size(px(12.))
+                                            .text_color(theme.muted_foreground)
+                                            .child(excerpt(revision)),
+                                    ),
+                            ),
+                    )
                     .on_click(
                         cx.listener(move |panel, _, window, cx| panel.open_note(index, window, cx)),
                     ),
@@ -228,6 +337,7 @@ impl NotesPanel {
                     .label(if compact { "Draft" } else { "Open as draft" })
                     .on_click(cx.listener(move |panel, _, _, cx| panel.open_draft(index, cx))),
             )
+            .into_any_element()
     }
 
     fn editor(&self, editor: &Editor, busy: bool, cx: &Context<'_, Self>) -> AnyElement {
@@ -479,4 +589,19 @@ fn revision(value: &NoteRevision, label: String, cx: &Context<'_, NotesPanel>) -
         )
         .child(div().font_medium().child(value.title.clone()))
         .child(div().text_size(px(13.)).child(value.markdown.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn excerpts_skip_a_duplicate_heading_and_code_fence() {
+        let mut revision = NoteRevision {
+            title: "Snippet".into(),
+            markdown: "## Snippet\n\n```rust\nfn example() {}\n```".into(),
+        };
+        assert_eq!(excerpt(&revision), "fn example() {}");
+        revision.markdown = "é".repeat(300);
+        assert_eq!(excerpt(&revision), "é".repeat(140));
+    }
 }
