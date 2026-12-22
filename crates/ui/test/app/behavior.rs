@@ -613,3 +613,42 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
         assert!(main.sidebar.read(cx).active_project().is_none());
     });
 }
+
+#[gpui_kit::test]
+fn workbench_layout_reserves_space_for_the_visible_sidebar(cx: &mut TestAppContext) {
+    let (window, view) = setup_with_projects_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1050.), px(760.)),
+    );
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.tab.workbench_open = true;
+                assert!(main.compact_workbench(window, cx));
+                cx.notify();
+            });
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let files = visual.debug_bounds("agent-workbench").unwrap();
+    assert!(files.right() <= px(1050.));
+    assert!(visual.debug_bounds("prompt-composer-surface").is_none());
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.sidebar
+                    .update(cx, |sidebar, cx| sidebar.toggle_collapsed(cx));
+                assert!(!main.compact_workbench(window, cx));
+                cx.notify();
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    let files = visual.debug_bounds("agent-workbench").unwrap();
+    let composer = visual.debug_bounds("prompt-composer-surface").unwrap();
+    assert!(composer.right() <= files.left());
+    assert!(files.right() <= px(1050.));
+}

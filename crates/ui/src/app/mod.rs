@@ -583,7 +583,7 @@ impl MainView {
                         let added = main.tab.composer.update(cx, |composer, cx| {
                             composer.attach_project_excerpt(catalog, excerpt.clone(), cx)
                         });
-                        if added && window.viewport_size().width < px(920.) {
+                        if added && main.compact_workbench(window, cx) {
                             main.tab.workbench_open = false;
                             if let Some(workbench) = &main.tab.workbench {
                                 workbench.update(cx, |workbench, _| workbench.suspend());

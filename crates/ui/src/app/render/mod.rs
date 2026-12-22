@@ -218,18 +218,30 @@ impl MainView {
             )
     }
 
+    fn show_sidebar(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> bool {
+        width >= px(696.) && !self.sidebar.read(cx).is_collapsed()
+    }
+
+    fn panel_width(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> gpui_kit::Pixels {
+        if self.show_sidebar(width, cx) {
+            width - crate::components::sidebar::EXPANDED_WIDTH
+        } else {
+            width
+        }
+    }
+
+    pub(super) fn compact_workbench(&self, window: &Window, cx: &gpui_kit::App) -> bool {
+        self.panel_width(window.viewport_size().width, cx) < px(920.)
+    }
+
     fn render_frame(
         &self,
         content: AnyElement,
         viewport_width: gpui_kit::Pixels,
-        show_sidebar: bool,
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
-        let panel_width = if show_sidebar {
-            viewport_width - crate::components::sidebar::EXPANDED_WIDTH
-        } else {
-            viewport_width
-        };
+        let show_sidebar = self.show_sidebar(viewport_width, cx);
+        let panel_width = self.panel_width(viewport_width, cx);
         div()
             .track_focus(&self.focus_handle)
             .on_action(
@@ -332,12 +344,9 @@ impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
-        let narrow = window.viewport_size().width < px(696.);
-        let compact_workbench = window.viewport_size().width < px(920.);
+        let compact_workbench = self.compact_workbench(window, cx);
         let compact_setup = window.viewport_size().height < px(800.);
         let content = self.conversation_content(compact_workbench, compact_setup, cx);
-        let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
-        let show_sidebar = !narrow && !sidebar_collapsed;
-        self.render_frame(content, window.viewport_size().width, show_sidebar, cx)
+        self.render_frame(content, window.viewport_size().width, cx)
     }
 }
