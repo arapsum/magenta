@@ -6,6 +6,7 @@ use super::super::*;
 struct ReplyDetails<'a> {
     model: &'a str,
     provider: &'a str,
+    effort: &'a str,
     stop_reason: &'a str,
     usage: Option<TokenUsage>,
 }
@@ -85,6 +86,7 @@ impl ConversationView {
                 .py(px(8.))
                 .text_size(px(12.))
                 .child(detail_row("Model", details.model, cx))
+                .child(detail_row("Effort", details.effort, cx))
                 .child(detail_row("Provider", details.provider, cx))
                 .child(detail_row("Stop reason", details.stop_reason, cx))
                 .when_some(details.usage, |panel, usage| {
@@ -121,6 +123,7 @@ impl ConversationView {
         let outcome = rendered.message.generation_outcome.as_ref();
         ReplyDetails {
             model: generation.map_or("Unavailable", |generation| generation.model.0.as_str()),
+            effort: generation.map_or("Unavailable", |generation| generation.effort.label()),
             provider: generation.map_or("Unavailable", |generation| generation.provider.0.as_str()),
             stop_reason: outcome.map_or("Unavailable", |outcome| match &outcome.finish_reason {
                 FinishReason::Stop => "Completed",

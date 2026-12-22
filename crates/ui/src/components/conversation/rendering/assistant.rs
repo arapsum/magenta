@@ -55,7 +55,21 @@ impl ConversationView {
                             .font_medium()
                             .text_color(cx.theme().secondary_foreground)
                             .child("Magenta"),
-                    ),
+                    )
+                    .when_some(self.origins.get(&message.id), |row, generation| {
+                        let label = reply_origin(generation);
+                        row.child(div().w(px(1.)).h(px(12.)).bg(cx.theme().input))
+                            .child(
+                                div()
+                                    .id(("reply-origin", message.id.0))
+                                    .debug_selector(|| "reply-origin".into())
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(label),
+                            )
+                    }),
             )
             .when_some(
                 Self::render_context_notice(rendered),
@@ -552,7 +566,15 @@ fn relative_message_timestamp(timestamp: magenta_core::Timestamp) -> String {
     }
 }
 
-#[cfg(test)]
+fn reply_origin(generation: &GenerationConfig) -> String {
+    let name = display_model_name(&generation.model.0);
+    if generation.effort == magenta_core::EffortLevel::None {
+        name
+    } else {
+        format!("{name} · {}", generation.effort.label())
+    }
+}
+
 fn display_model_name(model: &str) -> String {
     model.get(..3).map_or_else(
         || model.to_owned(),

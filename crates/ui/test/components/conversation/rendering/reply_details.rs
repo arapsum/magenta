@@ -48,6 +48,7 @@ fn saved_reply_details_keep_the_original_model_and_counts_after_reopening(cx: &m
 
     let window = open_page(cx, saved.clone());
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("reply-origin").is_some());
     assert!(visual.debug_bounds("reply-details").is_none());
     click_details(&mut visual);
     assert!(visual.debug_bounds("reply-usage-available").is_some());
@@ -83,6 +84,7 @@ fn saved_reply_details_keep_the_original_model_and_counts_after_reopening(cx: &m
         .update(cx, |view, _, _| {
             let details = view.reply_details(&view.messages[0]);
             assert_eq!(details.model, "gpt-original");
+            assert_eq!(details.effort, "High");
             assert_eq!(details.provider, "openai");
             assert_eq!(details.usage, Some(usage));
             assert_eq!(details.stop_reason, "Length limit");

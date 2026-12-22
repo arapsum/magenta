@@ -16,3 +16,16 @@ fn recent_message_timestamps_are_human_readable() {
 
     assert_eq!(relative_message_timestamp(timestamp), "2m ago");
 }
+
+#[test]
+fn model_label_omits_disabled_effort_and_preserves_custom_names() {
+    use magenta_core::{EffortLevel, GenerationConfig, ModelId, ProviderId};
+    let mut generation = GenerationConfig::new(
+        ProviderId::new("local"),
+        ModelId::new("🌸:7b"),
+        EffortLevel::None,
+    );
+    assert_eq!(super::reply_origin(&generation), "🌸:7b");
+    generation.effort = EffortLevel::High;
+    assert_eq!(super::reply_origin(&generation), "🌸:7b · High");
+}

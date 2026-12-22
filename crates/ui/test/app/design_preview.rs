@@ -150,7 +150,6 @@ fn save(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, name: &str) {
 }
 
 fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
-    use crate::components::conversation::ConversationThread;
     let generation = GenerationConfig::new(
         ProviderId::new("openai"),
         ModelId::new("gpt-6.1-terra"),
@@ -170,6 +169,12 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
         generation_outcome: None,
         failure: None,
         assistant_trace: AssistantTrace::default(),
+    }).map(|message| StoredMessage {
+        sequence: MessageSequence(message.id.0.cast_signed()),
+        generation: generation.clone(),
+        created_at: Timestamp(chrono::Utc::now().timestamp_millis()),
+        omitted_context_messages: 0,
+        message,
     }).collect();
     view.update(cx, |main, cx| {
         main.tab.id = Some(ConversationId(1));
@@ -177,8 +182,8 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
             sidebar.set_active(main.tab.id, cx);
         });
         main.tab.conversation.update(cx, |conversation, cx| {
-            conversation.load(
-                ConversationThread {
+            conversation.load_page(
+                ConversationPage {
                     conversation: Conversation {
                         id: ConversationId(1),
                         title: "A calmer way to work".to_owned(),
@@ -186,7 +191,10 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
                         mode: ConversationMode::Chat,
                         workspace_root: None,
                     },
-                    messages,
+                    page: MessagePage {
+                        messages,
+                        ..page(1).page
+                    },
                 },
                 cx,
             );
