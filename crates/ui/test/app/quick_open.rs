@@ -112,3 +112,50 @@ fn quick_open_rejects_a_previous_projects_late_listing(cx: &mut TestAppContext) 
     assert!(ports.opened_files.lock().is_empty());
     assert!(!view.read_with(cx, |main, _| main.tab.workbench_open));
 }
+
+#[gpui_kit::test]
+fn quick_open_goes_to_locations_in_new_and_existing_files(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_files(cx, &ports);
+    *ports.file_content.lock() = Some("Welcome\né中文 😀\nEnd".into());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    ports
+        .project_paths
+        .lock()
+        .push_back(Box::pin(async { Ok(files()) }));
+    for (query, expected) in [("src/écran.rs:2:4", (1, 3)), ("écr:3", (2, 0))] {
+        visual.simulate_keystrokes(QUICK);
+        visual.simulate_input(query);
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("finder-file-0").is_some());
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        view.read_with(cx, |main, app| {
+            let bench = main.tab.workbench.as_ref().unwrap().read(app);
+            assert_eq!(bench.tab_count(), 1);
+            let position = bench.current_position(app);
+            assert_eq!((position.line, position.character), expected);
+        });
+    }
+    assert_eq!(*ports.opened_files.lock(), ["src/écran.rs"]);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn a_literal_colon_filename_wins_over_a_location_suffix(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, _) = setup_files(cx, &ports);
+    ports.project_paths.lock().clear();
+    ports.project_paths.lock().push_back(Box::pin(async {
+        let mut files = files();
+        files.paths.push("src/main.rs:2".into());
+        Ok(files)
+    }));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(QUICK);
+    visual.simulate_input("src/main.rs:2");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert_eq!(*ports.opened_files.lock(), ["src/main.rs:2"]);
+}

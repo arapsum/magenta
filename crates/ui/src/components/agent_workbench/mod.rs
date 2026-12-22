@@ -238,6 +238,7 @@ struct WorkbenchTab {
     mode: WorkbenchViewMode,
     state: TabLoadState,
     load_generation: u64,
+    pending_position: Option<Position>,
 }
 
 pub struct AgentWorkbench {
@@ -277,6 +278,11 @@ impl EventEmitter<AgentWorkbenchEvent> for AgentWorkbench {}
 
 #[cfg(test)]
 impl AgentWorkbench {
+    pub(crate) fn current_position(&self, cx: &App) -> Position {
+        let index = self.tab_index(self.active_path.as_ref().unwrap()).unwrap();
+        self.tabs[index].editor.read(cx).cursor_position()
+    }
+
     pub(crate) const fn tab_count(&self) -> usize {
         self.tabs.len()
     }

@@ -244,6 +244,7 @@ impl AgentWorkbench {
                                 mode: WorkbenchViewMode::Diff,
                                 state: TabLoadState::Ready,
                                 load_generation: 0,
+                                pending_position: None,
                             });
                         }
                         workbench.activate_tab(path, cx);

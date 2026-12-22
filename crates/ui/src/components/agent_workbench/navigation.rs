@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::Focusable as _;
 
 impl AgentWorkbench {
     pub(super) fn position_active_diff(
@@ -176,5 +177,26 @@ impl AgentWorkbench {
             );
         });
         cx.notify();
+    }
+}
+
+impl WorkbenchTab {
+    pub(super) fn reveal_position(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<'_, AgentWorkbench>,
+    ) {
+        let Some(position) = self.pending_position.take() else {
+            return;
+        };
+        // The editor API also moves keyboard focus. A late file read must
+        // never steal it back from another file, picker or conversation.
+        if self.mode == WorkbenchViewMode::File {
+            self.editor.update(cx, |editor, cx| {
+                if editor.focus_handle(cx).is_focused(window) {
+                    editor.set_cursor_position(position, window, cx);
+                }
+            });
+        }
     }
 }

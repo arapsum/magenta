@@ -1,4 +1,5 @@
 mod keyboard;
+mod locations;
 
 use std::{
     path::PathBuf,

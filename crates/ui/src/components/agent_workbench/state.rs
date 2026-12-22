@@ -263,6 +263,7 @@ impl AgentWorkbench {
                 },
                 state: TabLoadState::Ready,
                 load_generation: 0,
+                pending_position: None,
             });
         }
         (path, has_diff)
@@ -483,6 +484,7 @@ impl AgentWorkbench {
         &mut self,
         root: &Path,
         path: String,
+        position: Option<Position>,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> bool {
@@ -497,14 +499,29 @@ impl AgentWorkbench {
         self.prepare_to_show(window, cx);
         self.open_entry(path, window, cx);
         self.set_view_mode(WorkbenchViewMode::File, window, cx);
+        // Repository-only tabs start with a diff and a blank file editor.
+        // Quick Open needs a checked document read before locating a line.
+        if let Some(path) = self.active_path.clone()
+            && let Some(index) = self.tab_index(&path)
+            && self.tabs[index].load_generation == 0
+            && self.tabs[index]
+                .diff
+                .as_ref()
+                .is_some_and(|diff| diff.repository_area.is_some())
+        {
+            self.reload_tab(path, window, cx);
+        }
         if let Some(index) = self
             .active_path
             .as_deref()
             .and_then(|active| self.tab_index(active))
         {
-            self.tabs[index]
-                .editor
-                .update(cx, |editor, cx| editor.focus(window, cx));
+            let tab = &mut self.tabs[index];
+            tab.pending_position = position;
+            tab.editor.update(cx, |editor, cx| editor.focus(window, cx));
+            if tab.state == TabLoadState::Ready {
+                tab.reveal_position(window, cx);
+            }
         }
         true
     }
@@ -528,6 +545,7 @@ impl AgentWorkbench {
             mode: WorkbenchViewMode::File,
             state: TabLoadState::Loading,
             load_generation: 0,
+            pending_position: None,
         });
 
         self.activate_tab(path.clone(), cx);
@@ -568,6 +586,7 @@ impl AgentWorkbench {
                         let tab = &mut workbench.tabs[index];
                         tab.state = TabLoadState::Ready;
                         apply_document(&tab.editor, &document, window, cx);
+                        tab.reveal_position(window, cx);
                     }
                     Err(error) => {
                         workbench.tabs[index].state =

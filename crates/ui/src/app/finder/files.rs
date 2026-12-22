@@ -1,6 +1,6 @@
 //! Quick Open keeps an in-memory file list for the current picker only.
 use super::*;
-use gpui_kit::App;
+use gpui_kit::{App, component::input::Position};
 use std::path::{Path, PathBuf};
 
 const VISIBLE_LIMIT: usize = 60;
@@ -9,6 +9,7 @@ pub(in crate::app) struct FileSearch {
     origin: (u64, PathBuf),
     paths: Vec<(String, String)>,
     matches: Vec<String>,
+    position: Option<Position>,
     incomplete: bool,
     failed: bool,
     task: Option<Task<()>>,
@@ -16,7 +17,7 @@ pub(in crate::app) struct FileSearch {
 
 fn rank(path: &str, word: &str) -> Option<u8> {
     let name = path.rsplit('/').next().unwrap_or(path);
-    if name == word {
+    if name == word || path == word {
         return Some(0);
     }
     if name.starts_with(word) {
@@ -35,8 +36,38 @@ fn rank(path: &str, word: &str) -> Option<u8> {
         .then_some(4)
 }
 
+// One-based locations from compiler messages and the workbench clipboard.
+fn location(query: &str) -> Option<(&str, Position)> {
+    let suffix = |value: &str| {
+        value
+            .chars()
+            .all(|ch| ch.is_ascii_digit())
+            .then(|| value.parse::<u32>().ok()?.checked_sub(1))
+            .flatten()
+    };
+    let (prefix, last) = query.rsplit_once(':')?;
+    let number = suffix(last)?;
+    let (name, line, character) = match prefix.rsplit_once(':') {
+        Some((name, line)) if line.chars().all(|ch| ch.is_ascii_digit()) => {
+            (name, suffix(line)?, number)
+        }
+        _ => (prefix, number, 0),
+    };
+    (!name.trim().is_empty()).then_some((name, Position { line, character }))
+}
+
 impl FileSearch {
     fn filter(&mut self, query: &str) {
+        let query = query.trim();
+        let target = location(query).filter(|_| {
+            !self
+                .paths
+                .iter()
+                .any(|(path, _)| path == query || path.rsplit('/').next() == Some(query))
+        });
+        self.position = target.map(|(_, pos)| pos);
+        let query = target.map_or(query, |(name, _)| name);
+        let exact = query;
         let query = query.to_lowercase();
         let words: Vec<_> = query.split_whitespace().collect();
         let mut matches: Vec<_> = self
@@ -46,14 +77,14 @@ impl FileSearch {
                 let score = words.iter().try_fold(0_usize, |score, word| {
                     rank(lower, word).map(|points| score + usize::from(points))
                 })?;
-                Some((score, path.len(), path))
+                Some((path != exact, score, path.len(), path))
             })
             .collect();
         matches.sort_unstable();
         self.matches = matches
             .into_iter()
             .take(VISIBLE_LIMIT)
-            .map(|(_, _, path)| path.clone())
+            .map(|(_, _, _, path)| path.clone())
             .collect();
     }
 
@@ -138,6 +169,7 @@ impl MainView {
             origin,
             paths: Vec::new(),
             matches: Vec::new(),
+            position: None,
             failed: false,
             incomplete: false,
             task: Some(task),
@@ -174,10 +206,13 @@ impl MainView {
         let Some(workbench) = self.tab.workbench.clone() else {
             return;
         };
+        let target = self
+            .active_file_search(cx)
+            .and_then(|search| search.position);
         self.close_finder(window, cx);
         self.close_thread_find(false, window, cx);
         if workbench.update(cx, |workbench, cx| {
-            workbench.quick_open(&root, path, window, cx)
+            workbench.quick_open(&root, path, target, window, cx)
         }) {
             self.tab.workbench_open = true;
             cx.notify();
@@ -189,6 +224,9 @@ impl MainView {
             Some("Attach a project to search its files."),
             FileSearch::status,
         );
+        let target = self
+            .active_file_search(cx)
+            .and_then(|search| search.position);
         v_flex()
             .flex_1()
             .min_h_0()
@@ -216,6 +254,15 @@ impl MainView {
                                     .and_then(|name| name.to_str())
                                     .unwrap_or(path)
                                     .to_owned();
+                                let name = if let Some(position) = target {
+                                    format!(
+                                        "{name} · Line {}, column {}",
+                                        position.line + 1,
+                                        position.character + 1
+                                    )
+                                } else {
+                                    name
+                                };
                                 let path = path.clone();
                                 Button::new(("finder-file", index))
                                     .debug_selector(move || format!("finder-file-{index}"))
@@ -266,7 +313,25 @@ impl MainView {
 
 #[cfg(test)]
 mod tests {
-    use super::rank;
+    use super::{location, rank};
+
+    #[test]
+    fn parse_locations_as_positive_line_and_optional_character() {
+        for input in [
+            "name:0",
+            "name:0:4",
+            "name:4:0",
+            "name:4294967296",
+            ":3",
+            "a:b",
+        ] {
+            assert!(location(input).is_none());
+        }
+        let (path, pos) = location("dir/α beta.rs:4:7").unwrap();
+        assert_eq!((path, pos.line, pos.character), ("dir/α beta.rs", 3, 6));
+        let (path, pos) = location("src/name:part:5").unwrap();
+        assert_eq!((path, pos.line, pos.character), ("src/name:part", 4, 0));
+    }
 
     #[test]
     fn path_and_basename_matches_outrank_subsequences() {
