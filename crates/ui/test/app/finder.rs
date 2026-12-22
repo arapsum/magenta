@@ -171,3 +171,90 @@ fn finder_result_list_scrolls_when_history_exceeds_the_dialog(cx: &mut TestAppCo
         "expected scroll offset to change: before={first_before:?}, after={first_after:?}, list={list:?}"
     );
 }
+
+fn choose_actions(visual: &mut gpui_kit::VisualTestContext) {
+    visual.dispatch_action(OpenConversationFinder);
+    visual.run_until_parked();
+    super::reuse_prompt::click(visual, "finder-actions");
+}
+
+#[gpui_kit::test]
+fn palette_matches_keywords_without_sending_and_opens_the_review_screen(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let mut thread = page(12);
+    thread.page.messages = vec![super::reuse_prompt::stored_message(
+        &thread,
+        46,
+        MessageRole::User,
+        "The original message",
+    )];
+    let (window, view) = super::reuse_prompt::load_page(cx, ports.clone(), thread);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Leave my draft alone");
+    choose_actions(&mut visual);
+    visual.simulate_input("JSON copy");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("palette-Export").is_some());
+    assert!(visual.debug_bounds("palette-Compare").is_none());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert!(!main.finder_open.is_open());
+        assert!(main.export.is_some());
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "Leave my draft alone"
+        );
+    });
+    assert!(cx.read_from_clipboard().is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn palette_in_a_fresh_tab_omits_history_commands_and_searches_locally(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_at(cx, ports.clone(), size(px(422.), px(480.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    choose_actions(&mut visual);
+    assert!(visual.debug_bounds("palette-Export").is_none());
+    assert!(visual.debug_bounds("palette-Find").is_none());
+    visual.simulate_input("no such command");
+    visual.simulate_keystrokes("up enter");
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, _| main.finder_open.is_open()));
+    visual.simulate_keystrokes("escape");
+    choose_actions(&mut visual);
+    visual.simulate_input("template");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert!(!main.finder_open.is_open());
+        assert!(main.library.is_some());
+        assert_eq!(main.open_tabs().count(), 1);
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn f1_returns_to_the_previous_input_or_runs_the_chosen_local_action(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = super::reuse_prompt::load_page(cx, ports, page(55));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("before");
+    visual.simulate_keystrokes("f1");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("palette-TogglePin").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.simulate_input(" after");
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("pin tab");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert!(main.tab.pinned);
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "before after");
+        assert_eq!(main.tab.id, Some(ConversationId(55)));
+        assert!(!main.finder_open.is_open());
+    });
+}

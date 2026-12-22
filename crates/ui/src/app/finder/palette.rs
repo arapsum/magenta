@@ -1,0 +1,222 @@
+//! The palette only opens local UI or changes the current view. All sends,
+//! file writes and project permissions stay behind their usual review flows.
+use super::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Command {
+    NewTab,
+    Library,
+    Notes,
+    Inbox,
+    Compare,
+    ChatSearch,
+    Bookmarks,
+    Find,
+    Export,
+    TogglePin,
+    Sidebar,
+    Settings,
+    Setup,
+}
+
+impl Command {
+    const ALL: [Self; 13] = [
+        Self::NewTab,
+        Self::Library,
+        Self::Notes,
+        Self::Inbox,
+        Self::Compare,
+        Self::ChatSearch,
+        Self::Bookmarks,
+        Self::Find,
+        Self::Export,
+        Self::TogglePin,
+        Self::Sidebar,
+        Self::Settings,
+        Self::Setup,
+    ];
+
+    const fn title(self, pinned: bool) -> &'static str {
+        match self {
+            Self::NewTab => "New chat tab",
+            Self::Library => "Prompt library",
+            Self::Notes => "Working notes",
+            Self::Inbox => "Review inbox",
+            Self::Compare => "Compare models",
+            Self::ChatSearch => "Search chats",
+            Self::Bookmarks => "Message bookmarks",
+            Self::Find => "Find in conversation",
+            Self::Export => "Export conversation…",
+            Self::TogglePin if pinned => "Unpin tab",
+            Self::TogglePin => "Pin tab",
+            Self::Sidebar => "Toggle sidebar",
+            Self::Settings => "Settings",
+            Self::Setup => "Setup and readiness",
+        }
+    }
+
+    const fn terms(self) -> &'static str {
+        match self {
+            Self::NewTab => "create conversation draft",
+            Self::Library => "template saved tasks run variables",
+            Self::Notes => "markdown revision document",
+            Self::Inbox => "approvals running responses changes",
+            Self::Compare => "answers side by side",
+            Self::ChatSearch => "history conversations",
+            Self::Bookmarks => "star saved search",
+            Self::Find => "thread search text",
+            Self::Export => "save copy transcript markdown json",
+            Self::TogglePin => "window keep",
+            Self::Sidebar => "show hide panel",
+            Self::Settings => "appearance theme preferences",
+            Self::Setup => "provider account connect project status",
+        }
+    }
+
+    const fn shortcut(self) -> &'static str {
+        let mac = cfg!(target_os = "macos");
+        let (linux_key, mac_key) = match self {
+            Self::NewTab => ("Ctrl+T", "⌘T"),
+            Self::Library => ("Ctrl+Shift+P", "⇧⌘P"),
+            Self::Notes => ("Ctrl+Shift+N", "⇧⌘N"),
+            Self::Inbox => ("Ctrl+Shift+I", "⇧⌘I"),
+            Self::ChatSearch => ("Ctrl+K", "⌘K"),
+            Self::Bookmarks => ("Ctrl+Shift+B", "⇧⌘B"),
+            Self::Find => ("Ctrl+F", "⌘F"),
+            Self::Export => ("Ctrl+Shift+S", "⇧⌘S"),
+            _ => ("", ""),
+        };
+        if mac { mac_key } else { linux_key }
+    }
+
+    fn available(self, main: &MainView) -> bool {
+        match self {
+            Self::Find | Self::Export => main.tab.id.is_some() && main.can_edit_history(),
+            _ => true,
+        }
+    }
+}
+
+impl MainView {
+    pub(super) fn palette_results(&self, query: &str) -> Vec<Command> {
+        let query = query.to_lowercase();
+        Command::ALL
+            .into_iter()
+            .filter(|command| {
+                if !command.available(self) {
+                    return false;
+                }
+                let title = command.title(self.tab.pinned).to_lowercase();
+                let shortcut = command.shortcut().to_lowercase();
+                query.split_whitespace().all(|word| {
+                    title.contains(word)
+                        || command.terms().contains(word)
+                        || shortcut.contains(word)
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn run_palette_command(
+        &mut self,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.finder_open.is_open()
+            || self.finder_scope != FinderScope::Actions
+            || self.close_requested.is_requested()
+            || !command.available(self)
+        {
+            return;
+        }
+        self.close_finder(window, cx);
+        match command {
+            Command::NewTab => self.on_tab_action(tabs::TabAction::New, window, cx),
+            Command::Library => self.open_prompt_library(None, window, cx),
+            Command::Notes => self.open_notes(None, window, cx),
+            Command::Inbox => self.open_review_inbox(window, cx),
+            Command::Compare => {
+                let text = self.tab.composer.read(cx).prompt_text(cx);
+                self.open_comparison(text, window, cx);
+            }
+            Command::ChatSearch => self.open_finder(window, cx),
+            Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
+            Command::Find => {
+                self.on_thread_find_action(thread_find::FindInThread::Open, window, cx);
+            }
+            Command::Export => {
+                if let Some(id) = self.tab.id {
+                    self.open_export(id, window, cx);
+                }
+            }
+            Command::TogglePin => self.on_tab_action(tabs::TabAction::TogglePin, window, cx),
+            Command::Sidebar => self.sidebar.update(cx, SidebarView::toggle_collapsed),
+            Command::Settings => self.open_settings(window, cx),
+            Command::Setup => self.open_setup(window, cx),
+        }
+    }
+
+    pub(super) fn palette_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
+        let commands = self.palette_results(query);
+        self.finder_list()
+            .when(commands.is_empty(), |list| {
+                list.child(
+                    div()
+                        .px(px(12.))
+                        .py(px(20.))
+                        .text_center()
+                        .text_size(px(13.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("No matching actions. Try a different search."),
+                )
+            })
+            .children(commands.into_iter().enumerate().map(|(index, command)| {
+                let selected = self.finder_selected == index;
+                let label = command.title(self.tab.pinned);
+                Button::new(("palette-action", command as usize))
+                    .debug_selector(move || format!("palette-{command:?}"))
+                    .ghost()
+                    .small()
+                    .selected(selected)
+                    .role(Role::ListBoxOption)
+                    .accessibility_label(label)
+                    .w_full()
+                    .flex_none()
+                    .h(px(38.))
+                    .px(px(10.))
+                    .rounded(px(8.))
+                    .when(selected, |row| {
+                        row.bg(cx.theme().accent)
+                            .text_color(cx.theme().accent_foreground)
+                    })
+                    .focus_visible(|row| row.border_1().border_color(cx.theme().ring))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .flex_1()
+                                    .font_medium()
+                                    .text_size(px(13.))
+                                    .truncate()
+                                    .child(label),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(11.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(command.shortcut()),
+                            ),
+                    )
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.run_palette_command(command, window, cx);
+                    }))
+            }))
+            .into_any_element()
+    }
+}

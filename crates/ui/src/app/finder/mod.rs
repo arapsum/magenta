@@ -1,9 +1,13 @@
+mod palette;
+mod rows;
+
 use super::*;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum FinderScope {
     Chats,
     Bookmarks,
+    Actions,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, gpui_kit::Action)]
@@ -14,6 +18,7 @@ pub(super) enum FinderAction {
     Previous,
     Confirm,
     Bookmarks,
+    Actions,
 }
 
 const BOOKMARK_LIMIT: usize = 50;
@@ -32,7 +37,7 @@ impl MainView {
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
-        if query.is_empty() && scope == FinderScope::Chats {
+        if scope == FinderScope::Actions || (query.is_empty() && scope == FinderScope::Chats) {
             self.finder_search_status = FinderSearchStatus::Idle;
             cx.notify();
             return;
@@ -45,9 +50,10 @@ impl MainView {
                 .background_executor()
                 .timer(Duration::from_millis(if cfg!(test) { 0 } else { 120 }))
                 .await;
-            let results = match scope {
-                FinderScope::Chats => history.search(query, 30).await,
-                FinderScope::Bookmarks => history.bookmarks(query, BOOKMARK_LIMIT + 1).await,
+            let results = if scope == FinderScope::Bookmarks {
+                history.bookmarks(query, BOOKMARK_LIMIT + 1).await
+            } else {
+                history.search(query, 30).await
             };
             _ = view.update_in(window, |main, _, cx| {
                 if main.finder_search_generation != generation {
@@ -116,8 +122,11 @@ impl MainView {
         }
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
-        let count = self.finder_rows(&query, cx).len()
-            + usize::from(self.finder_scope == FinderScope::Chats);
+        let count = match self.finder_scope {
+            FinderScope::Actions => self.palette_results(&query).len(),
+            FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
+            FinderScope::Bookmarks => self.finder_rows(&query, cx).len(),
+        };
         if count == 0 {
             return;
         }
@@ -139,6 +148,12 @@ impl MainView {
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
         if self.finder_search_status == FinderSearchStatus::Searching {
+            return;
+        }
+        if self.finder_scope == FinderScope::Actions {
+            if let Some(command) = self.palette_results(&query).get(self.finder_selected) {
+                self.run_palette_command(*command, window, cx);
+            }
             return;
         }
         let matches = self.finder_rows(&query, cx);
@@ -178,11 +193,16 @@ impl MainView {
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
-            FinderAction::Bookmarks => {
+            FinderAction::Bookmarks | FinderAction::Actions => {
                 if !self.finder_open.is_open() {
                     self.open_finder(window, cx);
                 }
-                self.switch_finder_scope(FinderScope::Bookmarks, window, cx);
+                let scope = if *action == FinderAction::Bookmarks {
+                    FinderScope::Bookmarks
+                } else {
+                    FinderScope::Actions
+                };
+                self.switch_finder_scope(scope, window, cx);
             }
         }
     }
@@ -193,6 +213,9 @@ impl MainView {
             || self.has_review_or_notes()
             || self.export.is_some()
             || self.pending_deletion.is_some()
+            || self.close_requested.is_requested()
+            || self.sidebar.read(cx).rename_is_open()
+            || self.tab.conversation.read(cx).attachment_preview_is_open()
         {
             return;
         }
@@ -260,189 +283,16 @@ impl MainView {
             .update(cx, |composer, cx| composer.focus(window, cx));
     }
 
-    fn finder_conversation_row(
-        &self,
-        row: FinderRow,
-        selected: bool,
-        view: Entity<Self>,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        let FinderRow { result, updated } = row;
-        let (prefix, id) = match (self.finder_scope, result.message_id) {
-            (FinderScope::Bookmarks, Some(message)) => ("finder-bookmark", message.0),
-            _ => ("finder-conversation", result.conversation_id.0),
-        };
-        let accessibility_label = if result.snippet.is_empty() {
-            result.title.clone()
-        } else {
-            format!("{}. {}", result.title, result.snippet)
-        };
-        let title = highlighted_text(result.title.clone(), result.title_highlights.clone());
-        let has_snippet = !result.snippet.is_empty();
-        let snippet = highlighted_text(result.snippet.clone(), result.snippet_highlights.clone());
-        let selected_result = result;
-        let content = Self::finder_conversation_content(title, snippet, has_snippet, updated, cx);
-        Button::new((prefix, id))
-            .ghost()
-            .small()
-            .debug_selector(move || format!("{prefix}-{id}"))
-            .role(Role::ListBoxOption)
-            .selected(selected)
-            .accessibility_label(accessibility_label)
-            .w_full()
-            .flex_none()
-            .min_h(if has_snippet { px(58.) } else { px(40.) })
-            .px(px(10.))
-            .justify_start()
-            .rounded(px(8.))
-            .when(selected, |this| {
-                this.bg(cx.theme().accent)
-                    .text_color(cx.theme().accent_foreground)
-            })
-            .focus_visible(|this| this.border_1().border_color(cx.theme().ring))
-            .child(content)
-            .on_click(move |_, window, cx| {
-                view.update(cx, |main, cx| {
-                    main.select_finder_result(selected_result.clone(), window, cx);
-                });
-            })
-            .into_any_element()
-    }
-
-    fn finder_conversation_content(
-        title: StyledText,
-        snippet: StyledText,
-        has_snippet: bool,
-        updated: SharedString,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        h_flex()
-            .w_full()
-            .items_center()
-            .gap(px(12.))
-            .child(
-                div()
-                    .relative()
-                    .flex_none()
-                    .size(px(14.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(1.))
-                            .left(px(1.))
-                            .size(px(11.))
-                            .rounded(px(3.))
-                            .border_1()
-                            .border_color(cx.theme().muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .bottom(px(0.))
-                            .left(px(3.))
-                            .size(px(3.))
-                            .border_l_1()
-                            .border_b_1()
-                            .border_color(cx.theme().muted_foreground),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .w_full()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .font_medium()
-                            .text_size(px(13.))
-                            .child(title),
-                    )
-                    .when(has_snippet, |this| {
-                        this.child(
-                            div()
-                                .w_full()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(px(12.))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(snippet),
-                        )
-                    }),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground.opacity(0.8))
-                    .child(updated),
-            )
-            .into_any_element()
-    }
-
-    fn finder_new_chat_row(
-        selected: bool,
-        view: Entity<Self>,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        Button::new("finder-new-chat")
-            .ghost()
-            .small()
-            .role(Role::ListBoxOption)
-            .selected(selected)
-            .accessibility_label("New chat")
-            .w_full()
-            .h(px(40.))
-            .px(px(10.))
-            .justify_start()
-            .rounded(px(8.))
-            .when(selected, |this| {
-                this.bg(cx.theme().accent)
-                    .text_color(cx.theme().accent_foreground)
-            })
-            .focus_visible(|this| this.border_1().border_color(cx.theme().ring))
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(12.))
-                    .child(
-                        Icon::new(IconName::Plus)
-                            .xsmall()
-                            .text_color(cx.theme().muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .font_medium()
-                            .text_size(px(13.))
-                            .child("New chat"),
-                    )
-                    .child(
-                        div()
-                            .font_family(cx.theme().mono_font_family.clone())
-                            .text_size(px(11.))
-                            .text_color(cx.theme().muted_foreground.opacity(0.8))
-                            .child(if cfg!(target_os = "macos") {
-                                "⌘N"
-                            } else {
-                                "Ctrl N"
-                            }),
-                    ),
-            )
-            .on_click(move |_, window, cx| {
-                view.update(cx, |main, cx| {
-                    main.new_chat_from_finder(window, cx);
-                });
-            })
-            .into_any_element()
+    fn finder_list(&self) -> gpui_kit::Stateful<gpui_kit::Div> {
+        v_flex()
+            .id("finder-result-list")
+            .debug_selector(|| "finder-result-list".to_owned())
+            .role(Role::ListBox)
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.finder_scroll)
+            .p(px(4.))
     }
 
     fn finder_results(
@@ -454,15 +304,7 @@ impl MainView {
     ) -> AnyElement {
         let has_matches = !matches.is_empty();
         let action_index = matches.len();
-        let mut result_rows = v_flex()
-            .id("finder-result-list")
-            .debug_selector(|| "finder-result-list".to_owned())
-            .role(Role::ListBox)
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.finder_scroll)
-            .p(px(4.));
+        let mut result_rows = self.finder_list();
         for (index, row) in matches.into_iter().enumerate() {
             result_rows = result_rows.child(self.finder_conversation_row(
                 row,
@@ -527,6 +369,7 @@ impl MainView {
             [
                 (FinderScope::Chats, "finder-chats", "Chats"),
                 (FinderScope::Bookmarks, "finder-bookmarks", "Bookmarks"),
+                (FinderScope::Actions, "finder-actions", "Actions"),
             ]
             .into_iter()
             .map(|(scope, id, label)| {
@@ -535,6 +378,9 @@ impl MainView {
                     .small()
                     .ghost()
                     .label(label)
+                    .when(scope == FinderScope::Actions, |row| {
+                        row.tooltip("Action palette (F1)")
+                    })
                     .selected(self.finder_scope == scope)
                     .on_click(cx.listener(move |main, _, window, cx| {
                         main.switch_finder_scope(scope, window, cx);
@@ -562,7 +408,7 @@ impl MainView {
             .id("conversation-finder-dialog")
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats and bookmarks")
+            .aria_label("Search chats, bookmarks and actions")
             .w(px(385.))
             .h(px(440.))
             .max_h_full()
@@ -585,7 +431,7 @@ impl MainView {
                         .rounded(px(10.))
                         .bg(cx.theme().muted.opacity(0.55))
                         .accessibility_id("conversation-finder-input")
-                        .aria_label("Search chats and bookmarks")
+                        .aria_label("Search chats, bookmarks and actions")
                         .prefix(
                             Icon::new(IconName::Search)
                                 .xsmall()
@@ -615,9 +461,12 @@ impl MainView {
 
     pub(crate) fn finder_overlay(&self, cx: &Context<'_, Self>) -> AnyElement {
         let query = self.finder_input.read(cx).value().trim().to_owned();
-        let matches = self.finder_rows(&query, cx);
         let view = cx.entity();
-        let result_rows = self.finder_results(&query, matches, view.clone(), cx);
+        let result_rows = if self.finder_scope == FinderScope::Actions {
+            self.palette_rows(&query, cx)
+        } else {
+            self.finder_results(&query, self.finder_rows(&query, cx), view.clone(), cx)
+        };
         let popover = self.finder_popover(result_rows, cx);
 
         div()
