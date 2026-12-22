@@ -156,6 +156,7 @@ pub struct MainServices {
     pub model_catalog: Arc<dyn ModelCatalog>,
     pub command_catalog: Arc<dyn CommandCatalog>,
     pub settings_store: Arc<dyn SettingsStore>,
+    pub instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
     pub prompt_store: Arc<dyn magenta_core::PromptStore>,
     pub agent: Option<RunWorkspaceAgent>,
     pub projects: Option<ProjectCatalog>,
@@ -306,7 +307,11 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) -> Self {
         let sidebar = cx.new(|cx| SidebarView::new(window, cx));
-        let tabs = tabs::Tabs::new(services.command_catalog, services.repository);
+        let tabs = tabs::Tabs::new(
+            services.command_catalog,
+            services.repository,
+            services.instruction_store,
+        );
         let tab = tabs.create(
             services.projects.clone(),
             services.agent.as_ref(),

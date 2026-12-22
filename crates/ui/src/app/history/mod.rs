@@ -404,7 +404,7 @@ impl MainView {
                         ProjectTurnContext {
                             excerpts: &submitted.project_excerpts,
                             catalog: projects.as_ref(),
-                            instructions: None,
+                            instructions: submitted.project_instructions.as_deref(),
                         },
                     )
                     .await
@@ -483,6 +483,12 @@ impl MainView {
     }
 
     pub(super) fn request_close(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
+        if self
+            .open_tabs()
+            .any(|tab| tab.composer.read(cx).saving_instructions())
+        {
+            return false;
+        }
         if self
             .library
             .as_ref()

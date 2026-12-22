@@ -44,12 +44,14 @@ pub(super) struct Tabs {
     closed: Vec<ClosedTab>,
     commands: Arc<dyn CommandCatalog>,
     repository: Option<Arc<dyn RepositoryAccess>>,
+    instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
 }
 
 impl Tabs {
     pub(super) fn new(
         commands: Arc<dyn CommandCatalog>,
         repository: Option<Arc<dyn RepositoryAccess>>,
+        instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
     ) -> Self {
         Self {
             inactive: Vec::new(),
@@ -57,6 +59,7 @@ impl Tabs {
             closed: Vec::new(),
             commands,
             repository,
+            instruction_store,
         }
     }
 
@@ -78,6 +81,7 @@ impl Tabs {
         composer.update(cx, |composer, cx| {
             composer.set_storage_ready(false, cx);
             composer.set_command_catalog(self.commands.clone(), cx);
+            composer.set_instruction_store(self.instruction_store.clone());
         });
         ConversationTab {
             id: None,
@@ -136,6 +140,7 @@ impl MainView {
                 composer.clear_models(cx);
             }
             composer.set_generation_settings(crate::settings::current(cx).generation, cx);
+            composer.refresh_instructions(cx);
             composer.set_generating(self.response_runs.has_active_for(self.tab.id), cx);
             if self.library.is_none() && self.comparison.is_none() {
                 composer.focus(window, cx);
@@ -259,6 +264,13 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if remember
+            && self
+                .open_tabs()
+                .any(|tab| tab.key() == key && tab.composer.read(cx).saving_instructions())
+        {
+            return;
+        }
         let active = self.tab.key() == key;
         let closed = if active {
             self.leave_tab(window, cx);

@@ -324,7 +324,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let memory_store: Arc<dyn magenta_core::AgentMemoryStore> = agent_data.clone();
     let code_index: Arc<dyn magenta_core::CodeIndex> = agent_data.clone();
     let session_store: Arc<dyn magenta_core::AgentSessionStore> = agent_data.clone();
-    let content_cache: Arc<dyn magenta_core::AgentContentCache> = agent_data;
+    let content_cache: Arc<dyn magenta_core::AgentContentCache> = agent_data.clone();
 
     let embeddings: Arc<dyn magenta_core::EmbeddingProvider> = Arc::new(
         magenta_storage::LocalEmbeddingProvider::new(data_dir.join("models")),
@@ -394,6 +394,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
                     model_catalog: Arc::clone(&model_catalog),
                     command_catalog: Arc::clone(&command_catalog),
                     settings_store: Arc::clone(&settings_store),
+                    instruction_store: Some(agent_data.clone()),
                     prompt_store: Arc::new(magenta_storage::JsonPromptStore::new(
                         data_dir.join("prompts.json"),
                     )),

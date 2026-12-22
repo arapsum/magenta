@@ -45,6 +45,7 @@ impl PromptComposer {
             generation_settings: GenerationSettings::default(),
             thread_state: ComposerThreadState::New,
             workspace_root: None,
+            instructions: instructions::Instructions::default(),
             agent_capability: AgentCapability::Unavailable,
             generation_status: ComposerGenerationState::Idle,
             storage_status: ComposerReadiness::Ready,
@@ -173,6 +174,7 @@ impl PromptComposer {
         if self.workspace_root != root {
             self.clear_project_excerpts();
             self.workspace_root = root;
+            self.reset_instructions(None, cx);
             self.refresh_generation();
         }
         cx.notify();
@@ -275,6 +277,7 @@ impl PromptComposer {
         self.attachments.clear();
         self.clear_project_excerpts();
         self.selected_command = None;
+        self.instructions.turn = None;
         self.slash_mode = SlashMode::Commands;
         self.inline_error = None;
         cx.notify();
@@ -286,6 +289,7 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.instructions.turn = None;
         let same_prompt = self.input.read(cx).value().trim() == submitted.prompt.as_ref();
         let same_attachments = self
             .attachments

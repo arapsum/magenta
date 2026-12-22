@@ -10,7 +10,7 @@ fn instructions_are_private_and_scoped_by_project_across_restarts() {
     std::fs::write(&untrusted, "Checkout text").unwrap();
     let new_store = || TursoAgentDatabase::new(tmp.path().join("profile"));
     let store = new_store();
-    assert!(store.load_instructions(&first).unwrap().is_empty());
+    assert_eq!(store.load_instructions(&first).unwrap(), "");
     let text = "Check tests.\nUse Unicode →.";
     store.save_instructions(&first, "", text).unwrap();
     assert_eq!(new_store().load_instructions(&first).unwrap(), text);
@@ -18,7 +18,7 @@ fn instructions_are_private_and_scoped_by_project_across_restarts() {
         std::fs::read_to_string(&untrusted).unwrap(),
         "Checkout text"
     );
-    assert!(store.load_instructions(&second).unwrap().is_empty());
+    assert_eq!(store.load_instructions(&second).unwrap(), "");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -31,7 +31,7 @@ fn instructions_are_private_and_scoped_by_project_across_restarts() {
         );
     }
     store.save_instructions(&first, text, "").unwrap();
-    assert!(new_store().load_instructions(&first).unwrap().is_empty());
+    assert_eq!(new_store().load_instructions(&first).unwrap(), "");
 }
 
 #[test]

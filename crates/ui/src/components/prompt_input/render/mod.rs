@@ -22,6 +22,7 @@ use super::{MAX_ATTACHMENTS, PromptComposer, PromptComposerEvent, PromptWorkspac
 
 mod composer;
 mod excerpts;
+mod instructions;
 mod picker;
 mod workspace;
 

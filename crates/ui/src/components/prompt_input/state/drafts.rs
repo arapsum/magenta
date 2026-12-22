@@ -15,6 +15,7 @@ pub struct Draft {
     project_excerpts: Vec<ProjectExcerpt>,
     command: Option<CommandId>,
     workspace_root: Option<PathBuf>,
+    instruction_override: Option<String>,
     selection: GenerationSelection,
 }
 
@@ -28,6 +29,7 @@ impl Draft {
             project_excerpts: Vec::new(),
             command: None,
             workspace_root: None,
+            instruction_override: None,
             selection: GenerationSelection::Default,
         }
     }
@@ -64,6 +66,7 @@ impl PromptComposer {
     }
 
     pub(crate) fn suspend(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.toggle_instructions(false, window, cx);
         self.dismiss_command_palette(window, cx);
         self.attachment_task.take();
         self.project_excerpt_task.take();
@@ -82,6 +85,7 @@ impl PromptComposer {
             project_excerpts: self.project_excerpts.clone(),
             command: self.selected_command.clone(),
             workspace_root: self.workspace_root.clone(),
+            instruction_override: self.instructions.turn.clone(),
             selection: self.selection.clone(),
         }
     }
@@ -94,6 +98,7 @@ impl PromptComposer {
     ) {
         self.clear_project_excerpts();
         self.workspace_root = draft.workspace_root;
+        self.reset_instructions(draft.instruction_override, cx);
         self.selection = draft.selection;
         self.refresh_generation();
         self.attachments = draft.attachments;

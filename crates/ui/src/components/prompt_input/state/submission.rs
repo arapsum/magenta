@@ -30,6 +30,7 @@ impl PromptComposer {
             && self.submission_is_ready()
             && self.workspace_task.is_none()
             && self.project_excerpt_task.is_none()
+            && (self.is_model_retry() || self.instructions.ready())
             && content_ready
             && command_ready
             && self.model.is_some()
@@ -43,6 +44,7 @@ impl PromptComposer {
         self.storage_is_ready()
             && self.submission_is_ready()
             && !self.is_generating()
+            && !self.saving_instructions()
             && self.workspace_task.is_none()
     }
 
@@ -121,6 +123,7 @@ impl PromptComposer {
             } else {
                 self.project_excerpts.clone()
             },
+            project_instructions: self.project_instructions().map(str::to_owned),
         })
     }
 

@@ -26,6 +26,7 @@ use crate::{ErrorPresentation, MagentaError, components::code_fence};
 mod drafts;
 pub use drafts::Draft;
 mod generation;
+pub(super) mod instructions;
 mod lifecycle;
 mod project_excerpts;
 mod submission;
@@ -62,6 +63,7 @@ pub struct PromptRequest {
     pub attachments: Vec<PathBuf>,
     pub workspace_root: Option<PathBuf>,
     pub project_excerpts: Vec<ProjectExcerpt>,
+    pub project_instructions: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -222,6 +224,7 @@ pub struct PromptComposer {
     pub(super) generation_settings: GenerationSettings,
     pub(super) thread_state: ComposerThreadState,
     pub(super) workspace_root: Option<PathBuf>,
+    pub(super) instructions: instructions::Instructions,
     pub(super) agent_capability: AgentCapability,
     pub(super) generation_status: ComposerGenerationState,
     storage_status: ComposerReadiness,

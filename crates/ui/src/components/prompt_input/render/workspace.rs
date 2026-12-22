@@ -134,7 +134,12 @@ impl PromptComposer {
             .gap(px(8.))
             .px(px(10.))
             .mt(px(7.))
+            .flex_wrap()
             .child(self.workspace_controls(view, cx))
+            .when(
+                self.workspace_root.is_some() && self.has_instruction_store(),
+                |row| row.child(self.instruction_button(cx)),
+            )
             .into_any_element()
     }
 

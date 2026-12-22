@@ -10,6 +10,7 @@ use magenta_core::{
 use super::{AgentCapability, PromptComposer, PromptComposerEvent, is_supported_image};
 
 mod drafts;
+mod instructions;
 mod library;
 mod model_picker;
 
