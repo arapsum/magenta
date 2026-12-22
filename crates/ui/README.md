@@ -37,7 +37,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Reply details | [Inline disclosure](src/components/conversation/rendering/reply_details.rs) reads the saved model and outcome |
 | Text file context | [Picker and draft selection](src/components/prompt_input/state/text_files.rs) keep the preview bound to the original composer |
 | Temporary chat | [Session](src/app/temporary/mod.rs) owns temporary turns, the input and the cancellable stream independently of saved tabs |
-| Temporary comparisons | [app/compare](src/app/compare/mod.rs) owns the choices, question, two streams and independent cancellation |
+| Temporary comparisons | [app/compare](src/app/compare/mod.rs) keeps separate model and effort pickers, scroll offsets, streams and cancellation controls |
 | Explicit context | [Workbench selection](src/components/agent_workbench/excerpts.rs), [composer sources](src/components/prompt_input/state/project_excerpts.rs) and [project instructions](src/components/prompt_input/state/instructions.rs) |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |

@@ -126,14 +126,15 @@ it would expose. The risk estimates describe relative engineering complexity.
 - Fork through an explicit saved turn in a new tab. Record its origin.
   Keep independent copies or reference-counted ownership of managed images.
   Compare a reviewed question in two temporary streams with independent
-  model choices and input estimates. Explain the cost of both requests
+  model and effort choices, input estimates and scrolling. Support
+  comparing two efforts on one model. Explain the cost of both requests
   before sending.
 - **Done when** deleting either chat leaves the other readable, forks never
   replay a tool, and either response can be canceled independently. The first
   comparison is read-only with respect to the project.
 - **Evidence** · [Managed image ownership](../crates/storage/test/attachments.rs),
   [source navigation](../crates/ui/test/app/branch.rs) and
-  [independent cancellation](../crates/ui/test/app/compare.rs).
+  [effort, scrolling and cancellation checks](../crates/ui/test/app/compare.rs).
 
 ### E · Explicit project context
 
@@ -227,8 +228,15 @@ file picker and the same synthetic two-message conversation.
   returned to the source draft and retained the two-message branch history
   after restart. The archived chat survived restart and Wayland restored it.
 - X11 previewed lines 5–6 of a seven-line file with a token estimate.
-  Wayland read back the project instructions after restart. Temporary
-  comparison streams used a scripted provider in the desktop tests.
+  Wayland read back the project instructions after restart.
+- X11 compared two long Markdown replies with C and Rust examples at
+  1920 × 1010. Scrolling B left A, the model headers and the footer in
+  place. Reading a single reply and returning to both sent no new
+  requests. The clipboard matched both the full Markdown and a single
+  C block byte for byte. At 740 × 760 the A and B controls switched
+  between full-width replies. Neither session saved a message. The
+  desktop used a loopback fixture with fixed effort. GPUI tests exercised both
+  effort menus, switching models and comparing two levels of one model.
 - X11 opened the review inbox from a second tab and returned to the
   original reply during a delayed stream. The reply finished once and
   the second draft survived. Two-project recovery and decision-write

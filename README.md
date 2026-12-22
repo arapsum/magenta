@@ -157,14 +157,30 @@ bookmarks. A branch starts with its own bookmarks.
   the original question. Add any files again and check the model before
   sending. Editing the first question opens a blank chat with the text
   prefilled. The original answer and draft stay intact.
-- **Try two models.** Choose **+ → Compare models** in the composer or the
-  two-column icon under one of your questions. Edit the question, choose
-  two different models and review each input estimate. **Send to both**
-  starts two requests that can each consume quota or incur charges.
-  Each model receives only the displayed question. Chat history, images,
-  commands, instructions and project access stay out of both requests.
-  Stop or copy either answer independently. Closing the comparison cancels
-  outstanding requests and discards both temporary answers.
+- **Compare two replies.** Choose **+ → Compare models** in the composer,
+  the two-column icon below a question or **F1 → Compare models**.
+
+### Compare models and effort levels
+
+1. Review the question and choose a model and **Effort** for each side.
+   Search by model name or ID. **A** starts with your chat settings when
+   available. **B** can use another model or the same model at a different
+   effort. Switching models keeps the selected effort when supported.
+   Otherwise, check the new level before sending. **Fixed by model** means
+   there is only one choice.
+2. Check each input estimate before choosing **Send to both**. The provider
+   receives only the displayed question in two separate requests. Both
+   can consume quota or incur charges. Chat history, images, commands,
+   project tools and saved instructions stay out of the requests.
+3. Scroll either reply independently. Each header keeps the model, effort
+   and available token counts visible. Expand the question, copy Markdown
+   or a code block, or stop either response. Choose **A** or **B** to read
+   one reply at full width. **Both** shows them side by side when there is
+   enough room.
+4. **Edit comparison** keeps your question and selections for another run.
+   Copy any results you need first. Editing clears both replies. Closing
+   cancels pending requests and discards the results. Signing out stops
+   both streams. Your chat draft and model settings stay unchanged.
 
 ### Reply details
 

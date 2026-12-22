@@ -160,9 +160,9 @@ Markdown copies as well.
 
 Archiving hides a conversation from ordinary search and keeps its data.
 A branch retains the copied text, managed images and source title even
-after you delete the source. Comparisons send two independent questions
-to the provider after confirmation. Magenta discards the results when
-the comparison closes. Provider retention policies still apply.
+after you delete the source. Comparisons send the reviewed question twice
+with the model and effort chosen for each request. Magenta discards the
+results when the comparison closes. Provider retention policies still apply.
 
 Saved instructions are plain text in Magenta's data directory. Back them
 up with the project databases. Clearing them or forgetting a project cannot

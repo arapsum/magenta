@@ -39,7 +39,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 - Find matching messages across all pages of a chat with Ctrl+F. Archive
   and restore chats while retaining their messages and images.
 - Branch from a completed reply in a new tab or send a reviewed question to
-  two models and stop either temporary answer independently.
+  two models or effort levels. Scroll formatted replies independently or
+  read one at full width. Stop either temporary answer without canceling
+  the other.
 - Attach a file or selected lines with a preview and input estimate. Save
   local project instructions, override them once or skip them for a turn.
 - Open pending approvals, failed saves and recovered edits across projects

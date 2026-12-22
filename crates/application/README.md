@@ -42,10 +42,13 @@ before indexing and again when preparing a turn in storage.
 
 ## Comparisons and explicit context
 
-`SendMessage::comparison_budgets` and `compare_text` prepare the two
-text-only requests with the same limits. Both must validate before the
-first stream starts. Dropping a stream cancels only that side. Neither
-request participates in title generation, tools or history writes.
+`SendMessage::comparison_budgets_with_efforts` and `compare_text_with_efforts`
+validate the model, effort and context limit for each request. The
+configurations must differ in model or effort and share a provider.
+The shorter APIs use each model's default effort. Both requests must
+validate before the first stream starts. Dropping a stream cancels only
+that side. Neither request participates in title generation, tools or
+history writes.
 
 `SendMessage::temporary_budget` and `temporary_chat` accept completed
 question and answer pairs from the caller. They select recent whole
