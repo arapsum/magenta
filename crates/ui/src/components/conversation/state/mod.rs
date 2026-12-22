@@ -30,6 +30,7 @@ impl ConversationView {
         cx: &mut Context<'_, Self>,
     ) {
         self.reset_local_generation();
+        self.open_reply_details = None;
         self.live_commands.clear();
         self.trace_disclosure_overrides.clear();
         self.trace_entry_overrides.clear();
@@ -406,11 +407,13 @@ impl ConversationView {
             attachment_preview_return_focus: None,
             find_hit: None,
             bookmarks: HashSet::new(),
+            open_reply_details: None,
         }
     }
 
     pub(crate) fn load(&mut self, thread: ConversationThread, cx: &mut Context<'_, Self>) {
         self.reset_local_generation();
+        self.open_reply_details = None;
         self.live_commands.clear();
         self.trace_disclosure_overrides.clear();
         self.trace_entry_overrides.clear();
@@ -658,6 +661,12 @@ impl ConversationView {
     }
 
     fn release_unloaded_resources(&mut self, cx: &Context<'_, Self>) {
+        if self
+            .open_reply_details
+            .is_some_and(|id| !self.messages.iter().any(|message| message.message.id == id))
+        {
+            self.open_reply_details = None;
+        }
         self.origins.retain(|id, _| {
             self.messages
                 .iter()

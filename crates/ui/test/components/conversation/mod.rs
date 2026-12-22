@@ -24,7 +24,7 @@ use magenta_core::{
 
 use super::*;
 
-fn conversation() -> Conversation {
+pub(super) fn conversation() -> Conversation {
     Conversation {
         id: ConversationId::new(77),
         title: "Provider-ready stream".to_owned(),
@@ -38,7 +38,7 @@ fn conversation() -> Conversation {
     }
 }
 
-fn stored_page(range: std::ops::Range<u64>) -> magenta_core::MessagePage {
+pub(super) fn stored_page(range: std::ops::Range<u64>) -> magenta_core::MessagePage {
     let has_older = range.start > 0;
     let messages = range
         .map(|id| magenta_core::StoredMessage {

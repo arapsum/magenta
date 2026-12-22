@@ -338,6 +338,7 @@ pub struct ConversationView {
     attachment_preview_return_focus: Option<FocusHandle>,
     find_hit: Option<MessageId>,
     bookmarks: HashSet<MessageId>,
+    open_reply_details: Option<MessageId>,
 }
 
 #[allow(dead_code)]

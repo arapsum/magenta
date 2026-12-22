@@ -33,6 +33,10 @@ impl ConversationView {
         let code_id = message.id.0;
         let streaming = message.status == MessageStatus::Streaming;
         let superseded_failure = self.has_successful_retry(message_id);
+        let show_message_actions = !streaming
+            && !superseded_failure
+            && (message.status != MessageStatus::Failed || message.failure.is_none());
+        let details_button = self.reply_details_button(rendered, view);
         let action_label = if message.status == MessageStatus::Failed {
             "Retry response"
         } else {
@@ -115,48 +119,47 @@ impl ConversationView {
                         }),
                 )
             })
-            .when(
-                !streaming
-                    && !superseded_failure
-                    && (message.status != MessageStatus::Failed || message.failure.is_none()),
-                |this| {
-                    this.child(
-                        h_flex()
-                            .h(px(24.))
-                            .items_center()
-                            .gap(px(2.))
-                            .child(copy)
-                            .children(self.bookmark_action(rendered, view))
-                            .when(message.status == MessageStatus::Complete, |row| {
-                                row.child(Self::branch_action(message, view))
-                            })
-                            .when_some(
-                                rendered
-                                    .sequence
-                                    .filter(|_| !message.content.trim().is_empty()),
-                                |row, sequence| {
-                                    row.child(Self::note_action(message, sequence, view))
-                                },
-                            )
-                            .child(
-                                Button::new(("regenerate-message", message_id.0))
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::Redo2)
-                                    .tooltip(action_label)
-                                    .accessibility_id(format!(
-                                        "regenerate-message-{}",
-                                        message_id.0
-                                    ))
-                                    .on_click(move |_, _, cx| {
-                                        regenerate_view.update(cx, |view, cx| {
-                                            view.request_regenerate(message_id, cx);
-                                        });
-                                    }),
-                            ),
-                    )
-                },
-            )
+            .when(show_message_actions || details_button.is_some(), |this| {
+                this.child(
+                    h_flex()
+                        .h(px(24.))
+                        .items_center()
+                        .gap(px(2.))
+                        .when(show_message_actions, |row| {
+                            row.child(copy)
+                                .children(self.bookmark_action(rendered, view))
+                                .when(message.status == MessageStatus::Complete, |row| {
+                                    row.child(Self::branch_action(message, view))
+                                })
+                                .when_some(
+                                    rendered
+                                        .sequence
+                                        .filter(|_| !message.content.trim().is_empty()),
+                                    |row, sequence| {
+                                        row.child(Self::note_action(message, sequence, view))
+                                    },
+                                )
+                                .child(
+                                    Button::new(("regenerate-message", message_id.0))
+                                        .ghost()
+                                        .xsmall()
+                                        .icon(IconName::Redo2)
+                                        .tooltip(action_label)
+                                        .accessibility_id(format!(
+                                            "regenerate-message-{}",
+                                            message_id.0
+                                        ))
+                                        .on_click(move |_, _, cx| {
+                                            regenerate_view.update(cx, |view, cx| {
+                                                view.request_regenerate(message_id, cx);
+                                            });
+                                        }),
+                                )
+                        })
+                        .children(details_button),
+                )
+            })
+            .children(self.reply_details_panel(rendered, cx))
             .into_any_element()
     }
 
