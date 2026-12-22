@@ -181,6 +181,22 @@ impl AgentWorkbench {
         if let Some(status) = Self::render_context_status(tab, narrow, cx) {
             bar = bar.child(status);
         }
+        if mode == WorkbenchViewMode::File && tab.state == TabLoadState::Ready {
+            let attach_view = view.clone();
+            bar = bar.child(
+                Button::new("attach-workbench-excerpt")
+                    .debug_selector(|| "attach-workbench-excerpt".into())
+                    .ghost()
+                    .xsmall()
+                    .compact()
+                    .icon(IconName::Plus)
+                    .label("Attach context")
+                    .tooltip("Attach selected lines or the whole file")
+                    .on_click(move |_, _, cx| {
+                        attach_view.update(cx, |workbench, cx| workbench.attach_excerpt(cx));
+                    }),
+            );
+        }
         if has_diff {
             bar = bar.child(Self::render_view_mode_selector(view.clone(), mode));
             if mode == WorkbenchViewMode::Diff

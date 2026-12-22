@@ -553,13 +553,31 @@ impl MainView {
             subscriptions.push(cx.subscribe_in(
                 workbench,
                 window,
-                |main, _, event: &AgentWorkbenchEvent, _, cx| match event {
+                |main, _, event: &AgentWorkbenchEvent, window, cx| match event {
                     AgentWorkbenchEvent::Closed => {
                         main.tab.workbench_open = false;
                         if let Some(workbench) = &main.tab.workbench {
                             workbench.update(cx, |workbench, _| workbench.suspend());
                         }
                         cx.notify();
+                    }
+                    AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
+                        if main.can_write(cx)
+                            && main.library.is_none()
+                            && main.comparison.is_none()
+                            && let Some(catalog) = main.projects.clone()
+                        {
+                            let added = main.tab.composer.update(cx, |composer, cx| {
+                                composer.attach_project_excerpt(catalog, excerpt.clone(), cx)
+                            });
+                            if added && window.viewport_size().width < px(920.) {
+                                main.tab.workbench_open = false;
+                                if let Some(workbench) = &main.tab.workbench {
+                                    workbench.update(cx, |workbench, _| workbench.suspend());
+                                }
+                                cx.notify();
+                            }
+                        }
                     }
                 },
             ));

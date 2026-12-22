@@ -6,7 +6,7 @@ use std::{
 
 use crate::path;
 
-pub(super) fn read_document(root: &Path, relative: &str) -> io::Result<String> {
+pub fn read_document(root: &Path, relative: &str) -> io::Result<String> {
     let file_path = path::validate_relative(relative)?;
     if path::protected_target(root, relative, &root.join(file_path)) {
         return Err(io::Error::new(

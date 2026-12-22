@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{App, Context, SharedString, Window};
+use magenta_application::ProjectExcerpt;
 use magenta_core::CommandId;
 
 use super::{GenerationSelection, PromptComposer, ReferenceImage, SlashMode};
@@ -11,6 +12,7 @@ pub struct Draft {
     prompt: SharedString,
     slash_mode: SlashMode,
     attachments: Vec<ReferenceImage>,
+    project_excerpts: Vec<ProjectExcerpt>,
     command: Option<CommandId>,
     workspace_root: Option<PathBuf>,
     selection: GenerationSelection,
@@ -23,6 +25,7 @@ impl Draft {
             slash_mode: SlashMode::for_prompt(&prompt),
             prompt,
             attachments: Vec::new(),
+            project_excerpts: Vec::new(),
             command: None,
             workspace_root: None,
             selection: GenerationSelection::Default,
@@ -63,6 +66,7 @@ impl PromptComposer {
     pub(crate) fn suspend(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.dismiss_command_palette(window, cx);
         self.attachment_task.take();
+        self.project_excerpt_task.take();
         self.workspace_task.take();
         self.clear_model_retry(cx);
     }
@@ -75,6 +79,7 @@ impl PromptComposer {
                 SlashMode::Restorable(_) | SlashMode::Commands => SlashMode::Commands,
             },
             attachments: self.attachments.clone(),
+            project_excerpts: self.project_excerpts.clone(),
             command: self.selected_command.clone(),
             workspace_root: self.workspace_root.clone(),
             selection: self.selection.clone(),
@@ -87,10 +92,12 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.clear_project_excerpts();
         self.workspace_root = draft.workspace_root;
         self.selection = draft.selection;
         self.refresh_generation();
         self.attachments = draft.attachments;
+        self.project_excerpts = draft.project_excerpts;
         self.selected_command = draft.command;
         self.slash_mode = draft.slash_mode;
         self.input

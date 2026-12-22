@@ -72,6 +72,9 @@ impl PromptComposer {
             .when(!self.attachments.is_empty(), |this| {
                 this.child(self.attachment_strip(cx))
             })
+            .when(!self.is_model_retry(), |this| {
+                this.children(self.project_excerpt_strip(cx))
+            })
             .when(!self.preview_source.is_empty(), |this| {
                 this.child(self.code_preview(cx))
             })

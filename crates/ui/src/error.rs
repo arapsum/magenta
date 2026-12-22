@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use gpui_kit::component::notification::{Notification, NotificationType};
 use magenta_application::{
-    CommandResolutionError, RegenerateMessageError, RetryMessageError, SendMessageError,
+    CommandResolutionError, ProjectExcerptError, RegenerateMessageError, RetryMessageError,
+    SendMessageError,
 };
 use magenta_core::{ProviderError, ProviderId};
 
@@ -371,6 +372,13 @@ const fn send_message_presentation(source: &SendMessageError) -> ErrorPresentati
             message: "Write a message or attach an image before sending.",
         },
         SendMessageError::Command(error) => command_error_presentation(error),
+        SendMessageError::ProjectContext(error) => project_excerpt_presentation(error),
+        SendMessageError::ProjectInstructionsTooLarge => ErrorPresentation {
+            code: "MAG-PROJECT-INSTRUCTIONS-SIZE",
+            severity: ErrorSeverity::Warning,
+            title: "Project instructions are too large",
+            message: "Shorten the project instructions to 8 KiB or less.",
+        },
         SendMessageError::WorkspaceUnavailable => ErrorPresentation {
             code: "MAG-WORKSPACE-UNAVAILABLE",
             severity: ErrorSeverity::Warning,
@@ -422,6 +430,37 @@ const fn send_message_presentation(source: &SendMessageError) -> ErrorPresentati
                 message: "Magenta could not save this message. Try again.",
             },
         },
+    }
+}
+
+pub const fn project_excerpt_presentation(error: &ProjectExcerptError) -> ErrorPresentation {
+    let (title, message) = match error {
+        ProjectExcerptError::Unavailable(_) => (
+            "Project excerpt unavailable",
+            "Choose a regular, unprotected UTF-8 file in the project. The file must be 1 MiB or smaller.",
+        ),
+        ProjectExcerptError::Changed | ProjectExcerptError::RangeUnavailable => (
+            "Project excerpt changed",
+            "Remove the excerpt, reopen the file, and attach the current text.",
+        ),
+        ProjectExcerptError::TooLarge => (
+            "Project excerpt is too large",
+            "Select a smaller range of lines. Each attachment must fit in 8 KiB.",
+        ),
+        ProjectExcerptError::WrongProject => (
+            "Project selection changed",
+            "Attach a file from the current project.",
+        ),
+        ProjectExcerptError::TooMany => (
+            "Too many project excerpts",
+            "Attach up to four project excerpts per message.",
+        ),
+    };
+    ErrorPresentation {
+        code: "MAG-PROJECT-EXCERPT",
+        severity: ErrorSeverity::Warning,
+        title,
+        message,
     }
 }
 

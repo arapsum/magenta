@@ -14,17 +14,22 @@ impl PromptComposer {
     }
 
     pub(crate) fn has_draft(&self, cx: &App) -> bool {
+        self.has_turn_content(cx) || !self.project_excerpts.is_empty()
+    }
+
+    fn has_turn_content(&self, cx: &App) -> bool {
         self.has_content(cx) || self.selected_command.is_some() || self.retry_target.is_some()
     }
 
     pub(crate) fn is_ready(&self, cx: &App) -> bool {
         let workspace_ready = self.workspace_root.is_none() || self.agent_capability.available();
-        let content_ready = self.has_draft(cx);
+        let content_ready = self.has_turn_content(cx);
         let command_ready = self.command_submission_ready(cx);
 
         self.storage_is_ready()
             && self.submission_is_ready()
             && self.workspace_task.is_none()
+            && self.project_excerpt_task.is_none()
             && content_ready
             && command_ready
             && self.model.is_some()
@@ -111,6 +116,11 @@ impl PromptComposer {
                 .map(|attachment| attachment.path.clone())
                 .collect(),
             workspace_root: self.workspace_root.clone(),
+            project_excerpts: if self.is_model_retry() {
+                Vec::new()
+            } else {
+                self.project_excerpts.clone()
+            },
         })
     }
 
@@ -118,7 +128,7 @@ impl PromptComposer {
         if !self.is_generating()
             && let Some(request) = self.request(cx)
         {
-            cx.emit(PromptComposerEvent::Submit(request));
+            cx.emit(PromptComposerEvent::Submit(Box::new(request)));
         }
     }
 

@@ -6,7 +6,8 @@ mod operations;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
 use magenta_application::{
-    PendingAgentGeneration, PendingGeneration, SendMessageError, SendMessageInput, SendTarget,
+    PendingAgentGeneration, PendingGeneration, ProjectTurnContext, SendMessageError,
+    SendMessageInput, SendTarget,
 };
 use magenta_core::{AttachmentDraft, ConversationId, ConversationSearchResult};
 
@@ -381,6 +382,7 @@ impl MainView {
         }
         let agent = self.agent.clone();
         let workflow = self.send_message.clone();
+        let projects = self.projects.clone();
         let should_generate_title = self.tab.id.is_none();
         let submitted = request.clone();
         let input = SendMessageInput {
@@ -396,7 +398,15 @@ impl MainView {
             let result = match (submitted.workspace_root.clone(), agent) {
                 (None, _) => workflow.execute(input).await.map(PendingResponse::Direct),
                 (Some(root), Some(agent)) => agent
-                    .execute(input, root)
+                    .execute_with_context(
+                        input,
+                        root,
+                        ProjectTurnContext {
+                            excerpts: &submitted.project_excerpts,
+                            catalog: projects.as_ref(),
+                            instructions: None,
+                        },
+                    )
                     .await
                     .map(PendingResponse::Project),
                 (Some(_), None) => Err(SendMessageError::WorkspaceUnavailable),

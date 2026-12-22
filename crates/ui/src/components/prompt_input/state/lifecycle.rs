@@ -50,6 +50,9 @@ impl PromptComposer {
             storage_status: ComposerReadiness::Ready,
             submission_status: ComposerReadiness::Ready,
             attachments: Vec::new(),
+            project_excerpts: Vec::new(),
+            project_excerpt_preview: None,
+            project_excerpt_task: None,
             retry_target: None,
             inline_error: None,
             blocking_error: None,
@@ -168,6 +171,7 @@ impl PromptComposer {
         self.retry_target = None;
         self.inline_error = None;
         if self.workspace_root != root {
+            self.clear_project_excerpts();
             self.workspace_root = root;
             self.refresh_generation();
         }
@@ -269,6 +273,7 @@ impl PromptComposer {
         self.preview_task.take();
         self.clear_code_preview(cx);
         self.attachments.clear();
+        self.clear_project_excerpts();
         self.selected_command = None;
         self.slash_mode = SlashMode::Commands;
         self.inline_error = None;
@@ -288,8 +293,12 @@ impl PromptComposer {
             .map(|image| &image.path)
             .eq(submitted.attachments.iter());
         let same_command = self.selected_command == submitted.command_id;
-        if same_prompt && same_attachments && same_command {
+        let same_excerpts = self.project_excerpts == submitted.project_excerpts;
+        if same_prompt && same_attachments && same_command && same_excerpts {
             self.clear_after_submit(window, cx);
+        } else if same_excerpts {
+            self.clear_project_excerpts();
+            cx.notify();
         }
     }
 

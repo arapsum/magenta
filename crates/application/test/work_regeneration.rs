@@ -237,7 +237,7 @@ fn changed_or_out_of_scope_excerpts_block_submission_before_persistence() {
                 ProjectExcerptError::Changed
             ))
         ));
-        assert!(store.summaries().await.unwrap().is_empty());
+        assert_eq!(store.summaries().await.unwrap(), vec![]);
         assert!(provider.0.lock().unwrap().is_empty());
 
         std::fs::write(root.join("notes.txt"), source).unwrap();

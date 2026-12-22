@@ -15,6 +15,7 @@ use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, Focusable as _, PathPromptOptions,
     SharedString, Subscription, Task, Window,
 };
+use magenta_application::ProjectExcerpt;
 use magenta_core::{
     CommandCatalog, CommandId, ConversationMode, EffortLevel, GenerationConfig, GenerationSettings,
     MessageId, ModelDescriptor,
@@ -26,6 +27,7 @@ mod drafts;
 pub use drafts::Draft;
 mod generation;
 mod lifecycle;
+mod project_excerpts;
 mod submission;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,11 +61,12 @@ pub struct PromptRequest {
     pub generation: GenerationConfig,
     pub attachments: Vec<PathBuf>,
     pub workspace_root: Option<PathBuf>,
+    pub project_excerpts: Vec<ProjectExcerpt>,
 }
 
 #[derive(Clone, Debug)]
 pub enum PromptComposerEvent {
-    Submit(PromptRequest),
+    Submit(Box<PromptRequest>),
     Cancel,
     OpenPromptLibrary,
     CompareModels,
@@ -224,6 +227,9 @@ pub struct PromptComposer {
     storage_status: ComposerReadiness,
     submission_status: ComposerReadiness,
     pub(super) attachments: Vec<ReferenceImage>,
+    pub(super) project_excerpts: Vec<ProjectExcerpt>,
+    pub(super) project_excerpt_preview: Option<usize>,
+    pub(super) project_excerpt_task: Option<Task<()>>,
     retry_target: Option<MessageId>,
     pub(super) inline_error: Option<ErrorPresentation>,
     blocking_error: Option<ErrorPresentation>,

@@ -2,6 +2,7 @@
 
 mod changes;
 mod content;
+mod excerpts;
 mod navigation;
 mod state;
 #[cfg(test)]
@@ -78,6 +79,15 @@ const TOGGLE_VIEW_MODE_KEY: &str = "ctrl-shift-d";
 #[derive(Clone, Debug)]
 pub enum AgentWorkbenchEvent {
     Closed,
+    AttachExcerpt(WorkbenchExcerpt),
+}
+
+#[derive(Clone, Debug)]
+pub struct WorkbenchExcerpt {
+    pub root: std::path::PathBuf,
+    pub path: String,
+    pub lines: Option<std::ops::RangeInclusive<usize>>,
+    pub displayed: SharedString,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

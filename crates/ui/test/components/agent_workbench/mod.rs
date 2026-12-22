@@ -19,6 +19,7 @@ use super::{
 #[derive(Default)]
 struct TestProjects {
     documents: Mutex<Vec<WorkspaceFuture<WorkspaceDocument>>>,
+    excerpt_contents: Mutex<String>,
 }
 
 impl ProjectStore for TestProjects {
@@ -46,6 +47,11 @@ impl WorkspaceBrowser for TestProjects {
 
     fn read_document(&self, _: PathBuf, _: String) -> WorkspaceFuture<WorkspaceDocument> {
         self.documents.lock().unwrap().remove(0)
+    }
+
+    fn read_context_document(&self, _: PathBuf, _: String) -> WorkspaceFuture<String> {
+        let content = self.excerpt_contents.lock().unwrap().clone();
+        Box::pin(async move { Ok(content) })
     }
 }
 
@@ -600,4 +606,77 @@ fn stale_load_cannot_overwrite_a_reopened_tab(cx: &mut TestAppContext) {
             assert_eq!(workbench.tabs[0].editor.read(cx).value().as_ref(), "new");
         })
         .unwrap();
+}
+
+#[gpui_kit::test]
+fn attach_selected_lines_shows_a_removable_composer_preview(cx: &mut TestAppContext) {
+    use super::AgentWorkbenchEvent;
+    use crate::components::prompt_input::PromptComposer;
+
+    let projects = Arc::new(TestProjects::default());
+    let source = "local line\nshare this\nlocal again\n";
+    *projects.excerpt_contents.lock().unwrap() = source.to_owned();
+    projects
+        .documents
+        .lock()
+        .unwrap()
+        .push(Box::pin(async move {
+            Ok(WorkspaceDocument {
+                path: "notes.txt".to_owned(),
+                content: source.to_owned(),
+                language: "text".to_owned(),
+            })
+        }));
+    let workbench_window = setup(cx, projects.clone());
+    let composer_window = cx.open_window(size(px(780.), px(620.)), PromptComposer::new);
+    let composer = composer_window
+        .update(cx, |composer, _, cx| {
+            composer.set_workspace(Some(project().root), cx);
+            cx.entity()
+        })
+        .unwrap();
+    let catalog = ProjectCatalog::new(projects.clone(), projects);
+    let subscription = workbench_window
+        .update(cx, |workbench, window, cx| {
+            workbench.set_project(Some(project()), window, cx);
+            workbench.open_entry("notes.txt".to_owned(), window, cx);
+            cx.subscribe(
+                &cx.entity(),
+                move |_, _, event: &AgentWorkbenchEvent, cx| {
+                    if let AgentWorkbenchEvent::AttachExcerpt(excerpt) = event {
+                        assert_eq!(excerpt.lines, Some(2..=2));
+                        composer.update(cx, |composer, cx| {
+                            assert!(composer.attach_project_excerpt(
+                                catalog.clone(),
+                                excerpt.clone(),
+                                cx
+                            ));
+                        });
+                    }
+                },
+            )
+        })
+        .unwrap();
+    cx.run_until_parked();
+    workbench_window
+        .update(cx, |workbench, _, cx| {
+            workbench.tabs[0]
+                .editor
+                .update(cx, |editor, cx| editor.set_selected_range(11..22, cx));
+        })
+        .unwrap();
+    let mut workbench = gpui_kit::VisualTestContext::from_window(workbench_window.into(), cx);
+    workbench.run_until_parked();
+    let attach = workbench.debug_bounds("attach-workbench-excerpt").unwrap();
+    workbench.simulate_click(attach.center(), gpui_kit::Modifiers::default());
+    workbench.run_until_parked();
+
+    let mut composer = gpui_kit::VisualTestContext::from_window(composer_window.into(), cx);
+    composer.run_until_parked();
+    assert!(composer.debug_bounds("project-excerpt-preview").is_some());
+    let remove = composer.debug_bounds("remove-project-excerpt").unwrap();
+    composer.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+    composer.run_until_parked();
+    assert!(composer.debug_bounds("prompt-project-excerpts").is_none());
+    drop(subscription);
 }

@@ -21,6 +21,7 @@ use crate::components::provider_icon;
 use super::{MAX_ATTACHMENTS, PromptComposer, PromptComposerEvent, PromptWorkspacePanel};
 
 mod composer;
+mod excerpts;
 mod picker;
 mod workspace;
 
@@ -40,6 +41,8 @@ impl Render for PromptComposer {
             || self.is_model_retry()
             || self.selected_command.is_some()
             || !self.attachments.is_empty()
+            || !self.project_excerpts.is_empty()
+            || self.project_excerpt_task.is_some()
             || !self.preview_source.is_empty();
         let has_text = !self.input.read(cx).value().is_empty();
         let narrow_layout = self.narrow_layout;
