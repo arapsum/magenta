@@ -7,7 +7,12 @@ fn excerpt(revision: &NoteRevision) -> String {
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with("```") && !line.starts_with("~~~"))
-        .map(|line| line.trim_start_matches('#').trim_start())
+        .map(|line| {
+            line.trim_start_matches('#')
+                .strip_prefix(' ')
+                .unwrap_or(line)
+                .trim_start()
+        })
         .find(|line| !line.is_empty() && *line != revision.title.trim())
         .unwrap_or("No additional text");
     line.chars().take(140).collect()
@@ -134,21 +139,41 @@ impl NotesPanel {
                     .child(div().font_semibold().text_size(px(16.)).child(label)),
             )
             .child(
-                button(
-                    "notes-back",
-                    if discard {
-                        "Discard edits"
-                    } else if go_back {
-                        "Back"
-                    } else {
-                        "Close"
-                    },
-                )
+                if go_back {
+                    button("notes-back", if discard { "Discard edits" } else { "Back" })
+                } else {
+                    Button::new("notes-back")
+                        .debug_selector(|| "notes-back".into())
+                        .accessibility_id("notes-back")
+                        .accessibility_label("Close working notes")
+                        .tooltip("Close working notes")
+                        .small()
+                        .icon(IconName::Close)
+                }
                 .ghost()
                 .when(discard, |button| button.text_color(cx.theme().danger))
                 .disabled(busy)
                 .on_click(cx.listener(|panel, _, window, cx| panel.back(true, window, cx))),
             )
+    }
+
+    fn empty_notes(&self, cx: &App) -> impl IntoElement {
+        let (icon, title, detail) = if self.notes.is_empty() {
+            (
+                Glyph::NotebookPen,
+                "Keep a reply as a note",
+                "Choose Create note below a saved reply to edit it here and keep a link to the conversation.",
+            )
+        } else {
+            (
+                Glyph::Search,
+                "No matching notes",
+                "Try a title or a phrase from the latest revision.",
+            )
+        };
+        crate::components::visual::empty_state(icon, title, detail, cx)
+            .id("notes-empty-results")
+            .debug_selector(|| "notes-empty-results".into())
     }
 
     fn browser(&self, compact: bool, cx: &Context<'_, Self>) -> AnyElement {
@@ -161,14 +186,7 @@ impl NotesPanel {
             .gap(px(4.))
             .p(px(12.))
             .when(self.results.is_empty(), |rows| {
-                let (icon,title,detail) = if self.notes.is_empty() {
-                    (Glyph::NotebookPen, "Keep a reply as a note", "Choose Create note below a saved reply to edit it here and keep a link to the conversation.")
-                } else {
-                    (Glyph::Search, "No matching notes", "Try a title or a phrase from the latest revision.")
-                };
-                rows.child(crate::components::visual::empty_state(icon,title,detail,cx)
-                    .id("notes-empty-results")
-                    .debug_selector(|| "notes-empty-results".into()))
+                rows.child(self.empty_notes(cx))
             })
             .children(self.results.iter().enumerate().map(|(position, &index)| {
                 self.note_row(index, self.selected == position, compact, cx)
@@ -253,7 +271,7 @@ impl NotesPanel {
             .flex_none()
             .pr(px(6.))
             .rounded(px(8.))
-            .when(selected, |row| row.bg(theme.sidebar_accent))
+            .when(selected, |row| row.bg(theme.magenta.opacity(0.10)))
             .child(
                 Button::new(("open-note", id))
                     .debug_selector(move || format!("open-note-{id}"))
@@ -266,7 +284,7 @@ impl NotesPanel {
                     .justify_start()
                     .h(px(62.))
                     .px(px(9.))
-                    .child(note_preview(note, revision, versions, selected, cx))
+                    .child(note_preview(note, revision, &versions, selected, cx))
                     .on_click(
                         cx.listener(move |panel, _, window, cx| panel.open_note(index, window, cx)),
                     ),
@@ -503,7 +521,7 @@ impl NotesPanel {
 fn note_preview(
     note: &WorkingNote,
     revision: &NoteRevision,
-    versions: String,
+    versions: &str,
     selected: bool,
     cx: &App,
 ) -> impl IntoElement {
@@ -548,7 +566,7 @@ fn note_preview(
                                 .flex_none()
                                 .text_size(px(11.))
                                 .text_color(theme.muted_foreground)
-                                .child(versions),
+                                .child(format!("·  {versions}")),
                         ),
                 )
                 .child(
@@ -613,6 +631,8 @@ mod tests {
             markdown: "## Snippet\n\n```rust\nfn example() {}\n```".into(),
         };
         assert_eq!(excerpt(&revision), "fn example() {}");
+        revision.markdown = "#include <stdio.h>".into();
+        assert_eq!(excerpt(&revision), "#include <stdio.h>");
         revision.markdown = "é".repeat(300);
         assert_eq!(excerpt(&revision), "é".repeat(140));
     }

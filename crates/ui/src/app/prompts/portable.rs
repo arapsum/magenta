@@ -196,32 +196,41 @@ impl PromptLibrary {
         cx.notify();
     }
 
-    pub(super) fn portable_actions(&self, cx: &Context<'_, Self>) -> impl IntoElement {
+    pub(super) fn portable_actions(
+        &self,
+        compact: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
         let ready = self.task.is_none();
+        let action = |id: &'static str, label: &'static str, icon| {
+            Button::new(id)
+                .debug_selector(move || id.into())
+                .accessibility_id(id)
+                .accessibility_label(label)
+                .tooltip(label)
+                .ghost()
+                .small()
+                .h(px(30.))
+                .icon(icon)
+                .text_color(cx.theme().secondary_foreground)
+                .when(compact, |button| button.w(px(29.)).p_0())
+                .when(!compact, |button| button.label(label))
+                .disabled(!ready)
+        };
         h_flex()
             .flex_none()
-            .flex_wrap()
-            .gap(px(6.))
-            .px(px(16.))
-            .pb(px(8.))
+            .items_center()
+            .gap(px(2.))
             .child(tabbable_button(
-                button("library-import-json", "Import JSON…")
-                    .outline()
-                    .small()
-                    .disabled(!ready)
-                    .on_click(
-                        cx.listener(|library, _, window, cx| library.import_file(window, cx)),
-                    ),
+                action("library-import-json", "Import JSON…", IconName::ArrowDown).on_click(
+                    cx.listener(|library, _, window, cx| library.import_file(window, cx)),
+                ),
                 ready,
             ))
             .child(tabbable_button(
-                button("library-export-json", "Export JSON…")
-                    .outline()
-                    .small()
-                    .disabled(!ready)
-                    .on_click(
-                        cx.listener(|library, _, window, cx| library.export_file(window, cx)),
-                    ),
+                action("library-export-json", "Export JSON…", IconName::ArrowUp).on_click(
+                    cx.listener(|library, _, window, cx| library.export_file(window, cx)),
+                ),
                 ready,
             ))
     }

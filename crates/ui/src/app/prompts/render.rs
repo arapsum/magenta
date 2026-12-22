@@ -28,7 +28,7 @@ impl Render for PromptLibrary {
             .min_h_0()
             .overflow_hidden()
             .rounded(px(14.))
-            .shadow_lg()
+            .shadow(crate::components::visual::floating_shadow(cx))
             .border_1()
             .border_color(theme.border)
             .bg(theme.popover)
@@ -68,7 +68,7 @@ impl Render for PromptLibrary {
             .child(match &self.screen {
                 Screen::Loading => centered("Opening prompt library…"),
                 Screen::Failed => Self::failed(cx),
-                Screen::Browse => self.browser(cx),
+                Screen::Browse => self.browser(compact, cx),
                 Screen::ReviewTask(preview, scope) => self.review_task_panel(preview, *scope, cx),
                 Screen::ReviewImport(review) => self.import_panel(review, cx),
                 Screen::Preview(preview) => self.preview_panel(preview, compact, cx),
@@ -241,17 +241,20 @@ impl PromptLibrary {
             )
     }
 
-    fn browser(&self, cx: &Context<'_, Self>) -> AnyElement {
+    fn search_row(&self, compact: bool, cx: &Context<'_, Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let has_draft = !self.source.draft.trim().is_empty();
-        v_flex()
-            .flex_1()
-            .min_h_0()
+        h_flex()
+            .flex_none()
+            .w_full()
+            .items_center()
+            .gap(px(9.))
+            .px(px(15.))
+            .pt(px(14.))
+            .pb(px(11.))
             .child(
                 div()
-                    .px(px(16.))
-                    .pt(px(14.))
-                    .pb(px(8.))
+                    .flex_1()
+                    .min_w_0()
                     .id("library-search")
                     .debug_selector(|| "library-search".into())
                     .key_context("PromptSearch")
@@ -268,7 +271,16 @@ impl PromptLibrary {
                             ),
                     ),
             )
-            .child(self.portable_actions(cx))
+            .child(self.portable_actions(compact, cx))
+    }
+
+    fn browser(&self, compact: bool, cx: &Context<'_, Self>) -> AnyElement {
+        let theme = cx.theme();
+        let has_draft = !self.source.draft.trim().is_empty();
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(self.search_row(compact, cx))
             .child(if self.prompts.is_empty() {
                 Self::empty(cx)
             } else if self.results.is_empty() {

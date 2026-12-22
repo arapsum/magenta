@@ -177,13 +177,17 @@ impl MainView {
                                 .w_full()
                                 .max_w(px(580.))
                                 .h_full()
-                                .max_h(px(524.))
+                                .max_h(px(if items.is_empty() && unavailable_projects.is_empty() {
+                                    300.
+                                } else {
+                                    448.
+                                }))
                                 .min_h_0()
                                 .rounded(px(14.))
                                 .border_1()
                                 .border_color(cx.theme().border)
                                 .bg(cx.theme().popover)
-                                .shadow_lg()
+                                .shadow(crate::components::visual::floating_shadow(cx))
                                 .overflow_hidden()
                                 .child(Self::review_inbox_header(
                                     focus_target.is_none().then_some(&inbox.entry_focus),
@@ -237,7 +241,7 @@ impl MainView {
                                         .text_size(px(11.))
                                         .px(px(5.))
                                         .rounded(px(4.))
-                                        .bg(cx.theme().sidebar_accent)
+                                        .bg(cx.theme().foreground.opacity(0.08))
                                         .child(count.to_string()),
                                 ),
                         )
