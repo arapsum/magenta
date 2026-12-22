@@ -173,6 +173,10 @@ fn each_side_uses_the_effort_selected_in_its_own_menu(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(ports.captured.lock().is_empty());
     click(&mut visual, "compare-start");
+    // At 1040px the visible sidebar leaves a narrower chat panel, but both
+    // answers still fit because the dialog spans the full window.
+    assert!(visual.debug_bounds("compare-card-0").is_some());
+    assert!(visual.debug_bounds("compare-card-1").is_some());
     let requests = ports.captured.lock().clone();
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[0].generation.effort, EffortLevel::Medium);

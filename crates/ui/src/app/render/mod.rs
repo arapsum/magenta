@@ -212,10 +212,15 @@ impl MainView {
     fn render_frame(
         &self,
         content: AnyElement,
-        width: gpui_kit::Pixels,
+        viewport_width: gpui_kit::Pixels,
         show_sidebar: bool,
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
+        let panel_width = if show_sidebar {
+            viewport_width - crate::components::sidebar::EXPANDED_WIDTH
+        } else {
+            viewport_width
+        };
         div()
             .track_focus(&self.focus_handle)
             .on_action(
@@ -270,7 +275,7 @@ impl MainView {
             .size_full()
             .bg(cx.theme().tokens.background.background)
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
-            .child(self.main_panel(content, width, cx))
+            .child(self.main_panel(content, panel_width, cx))
             .when(self.finder_open.is_open(), |this| {
                 this.child(self.finder_overlay(cx))
             })
@@ -300,10 +305,10 @@ impl MainView {
                 this.child(library.view.clone())
             })
             .when_some(self.comparison.as_ref(), |this, dialog| {
-                this.child(dialog.render(self, width, cx))
+                this.child(dialog.render(self, viewport_width, cx))
             })
             .when_some(self.temporary.as_ref(), |this, dialog| {
-                this.child(dialog.render(self, width, cx))
+                this.child(dialog.render(self, viewport_width, cx))
             })
             .when_some(self.notes.as_ref(), |this, notes| {
                 this.child(notes.view.clone())
@@ -324,12 +329,6 @@ impl Render for MainView {
         let content = self.conversation_content(compact_workbench, compact_setup, cx);
         let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
         let show_sidebar = !narrow && !sidebar_collapsed;
-        let width = window.viewport_size().width
-            - if show_sidebar {
-                crate::components::sidebar::EXPANDED_WIDTH
-            } else {
-                px(0.)
-            };
-        self.render_frame(content, width, show_sidebar, cx)
+        self.render_frame(content, window.viewport_size().width, show_sidebar, cx)
     }
 }
