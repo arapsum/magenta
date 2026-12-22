@@ -195,12 +195,14 @@ between the start screen, conversation, and workbench.
 
 ## Interface previews
 
-Render the real views with isolated in-memory fixtures, native text shaping,
-and GPUI's offscreen GPU renderer:
+Render the real views with isolated in-memory fixtures, native text shaping
+and GPUI's offscreen GPU renderer. Run one suite or all four.
 
 ```bash
 cargo test --locked -p magenta-ui export_design_previews -- --ignored --nocapture
 cargo test --locked -p magenta-ui export_activity_previews -- --ignored --nocapture
+cargo test --locked -p magenta-ui export_search_previews -- --ignored --nocapture
+cargo test --locked -p magenta-ui export_panel_previews -- --ignored --nocapture
 ```
 
 The opt-in exporter writes light and dark start screens with and without a
@@ -210,6 +212,10 @@ of two effort levels (`*-compare-efforts.png`), compact setup and a split
 workbench to `target/design-preview/`.
 The activity exporter adds loading and all four detail views in dark, light,
 and compact layouts. Its visual reference is [Beautiful UI](https://www.beautifului.dev/).
+Search adds the action palette down to a 344 × 456 window. Panels cover
+the prompt library, working notes, a mixed review inbox and an empty inbox.
+See the [design review](../../docs/desktop-design.md) for the expected behavior.
+
 Set `MAGENTA_PREVIEW_DIR` to choose another output directory. It uses example
 account data and requires a working Metal or Vulkan renderer. It does not use
 the user's database, keyring, network account, or project files. Native window

@@ -1,6 +1,7 @@
 //! Opt-in renders of the real application with isolated, in-memory fixtures.
 //! Run with `cargo test -p magenta-ui export_design_previews -- --ignored`.
 mod activity;
+mod panels;
 
 use super::*;
 use crate::components::prompt_input::AgentCapability;
@@ -47,6 +48,7 @@ fn preview(
         crate::settings::init(cx);
     });
     let ports = Arc::new(TestPorts::default());
+    panels::populate(&ports);
     {
         let mut settings = ports.settings.lock();
         settings.appearance = appearance;
@@ -309,8 +311,8 @@ fn export_search_previews() {
         let (mut cx, handle, view) = preview(appearance, viewport, false);
         cx.update_window(handle.into(), |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.on_finder_action(&super::super::finder::FinderAction::Actions, window, cx)
-            })
+                main.on_finder_action(&super::super::finder::FinderAction::Actions, window, cx);
+            });
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-actions"));
