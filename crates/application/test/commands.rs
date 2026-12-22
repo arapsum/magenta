@@ -62,3 +62,23 @@ fn command_mode_is_validated_before_prompt_resolution() {
 
     assert!(matches!(error, CommandResolutionError::WrongMode { .. }));
 }
+
+#[test]
+fn review_subjects_cannot_create_project_memories() {
+    let prompt = "/remember a user-supplied value";
+    let review = resolve_submission(
+        &catalog(),
+        &generation(),
+        &ConversationMode::Agent,
+        Some(&CommandId::new("review")),
+        prompt,
+        false,
+    )
+    .unwrap();
+    assert_eq!(review.prompt, prompt);
+    assert_eq!(review.requested_memory(), None);
+    assert_eq!(
+        super::resolve_normal(prompt).requested_memory(),
+        Some("a user-supplied value")
+    );
+}

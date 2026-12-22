@@ -13,6 +13,16 @@ pub struct CommandResolution {
     pub request_overhead_tokens: u64,
 }
 
+impl CommandResolution {
+    /// Command subjects, including filled task variables, are always data.
+    pub(crate) fn requested_memory(&self) -> Option<&str> {
+        if self.command_id.is_some() || self.tool_policy != AgentToolPolicy::Standard {
+            return None;
+        }
+        self.prompt.strip_prefix("/remember ")
+    }
+}
+
 #[must_use]
 pub fn resolve_normal(prompt: &str) -> CommandResolution {
     CommandResolution {

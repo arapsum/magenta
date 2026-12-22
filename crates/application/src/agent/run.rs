@@ -151,12 +151,7 @@ impl RunWorkspaceAgent {
             .map_err(SendMessageError::WorkspaceSession)?;
 
         let (instructions, tools, retrieved_context) = self
-            .prepare_initial_request(
-                &workspace_root,
-                &command.prompt,
-                &command,
-                context.instructions,
-            )
+            .prepare_initial_request(&workspace_root, &command, context.instructions)
             .await;
 
         turn.request_overhead_tokens = estimate_agent_overhead(&instructions, &tools)
@@ -251,13 +246,13 @@ impl RunWorkspaceAgent {
     async fn prepare_initial_request(
         &self,
         root: &std::path::Path,
-        prompt: &str,
         command: &CommandResolution,
         project_instructions: Option<&str>,
     ) -> (String, Vec<AgentToolDefinition>, Vec<RetrievedContextBlock>) {
-        self.prepare_agent_context(root, prompt).await;
+        self.prepare_agent_context(root, command.requested_memory())
+            .await;
 
-        let retrieved_context = self.retrieve_context(root, prompt, None).await;
+        let retrieved_context = self.retrieve_context(root, &command.prompt, None).await;
         let mut instructions = agent_instructions(root);
         if let Some(project_instructions) =
             project_instructions.filter(|text| !text.trim().is_empty())
@@ -278,8 +273,8 @@ impl RunWorkspaceAgent {
         (instructions, tools, retrieved_context)
     }
 
-    async fn prepare_agent_context(&self, root: &std::path::Path, prompt: &str) {
-        if let Some(content) = prompt.strip_prefix("/remember ")
+    async fn prepare_agent_context(&self, root: &std::path::Path, memory: Option<&str>) {
+        if let Some(content) = memory
             && let Some(services) = &self.context_services
         {
             let embedding = services
