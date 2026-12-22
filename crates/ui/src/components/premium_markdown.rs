@@ -41,6 +41,16 @@ impl TemporaryReply {
         }
     }
 
+    pub(crate) fn append(&self, text: &str, cx: &mut App) {
+        self.markdown.update(cx, |view, cx| view.push_str(text, cx));
+    }
+
+    pub(crate) fn finish(&self, text: &str, cx: &mut App) {
+        let source = super::markdown::normalize_for_text_view(text);
+        self.markdown
+            .update(cx, |view, cx| view.set_text(&source, cx));
+    }
+
     pub(crate) fn render(&self, cx: &App) -> AnyElement {
         let id = self.markdown.entity_id().as_u64();
         TextView::new(&self.markdown)

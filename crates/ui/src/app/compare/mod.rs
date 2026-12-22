@@ -1,18 +1,18 @@
 //! Optional, transient two-model comparison. Only the reviewed question is sent.
 mod render;
 
-use super::transient::Answer;
+use super::transient::{Answer, Status};
 use super::*;
 use futures_util::StreamExt as _;
 use gpui_kit::{
-    App,
+    App, ScrollHandle,
     component::{
         IndexPath,
         input::TextareaState,
-        select::{SearchableVec, SelectEvent, SelectState},
+        select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     },
 };
-use magenta_core::{ContextBudgetReport, GenerationStream};
+use magenta_core::{ContextBudgetReport, EffortLevel, GenerationStream};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
@@ -26,41 +26,145 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
     )]);
 }
 
-type Models = SearchableVec<String>;
+type Models = SearchableVec<ModelChoice>;
+type Levels = SearchableVec<Level>;
+
+#[derive(Clone)]
+struct ModelChoice {
+    id: String,
+    name: SharedString,
+}
+
+impl SelectItem for ModelChoice {
+    type Value = String;
+
+    fn title(&self) -> SharedString {
+        self.name.clone()
+    }
+
+    fn value(&self) -> &Self::Value {
+        &self.id
+    }
+
+    fn matches(&self, query: &str) -> bool {
+        let query = query.to_lowercase();
+        self.name.to_lowercase().contains(&query) || self.id.to_lowercase().contains(&query)
+    }
+}
+
+#[derive(Clone)]
+struct Level(EffortLevel);
+
+impl SelectItem for Level {
+    type Value = EffortLevel;
+
+    fn title(&self) -> SharedString {
+        self.0.label().to_owned().into()
+    }
+
+    fn value(&self) -> &Self::Value {
+        &self.0
+    }
+}
+
+fn levels(model: &ModelDescriptor) -> &[EffortLevel] {
+    if model.supported_efforts.is_empty() {
+        std::slice::from_ref(&model.default_effort)
+    } else {
+        &model.supported_efforts
+    }
+}
+
+fn effort_options(
+    model: Option<&ModelDescriptor>,
+    preferred: Option<&EffortLevel>,
+) -> (Levels, Option<IndexPath>) {
+    let Some(model) = model else {
+        return (SearchableVec::new(Vec::new()), None);
+    };
+    let available = levels(model);
+    let position = |effort: &EffortLevel| {
+        available
+            .iter()
+            .position(|item| item.wire_value() == effort.wire_value())
+    };
+    let selected = preferred
+        .and_then(position)
+        .or_else(|| position(&model.default_effort))
+        .unwrap_or(0);
+    (
+        SearchableVec::new(available.iter().cloned().map(Level).collect::<Vec<_>>()),
+        Some(IndexPath::new(selected)),
+    )
+}
 
 pub(super) struct Comparison {
     focus: FocusHandle,
     return_focus: Option<FocusHandle>,
     prompt: Entity<TextareaState>,
     pickers: [Entity<SelectState<Models>>; 2],
+    effort_pickers: [Entity<SelectState<Levels>>; 2],
     _subscriptions: Vec<Subscription>,
+    pub(super) scroll: [ScrollHandle; 2],
+    focused_side: Option<usize>,
+    question_expanded: bool,
     pub(super) answers: Option<[Answer; 2]>,
 }
 
 impl Comparison {
+    fn selected_model<'a>(
+        &self,
+        index: usize,
+        main: &'a MainView,
+        cx: &App,
+    ) -> Option<&'a ModelDescriptor> {
+        let account = main.account_state.connected()?;
+        let id = self.pickers[index].read(cx).selected_value()?;
+        main.models
+            .iter()
+            .find(|model| &model.id.0 == id && model.provider == account.provider)
+    }
+
+    fn efforts<'a>(&self, cx: &'a App) -> Result<[&'a EffortLevel; 2], &'static str> {
+        let effort = |index: usize| {
+            self.effort_pickers[index]
+                .read(cx)
+                .selected_value()
+                .ok_or("Choose an effort for each model.")
+        };
+        Ok([effort(0)?, effort(1)?])
+    }
+
     fn models<'a>(
         &self,
         main: &'a MainView,
         cx: &App,
     ) -> Result<[&'a ModelDescriptor; 2], &'static str> {
-        let AccountState::Connected(account) = &main.account_state else {
-            return Err("Connect your account to compare models.");
-        };
-        if !main.model_catalog_state.is_loaded() || main.models.len() < 2 {
-            return Err("Comparison needs two available models.");
+        let account = main
+            .account_state
+            .connected()
+            .ok_or("Connect your account to compare models.")?;
+        if !main.model_catalog_state.is_loaded()
+            || !crate::settings::active_backend(cx).matches(&account.provider)
+        {
+            return Err("Wait for the model list to load.");
         }
-        let selected = |side: usize| {
-            let id = self.pickers[side].read(cx).selected_value();
-            main.models
-                .iter()
-                .find(|model| Some(&model.id.0) == id && model.provider == account.provider)
+        if main.models.len() < 2 && main.models.first().is_none_or(|m| levels(m).len() < 2) {
+            return Err("Comparison needs two models or two effort levels.");
+        }
+        let selected = |side| {
+            self.selected_model(side, main, cx)
                 .ok_or("Choose an available model on each side.")
         };
         Ok([selected(0)?, selected(1)?])
     }
 
     fn budgets(&self, main: &MainView, cx: &App) -> Result<[ContextBudgetReport; 2], &'static str> {
-        SendMessage::comparison_budgets(&self.prompt.read(cx).value(), self.models(main, cx)?)
+        SendMessage::comparison_budgets_with_efforts(
+            &self.prompt.read(cx).value(),
+            self.models(main, cx)?,
+            self.efforts(cx)?,
+        )
     }
 }
 
@@ -78,8 +182,8 @@ impl MainView {
         let return_focus = window.focused(cx);
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .rows(4)
-                .placeholder("Ask both models the same question…")
+                .rows(3)
+                .placeholder("Enter the question for both replies…")
                 .default_value(text)
         });
         let mut subscriptions = vec![cx.subscribe(&prompt, |_, _, event: &InputEvent, cx| {
@@ -87,19 +191,55 @@ impl MainView {
                 cx.notify();
             }
         })];
-        let ids = self
+        let choices = self
             .models
             .iter()
-            .map(|m| m.id.0.clone())
+            .map(|model| ModelChoice {
+                id: model.id.0.clone(),
+                name: model.display_name.clone().into(),
+            })
             .collect::<Vec<_>>();
-        let pickers = [0, 1].map(|index| {
-            let selected = (index < ids.len()).then(|| IndexPath::new(index));
+        let generation = self.available_generation(cx);
+        let first = generation
+            .as_ref()
+            .and_then(|config| choices.iter().position(|item| item.id == config.model.0))
+            .unwrap_or(0);
+        let indices = [
+            first,
+            (0..choices.len()).find(|i| *i != first).unwrap_or(first),
+        ];
+        let pickers = [0, 1].map(|side| {
+            let selected = choices
+                .get(indices[side])
+                .map(|_| IndexPath::new(indices[side]));
             let picker = cx.new(|cx| {
-                SelectState::new(SearchableVec::new(ids.clone()), selected, window, cx)
+                SelectState::new(SearchableVec::new(choices.clone()), selected, window, cx)
                     .searchable(true)
             });
+            subscriptions.push(cx.subscribe_in(
+                &picker,
+                window,
+                move |main, _, event: &SelectEvent<Models>, window, cx| {
+                    let SelectEvent::Confirm(id) = event;
+                    main.reconcile_comparison_effort(side, id.as_deref(), window, cx);
+                },
+            ));
+            picker
+        });
+        let effort_pickers = [0, 1].map(|side| {
+            let model = self.models.get(indices[side]);
+            let initial = generation.as_ref().map(|config| &config.effort);
+            let preferred = match (side, model) {
+                (0, _) => initial,
+                (_, Some(m)) if indices[0] == indices[1] => levels(m).iter().find(|level| {
+                    level.wire_value() != initial.unwrap_or(&m.default_effort).wire_value()
+                }),
+                _ => None,
+            };
+            let (options, selected) = effort_options(model, preferred);
+            let picker = cx.new(|cx| SelectState::new(options, selected, window, cx));
             subscriptions
-                .push(cx.subscribe(&picker, |_, _, _: &SelectEvent<Models>, cx| cx.notify()));
+                .push(cx.subscribe(&picker, |_, _, _: &SelectEvent<Levels>, cx| cx.notify()));
             picker
         });
         prompt.focus_handle(cx).focus(window, cx);
@@ -108,8 +248,39 @@ impl MainView {
             return_focus,
             prompt,
             pickers,
+            effort_pickers,
+            scroll: std::array::from_fn(|_| ScrollHandle::new()),
+            focused_side: None,
+            question_expanded: false,
             _subscriptions: subscriptions,
             answers: None,
+        });
+        cx.notify();
+    }
+
+    fn reconcile_comparison_effort(
+        &self,
+        side: usize,
+        id: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(dialog) = self
+            .comparison
+            .as_ref()
+            .filter(|dialog| dialog.answers.is_none())
+        else {
+            return;
+        };
+        let model = self
+            .models
+            .iter()
+            .find(|model| Some(model.id.0.as_str()) == id);
+        dialog.effort_pickers[side].update(cx, |picker, cx| {
+            let (options, selected) = effort_options(model, picker.selected_value());
+            picker.set_items(options, window, cx);
+            picker.set_selected_index(selected, window, cx);
+            cx.notify();
         });
         cx.notify();
     }
@@ -125,19 +296,26 @@ impl MainView {
         let Ok(models) = dialog.models(self, cx) else {
             return;
         };
-        let Ok([a, b]) = self
-            .send_message
-            .compare_text(&dialog.prompt.read(cx).value(), models)
-        else {
+        let Ok(efforts) = dialog.efforts(cx) else {
             return;
         };
-        let [left, right] = models.map(|model| model.id.0.clone());
+        let Ok([a, b]) = self.send_message.compare_text_with_efforts(
+            &dialog.prompt.read(cx).value(),
+            models,
+            efforts,
+        ) else {
+            return;
+        };
+        let [left, right] = models.map(|model| model.display_name.clone());
         let answers = [
             Self::stream_comparison(0, left, a, cx),
             Self::stream_comparison(1, right, b, cx),
         ];
         if let Some(dialog) = &mut self.comparison {
             dialog.answers = Some(answers);
+            dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
+            dialog.focused_side = None;
+            dialog.question_expanded = false;
             dialog.focus.focus(window, cx);
         }
         cx.notify();
@@ -161,7 +339,7 @@ impl MainView {
                         return false;
                     };
                     let answer = &mut answers[side];
-                    let more = answer.accept(event);
+                    let more = answer.accept(event, cx);
                     cx.notify();
                     more
                 });

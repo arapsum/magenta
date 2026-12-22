@@ -1,10 +1,13 @@
 //! A plain text reply held only by an open comparison or temporary chat.
-use gpui_kit::Task;
-use magenta_core::{FinishReason, GenerationEvent, ProviderError};
+use crate::components::TemporaryReply;
+use gpui_kit::{App, Task};
+use magenta_core::{FinishReason, GenerationEvent, ProviderError, TokenUsage};
 
 pub(super) struct Answer {
     pub(super) model: String,
     pub(super) text: String,
+    pub(super) formatted: Option<TemporaryReply>,
+    pub(super) usage: Option<TokenUsage>,
     pub(super) status: Status,
     pub(super) task: Option<Task<()>>,
 }
@@ -33,12 +36,18 @@ impl Answer {
         Self {
             model,
             text: String::new(),
+            formatted: None,
+            usage: None,
             status: Status::Waiting,
             task: Some(task),
         }
     }
 
-    pub(super) fn accept(&mut self, event: Option<Result<GenerationEvent, ProviderError>>) -> bool {
+    pub(super) fn accept(
+        &mut self,
+        event: Option<Result<GenerationEvent, ProviderError>>,
+        cx: &mut App,
+    ) -> bool {
         if self.task.is_none() {
             return false;
         }
@@ -50,17 +59,28 @@ impl Answer {
                 if self.text.len().saturating_add(text.len()) > 1024 * 1024 {
                     Status::Interrupted("Stopped at the 1 MiB reply limit.")
                 } else {
-                    self.text.push_str(&text);
+                    if !text.is_empty() {
+                        self.formatted
+                            .get_or_insert_with(|| TemporaryReply::new("", cx))
+                            .append(&text, cx);
+                        self.text.push_str(&text);
+                    }
                     self.status = Status::Streaming;
                     return true;
                 }
             }
-            Some(Ok(GenerationEvent::Completed(outcome))) => match outcome.finish_reason {
-                FinishReason::Stop if !self.text.trim().is_empty() => Status::Complete,
-                FinishReason::Length => Status::Interrupted("Output limit reached"),
-                FinishReason::ContentFilter => Status::Interrupted("Response filtered"),
-                _ => Status::Interrupted("Incomplete response"),
-            },
+            Some(Ok(GenerationEvent::Completed(outcome))) => {
+                self.usage = outcome.usage;
+                if let Some(body) = &self.formatted {
+                    body.finish(&self.text, cx);
+                }
+                match outcome.finish_reason {
+                    FinishReason::Stop if !self.text.trim().is_empty() => Status::Complete,
+                    FinishReason::Length => Status::Interrupted("Output limit reached"),
+                    FinishReason::ContentFilter => Status::Interrupted("Response filtered"),
+                    _ => Status::Interrupted("Incomplete response"),
+                }
+            }
             Some(Err(error)) => {
                 Status::Interrupted(crate::provider_error_presentation(error.kind).message)
             }

@@ -190,25 +190,13 @@ impl TemporaryChat {
                                 )
                             }),
                     )
-                    .when_some(turn.formatted.as_ref(), |column, body| {
+                    .when_some(reply.formatted.as_ref(), |column, body| {
                         column.child(
                             div()
                                 .debug_selector(move || format!("temporary-answer-{index}"))
                                 .child(body.render(cx)),
                         )
                     })
-                    .when(
-                        turn.formatted.is_none() && !reply.text.is_empty(),
-                        |column| {
-                            column.child(
-                                div()
-                                    .text_size(px(14.))
-                                    .line_height(px(21.))
-                                    .whitespace_normal()
-                                    .child(reply.text.clone()),
-                            )
-                        },
-                    )
                     .when(reply.status != Status::Complete, |column| {
                         column.child(
                             div()

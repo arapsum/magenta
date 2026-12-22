@@ -119,3 +119,192 @@ fn compare_from_add_menu_allows_editing_before_sending_and_closing_stops_both(
     assert!(a.is_closed() && b.is_closed());
     assert!(view.read_with(cx, |main, _| main.comparison.is_none()));
 }
+
+fn open_comparison(
+    cx: &mut TestAppContext,
+    ports: Arc<TestPorts>,
+    width: f32,
+    height: f32,
+) -> (VisualTestContext, Entity<MainView>) {
+    let (window, view) = setup_at(cx, ports, size(px(width), px(height)));
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.open_comparison(
+                    "Explain `#[repr(C)]` with Rust and C examples".into(),
+                    window,
+                    cx,
+                );
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    (VisualTestContext::from_window(window.into(), cx), view)
+}
+
+fn long_reply(ports: &TestPorts, prefix: &str) {
+    let markdown = format!(
+        "### {prefix}\n\n**Layout** and `alignment`\n\n```rust\n#[repr(C)]\nstruct Point {{ x: f64, y: f64 }}\n```\n\n{}",
+        "A paragraph about field order, alignment and padding.\n\n".repeat(42)
+    );
+    let events = vec![
+        Ok(GenerationEvent::TextDelta(markdown)),
+        Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            Some(TokenUsage {
+                input_tokens: 24,
+                output_tokens: 580,
+            }),
+        ))),
+    ];
+    ports
+        .streams
+        .lock()
+        .push_back(Box::pin(futures_util::stream::iter(events)));
+}
+
+#[gpui_kit::test]
+fn each_side_uses_the_effort_selected_in_its_own_menu(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 1040., 760.);
+    click(&mut visual, "compare-effort-1");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    assert!(ports.captured.lock().is_empty());
+    click(&mut visual, "compare-start");
+    let requests = ports.captured.lock().clone();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].generation.effort, EffortLevel::Medium);
+    assert_eq!(requests[1].generation.effort, EffortLevel::High);
+    click(&mut visual, "compare-edit");
+    click(&mut visual, "compare-start");
+    assert_eq!(
+        ports.captured.lock()[3].generation.effort,
+        EffortLevel::High
+    );
+    click(&mut visual, "compare-close");
+    assert_eq!(
+        view.read_with(cx, |main, cx| main
+            .tab
+            .composer
+            .read(cx)
+            .selected_generation()
+            .unwrap()
+            .effort),
+        EffortLevel::Medium
+    );
+}
+
+#[gpui_kit::test]
+fn switching_models_keeps_supported_effort_and_resets_an_incompatible_choice(
+    cx: &mut TestAppContext,
+) {
+    let ports = connected();
+    {
+        let mut models = ports.models.lock();
+        models[2].display_name = "Fixed model".into();
+        models[2].supported_efforts = vec![EffortLevel::XHigh];
+        models[2].default_effort = EffortLevel::XHigh;
+    }
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 1040., 760.);
+    click(&mut visual, "compare-effort-0");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    // Switching A to the same model as B is valid because A keeps High.
+    click(&mut visual, "compare-model-0");
+    visual.simulate_input("right");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "compare-start");
+    let first = ports.captured.lock().clone();
+    assert_eq!(first.len(), 2);
+    assert_eq!(first[0].generation.model, first[1].generation.model);
+    assert_eq!(first[0].generation.effort, EffortLevel::High);
+    assert_eq!(first[1].generation.effort, EffortLevel::Medium);
+    click(&mut visual, "compare-edit");
+    click(&mut visual, "compare-model-1");
+    visual.simulate_input("fixed");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "compare-start");
+    let requests = ports.captured.lock();
+    assert_eq!(requests.len(), 4);
+    assert_eq!(requests[2].generation.effort, EffortLevel::High);
+    assert_eq!(requests[3].generation.model, ModelId::new("third"));
+    assert_eq!(requests[3].generation.effort, EffortLevel::XHigh);
+}
+
+#[gpui_kit::test]
+fn a_single_model_can_compare_efforts_and_compact_view_keeps_both_answers(cx: &mut TestAppContext) {
+    let ports = connected();
+    ports.models.lock().truncate(1);
+    long_reply(&ports, "Left");
+    long_reply(&ports, "Right");
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 412., 640.);
+    click(&mut visual, "compare-start");
+    let requests = ports.captured.lock().clone();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].generation.model, requests[1].generation.model);
+    assert_ne!(requests[0].generation.effort, requests[1].generation.effort);
+    assert!(visual.debug_bounds("compare-markdown-0").is_some());
+    assert!(visual.debug_bounds("compare-card-1").is_none());
+    click(&mut visual, "compare-focus-1");
+    assert!(visual.debug_bounds("compare-markdown-1").is_some());
+    assert!(visual.debug_bounds("compare-card-0").is_none());
+    click(&mut visual, "compare-focus-0");
+    assert!(visual.debug_bounds("compare-markdown-0").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn long_answers_scroll_independently_below_headers_and_above_the_footer(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 1920., 1010.);
+    click(&mut visual, "compare-start");
+    click(&mut visual, "compare-toggle-question");
+    let question = visual.debug_bounds("compare-prompt").unwrap();
+    let footer = visual.debug_bounds("compare-footer").unwrap();
+    let left = visual.debug_bounds("compare-answer-0").unwrap();
+    let right = visual.debug_bounds("compare-answer-1").unwrap();
+    let heading = visual.debug_bounds("compare-heading-0").unwrap();
+    assert!(
+        heading.top() >= question.bottom(),
+        "{heading:?} overlaps {question:?}"
+    );
+    assert!(left.top() >= heading.bottom());
+    assert!(
+        left.bottom() <= footer.top(),
+        "{left:?} overlaps {footer:?}"
+    );
+    assert_eq!(left.top(), right.top());
+    assert_eq!(left.bottom(), right.bottom());
+    assert!(left.right() < right.left());
+    assert!(left.size.width > px(520.));
+    visual.simulate_event(gpui_kit::ScrollEvent {
+        position: right.center(),
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-340.))),
+        ..Default::default()
+    });
+    visual.run_until_parked();
+    let offsets = || {
+        view.read_with(cx, |main, _| {
+            let dialog = main.comparison.as_ref().unwrap();
+            [dialog.scroll[0].offset().y, dialog.scroll[1].offset().y]
+        })
+    };
+    let previous = offsets();
+    assert_eq!(previous[0], px(0.));
+    assert!(previous[1] < px(0.), "{previous:?}");
+    assert_eq!(visual.debug_bounds("compare-heading-0").unwrap(), heading);
+    assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+    click(&mut visual, "compare-focus-0");
+    assert!(visual.debug_bounds("compare-card-1").is_none());
+    click(&mut visual, "compare-focus-both");
+    assert_eq!(offsets(), previous);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}

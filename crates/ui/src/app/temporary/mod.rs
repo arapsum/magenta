@@ -3,7 +3,6 @@ mod render;
 
 use super::transient::{Answer, Status};
 use super::*;
-use crate::components::TemporaryReply;
 use futures_util::StreamExt as _;
 use gpui_kit::{App, ScrollHandle, component::input::TextareaState};
 use magenta_core::{ContextBudgetReport, GenerationConfig, GenerationStream};
@@ -43,7 +42,6 @@ pub(super) struct TemporaryChat {
 struct Turn {
     question: String,
     answer: Answer,
-    formatted: Option<TemporaryReply>,
 }
 
 impl TemporaryChat {
@@ -158,11 +156,7 @@ impl MainView {
         };
         let answer = Answer::new(generation.model.0.clone(), Self::read_temporary(stream, cx));
         if let Some(chat) = &mut self.temporary {
-            chat.turns.push(Turn {
-                question,
-                answer,
-                formatted: None,
-            });
+            chat.turns.push(Turn { question, answer });
             chat.scroll.scroll_to_bottom();
             chat.input
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -182,10 +176,7 @@ impl MainView {
                     let Some(turn) = chat.turns.last_mut() else {
                         return false;
                     };
-                    let more = turn.answer.accept(event);
-                    if !more && turn.answer.status == Status::Complete {
-                        turn.formatted = Some(TemporaryReply::new(&turn.answer.text, cx));
-                    }
+                    let more = turn.answer.accept(event, cx);
                     if chat.scroll.max_offset().y + chat.scroll.offset().y <= px(2.) {
                         chat.scroll.scroll_to_bottom();
                     }
