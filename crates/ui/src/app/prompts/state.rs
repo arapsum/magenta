@@ -180,6 +180,7 @@ impl PromptLibrary {
                 previous_preview: Some(preview),
                 ..
             })
+            | Screen::ReviewTask(preview, _)
             | Screen::Delete(preview) => self.show_preview(preview, window, cx),
             Screen::Edit(_) | Screen::Preview(_) => self.browse(window, cx),
             _ => cx.emit(LibraryEvent::Dismiss),

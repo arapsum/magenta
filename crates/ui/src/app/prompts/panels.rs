@@ -136,10 +136,28 @@ impl PromptLibrary {
             .child(
                 Self::footer(cx)
                     .child(
-                        button("library-new-tab", "Open in new tab")
-                            .outline()
-                            .disabled(disabled)
-                            .on_click(cx.listener(|library, _, _, cx| library.insert(true, cx))),
+                        button(
+                            "library-review-task",
+                            if compact { "Run…" } else { "Run task…" },
+                        )
+                        .outline()
+                        .disabled(disabled)
+                        .on_click(
+                            cx.listener(|library, _, window, cx| library.review_task(window, cx)),
+                        ),
+                    )
+                    .child(
+                        button(
+                            "library-new-tab",
+                            if compact {
+                                "New tab"
+                            } else {
+                                "Open in new tab"
+                            },
+                        )
+                        .outline()
+                        .disabled(disabled)
+                        .on_click(cx.listener(|library, _, _, cx| library.insert(true, cx))),
                     )
                     .child(
                         button("library-insert", insert_label)
@@ -248,7 +266,7 @@ impl PromptLibrary {
             .on_click(cx.listener(|library, _, window, cx| library.back(window, cx)))
     }
 
-    fn footer(cx: &Context<'_, Self>) -> gpui_kit::Div {
+    pub(super) fn footer(cx: &Context<'_, Self>) -> gpui_kit::Div {
         h_flex()
             .justify_end()
             .gap(px(8.))

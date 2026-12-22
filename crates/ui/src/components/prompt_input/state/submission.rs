@@ -98,16 +98,20 @@ impl PromptComposer {
         cx.notify();
     }
 
+    pub(crate) fn selected_generation(&self) -> Option<GenerationConfig> {
+        let model = self.model.as_ref()?;
+        let effort = self.effort.clone()?;
+        Some(self.active_persisted_generation().unwrap_or_else(|| {
+            GenerationConfig::new(model.provider.clone(), model.id.clone(), effort)
+                .with_limits(model.limits)
+        }))
+    }
+
     pub(crate) fn request(&self, cx: &App) -> Option<PromptRequest> {
         if !self.is_ready(cx) {
             return None;
         }
-        let model = self.model.as_ref()?;
-        let effort = self.effort.clone()?;
-        let generation = self.active_persisted_generation().unwrap_or_else(|| {
-            GenerationConfig::new(model.provider.clone(), model.id.clone(), effort)
-                .with_limits(model.limits)
-        });
+        let generation = self.selected_generation()?;
         Some(PromptRequest {
             retry_target: self.retry_target,
             prompt: self.input.read(cx).value().trim().to_owned().into(),

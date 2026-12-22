@@ -110,7 +110,7 @@ impl MainView {
         }));
     }
 
-    fn set_project(
+    pub(super) fn set_project(
         &mut self,
         project: Option<Project>,
         window: &Window,

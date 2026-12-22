@@ -399,6 +399,17 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
+        let target = self.tab.id.map_or(SendTarget::New, SendTarget::Existing);
+        self.submit_to(request, target, window, cx);
+    }
+
+    pub(super) fn submit_to(
+        &mut self,
+        request: &PromptRequest,
+        target: SendTarget,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         if !matches!(self.account_state, AccountState::Connected(_)) {
             self.run_account_action(super::AccountAction::Connect, window, cx);
             return;
@@ -413,10 +424,11 @@ impl MainView {
         let agent = self.agent.clone();
         let workflow = self.send_message.clone();
         let projects = self.projects.clone();
-        let should_generate_title = self.tab.id.is_none();
+        let should_generate_title = matches!(target, SendTarget::New);
+        let task = matches!(target, SendTarget::Task(_));
         let submitted = request.clone();
         let input = SendMessageInput {
-            target: self.tab.id.map_or(SendTarget::New, SendTarget::Existing),
+            target,
             prompt: request.prompt.to_string(),
             command_id: request.command_id.clone(),
             attachments: request.attachment_drafts(),
@@ -461,6 +473,10 @@ impl MainView {
                         main.tab.composer.update(cx, |composer, cx| {
                             composer.clear_submitted(&submitted, window, cx);
                         });
+                        if task && let Some(root) = submitted.workspace_root {
+                            let project = main.project_for_history(root, cx);
+                            main.set_project(Some(project), window, cx);
+                        }
                         main.start_pending(pending, window, cx);
                         if let Some((id, prompt, current, generation)) = title_details {
                             main.generate_conversation_title(

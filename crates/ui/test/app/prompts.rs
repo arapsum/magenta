@@ -323,3 +323,103 @@ fn renaming_keeps_the_saved_result_selected_and_cancel_restores_preview_values(
     assert_eq!(draft(&view, cx), "Hello Ada");
     assert_eq!(ports.prompts.lock()[1], template("Gamma", "Hello {{name}}"));
 }
+
+fn task_ports() -> Arc<TestPorts> {
+    let ports = Arc::new(TestPorts::default());
+    *ports.account.lock() = Some(ProviderAccount {
+        provider: ProviderId::new("openai"),
+        name: None,
+        email: None,
+        plan: None,
+    });
+    ports.models.lock().push(model("model"));
+    ports
+        .prompts
+        .lock()
+        .push(template("Weekly brief", "Summarize {{topic}}."));
+    let mut thread = page(12);
+    thread.conversation.title = "Task · Weekly brief".into();
+    let user =
+        super::reuse_prompt::stored_message(&thread, 30, MessageRole::User, "Summarize Mars.");
+    let mut agent = super::reuse_prompt::stored_message(&thread, 31, MessageRole::Assistant, "");
+    agent.message.status = MessageStatus::Streaming;
+    thread.page.messages = vec![user.clone(), agent.clone()];
+    let loaded = thread.clone();
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async move { Ok(loaded) }));
+    *ports.prepared_turn.lock() = Some(PreparedTurn {
+        conversation: thread.conversation,
+        user_message: user.message.clone(),
+        assistant_message: agent.message,
+        context: vec![user.message],
+        agent_run_id: None,
+        user_sequence: user.sequence,
+        assistant_sequence: agent.sequence,
+        context_report: ContextBudgetReport::default(),
+    });
+    ports
+        .streams
+        .lock()
+        .push_back(Box::pin(futures_util::stream::pending()));
+    ports
+}
+
+#[gpui_kit::test]
+fn a_confirmed_template_starts_one_cancellable_task_in_a_separate_tab(cx: &mut TestAppContext) {
+    let ports = task_ports();
+    let (mut visual, view) = fixture(cx, &ports, 720.);
+    visual.simulate_input("Unrelated draft");
+    visual.simulate_keystrokes(OPEN);
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("Mars");
+    click(&mut visual, "library-review-task");
+    assert!(visual.debug_bounds("task-details").is_some());
+    visual.simulate_keystrokes(CONFIRM);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    click(&mut visual, "task-back");
+    click(&mut visual, "library-review-task");
+    click(&mut visual, "task-confirm");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+    view.read_with(cx, |main, _| {
+        assert!(main.library.is_none());
+        assert_eq!(main.open_tabs().count(), 2);
+        assert_eq!(main.tab.id, Some(ConversationId(12)));
+        let items = main.response_runs.inbox_items();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].target.message, MessageId(31));
+    });
+    visual.simulate_keystrokes("ctrl-tab");
+    assert_eq!(draft(&view, cx), "Unrelated draft");
+    click(&mut visual, "sidebar-review-inbox");
+    click(&mut visual, "review-inbox-message-31");
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            assert_eq!(main.tab.id, Some(ConversationId(12)));
+            main.stop_active_run(window, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        ports.saves.lock().last().unwrap().status,
+        MessageStatus::Stopped
+    );
+}
+
+#[gpui_kit::test]
+fn stale_task_review_keeps_the_preview_and_does_not_run(cx: &mut TestAppContext) {
+    let ports = task_ports();
+    let (mut visual, view) = fixture(cx, &ports, 428.);
+    visual.simulate_keystrokes(OPEN);
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("Mars");
+    click(&mut visual, "library-review-task");
+    ports.prompts.lock().clear();
+    click(&mut visual, "task-confirm");
+    assert!(visual.debug_bounds("library-error").is_some());
+    assert!(visual.debug_bounds("task-details").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(ports.prepared_turn.lock().is_some());
+    assert_eq!(view.read_with(cx, |main, _| main.open_tabs().count()), 1);
+}

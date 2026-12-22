@@ -3,6 +3,7 @@ mod editor;
 mod panels;
 mod render;
 mod state;
+mod tasks;
 
 use super::*;
 use gpui_kit::{
@@ -76,6 +77,7 @@ enum LibraryEvent {
     Dismiss,
     Insert(String),
     NewTab(String),
+    RunTask(tasks::ConfirmedTask),
 }
 
 impl EventEmitter<LibraryEvent> for PromptLibrary {}
@@ -103,6 +105,7 @@ impl MainView {
             draft: composer.prompt_text(cx),
             selection: composer.prompt_selection(cx),
             can_insert: self.can_write(cx),
+            task: self.task_destination(cx),
             from_message,
         };
         let store = self.prompt_store.clone();
@@ -141,11 +144,9 @@ impl MainView {
             });
             return;
         }
-        let Some(dialog) = self.library.take() else {
-            return;
-        };
         match event {
             LibraryEvent::Dismiss if dialog.target != (self.tab.key(), self.tab.id) => {
+                self.library = None;
                 self.tab
                     .composer
                     .update(cx, |composer, cx| composer.focus(window, cx));
@@ -156,13 +157,17 @@ impl MainView {
                     .as_ref()
                     .unwrap_or(&self.focus_handle)
                     .focus(window, cx);
+                self.library = None;
             }
             LibraryEvent::Insert(text) => {
+                self.library = None;
                 self.tab.composer.update(cx, |composer, cx| {
                     composer.insert_prompt(text, window, cx);
                 });
             }
+            LibraryEvent::RunTask(task) => self.run_library_task(task, window, cx),
             LibraryEvent::NewTab(text) => {
+                self.library = None;
                 self.start_navigation(history::Navigation::ReusePrompt(text.clone()), window, cx);
             }
         }
@@ -174,6 +179,7 @@ struct Source {
     draft: String,
     selection: std::ops::Range<usize>,
     can_insert: bool,
+    task: Option<tasks::Destination>,
     from_message: Option<String>,
 }
 
@@ -198,6 +204,7 @@ enum Screen {
     Browse,
     Edit(Editor),
     Preview(Preview),
+    ReviewTask(Preview, tasks::Scope),
     Delete(Preview),
 }
 

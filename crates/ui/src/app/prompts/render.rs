@@ -51,6 +51,7 @@ impl Render for PromptLibrary {
                 Screen::Loading => centered("Opening prompt library…"),
                 Screen::Failed => Self::failed(cx),
                 Screen::Browse => self.browser(cx),
+                Screen::ReviewTask(preview, scope) => self.review_task_panel(preview, *scope, cx),
                 Screen::Preview(preview) => self.preview_panel(preview, compact, cx),
                 Screen::Edit(editor) => self.editor(editor, cx),
                 Screen::Delete(preview) => self.confirm_delete(preview.index, cx),
@@ -113,6 +114,7 @@ impl PromptLibrary {
             Screen::Edit(_) => "New prompt",
             Screen::Preview(preview) => &self.prompts[preview.index].name,
             Screen::Delete(_) => "Delete prompt?",
+            Screen::ReviewTask(..) => "Review task",
             _ => "Prompt library",
         };
         let preview = matches!(self.screen, Screen::Preview(_));
