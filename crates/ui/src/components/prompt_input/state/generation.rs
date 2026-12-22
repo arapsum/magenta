@@ -93,12 +93,6 @@ impl PromptComposer {
         cx.notify();
     }
 
-    pub(crate) fn reset_for_new_conversation(&mut self, cx: &mut Context<'_, Self>) {
-        self.selected_command = None;
-        self.retry_target = None;
-        self.select_automatic(cx);
-    }
-
     pub(crate) fn set_persisted_generation(
         &mut self,
         configuration: &GenerationConfig,

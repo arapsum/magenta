@@ -6,14 +6,10 @@ use gpui_kit::{Context, Window};
 use magenta_application::{
     PendingAgentGeneration, PendingGeneration, SendMessageError, SendMessageInput, SendTarget,
 };
-use magenta_core::{AttachmentDraft, Conversation, ConversationId, ConversationSearchResult};
+use magenta_core::{AttachmentDraft, ConversationId, ConversationSearchResult};
 
 use super::{AccountState, CloseState, MainView, StorageState};
-use crate::{
-    MagentaError,
-    components::{agent_workbench::AgentWorkbench, prompt_input::PromptRequest},
-    notification_for_error,
-};
+use crate::{MagentaError, components::prompt_input::PromptRequest, notification_for_error};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Operation {
@@ -27,6 +23,9 @@ pub(super) enum Operation {
 #[derive(Clone)]
 pub(super) enum Navigation {
     New,
+    RestoreDraft,
+    SelectTab(u64),
+    CloseTab(u64),
     Conversation(ConversationId),
     Latest(ConversationId),
     SearchResult(ConversationSearchResult),
@@ -115,6 +114,7 @@ impl MainView {
                             Some(MagentaError::StorageLoad { source }.presentation());
                     }
                 }
+                cx.notify();
             });
         }));
     }
@@ -127,11 +127,6 @@ impl MainView {
     ) {
         if !self.storage_ready.is_ready() {
             return;
-        }
-        let changes_context =
-            id != self.tab.id || (id.is_none() && self.sidebar.read(cx).active_project().is_some());
-        if changes_context {
-            self.clear_workbench_session(cx);
         }
         self.start_navigation(
             id.map_or(Navigation::New, Navigation::Conversation),
@@ -150,7 +145,11 @@ impl MainView {
         // Invalidate pending reads immediately, including when a save must finish first.
         self.load_generation = self.load_generation.wrapping_add(1);
         self.load_task.take();
-        self.page_task.take();
+        if self.page_task.take().is_some() {
+            self.tab
+                .conversation
+                .update(cx, |view, cx| view.cancel_page_load(cx));
+        }
         self.loading_conversation = None;
         self.continue_navigation(window, cx);
     }
@@ -164,53 +163,7 @@ impl MainView {
         if !self.storage_ready.is_ready() {
             return;
         }
-        if self.tab.id != Some(result.conversation_id) {
-            self.clear_workbench_session(cx);
-        }
         self.start_navigation(Navigation::SearchResult(result), window, cx);
-    }
-
-    pub(super) fn clear_workbench_session(&mut self, cx: &mut Context<'_, Self>) {
-        self.tab.workbench_open = false;
-        if let Some(workbench) = &self.tab.workbench {
-            workbench.update(cx, AgentWorkbench::clear_session);
-        }
-    }
-
-    fn activate_thread(
-        &mut self,
-        next: Option<&Conversation>,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        let root = self.tab.composer.update(cx, |composer, cx| {
-            composer.switch_conversation(self.tab.id, next, window, cx);
-            composer.workspace_root()
-        });
-        self.tab.id = next.map(|conversation| conversation.id);
-        let project = root
-            .as_ref()
-            .map(|path| self.project_for_history(path.clone(), cx));
-        self.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_active(self.tab.id, cx);
-            sidebar.set_active_project(root, cx);
-        });
-        if let Some(workbench) = &self.tab.workbench {
-            workbench.update(cx, |workbench, cx| {
-                workbench.set_project(project, window, cx);
-            });
-        }
-        self.sync_settings_setup(cx);
-    }
-
-    fn show_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.tab
-            .conversation
-            .update(cx, super::ConversationView::clear);
-        self.tab.workbench_open = false;
-        self.activate_thread(None, window, cx);
-        self.update_composer_availability(cx);
-        cx.notify();
     }
 
     pub(crate) fn continue_navigation(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -220,10 +173,7 @@ impl MainView {
         let Some(id) = self.deferred_navigation.take() else {
             return;
         };
-        if matches!(id, Navigation::New) {
-            self.show_new_chat(window, cx);
-            return;
-        }
+        let reload = matches!(id, Navigation::Latest(_));
         let open_thread = matches!(id, Navigation::Conversation(_));
         let (id, target) = match id {
             Navigation::Conversation(id) => (id, self.response_runs.recovered_review_target(id)),
@@ -232,8 +182,28 @@ impl MainView {
                 result.conversation_id,
                 result.message_sequence.zip(result.message_id),
             ),
-            Navigation::New => unreachable!(),
+            Navigation::New | Navigation::RestoreDraft => {
+                self.new_tab(matches!(id, Navigation::RestoreDraft), window, cx);
+                return;
+            }
+            Navigation::SelectTab(key) => {
+                self.select_tab(key, window, cx);
+                return;
+            }
+            Navigation::CloseTab(key) => {
+                self.close_tab(key, true, window, cx);
+                return;
+            }
         };
+        if target.is_none()
+            && !reload
+            && let Some(key) = self
+                .tab_for_conversation(id)
+                .map(super::ConversationTab::key)
+        {
+            self.select_tab(key, window, cx);
+            return;
+        }
         let generation = self.load_generation;
         let history = self.history.clone();
         self.loading_conversation = Some(id);
@@ -254,7 +224,7 @@ impl MainView {
                     Ok(loaded) => {
                         let loaded = main.response_runs.overlay_page(loaded);
                         main.history_error = None;
-                        main.activate_thread(Some(&loaded.conversation), window, cx);
+                        main.activate_loaded(&loaded.conversation, window, cx);
                         main.tab
                             .conversation
                             .update(cx, |view, cx| view.load_page(loaded, cx));

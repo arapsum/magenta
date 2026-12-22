@@ -49,7 +49,7 @@ impl MainView {
                 match result {
                     Ok(Some(change)) => {
                         let opening = !main.tab.workbench_open;
-                        main.show_workspace_change(change, window, cx);
+                        main.show_workspace_change(conversation, change, window, cx);
                         if opening {
                             main.reveal_review_actions(id, window, cx);
                         }

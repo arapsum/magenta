@@ -179,6 +179,7 @@ impl MainView {
     ) -> impl IntoElement {
         div()
             .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_tab_action))
             .on_action(cx.listener(|main, _: &OpenConversationFinder, window, cx| {
                 main.open_finder(window, cx);
             }))

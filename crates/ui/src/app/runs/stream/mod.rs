@@ -424,12 +424,16 @@ impl super::super::MainView {
                 false
             }
             RunEventResult::WorkspaceChange(change) => {
-                self.show_workspace_change(change, window, cx);
+                if let Some(run) = self.response_runs.run_for_message(assistant_id) {
+                    self.show_workspace_change(run.conversation.id, change, window, cx);
+                }
                 self.sync_run(assistant_id, cx);
                 true
             }
             RunEventResult::WorkspaceInvalidated => {
-                self.invalidate_workspace(assistant_id, window, cx);
+                if let Some(run) = self.response_runs.run_for_message(assistant_id) {
+                    self.invalidate_workspace(run.conversation.id, window, cx);
+                }
                 self.sync_run(assistant_id, cx);
                 true
             }

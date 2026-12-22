@@ -30,7 +30,6 @@ impl PromptComposer {
         )];
 
         Self {
-            drafts: HashMap::new(),
             narrow_layout: false,
             input,
             preview,

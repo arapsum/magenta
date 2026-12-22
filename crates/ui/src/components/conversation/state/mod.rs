@@ -206,6 +206,11 @@ impl ConversationView {
         }
     }
 
+    pub(crate) fn cancel_page_load(&mut self, cx: &mut Context<'_, Self>) {
+        self.page_load = PageLoadState::Idle;
+        cx.notify();
+    }
+
     pub(crate) fn set_loading_earlier(&mut self, loading: bool, cx: &mut Context<'_, Self>) {
         self.page_load = if loading {
             PageLoadState::Earlier
@@ -306,11 +311,16 @@ impl ConversationView {
         _window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        cx.bind_keys([gpui_kit::KeyBinding::new(
-            "escape",
-            CloseAttachmentPreview,
-            Some("AttachmentPreview"),
-        )]);
+        struct PreviewKeysBound;
+        impl gpui_kit::Global for PreviewKeysBound {}
+        if !cx.has_global::<PreviewKeysBound>() {
+            cx.set_global(PreviewKeysBound);
+            cx.bind_keys([gpui_kit::KeyBinding::new(
+                "escape",
+                CloseAttachmentPreview,
+                Some("AttachmentPreview"),
+            )]);
+        }
         let list_state =
             ListState::new(0, ListAlignment::Top, LIST_OVERDRAW).with_uniform_item_height(px(96.));
         let weak_view = cx.weak_entity();
@@ -378,28 +388,6 @@ impl ConversationView {
             .reset_with_uniform_height(self.messages.len(), px(96.));
         self.list_state.set_follow_mode(FollowMode::Normal);
         self.list_state.scroll_to_end();
-        cx.notify();
-    }
-
-    pub(crate) fn clear(&mut self, cx: &mut Context<'_, Self>) {
-        self.reset_local_generation();
-        self.live_commands.clear();
-        self.trace_disclosure_overrides.clear();
-        self.trace_entry_overrides.clear();
-        self.trace_tab_selections.clear();
-        self.conversation = None;
-        self.messages.clear();
-        self.origins.clear();
-        self.older_cursor = None;
-        self.has_older = false;
-        self.newer_cursor = None;
-        self.has_newer = false;
-        self.page_load = PageLoadState::Idle;
-        self.attachment_preview = None;
-        self.attachment_preview_return_focus = None;
-        self.list_state.reset(0);
-        self.composer
-            .update(cx, |composer, cx| composer.set_thread_active(false, cx));
         cx.notify();
     }
 

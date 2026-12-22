@@ -7,26 +7,39 @@ impl AgentWorkbench {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        cx.bind_keys([
-            gpui_kit::KeyBinding::new("ctrl-tab", SelectNextWorkbenchTab, Some("AgentWorkbench")),
-            gpui_kit::KeyBinding::new(
-                "ctrl-shift-tab",
-                SelectPreviousWorkbenchTab,
-                Some("AgentWorkbench"),
-            ),
-            gpui_kit::KeyBinding::new(
-                CLOSE_TAB_KEY,
-                CloseActiveWorkbenchTab,
-                Some("AgentWorkbench"),
-            ),
-            gpui_kit::KeyBinding::new(
-                TOGGLE_VIEW_MODE_KEY,
-                ToggleWorkbenchViewMode,
-                Some("AgentWorkbench"),
-            ),
-            gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),
-            gpui_kit::KeyBinding::new("shift-f7", PreviousWorkbenchHunk, Some("AgentWorkbench")),
-        ]);
+        struct WorkbenchKeysBound;
+        impl gpui_kit::Global for WorkbenchKeysBound {}
+        if !cx.has_global::<WorkbenchKeysBound>() {
+            cx.set_global(WorkbenchKeysBound);
+            cx.bind_keys([
+                gpui_kit::KeyBinding::new(
+                    "ctrl-tab",
+                    SelectNextWorkbenchTab,
+                    Some("AgentWorkbench"),
+                ),
+                gpui_kit::KeyBinding::new(
+                    "ctrl-shift-tab",
+                    SelectPreviousWorkbenchTab,
+                    Some("AgentWorkbench"),
+                ),
+                gpui_kit::KeyBinding::new(
+                    CLOSE_TAB_KEY,
+                    CloseActiveWorkbenchTab,
+                    Some("AgentWorkbench"),
+                ),
+                gpui_kit::KeyBinding::new(
+                    TOGGLE_VIEW_MODE_KEY,
+                    ToggleWorkbenchViewMode,
+                    Some("AgentWorkbench"),
+                ),
+                gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),
+                gpui_kit::KeyBinding::new(
+                    "shift-f7",
+                    PreviousWorkbenchHunk,
+                    Some("AgentWorkbench"),
+                ),
+            ]);
+        }
 
         let tree_state = cx.new(|cx| TreeState::new(cx));
         let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
@@ -93,14 +106,6 @@ impl AgentWorkbench {
             self.load_directory(String::new(), cx);
             self.refresh_repository(cx);
         }
-        cx.notify();
-    }
-
-    /// Ends the current code-view session, including its project context.
-    pub fn clear_session(&mut self, cx: &mut Context<'_, Self>) {
-        self.reset_state();
-        self.project = None;
-        self.reset_tree(cx);
         cx.notify();
     }
 
@@ -299,7 +304,15 @@ impl AgentWorkbench {
         }
     }
 
+    pub(crate) fn suspend(&mut self) {
+        self.repository_poll_task.take();
+    }
+
     pub fn prepare_to_show(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        if self.section == WorkbenchSection::Changes && self.repository_poll_task.is_none() {
+            self.refresh_repository(cx);
+            self.start_repository_poll(window, cx);
+        }
         if self.refresh_pending {
             self.refresh(window, cx);
         }

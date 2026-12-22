@@ -31,8 +31,7 @@ impl MainView {
             }
         };
         let id = conversation.id;
-        let show_run = self.tab.id == Some(id)
-            || (self.tab.id.is_none() && self.deferred_navigation.is_none());
+        let show_run = self.tab.id == Some(id) || self.tab.id.is_none();
         if show_run {
             self.tab.id = Some(id);
             self.sidebar
@@ -332,31 +331,36 @@ impl MainView {
             return;
         }
         let workflow = self.send_message.clone();
-        self.title_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = workflow
-                .generate_title(id, &prompt, current_title, generation)
-                .await;
-            _ = view.update_in(window, |main, window, cx| {
-                main.title_task = None;
-                match result {
-                    Ok(Some(title)) => {
-                        main.tab.conversation.update(cx, |conversation, cx| {
-                            conversation.rename(id, title.clone(), cx);
-                        });
-                        main.sidebar.update(cx, |sidebar, cx| {
-                            sidebar.apply_generated_title(id, title, cx);
-                        });
-                        main.refresh_summaries(window, cx);
+        self.title_tasks.insert(
+            id,
+            cx.spawn_in(window, async move |view, window| {
+                let result = workflow
+                    .generate_title(id, &prompt, current_title, generation)
+                    .await;
+                _ = view.update_in(window, |main, window, cx| {
+                    main.title_tasks.remove(&id);
+                    match result {
+                        Ok(Some(title)) => {
+                            if let Some(tab) = main.tab_for_conversation(id) {
+                                tab.conversation.update(cx, |conversation, cx| {
+                                    conversation.rename(id, title.clone(), cx);
+                                });
+                            }
+                            main.sidebar.update(cx, |sidebar, cx| {
+                                sidebar.apply_generated_title(id, title, cx);
+                            });
+                            main.refresh_summaries(window, cx);
+                        }
+                        Ok(None) => {}
+                        Err(error) => tracing::debug!(
+                            error = ?error,
+                            operation = "conversation.generate_title",
+                            "kept fallback conversation title"
+                        ),
                     }
-                    Ok(None) => {}
-                    Err(error) => tracing::debug!(
-                        error = ?error,
-                        operation = "conversation.generate_title",
-                        "kept fallback conversation title"
-                    ),
-                }
-            });
-        }));
+                });
+            }),
+        );
     }
 
     pub(crate) fn save_response(

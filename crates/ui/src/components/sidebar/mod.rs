@@ -214,6 +214,7 @@ impl SidebarView {
         cx.notify();
     }
 
+    #[cfg(test)]
     pub(crate) fn active_project(&self) -> Option<PathBuf> {
         self.active_project.clone()
     }

@@ -13,7 +13,7 @@ mod tabs;
 #[path = "../../test/app/mod.rs"]
 mod tests;
 
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use gpui_kit::component::{
     ActiveTheme as _, FocusTrapElement as _, Icon, IconName, Selectable as _, Sizable as _,
@@ -85,6 +85,7 @@ const OPEN_FINDER_KEY: &str = "ctrl-k";
 pub struct MainView {
     sidebar: Entity<SidebarView>,
     tab: ConversationTab,
+    tabs: tabs::Tabs,
     tab_subscriptions: Vec<Subscription>,
     send_message: SendMessage,
     agent: Option<RunWorkspaceAgent>,
@@ -106,7 +107,7 @@ pub struct MainView {
     history_task: Option<Task<()>>,
     load_task: Option<Task<()>>,
     page_task: Option<Task<()>>,
-    title_task: Option<Task<()>>,
+    title_tasks: HashMap<ConversationId, Task<()>>,
     load_generation: u64,
     loading_conversation: Option<ConversationId>,
     deferred_navigation: Option<history::Navigation>,
@@ -193,6 +194,7 @@ fn configure_agent_composer(
 }
 
 fn bind_main_keys(cx: &mut Context<'_, MainView>) {
+    tabs::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
         KeyBinding::new("escape", CloseConversationFinder, None),
@@ -285,38 +287,25 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        let composer = cx.new(|cx| PromptComposer::new(window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(window, cx));
-        let conversation = cx.new(|cx| ConversationView::new(composer.clone(), window, cx));
-        let workbench = services
-            .projects
-            .clone()
-            .zip(services.repository.clone())
-            .map(|(catalog, repository)| {
-                cx.new(|cx| AgentWorkbench::new(catalog, repository, window, cx))
-            });
+        let tabs = tabs::Tabs::new(services.command_catalog, services.repository);
+        let tab = tabs.create(
+            services.projects.clone(),
+            services.agent.as_ref(),
+            window,
+            cx,
+        );
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search chats…"));
         let finder_focus_handle = cx.focus_handle();
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         bind_main_keys(cx);
-        composer.update(cx, |composer, cx| composer.set_storage_ready(false, cx));
-        configure_agent_composer(&composer, services.agent.as_ref(), cx);
-        composer.update(cx, |composer, cx| {
-            composer.set_command_catalog(Arc::clone(&services.command_catalog), cx);
-        });
-        let tab = ConversationTab {
-            id: None,
-            composer,
-            conversation,
-            workbench,
-            workbench_open: false,
-        };
         let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
             sidebar,
             tab,
+            tabs,
             tab_subscriptions,
             send_message,
             agent: services.agent,
@@ -338,7 +327,7 @@ impl MainView {
             history_task: None,
             load_task: None,
             page_task: None,
-            title_task: None,
+            title_tasks: HashMap::new(),
             load_generation: 0,
             loading_conversation: None,
             deferred_navigation: None,
@@ -386,6 +375,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         vec![
+            cx.observe(sidebar, |_, _, cx| cx.notify()),
             cx.subscribe_in(
                 sidebar,
                 window,
@@ -510,6 +500,9 @@ impl MainView {
                 |main, _, event: &AgentWorkbenchEvent, _, cx| match event {
                     AgentWorkbenchEvent::Closed => {
                         main.tab.workbench_open = false;
+                        if let Some(workbench) = &main.tab.workbench {
+                            workbench.update(cx, |workbench, _| workbench.suspend());
+                        }
                         cx.notify();
                     }
                 },

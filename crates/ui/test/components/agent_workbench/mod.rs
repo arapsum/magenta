@@ -495,7 +495,7 @@ fn refresh_reloads_file_content_without_discarding_diff_state(cx: &mut TestAppCo
         .unwrap();
     cx.run_until_parked();
     window
-        .update(cx, |workbench, _, cx| {
+        .update(cx, |workbench, window, cx| {
             assert_eq!(
                 workbench.tabs[0].editor.read(cx).value().as_ref(),
                 "refreshed from disk"
@@ -505,7 +505,7 @@ fn refresh_reloads_file_content_without_discarding_diff_state(cx: &mut TestAppCo
                 workbench.tabs[0].diff.as_ref().unwrap().raw,
                 "@@ -1 +1 @@\n-from disk\n+agent content\n"
             );
-            workbench.clear_session(cx);
+            workbench.set_project(None, window, cx);
             assert!(workbench.tabs.is_empty());
             assert!(workbench.active_path.is_none());
             assert!(workbench.project.is_none());

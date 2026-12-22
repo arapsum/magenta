@@ -1,5 +1,7 @@
 use gpui_kit::{Context, Window};
-use magenta_core::{AgentApprovalDecision, AgentWorkspaceChange, MessageId, ProviderError};
+use magenta_core::{
+    AgentApprovalDecision, AgentWorkspaceChange, ConversationId, MessageId, ProviderError,
+};
 
 use super::super::MainView;
 use crate::components::{
@@ -13,18 +15,18 @@ impl MainView {
             return;
         };
         let conversation_id = run.conversation.id;
-        if self.tab.id == Some(conversation_id)
+        if let Some(tab) = self.tab_for_conversation(conversation_id)
             && let Some(snapshot) = self
                 .response_runs
                 .snapshot_for_conversation(conversation_id)
         {
-            self.tab.conversation.update(cx, |conversation, cx| {
+            tab.conversation.update(cx, |conversation, cx| {
                 conversation.apply_live_run(snapshot, cx);
                 if run.save_state == super::RunSaveState::Saved {
                     conversation.remeasure_message(assistant_id);
                 }
             });
-            self.tab.composer.update(cx, |composer, cx| {
+            tab.composer.update(cx, |composer, cx| {
                 composer
                     .set_generating(self.response_runs.has_active_for(Some(conversation_id)), cx);
             });
@@ -186,16 +188,15 @@ impl MainView {
                             main.response_runs.remove_run(message_id);
                             main.show_next_review(conversation_id, window, cx);
                         }
-                        if (action != WorkspaceReviewAction::Finish || saving_decision.is_some())
-                            && main.tab.id == Some(conversation_id) {
-                            if let Some(workbench) = &main.tab.workbench {
+                        if action != WorkspaceReviewAction::Finish || saving_decision.is_some() {
+                            if let Some(workbench) = main.tab_for_conversation(conversation_id).and_then(|tab| tab.workbench.as_ref()) {
                                 let discarded = action == WorkspaceReviewAction::Discard
                                     || saving_decision == Some(magenta_core::AgentSessionState::Discarded);
                                 workbench.update(cx, |workbench, cx| {
                                     workbench.finish_review(discarded, cx);
                                 });
                             }
-                            main.invalidate_workspace(message_id, window, cx);
+                            main.invalidate_workspace(conversation_id, window, cx);
                         }
                         main.close_if_run_work_done(window);
                     }
@@ -299,27 +300,38 @@ impl MainView {
 
     pub(crate) fn show_workspace_change(
         &mut self,
+        id: ConversationId,
         change: AgentWorkspaceChange,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if let Some(workbench) = &self.tab.workbench {
-            self.tab.workbench_open = true;
+        let active = self.tab.id == Some(id);
+        if let Some(tab) = self.tab_for_conversation_mut(id)
+            && let Some(workbench) = &tab.workbench
+        {
+            tab.workbench_open = true;
             workbench.update(cx, |workbench, cx| {
-                workbench.prepare_to_show(window, cx);
+                if active {
+                    workbench.prepare_to_show(window, cx);
+                }
                 workbench.show_change(change, window, cx);
             });
+            if active {
+                cx.notify();
+            }
         }
     }
 
     pub(crate) fn invalidate_workspace(
         &self,
-        _message_id: MessageId,
+        id: ConversationId,
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if let Some(workbench) = &self.tab.workbench {
-            let visible = self.tab.workbench_open;
+        if let Some(tab) = self.tab_for_conversation(id)
+            && let Some(workbench) = &tab.workbench
+        {
+            let visible = self.tab.id == Some(id) && tab.workbench_open;
             workbench.update(cx, |workbench, cx| {
                 workbench.mark_workspace_invalidated(visible, window, cx);
             });

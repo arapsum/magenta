@@ -7,6 +7,7 @@ mod state;
 mod tests;
 
 pub use state::AgentCapability;
+pub(crate) use state::Draft;
 pub use state::{PromptComposer, PromptComposerEvent, PromptRequest, PromptWorkspacePanel};
 
 const MAX_ATTACHMENTS: usize = 4;

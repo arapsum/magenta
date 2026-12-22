@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
-use gpui_kit::{Context, SharedString, Window};
-use magenta_core::{CommandId, Conversation, ConversationId};
+use gpui_kit::{App, Context, SharedString, Window};
+use magenta_core::CommandId;
 
 use super::{GenerationSelection, PromptComposer, ReferenceImage};
 
-// Unsent content belongs to its conversation for the lifetime of this window.
-// None is the draft that has not received a conversation ID yet.
-pub(super) struct Draft {
+/// Only the unsent input survives closing a tab. Never restore a retry
+/// target or the live view and its background tasks.
+pub(crate) struct Draft {
     prompt: SharedString,
     attachments: Vec<ReferenceImage>,
     command: Option<CommandId>,
@@ -16,58 +16,46 @@ pub(super) struct Draft {
 }
 
 impl PromptComposer {
-    pub(crate) fn forget_draft(&mut self, id: ConversationId) {
-        self.drafts.remove(&Some(id));
+    pub(crate) fn is_pristine(&self, cx: &App) -> bool {
+        self.input.read(cx).value().is_empty()
+            && !self.has_draft(cx)
+            && self.workspace_root.is_none()
+            && self.workspace_task.is_none()
+            && self.attachment_task.is_none()
+            && matches!(self.selection, GenerationSelection::Default)
     }
 
-    pub(crate) fn switch_conversation(
-        &mut self,
-        previous: Option<ConversationId>,
-        next: Option<&Conversation>,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        self.set_generating(false, cx);
-        self.clear_model_retry(cx);
-        let destination = next.map(|conversation| conversation.id);
-        if previous.is_some() && previous == destination {
-            // Jumping between search results in the same thread is just paging.
-            return;
-        }
-
+    pub(crate) fn suspend(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.dismiss_command_palette(window, cx);
         self.attachment_task.take();
         self.workspace_task.take();
-        let prompt = self.input.read(cx).value();
-        if !prompt.is_empty() || !self.attachments.is_empty() || self.selected_command.is_some() {
-            self.drafts.insert(
-                previous,
-                Draft {
-                    prompt,
-                    attachments: std::mem::take(&mut self.attachments),
-                    command: self.selected_command.take(),
-                    workspace_root: self.workspace_root.clone(),
-                    selection: self.selection.clone(),
-                },
-            );
+        self.clear_model_retry(cx);
+    }
+
+    pub(crate) fn snapshot_draft(&self, cx: &App) -> Draft {
+        Draft {
+            prompt: self.input.read(cx).value(),
+            attachments: self.attachments.clone(),
+            command: self.selected_command.clone(),
+            workspace_root: self.workspace_root.clone(),
+            selection: self.selection.clone(),
         }
-        self.clear_after_submit(window, cx);
-        if let Some(draft) = self.drafts.remove(&destination) {
-            self.workspace_root = draft.workspace_root;
-            self.selection = draft.selection;
-            self.refresh_generation();
-            self.attachments = draft.attachments;
-            self.selected_command = draft.command;
-            self.input
-                .update(cx, |input, cx| input.set_value(draft.prompt, window, cx));
-            self.schedule_code_preview(window, cx);
-        } else if let Some(conversation) = next {
-            self.workspace_root.clone_from(&conversation.workspace_root);
-            self.set_configuration(&conversation.generation, cx);
-        } else {
-            self.workspace_root = None;
-            self.reset_for_new_conversation(cx);
-        }
+    }
+
+    pub(crate) fn restore_draft(
+        &mut self,
+        draft: Draft,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.workspace_root = draft.workspace_root;
+        self.selection = draft.selection;
+        self.refresh_generation();
+        self.attachments = draft.attachments;
+        self.selected_command = draft.command;
+        self.input
+            .update(cx, |input, cx| input.set_value(draft.prompt, window, cx));
+        self.schedule_code_preview(window, cx);
         cx.notify();
     }
 }

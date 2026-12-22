@@ -260,8 +260,12 @@ fn stale_and_failed_loads_keep_the_correct_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn switching_conversations_immediately_closes_and_clears_the_workbench(cx: &mut TestAppContext) {
+fn switching_conversations_keeps_the_workbench_with_its_own_tab(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async { Ok(page(2)) }));
     let (window, view) = setup_with_projects(cx, ports);
     cx.run_until_parked();
 
@@ -288,9 +292,23 @@ fn switching_conversations_immediately_closes_and_clears_the_workbench(cx: &mut 
                 main.tab.workbench_open = true;
 
                 main.navigate(Some(ConversationId(2)), window, cx);
-
+                assert!(
+                    main.tab.workbench_open,
+                    "keep the current tab until the load succeeds"
+                );
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert_eq!(main.tab.id, Some(ConversationId(2)));
                 assert!(!main.tab.workbench_open);
-                assert_eq!(workbench.read(cx).tab_count(), 0);
+                assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
+                main.navigate(Some(ConversationId(1)), window, cx);
+                assert!(main.tab.workbench_open);
+                assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
             });
         })
         .unwrap();
@@ -387,7 +405,7 @@ fn failed_finalization_remains_retryable_after_navigation(cx: &mut TestAppContex
                 main.navigate(None, window, cx);
                 assert_eq!(main.tab.id, None);
                 assert!(!main.request_close(window, cx));
-                main.tab.id = Some(ConversationId(1));
+                main.navigate(Some(ConversationId(1)), window, cx);
             });
         })
         .unwrap();
@@ -538,7 +556,7 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
 fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     ports.summaries.lock().push(summary(7, "Draft"));
-    for id in [7, 8, 7] {
+    for id in [7, 8] {
         ports
             .loads
             .lock()
@@ -588,7 +606,8 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
     }
     cx.run_until_parked();
     view.read_with(cx, |main, cx| {
-        assert_eq!(main.tab.id, None);
+        assert_eq!(main.tab.id, Some(ConversationId(8)));
+        assert_eq!(main.open_tabs().count(), 1);
         assert!(!main.tab.composer.read(cx).has_draft(cx));
         assert!(main.tab.composer.read(cx).workspace_root().is_none());
         assert!(main.sidebar.read(cx).active_project().is_none());

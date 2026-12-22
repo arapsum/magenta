@@ -201,7 +201,7 @@ fn manual_selection_survives_project_changes_until_a_new_chat(cx: &mut TestAppCo
             );
             assert_eq!(composer.effort, Some(EffortLevel::Low));
 
-            composer.reset_for_new_conversation(cx);
+            composer.select_automatic(cx);
             assert_eq!(composer.effort, Some(EffortLevel::Medium));
         })
         .expect("the composer test window should remain open");

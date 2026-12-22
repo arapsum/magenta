@@ -22,7 +22,7 @@ impl AgentWorkbench {
         cx.notify();
     }
 
-    fn start_repository_poll(&mut self, window: &Window, cx: &Context<'_, Self>) {
+    pub(super) fn start_repository_poll(&mut self, window: &Window, cx: &Context<'_, Self>) {
         if self.repository_poll_task.is_some() {
             return;
         }
