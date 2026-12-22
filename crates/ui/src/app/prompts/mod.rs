@@ -185,6 +185,7 @@ pub(super) struct PromptLibrary {
     _search_subscription: Subscription,
     scroll: ScrollHandle,
     prompts: Arc<Vec<PromptTemplate>>,
+    field_counts: Vec<usize>,
     results: Vec<usize>,
     selected: usize,
     screen: Screen,

@@ -257,6 +257,7 @@ impl PromptLibrary {
                     .key_context("PromptSearch")
                     .child(
                         Input::new(&self.search)
+                            .cleanable(true)
                             .w_full()
                             .accessibility_id("library-query")
                             .aria_label("Search prompts")
@@ -271,7 +272,17 @@ impl PromptLibrary {
             .child(if self.prompts.is_empty() {
                 Self::empty(cx)
             } else if self.results.is_empty() {
-                centered("No matching prompts. Try a different search.")
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .justify_center()
+                    .child(crate::components::visual::empty_state(
+                        LibraryIcon::Search,
+                        "No matching prompts",
+                        "Search by template name or a phrase from the prompt.",
+                        cx,
+                    ))
+                    .into_any_element()
             } else {
                 v_flex()
                     .id("library-results")
@@ -331,6 +342,12 @@ impl PromptLibrary {
     fn result(&self, pos: usize, index: usize, cx: &Context<'_, Self>) -> AnyElement {
         let template = &self.prompts[index];
         let selected = self.selected == pos;
+        let fields = self.field_counts[index];
+        let requirement = match fields {
+            0 => "Ready".to_owned(),
+            1 => "1 field".to_owned(),
+            n => format!("{n} fields"),
+        };
         let theme = cx.theme();
         let hover = theme.foreground.opacity(0.05);
         let snippet: String = template
@@ -344,7 +361,7 @@ impl PromptLibrary {
             .id(("prompt-result", index))
             .debug_selector(move || format!("library-row-{pos}"))
             .role(Role::ListBoxOption)
-            .aria_label(template.name.clone())
+            .aria_label(format!("{}, {requirement}", template.name))
             .aria_selected(selected)
             .cursor_pointer()
             .gap(px(10.))
@@ -385,6 +402,23 @@ impl PromptLibrary {
                             .whitespace_nowrap()
                             .child(snippet),
                     ),
+            )
+            .child(
+                div()
+                    .id(("prompt-fields", index))
+                    .debug_selector(move || format!("library-fields-{pos}-{fields}"))
+                    .flex_none()
+                    .rounded(px(5.))
+                    .px(px(6.))
+                    .py(px(3.))
+                    .text_size(px(11.))
+                    .bg(if fields == 0 {
+                        theme.green.opacity(0.12)
+                    } else {
+                        theme.blue.opacity(0.12)
+                    })
+                    .text_color(if fields == 0 { theme.green } else { theme.blue })
+                    .child(requirement),
             )
             .child(
                 Icon::new(IconName::ChevronRight)

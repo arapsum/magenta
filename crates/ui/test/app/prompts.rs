@@ -425,3 +425,23 @@ fn stale_task_review_keeps_the_preview_and_does_not_run(cx: &mut TestAppContext)
     assert!(ports.prepared_turn.lock().is_some());
     assert_eq!(view.read_with(cx, |main, _| main.open_tabs().count()), 1);
 }
+
+#[gpui_kit::test]
+fn template_requirements_follow_the_filtered_template_and_count_unique_fields(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    ports.prompts.lock().extend([
+        template("Brief", "For {{team}} and {{team}} about {{topic}}"),
+        template("Plain", r"Show \{{topic}} as text"),
+    ]);
+    let (mut visual, _) = fixture(cx, &ports, 360.);
+    visual.simulate_keystrokes(OPEN);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("library-fields-0-2").is_some());
+    assert!(visual.debug_bounds("library-fields-1-0").is_some());
+    visual.simulate_input("Plain");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("library-fields-0-0").is_some());
+    assert!(visual.debug_bounds("library-fields-0-2").is_none());
+}

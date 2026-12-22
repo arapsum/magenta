@@ -149,8 +149,7 @@ impl PromptLibrary {
                 library.task = None;
                 match result {
                     Ok(merged) => {
-                        library.prompts = Arc::new(merged);
-                        library.filter(cx);
+                        library.replace_prompts(merged,cx);
                         library.browse(window, cx);
                         library.notice = Some(if count == 1 { "Imported 1 prompt.".into() } else { format!("Imported {count} prompts.") });
                     }
@@ -187,8 +186,7 @@ impl PromptLibrary {
                             review.statuses = prompt_import_statuses(&saved, &review.incoming);
                             review.stale = false;
                         }
-                        library.prompts = Arc::new(saved);
-                        library.filter(cx);
+                        library.replace_prompts(saved, cx);
                     }
                     Err(error) => library.error = Some(error.to_string()),
                 }

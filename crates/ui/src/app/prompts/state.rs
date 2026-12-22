@@ -56,6 +56,7 @@ impl PromptLibrary {
             _search_subscription: subscription,
             scroll: ScrollHandle::new(),
             prompts: Arc::default(),
+            field_counts: Vec::new(),
             results: Vec::new(),
             selected: 0,
             screen: Screen::Loading,
@@ -83,8 +84,7 @@ impl PromptLibrary {
                 library.task = None;
                 match result {
                     Ok(templates) => {
-                        library.prompts = Arc::new(templates);
-                        library.filter(cx);
+                        library.replace_prompts(templates, cx);
                         if let Some(text) = library.source.from_message.take() {
                             library.edit(None, String::new(), text, window, cx);
                         } else {
@@ -122,8 +122,7 @@ impl PromptLibrary {
                 library.task = None;
                 match result {
                     Ok((templates, saved)) => {
-                        library.prompts = Arc::new(templates);
-                        library.filter(cx);
+                        library.replace_prompts(templates,cx);
                         if let Some(index) = saved {
                             library.select_saved(index, window, cx);
                             library.preview(index, window, cx);
@@ -142,6 +141,21 @@ impl PromptLibrary {
             });
         }));
         cx.notify();
+    }
+
+    // Derive the counts once when the saved snapshot changes. The preview
+    // parser handles repeated, escaped and non-ASCII placeholders.
+    pub(super) fn replace_prompts(
+        &mut self,
+        templates: Vec<PromptTemplate>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.field_counts = templates
+            .iter()
+            .map(|prompt| PromptPattern::parse(&prompt.body).variables().len())
+            .collect();
+        self.prompts = Arc::new(templates);
+        self.filter(cx);
     }
 
     pub(super) fn filter(&mut self, cx: &mut Context<'_, Self>) {
