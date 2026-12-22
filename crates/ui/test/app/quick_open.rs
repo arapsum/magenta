@@ -136,6 +136,11 @@ fn quick_open_goes_to_locations_in_new_and_existing_files(cx: &mut TestAppContex
             let position = bench.current_position(app);
             assert_eq!((position.line, position.character), expected);
         });
+        click(&mut visual, "copy-file-location");
+        assert_eq!(
+            cx.read_from_clipboard().unwrap().text().unwrap(),
+            format!("src/écran.rs:{}:{}", expected.0 + 1, expected.1 + 1)
+        );
     }
     assert_eq!(*ports.opened_files.lock(), ["src/écran.rs"]);
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);

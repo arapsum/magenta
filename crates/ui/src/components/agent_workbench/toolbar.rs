@@ -189,19 +189,42 @@ impl AgentWorkbench {
         }
         if mode == WorkbenchViewMode::File && tab.state == TabLoadState::Ready {
             let attach_view = view.clone();
-            bar = bar.child(
-                Button::new("attach-workbench-excerpt")
-                    .debug_selector(|| "attach-workbench-excerpt".into())
-                    .ghost()
-                    .xsmall()
-                    .compact()
-                    .icon(IconName::Plus)
-                    .label("Attach context")
-                    .tooltip("Attach selected lines or the whole file")
-                    .on_click(move |_, _, cx| {
-                        attach_view.update(cx, |workbench, cx| workbench.attach_excerpt(cx));
-                    }),
-            );
+            let editor = tab.editor.clone();
+            let path = path.to_owned();
+            bar = bar
+                .child(
+                    Button::new("copy-file-location")
+                        .debug_selector(|| "copy-file-location".into())
+                        .ghost()
+                        .xsmall()
+                        .compact()
+                        .icon(IconName::Copy)
+                        .accessibility_label("Copy file location")
+                        .tooltip("Copy relative path, line and column for Quick Open")
+                        .on_click(move |_, _, cx| {
+                            let position = editor.read(cx).cursor_position();
+                            let location = format!(
+                                "{}:{}:{}",
+                                path,
+                                position.line + 1,
+                                position.character + 1
+                            );
+                            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(location));
+                        }),
+                )
+                .child(
+                    Button::new("attach-workbench-excerpt")
+                        .debug_selector(|| "attach-workbench-excerpt".into())
+                        .ghost()
+                        .xsmall()
+                        .compact()
+                        .icon(IconName::Plus)
+                        .label("Attach context")
+                        .tooltip("Attach selected lines or the whole file")
+                        .on_click(move |_, _, cx| {
+                            attach_view.update(cx, |workbench, cx| workbench.attach_excerpt(cx));
+                        }),
+                );
         }
         if has_diff {
             bar = bar.child(Self::render_view_mode_selector(view.clone(), mode));
