@@ -219,3 +219,47 @@ fn provider_choice_survives_reset_and_invalid_settings_disable_generation() {
         }
     });
 }
+
+#[test]
+fn preview_model_presets_are_independent_of_the_next_startup_provider() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.toml");
+    let mut settings = AppSettings {
+        chat_backend: ChatBackend::Anthropic,
+        ..AppSettings::default()
+    };
+    let providers = [
+        ChatBackend::OpenAi,
+        ChatBackend::Anthropic,
+        ChatBackend::Ollama,
+    ];
+    for active in providers {
+        settings.update_generation_for(active, |selection| {
+            selection.chat = Some(GenerationPreference::new(
+                ProviderId::new(active.as_str()),
+                ModelId::new(format!("{}-model", active.as_str())),
+                EffortLevel::None,
+            ));
+        });
+        TomlSettingsStore::save_sync(&path, &settings).unwrap();
+        settings = TomlSettingsStore::load_sync(&path).unwrap();
+    }
+    for provider in providers {
+        let selected = settings.generation_for(provider).chat.unwrap();
+        assert!(provider.matches(&selected.provider));
+        assert_eq!(selected.model.0, format!("{}-model", provider.as_str()));
+    }
+
+    settings.update_generation_for(ChatBackend::Ollama, |choices| choices.chat = None);
+    TomlSettingsStore::save_sync(&path, &settings).unwrap();
+    let reloaded = TomlSettingsStore::load_sync(&path).unwrap();
+    assert_eq!(reloaded.chat_backend, ChatBackend::Anthropic);
+    assert!(reloaded.generation_for(ChatBackend::Ollama).chat.is_none());
+    assert!(
+        reloaded
+            .generation_for(ChatBackend::Anthropic)
+            .chat
+            .is_some()
+    );
+    assert!(reloaded.generation_for(ChatBackend::OpenAi).chat.is_some());
+}

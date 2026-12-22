@@ -73,16 +73,13 @@ impl MainView {
         let settings = crate::settings::current(cx);
         let backend = crate::settings::active_backend(cx);
         let account = self.provider_status(backend);
-        let models = model_item(self.model_catalog_state, &self.models, &settings);
+        let generation = settings.generation_for(backend);
+        let models = model_item(self.model_catalog_state, &self.models, &generation);
         let chat_ready = matches!(self.account_state, AccountState::Connected(_))
             && self.model_catalog_state.is_loaded()
-            && resolve_generation_defaults(
-                ConversationMode::Chat,
-                &settings.generation,
-                &self.models,
-            )
-            .config
-            .is_some();
+            && resolve_generation_defaults(ConversationMode::Chat, &generation, &self.models)
+                .config
+                .is_some();
         let composer = self.tab.composer.read(cx);
         let capability = composer.agent_capability();
         let workspace = composer.workspace_root();
@@ -278,7 +275,7 @@ fn account_item(state: &AccountState) -> SetupItem {
 fn model_item(
     state: ModelCatalogState,
     models: &[magenta_core::ModelDescriptor],
-    settings: &magenta_core::AppSettings,
+    generation: &magenta_core::GenerationSettings,
 ) -> SetupItem {
     match state {
         ModelCatalogState::NotLoaded => SetupItem {
@@ -293,7 +290,7 @@ fn model_item(
         },
         ModelCatalogState::Loaded => {
             let resolution =
-                resolve_generation_defaults(ConversationMode::Chat, &settings.generation, models);
+                resolve_generation_defaults(ConversationMode::Chat, generation, models);
             resolution.config.map_or_else(
                 || SetupItem {
                     title: "Default model",

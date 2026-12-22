@@ -224,7 +224,41 @@ pub struct AppSettings {
     pub appearance: AppearanceMode,
     pub typography: TypographySettings,
     pub generation: GenerationSettings,
+    #[serde(default)]
+    pub anthropic_chat: Option<GenerationPreference>,
+    #[serde(default)]
+    pub ollama_chat: Option<GenerationPreference>,
     pub onboarding: OnboardingSettings,
+}
+
+impl AppSettings {
+    /// Resolve against the provider that owns this session, including while a
+    /// different destination is selected for the next launch.
+    #[must_use]
+    pub fn generation_for(&self, active: ChatBackend) -> GenerationSettings {
+        let chat = match active {
+            ChatBackend::OpenAi => return self.generation.clone(),
+            ChatBackend::Anthropic => self.anthropic_chat.clone(),
+            ChatBackend::Ollama => self.ollama_chat.clone(),
+            ChatBackend::Disabled => None,
+        };
+        GenerationSettings { chat, work: None }
+    }
+
+    pub fn update_generation_for(
+        &mut self,
+        active: ChatBackend,
+        update: impl FnOnce(&mut GenerationSettings),
+    ) {
+        let mut choices = self.generation_for(active);
+        update(&mut choices);
+        match active {
+            ChatBackend::OpenAi => self.generation = choices,
+            ChatBackend::Anthropic => self.anthropic_chat = choices.chat,
+            ChatBackend::Ollama => self.ollama_chat = choices.chat,
+            ChatBackend::Disabled => {}
+        }
+    }
 }
 
 impl Default for AppSettings {
@@ -235,6 +269,8 @@ impl Default for AppSettings {
             appearance: AppearanceMode::default(),
             typography: TypographySettings::default(),
             generation: GenerationSettings::default(),
+            anthropic_chat: None,
+            ollama_chat: None,
             onboarding: OnboardingSettings::default(),
         }
     }

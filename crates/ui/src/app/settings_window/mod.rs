@@ -156,7 +156,11 @@ impl SettingsWindow {
         update: impl FnOnce(&mut magenta_core::GenerationSettings),
         cx: &mut Context<'_, Self>,
     ) {
-        let saved = settings::update(|settings| update(&mut settings.generation), cx);
+        let active = settings::active_backend(cx);
+        let saved = settings::update(
+            |settings| settings.update_generation_for(active, update),
+            cx,
+        );
         self.persist(saved, cx);
         cx.emit(SettingsWindowEvent::GenerationDefaultsChanged);
         cx.notify();

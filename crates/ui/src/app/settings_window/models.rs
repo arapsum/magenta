@@ -14,13 +14,16 @@ pub(super) fn models_page(
     model_catalog_loaded: bool,
     cx: &App,
 ) -> SettingPage {
-    let current = settings::current(cx);
+    let current = settings::generation(cx);
     let page = SettingPage::new("Models and defaults")
         .default_open(true)
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::component::IconName::Settings,
         ))
-        .description("Choose defaults for new conversations. Automatic follows the live catalog.")
+        .description(format!(
+            "Defaults for {}. Automatic follows its live catalog.",
+            crate::backend::label(settings::active_backend(cx))
+        ))
         .group(generation_group(
             view,
             models,
@@ -47,7 +50,7 @@ fn generation_group(
     view: &Entity<SettingsWindow>,
     models: &[ModelDescriptor],
     model_catalog_loaded: bool,
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
     title: &'static str,
 ) -> SettingGroup {
@@ -84,7 +87,7 @@ fn model_item(
         "Model",
         SettingField::scrollable_dropdown(
             options,
-            move |cx: &App| selected_model_value(&settings::current(cx), &value_mode),
+            move |cx: &App| selected_model_value(&settings::generation(cx), &value_mode),
             move |value: SharedString, cx: &mut App| {
                 let Some(model) = set_models
                     .iter()
@@ -141,7 +144,7 @@ fn effort_item(
         SettingField::dropdown(
             options,
             move |cx: &App| {
-                selected_effort_value(&settings::current(cx), &value_mode, &value_models)
+                selected_effort_value(&settings::generation(cx), &value_mode, &value_models)
             },
             move |value: SharedString, cx: &mut App| {
                 let Some(effort) = EffortLevel::from_wire(value.as_ref()) else {
@@ -171,12 +174,12 @@ fn effort_item(
 fn model_options(
     models: &[ModelDescriptor],
     model_catalog_loaded: bool,
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
 ) -> Vec<(SharedString, SharedString)> {
     let mut options = vec![(AUTOMATIC.into(), "Automatic".into())];
     let preference = current_preference(settings, mode);
-    let effective_model = resolve_generation_defaults(mode.clone(), &settings.generation, models)
+    let effective_model = resolve_generation_defaults(mode.clone(), settings, models)
         .config
         .and_then(|configuration| {
             models
@@ -232,11 +235,11 @@ fn model_options(
 
 fn effort_options(
     models: &[ModelDescriptor],
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
 ) -> Vec<(SharedString, SharedString)> {
-    let preference = settings.generation.for_mode(mode.clone()).cloned();
-    let effective = resolve_generation_defaults(mode.clone(), &settings.generation, models).config;
+    let preference = settings.for_mode(mode.clone()).cloned();
+    let effective = resolve_generation_defaults(mode.clone(), settings, models).config;
     let effective_effort = effective
         .as_ref()
         .map(|configuration| configuration.effort.clone());
@@ -289,32 +292,32 @@ fn effort_options(
 }
 
 fn current_preference(
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
 ) -> Option<GenerationPreference> {
-    settings.generation.for_mode(mode.clone()).cloned()
+    settings.for_mode(mode.clone()).cloned()
 }
 
 fn selected_model_value(
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
 ) -> SharedString {
-    settings.generation.for_mode(mode.clone()).map_or_else(
+    settings.for_mode(mode.clone()).map_or_else(
         || AUTOMATIC.into(),
         |preference| model_key_from_preference(preference).into(),
     )
 }
 
 fn selected_effort_value(
-    settings: &magenta_core::AppSettings,
+    settings: &magenta_core::GenerationSettings,
     mode: &ConversationMode,
     models: &[ModelDescriptor],
 ) -> SharedString {
-    if let Some(preference) = settings.generation.for_mode(mode.clone()) {
+    if let Some(preference) = settings.for_mode(mode.clone()) {
         return preference.effort.wire_value().to_owned().into();
     }
 
-    resolve_generation_defaults(mode.clone(), &settings.generation, models)
+    resolve_generation_defaults(mode.clone(), settings, models)
         .config
         .map_or_else(
             || "none".into(),

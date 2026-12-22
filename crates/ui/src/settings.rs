@@ -37,6 +37,12 @@ pub fn current(cx: &App) -> AppSettings {
     cx.global::<SettingsGlobal>().0.clone()
 }
 
+pub fn generation(cx: &App) -> magenta_core::GenerationSettings {
+    cx.global::<SettingsGlobal>()
+        .0
+        .generation_for(active_backend(cx))
+}
+
 pub fn replace(settings: AppSettings, cx: &mut App) {
     apply_appearance(&settings, cx);
     cx.global_mut::<SettingsGlobal>().0 = settings;

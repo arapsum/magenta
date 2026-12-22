@@ -54,9 +54,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let settings = crate::settings::current(cx);
+        let generation = crate::settings::generation(cx);
         self.tab.composer.update(cx, |composer, cx| {
-            composer.set_generation_settings(settings.generation.clone(), cx);
+            composer.set_generation_settings(generation.clone(), cx);
         });
 
         if !self.model_catalog_state.is_loaded() {
@@ -71,8 +71,7 @@ impl MainView {
             {
                 continue;
             }
-            let resolution =
-                resolve_generation_defaults(mode.clone(), &settings.generation, &self.models);
+            let resolution = resolve_generation_defaults(mode.clone(), &generation, &self.models);
             self.update_fallback_notice(mode, resolution.fallback.as_ref(), window, cx);
         }
     }

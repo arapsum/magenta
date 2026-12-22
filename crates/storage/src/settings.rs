@@ -160,6 +160,8 @@ fn read_settings(document: &DocumentMut) -> AppSettings {
         } else {
             GenerationSettings::default()
         },
+        anthropic_chat: read_generation_preference(document, "anthropic"),
+        ollama_chat: read_generation_preference(document, "ollama"),
         onboarding: if version >= 3 {
             OnboardingSettings::new(
                 bool_at(document, &["onboarding", "setup_acknowledged"]).unwrap_or(false),
@@ -190,6 +192,8 @@ fn write_settings(document: &mut DocumentMut, settings: &AppSettings) {
         value(i64::from(settings.typography.display_math_size));
     write_generation(document, "chat", settings.generation.chat.as_ref());
     write_generation(document, "work", settings.generation.work.as_ref());
+    write_generation(document, "anthropic", settings.anthropic_chat.as_ref());
+    write_generation(document, "ollama", settings.ollama_chat.as_ref());
     document["onboarding"]["setup_acknowledged"] =
         value(settings.onboarding.is_setup_acknowledged());
 }

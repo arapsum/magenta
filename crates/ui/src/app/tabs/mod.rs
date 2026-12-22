@@ -139,7 +139,7 @@ impl MainView {
             } else {
                 composer.clear_models(cx);
             }
-            composer.set_generation_settings(crate::settings::current(cx).generation, cx);
+            composer.set_generation_settings(crate::settings::generation(cx), cx);
             composer.refresh_instructions(cx);
             composer.set_generating(self.response_runs.has_active_for(self.tab.id), cx);
             if self.library.is_none() && self.comparison.is_none() {
