@@ -82,10 +82,11 @@ fn temporary_chat_sends_plain_history_without_creating_a_store_and_cancels_on_dr
         assert!(!path.exists());
         assert_eq!(directory.path().read_dir().unwrap().count(), 0);
 
-        let mut requests = provider.requests.lock().unwrap();
-        assert_eq!(requests.len(), 1);
-        let request = requests.pop().unwrap();
-        drop(requests);
+        let request = {
+            let mut requests = provider.requests.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            requests.pop().unwrap()
+        };
         assert_eq!(request.generation, config);
         assert_eq!(request.instructions, None);
         assert_eq!(
@@ -143,9 +144,9 @@ fn temporary_budget_and_provider_request_use_the_same_bounded_whole_turns() {
             .collect::<Vec<_>>(),
         ["Last question", "Last answer", prompt]
     );
-    let (_, sent) = select_context(&request.messages, config.limits, 0).unwrap();
-    assert_eq!(sent.estimated_input_tokens, report.estimated_input_tokens);
-    assert_eq!(sent.input_budget_tokens, report.input_budget_tokens);
+    let (_, actual) = select_context(&request.messages, config.limits, 0).unwrap();
+    assert_eq!(actual.estimated_input_tokens, report.estimated_input_tokens);
+    assert_eq!(actual.input_budget_tokens, report.input_budget_tokens);
 }
 
 #[test]
