@@ -96,8 +96,9 @@ does not establish that command execution works there.
 ## Verify sign-in and keyring recovery
 
 The Ubuntu Test job runs the following additional check after the regular
-workspace suite. It requires a free loopback port 1455. The test starts four
-processes with separate private D-Bus sessions and a shared temporary home.
+workspace suite. It requires a free loopback port 1455. Run one copy at
+a time on a given host to avoid callback listener conflicts. The test starts
+four processes with separate private D-Bus sessions and a shared temporary home.
 Each process first checks the failure with no Secret Service and then starts
 a disposable GNOME Keyring. The browser callback uses a real loopback socket.
 The token and model endpoints return scripted responses.
@@ -171,6 +172,18 @@ Exercise the states affected by the change, including:
   closing a background tab, reopening a draft and deleting a saved chat.
   Switch during a reply and check that its text and file changes appear
   only in the originating tab. Verify file shortcuts with the editor focused.
+- Search open tabs for a phrase in an unsent draft. Use Alt+Enter to
+  open that tab beside the current chat, then F6 to switch panes. Check
+  the draft and request history on both sides. Start a reply and switch
+  tabs before it finishes. Check the unread jump and idle tab exclusions.
+- Select one sentence in an answer and open **Ask on the side**. Inspect
+  the first request with a local test provider. Check that the selection
+  and question are present and that unrelated messages are absent. Add
+  the answer to the draft once, discard the side chat and undo the quote.
+- In a disposable project, copy a Unicode file location, paste it into
+  Quick Open and check the cursor. Reopen after shortening the file.
+  Switch projects and check that closed paths are forgotten. Preview a
+  middle diff hunk and verify its neighbors stay out of the side request.
 - Reuse a user message from an earlier project page. Verify the fresh tab
   contains only editable text and sends nothing. Return to the source tab
   and check the page, draft and project are intact.

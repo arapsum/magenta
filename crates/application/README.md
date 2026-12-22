@@ -56,7 +56,13 @@ turns and append the current message exactly once. The caller owns
 the stream, cancellation and session lifetime. See the
 [temporary chat tests](test/send_message/temporary.rs).
 
+[`ProjectCatalog::file_paths`](src/projects/mod.rs) asks the workspace
+adapter for relative names. Callers keep the listing local and indicate
+when it is incomplete. Use `document` to read the selected file.
+
 [`read_text_file`](src/text_files.rs) reads a bounded UTF-8 snapshot.
+`protected_text_path` also screens the file name when a workbench
+action offers a single diff hunk as side-chat context.
 `TextFile::insertion` wraps the file name and text in a fence long enough
 to contain nested code blocks. The composer inserts the previewed bytes.
 The eventual message has the same persistence rules as typed input.

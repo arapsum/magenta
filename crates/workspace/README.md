@@ -10,7 +10,11 @@ enforce their own authorization before committing mutations or running commands.
 
 - `LocalWorkspace` implements `WorkspaceAccess` for prepared reads/mutations
   and `WorkspaceBrowser` for project canonicalization, direct-child directory
-  listings, and bounded UTF-8 document reads.
+  listings, local file search and bounded UTF-8 document reads.
+  [Quick Open](src/quick_open.rs) returns project-relative names. It skips
+  ignored, hidden, protected and linked files. A partial scan sets
+  `WorkspaceFiles::incomplete`. Opening a result uses the normal document
+  reader. See the [path inventory tests](test/quick_open.rs).
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation
   probe. The desktop reports availability and leaves command execution disabled
   even when the probe succeeds. Project file tools work without Bubblewrap.

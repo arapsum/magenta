@@ -43,6 +43,13 @@ the question and applicable earlier turns. Provider logs, OS swap and
 the clipboard can retain data outside the app. Signing out ends the
 ability to send from that session.
 
+A [side chat](../README.md#ask-on-the-side) starts with a preview
+of the selected reply text or one diff hunk. Sending includes that
+passage and your question. Check the preview for sensitive values.
+**Add to draft** keeps the quoted answer in the original tab even
+after the side chat is discarded. Sending the draft makes the quote
+part of that conversation.
+
 [Inserting a text file](../README.md#insert-a-text-file) into an ordinary
 draft is separate from granting project access. The preview uses a
 snapshot of the selected file. Review and redact it before sending.
@@ -60,6 +67,17 @@ its project, open files and draft when you switch. Closing a tab releases
 the file views and keeps any reply running. Use **Reopen closed tab** in
 the arrow menu to recover an unsent draft during the same window session.
 Deleting a conversation also removes its draft.
+
+Tab search can match unsent text in the current window. The reading
+pane can display a draft from another tab. Check both panes before
+sharing your screen. **Quiet activity view** only changes what is
+displayed. It leaves stored activity and exports intact.
+
+[Quick Open](../README.md#quick-open-a-project-file) lists paths
+locally. Opening a result reads the file into the workbench. Copying
+a location writes the project-relative path, line and column to the
+system clipboard. Reopening a closed file reads its current contents.
+The recent-file list is held in memory and cleared on project change.
 
 Retry and Regenerate require the original response, saved conversation and
 visible selection to agree on project access. Older project responses inherit

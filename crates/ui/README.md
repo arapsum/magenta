@@ -28,6 +28,13 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
 | Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
 | Review inbox | [Projection](src/app/runs/inbox.rs) and [navigation](src/app/review_inbox.rs) for active runs, approvals, failed saves and recovered edits |
+| Search open tabs | Ctrl+Shift+A or Cmd+Shift+A on macOS |
+| Open a tab search result beside the current chat | Alt+Enter or Option+Enter on macOS |
+| Split conversations | Ctrl+Alt+S or Cmd+Alt+S on macOS |
+| Focus the other pane | F6 |
+| Latest unread reply | Ctrl+Shift+U or Cmd+Shift+U on macOS |
+| Previous / next question | Alt+Page Up / Page Down or Option+Page Up / Page Down on macOS |
+| Quick Open | Ctrl+P or Cmd+P on macOS |
 | Message bookmarks | [Finder](src/app/finder/mod.rs) searches bookmarked messages and opens their exact page. The conversation view tracks saved markers across page changes |
 | Working notes | [Notes](src/app/notes/mod.rs) opens a separate editor with revision history, export and a link back to the saved turn |
 | Provider selection | [Settings](src/app/settings_window/providers.rs) chooses the next provider. [Session state](src/settings.rs) pins the current destination until restart |
@@ -80,6 +87,16 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   unless the user explicitly overrides it. Tab choices and detail disclosures
   survive live updates. Approval controls remain outside the rail and stay
   accessible while completed activity is collapsed.
+- Quiet hides successful activity when the reply has text and no
+  unresolved decisions. Expanded opens completed timelines. Keep
+  the user's choice local to the conversation view.
+- A [split](src/app/tabs/split.rs) references two existing tabs. The
+  active tab owns input and review actions. The other pane follows its
+  transcript or previews its draft. [Tab search](src/app/finder/open_tabs.rs)
+  stays local to the window. Revalidate matching idle tabs before closing.
+- [Side chats](src/app/temporary/side.rs) use a previewed passage and
+  the temporary provider flow. Check the originating tab and conversation
+  before appending a reply to the draft.
 - Attaching, changing or detaching a project keeps the conversation and draft.
   Files and Changes follow the selected folder. Project access is saved on
   the next turn. Retry and Regenerate require matching saved and visible access.
@@ -123,6 +140,10 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   state; a new change for that path can update its preview. Closing the active
   tab selects a neighbor. Pause repository polling in hidden workbenches.
   Changing the project or closing its conversation releases the file views.
+  [Quick Open](src/app/finder/files.rs) searches relative paths in memory
+  and hands off a zero-based cursor position. Deferred loads must never
+  take focus from another editor or dialog. Reopening a closed file uses
+  a fresh read and restores its position within the updated document.
 - Editors are read-only. Diff mode displays agent-provided unified diffs with
   hunk navigation, not Git history or an editable merge surface. File mode can
   show proposed content while reviewing an uncommitted agent change. Diff

@@ -13,8 +13,8 @@ The [desktop feature milestones](docs/feature-milestones.md) compare
 existing AI apps and sequence product work alongside these release gates.
 The [second round](docs/desktop-round-two.md) adds three groups of features
 for finding work, revising it and controlling context.
-The [third round](docs/desktop-round-three.md) covers concurrent chats,
-follow-up questions and project review.
+The [third round](docs/desktop-round-three.md) covers five groups of
+three features for working across chats, drafts and files.
 
 ## Implementation status — December 22, 2026
 
@@ -44,6 +44,11 @@ follow-up questions and project review.
   searched and individual messages bookmarked. Templates can move between
   libraries. Earlier questions can be edited in a separate branch. Users
   can inspect reply details, insert reviewed text and chat temporarily.
+- The [third round](docs/desktop-round-three.md) is implemented. Open a
+  pair of chats, find a draft or unread reply, and ask about a passage
+  without leaving the original thread. Review idle tabs before closing
+  them together. Use Quick Open to jump to a file location and start a
+  question about selected lines or one change in a diff.
 - [Provider previews](README.md#choose-a-provider) support Claude and
   local Ollama chat. Both remain outside Alpha release qualification.
   [Repeatable tasks](docs/repeatable-tasks.md) use manual confirmation

@@ -18,7 +18,7 @@ All public types are re-exported from [src/lib.rs](src/lib.rs).
 | Working notes | `NoteSource`, `NoteRevision`, `WorkingNote`, `NoteStore` | [notes.rs](src/notes.rs) |
 | Prompt library | `PromptTemplate`, `PromptStore`, `PromptStoreError` | [prompts.rs](src/prompts.rs) |
 | Project instructions | `ProjectInstructionStore`, `MAX_PROJECT_INSTRUCTION_BYTES` | [instructions.rs](src/instructions.rs) |
-| Projects and browsing | `ProjectStore`, `WorkspaceBrowser`, `Project`, `WorkspaceDocument` | [project.rs](src/project.rs) |
+| Projects and browsing | `ProjectStore`, `WorkspaceBrowser`, `Project`, `WorkspaceDocument`, `WorkspaceFiles` | [project.rs](src/project.rs) |
 | Agent execution | `AgentProvider`, request/continuation types, tools, approvals and run events | [agent/mod.rs](src/agent/mod.rs) |
 | Workspace operations | `WorkspaceAccess`, `WorkspacePreview`, `WorkspaceMutation`, `WorkspaceCommandRunner` | [workspace.rs](src/workspace.rs), [command.rs](src/command.rs) |
 | Failure reporting | `ProviderError`, safe diagnostics, `MessageFailure` | [error.rs](src/error.rs), [message.rs](src/message.rs) |

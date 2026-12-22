@@ -78,3 +78,20 @@ checks. Tests cover [Quick Open](../README.md#quick-open-a-project-file)
 with Unicode columns, colon filenames, stale project results and delayed
 reads. Closing the last file kept F1 available. Reopening a shortened
 file placed the cursor on the updated line, within its new length.
+
+## Final verification
+
+On Ubuntu 26.04 with Rust 1.99.1 the [CI workflow](../.github/workflows/ci.yml)
+commands passed locally. Formatting, module layout, all-target checks,
+strict Clippy, documentation with warnings denied and the workspace build
+passed. The workspace suite passed 524 tests with five ignored by default.
+The private Linux keyring lifecycle passed separately. Run one copy at a
+time because it binds the fixed callback port.
+
+The X11 session opened a chosen partner from search and moved the composer
+with F6. Its unsent draft stayed out of the idle list and the captured
+requests. In the Wayland session a follow-up after switching panes included
+the intended first question and excluded the question in the other pane.
+Both checks used a disposable profile and a scripted provider inside a
+loopback-only network namespace. The [Ubuntu 24.04 release checks](../docs/development.md#desktop-qualification)
+remain separate.
