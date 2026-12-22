@@ -93,6 +93,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - **Reuse prompt in new tab** opens a text-only draft. Delegate to normal
   tab navigation so a pending turn can finish preparation first. Keep the source page and
   draft intact. Never submit on insertion.
+- [Task confirmation](src/app/prompts/tasks.rs) compares the saved template
+  and current model and project against the preview before submitting in a
+  new tab. The inbox and normal stop action track the resulting run.
 - Read and write prompt templates on background workers. Keep preview
   values in the dialog and apply changes to the library only after a
   successful save. Before insertion, recheck the tab, conversation, draft,

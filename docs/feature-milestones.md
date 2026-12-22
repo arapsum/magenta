@@ -13,12 +13,13 @@ Research and implementation plan · 22 December 2026
 [working notes](../README.md#working-notes).
 
 **Preview** · H adds [provider selection](../README.md#choose-a-provider)
-and separate model defaults. OpenAI remains the Alpha provider. Qualify
-the new adapters and review command isolation before advancing to I.
+and separate model defaults. OpenAI remains the Alpha provider. I delivers
+[manually confirmed task runs](../README.md#run-a-saved-task). Scheduling
+and command execution remain outside this preview.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
-in place. The later milestones are proposals for future releases.
+in place.
 
 ## What to borrow
 
@@ -67,7 +68,7 @@ it would expose. The risk estimates describe relative engineering complexity.
 | F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Delivered |
 | G · Working documents | Keep an answer as a local note, compare revisions and export | A and verified migrations | Medium | Delivered |
 | H · Provider choice | Validate a second provider, then local models and presets | Provider tests and separate release qualification | High | Opt-in previews |
-| I · Repeatable tasks | Manually run a saved task, then consider schedules and isolated worktrees | B, E, F and a reviewed command sandbox | High | Post-Alpha |
+| I · Repeatable tasks | Manually run a saved task, then consider schedules and isolated worktrees | B, E, F and scoped access | High | Manual runs delivered |
 
 ### A · Portable transcripts
 
@@ -192,6 +193,13 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** interrupted jobs recover without duplicate execution, revoked
   access prevents a run, and no scheduled job can grant its own approvals.
   Keep desktop commands disabled until the Alpha sandbox requirement is met.
+- **Delivered** · Review the template and destination, then run once in a
+  new chat. Project review requires a registered folder and read-only tools.
+  The [scheduling and isolation evaluation](repeatable-tasks.md) keeps
+  execution manual and retains AgentFS for edit review.
+- **Evidence** · [Restart](../crates/application/test/persisted_workflows.rs),
+  [revocation and replay](../crates/application/test/work_regeneration.rs),
+  [preview, inbox navigation and cancellation](../crates/ui/test/app/prompts.rs).
 
 ## What has been verified
 
@@ -232,6 +240,10 @@ file picker and the same synthetic two-message conversation.
   status check. X11 also selected Anthropic, continued to use the saved
   local model for a new tab until restart and then displayed guidance
   for the missing API key.
+- X11 ran a filled template through the same loopback fixture. Restart
+  preserved the titled chat and complete reply. Wayland was interrupted
+  during a delayed response and recovered it as stopped. The fixture saw
+  exactly one chat request in each case, with only the filled user text.
 
 Release qualification on Ubuntu 24.04 remains a separate check on the
 [Alpha roadmap](../ROADMAP.md).

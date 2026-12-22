@@ -67,6 +67,10 @@ values or oversized results block the edit. Expansion substitutes plain text
 once, without evaluating new placeholders inside the values. See the
 [user guide](../../README.md#prompt-library) and [tests](test/prompts.rs).
 
+`SendTarget::Task` starts a titled conversation. A task permits text alone
+or a registered project's read-only `/review`. Bind the project catalog to
+the agent for the launch and replay checks. See [task isolation](../../docs/repeatable-tasks.md).
+
 ## Transcript format
 
 Read `ConversationHistory::transcript` and call `TranscriptFormat::render`

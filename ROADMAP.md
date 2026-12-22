@@ -37,7 +37,9 @@ existing AI apps and sequence product work alongside these release gates.
   retain Markdown revisions separately from conversations.
 - [Provider previews](README.md#choose-a-provider) support Claude and
   local Ollama chat. Both remain outside Alpha release qualification.
-  Repeatable tasks still depend on a reviewed command sandbox.
+  [Repeatable tasks](docs/repeatable-tasks.md) use manual confirmation
+  and support chat or a read-only project review. Unattended execution and
+  desktop shell commands remain disabled.
 - Unfinished reviews now reopen on the original response after a crash.
   Users can preview verified edits and explicitly apply or discard them.
   Subprocess tests cover intact, externally edited and moved projects,

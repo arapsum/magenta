@@ -19,6 +19,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 - Save named prompt templates from drafts or sent questions. Search by
   name or content, fill in variables, then preview the text before inserting
   it in the current draft or opening it in a fresh tab.
+- Review and run a saved template once in a separate chat. Optionally
+  choose a read-only project review and follow it from the inbox.
 - Find matching messages across all pages of a chat with Ctrl+F. Archive
   and restore chats while retaining their messages and images.
 - Branch from a completed reply in a new tab or send a reviewed question to

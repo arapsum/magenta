@@ -214,6 +214,19 @@ Templates are stored locally in plain text. Avoid saving secrets. Filling in
 a preview leaves the template unchanged. Deleting a template leaves existing
 drafts and messages intact.
 
+### Run a saved task
+
+Fill in a saved template and choose **Run task…** (**Run…** on narrow
+screens). Check the expanded text, provider, model and estimated input.
+**Chat only** starts a fresh conversation without attachments or tools.
+With a registered project and a compatible provider, choose **Project
+review** to allow read-only access to the displayed folder for this run.
+
+Select **Run once**. Follow the response from the [review inbox](#review-inbox)
+or stop it from the conversation. Each run appears under **Task · name**.
+The original draft stays in its tab. Runs require confirmation each time,
+including after an interruption. See [task permissions and scheduling](docs/repeatable-tasks.md).
+
 ### Export a conversation
 
 Open **…** beside a saved chat in the sidebar, or use the arrow beside **+**
@@ -482,8 +495,8 @@ attached these commands can use only read-only tools (`list_files`,
 `search_text`, `search_code`, `read_file`, `repository_status`, `repository_diff`).
 
 Unknown slash-prefixed text remains a normal prompt. With a project attached,
-a prompt beginning with `/remember ` also saves the following text as active
-project memory. This shortcut is separate from the command palette.
+an ordinary prompt beginning with `/remember ` also saves the following text
+as active project memory. Command subjects and tasks skip this shortcut.
 
 ## Agent behavior and limits
 
