@@ -64,3 +64,17 @@ keyboard and pointer, idle filters and reopening saved chats. The activity
 tests check all three [views](../README.md#activity-view), independent
 tab settings and the exceptions to Quiet. The final focused run passed
 28 checks covering the finder, tabs and conversation activity.
+
+## Q · Return to a file location
+
+| Feature | First-party reference | Acceptance check |
+| --- | --- | --- |
+| Open at line and column | [Ghostex Code](https://ghostex.dev/docs/views/code-and-browser) | Parse one-based positions in Quick Open, prefer literal file names and prevent late reads from taking focus. |
+| Copy file location | [Ghostex file references](https://ghostex.dev/docs/views/code-and-browser) | Copy the relative path and cursor location in the same reusable format. Keep file content and the absolute project path off the clipboard. |
+| Reopen closed file | [VS Code editor actions](https://code.visualstudio.com/docs/reference/default-keybindings) | Read the current file at the previous position. Forget closed paths when the attached project changes. |
+
+**Verified** · The final focused run passed 34 desktop and two workspace
+checks. Tests cover [Quick Open](../README.md#quick-open-a-project-file)
+with Unicode columns, colon filenames, stale project results and delayed
+reads. Closing the last file kept F1 available. Reopening a shortened
+file placed the cursor on the updated line, within its new length.

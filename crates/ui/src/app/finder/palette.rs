@@ -14,6 +14,7 @@ pub(super) enum Command {
     TabSearch,
     IdleTabs,
     QuickOpen,
+    ReopenFile,
     Bookmarks,
     Find,
     PreviousQuestion,
@@ -32,7 +33,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 25] = [
+    const ALL: [Self; 26] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -43,6 +44,7 @@ impl Command {
         Self::TabSearch,
         Self::IdleTabs,
         Self::QuickOpen,
+        Self::ReopenFile,
         Self::Bookmarks,
         Self::Find,
         Self::PreviousQuestion,
@@ -72,6 +74,7 @@ impl Command {
             Self::TabSearch => "Search open tabs",
             Self::IdleTabs => "Review idle tabs",
             Self::QuickOpen => "Quick open project file",
+            Self::ReopenFile => "Reopen closed file",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
             Self::PreviousQuestion => "Previous question",
@@ -103,6 +106,7 @@ impl Command {
             Self::TabSearch => "drafts open projects switch running",
             Self::IdleTabs => "clean up close inactive tabs",
             Self::QuickOpen => "search paths files workbench",
+            Self::ReopenFile => "last restore editor project workbench",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
             Self::PreviousQuestion => "jump earlier prompt turn",
@@ -145,8 +149,15 @@ impl Command {
         if mac { mac_key } else { linux_key }
     }
 
-    fn available(self, main: &MainView) -> bool {
+    fn available(self, main: &MainView, cx: &gpui_kit::App) -> bool {
         match self {
+            Self::ReopenFile => {
+                main.tab
+                    .workbench
+                    .as_ref()
+                    .is_some_and(|bench| bench.read(cx).last_closed_file().is_some())
+                    && main.finder_project(cx).is_some()
+            }
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
             Self::FocusOther => main.other_pane_key().is_some(),
             Self::PreviousQuestion | Self::NextQuestion | Self::Find | Self::Export => {
@@ -158,12 +169,12 @@ impl Command {
 }
 
 impl MainView {
-    pub(super) fn palette_results(&self, query: &str) -> Vec<Command> {
+    pub(super) fn palette_results(&self, query: &str, cx: &gpui_kit::App) -> Vec<Command> {
         let query = query.to_lowercase();
         Command::ALL
             .into_iter()
             .filter(|command| {
-                if !command.available(self) {
+                if !command.available(self, cx) {
                     return false;
                 }
                 let title = command.title(self.tab.pinned).to_lowercase();
@@ -186,7 +197,7 @@ impl MainView {
         if !self.finder_open.is_open()
             || self.finder_scope != FinderScope::Actions
             || self.close_requested.is_requested()
-            || !command.available(self)
+            || !command.available(self, cx)
         {
             return;
         }
@@ -202,6 +213,14 @@ impl MainView {
             }
             Command::Temporary => self.open_temporary(window, cx),
             Command::ChatSearch => self.open_finder(window, cx),
+            Command::ReopenFile => {
+                if let Some(workbench) = self.tab.workbench.clone() {
+                    self.close_thread_find(false, window, cx);
+                    self.tab.workbench_open = true;
+                    workbench.update(cx, |bench, cx| bench.reopen_file(window, cx));
+                    cx.notify();
+                }
+            }
             Command::QuickOpen => self.on_finder_action(&FinderAction::Files, window, cx),
             Command::IdleTabs => {
                 self.on_finder_action(&FinderAction::Tabs, window, cx);
@@ -236,7 +255,7 @@ impl MainView {
     }
 
     pub(super) fn palette_rows(&self, query: &str, cx: &Context<'_, Self>) -> AnyElement {
-        let commands = self.palette_results(query);
+        let commands = self.palette_results(query, cx);
         self.finder_list()
             .when(commands.is_empty(), |list| {
                 list.child(

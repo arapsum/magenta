@@ -76,10 +76,12 @@ impl AgentWorkbench {
             project: None,
             tree_state,
             files_focus,
+            panel_focus: cx.focus_handle(),
             directories: HashMap::new(),
             expanded: HashSet::new(),
             directory_tasks: HashMap::new(),
             tabs: Vec::new(),
+            closed_files: Vec::new(),
             active_path: None,
             tree_error: None,
             explorer_open: window.viewport_size().width >= px(696.),
@@ -348,6 +350,7 @@ impl AgentWorkbench {
         self.directories.clear();
         self.expanded.clear();
         self.tabs.clear();
+        self.closed_files.clear();
         self.active_path = None;
         self.tree_error = None;
         self.refresh_pending = false;

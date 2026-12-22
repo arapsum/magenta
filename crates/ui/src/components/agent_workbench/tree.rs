@@ -177,10 +177,15 @@ impl AgentWorkbench {
                             .icon(IconName::Close)
                             .accessibility_label(format!("Close file {close_path}"))
                             .tooltip("Close file")
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 cx.stop_propagation();
                                 close_view.update(cx, |workbench, cx| {
+                                    let active =
+                                        workbench.active_path.as_ref() == Some(&close_path);
                                     workbench.close_tab(&close_path, cx);
+                                    if active {
+                                        workbench.focus_active_file(window, cx);
+                                    }
                                 });
                             })
                             .map(|button| tabbable_button(button, true)),

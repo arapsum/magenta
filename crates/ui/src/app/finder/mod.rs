@@ -140,7 +140,7 @@ impl MainView {
         let count = match self.finder_scope {
             FinderScope::Files => self.file_matches(cx).len(),
             FinderScope::Tabs => self.tab_results(&query, cx).len(),
-            FinderScope::Actions => self.palette_results(&query).len(),
+            FinderScope::Actions => self.palette_results(&query, cx).len(),
             FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
             FinderScope::Bookmarks => self.finder_rows(&query, cx).len(),
         };
@@ -180,7 +180,7 @@ impl MainView {
             return;
         }
         if self.finder_scope == FinderScope::Actions {
-            if let Some(command) = self.palette_results(&query).get(self.finder_selected) {
+            if let Some(command) = self.palette_results(&query, cx).get(self.finder_selected) {
                 self.run_palette_command(*command, window, cx);
             }
             return;

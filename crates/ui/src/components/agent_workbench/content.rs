@@ -91,9 +91,14 @@ impl AgentWorkbench {
                             .ghost()
                             .small()
                             .label("Close tab")
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 close_view.update(cx, |workbench, cx| {
+                                    let active =
+                                        workbench.active_path.as_ref() == Some(&close_path);
                                     workbench.close_tab(&close_path, cx);
+                                    if active {
+                                        workbench.focus_active_file(window, cx);
+                                    }
                                 });
                             }),
                     )
@@ -157,6 +162,7 @@ impl AgentWorkbench {
     }
 
     fn render_header(
+        &self,
         project_name: String,
         show_explorer: bool,
         cx: &Context<'_, Self>,
@@ -216,6 +222,21 @@ impl AgentWorkbench {
                     .font_medium()
                     .child(project_name),
             )
+            .when_some(self.last_closed_file(), |bar, path| {
+                bar.child(
+                    Button::new("reopen-file")
+                        .debug_selector(|| "reopen-file".into())
+                        .ghost()
+                        .xsmall()
+                        .compact()
+                        .label("Reopen file")
+                        .tooltip(format!("Reopen {path}"))
+                        .on_click(cx.listener(|workbench, _, window, cx| {
+                            workbench.reopen_file(window, cx);
+                        }))
+                        .map(|button| tabbable_button(button, true)),
+                )
+            })
             .child(
                 Button::new("close-workbench")
                     .ghost()
@@ -284,12 +305,13 @@ impl Render for AgentWorkbench {
         let show_explorer = self.explorer_open;
         let tree = self.render_explorer(view.clone(), window, cx);
         let editor = self.render_editor_pane(view, window, cx);
-        let header = Self::render_header(project_name, show_explorer, cx);
+        let header = self.render_header(project_name, show_explorer, cx);
         let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
         v_flex()
             .id("agent-workbench")
             .debug_selector(|| "agent-workbench".into())
             .key_context("AgentWorkbench")
+            .track_focus(&self.panel_focus)
             .on_action(
                 cx.listener(|workbench, _: &ConfirmWorkbenchFile, window, cx| {
                     workbench.confirm_file(window, cx);
@@ -304,8 +326,9 @@ impl Render for AgentWorkbench {
                 }),
             )
             .on_action(
-                cx.listener(|workbench, _: &CloseActiveWorkbenchTab, _, cx| {
+                cx.listener(|workbench, _: &CloseActiveWorkbenchTab, window, cx| {
                     workbench.close_active_tab(cx);
+                    workbench.focus_active_file(window, cx);
                 }),
             )
             .on_action(

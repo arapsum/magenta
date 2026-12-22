@@ -164,3 +164,57 @@ fn a_literal_colon_filename_wins_over_a_location_suffix(cx: &mut TestAppContext)
     visual.run_until_parked();
     assert_eq!(*ports.opened_files.lock(), ["src/main.rs:2"]);
 }
+
+#[gpui_kit::test]
+fn reopen_reads_the_latest_file_and_forgets_closed_paths_on_project_change(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(QUICK);
+    visual.simulate_input("src/main.rs:2:4");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    let close = if cfg!(target_os = "macos") {
+        "cmd-w"
+    } else {
+        "ctrl-w"
+    };
+    visual.simulate_keystrokes(close);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reopen-file").is_some());
+    *ports.file_content.lock() = Some("changed\nx".into());
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("reopen closed file");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("palette-ReopenFile").is_some());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        let bench = main.tab.workbench.as_ref().unwrap().read(app);
+        assert_eq!(bench.last_closed_file(), None);
+        let position = bench.current_position(app);
+        assert_eq!((position.line, position.character), (1, 1));
+        assert_eq!(main.open_tabs().count(), 1);
+    });
+    visual.simulate_keystrokes(close);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reopen-file").is_some());
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let project = main.project_for_history(PathBuf::from("/another-project"), cx);
+                main.set_project(Some(project), window, cx);
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        let bench = main.tab.workbench.as_ref().unwrap().read(app);
+        assert_eq!(bench.last_closed_file(), None);
+    });
+    assert_eq!(*ports.opened_files.lock(), ["src/main.rs", "src/main.rs"]);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

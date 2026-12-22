@@ -326,6 +326,16 @@ With a project attached, press **Ctrl+P** (**Cmd+P** on macOS) or open
 such as `srclib` for `src/lib.rs`. Use the arrow keys and Enter to open
 the file in the project workbench. Escape returns to your previous input.
 
+To jump directly to a location, append a line or line and column, as in
+`src/main.rs:42` or `src/main.rs:42:8`. Both start at one. A matching
+literal filename takes precedence. **Copy file location** in the file
+toolbar copies the relative path and current coordinates for Quick Open.
+
+After closing a regular file, choose **Reopen file** in the workbench or
+**F1 → Reopen closed file**. Magenta remembers the last 16 paths and
+cursor positions in that tab and reads each file again when reopened.
+Changing projects clears the list. Diff previews stay out of it.
+
 The picker lists local names on demand. It skips hidden and ignored files,
 common build folders, credential paths and symlinks. It shows up to 60
 matches and reports incomplete listings. The scan stops at 8,192 files,

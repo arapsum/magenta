@@ -26,6 +26,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   chat, and jump between questions across conversation pages.
 - Quick open project files, draft questions about attached lines and
   discuss one reviewed change in a side chat.
+- Jump to a file location, copy its relative path with line and column,
+  and reopen recently closed files at their previous positions.
 - Inspect a saved reply’s model, stop reason and available token counts.
 - Review a local text file and insert its contents without granting access
   to a folder. Start a temporary text chat outside saved history.

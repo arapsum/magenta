@@ -29,6 +29,7 @@ impl AgentWorkbench {
         if self.tab_index(&path).is_none() {
             return;
         }
+        self.closed_files.retain(|(closed, _)| closed != &path);
         self.active_path = Some(path);
         self.sync_tree_selection(cx);
         cx.notify();
@@ -47,7 +48,15 @@ impl AgentWorkbench {
             return;
         };
         let was_active = self.active_path.as_deref() == Some(path);
-        self.tabs.remove(index);
+        let tab = self.tabs.remove(index);
+        // Never keep file text, diff previews or failed reads in the stack.
+        if tab.state == TabLoadState::Ready && tab.diff.is_none() && self.project.is_some() {
+            self.closed_files
+                .push((tab.path, tab.editor.read(cx).cursor_position()));
+            if self.closed_files.len() > 16 {
+                self.closed_files.remove(0);
+            }
+        }
         if was_active {
             self.active_path = self
                 .tabs
@@ -57,6 +66,39 @@ impl AgentWorkbench {
         }
         self.sync_tree_selection(cx);
         cx.notify();
+    }
+
+    pub(crate) fn last_closed_file(&self) -> Option<&str> {
+        self.closed_files.last().map(|(path, _)| path.as_str())
+    }
+
+    pub(crate) fn reopen_file(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let Some((path, position)) = self.closed_files.pop() else {
+            return;
+        };
+        self.quick_open(&project.root.clone(), path, Some(position), window, cx);
+    }
+
+    pub(super) fn focus_active_file(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(index) = self
+            .active_path
+            .as_deref()
+            .and_then(|path| self.tab_index(path))
+        {
+            let tab = &self.tabs[index];
+            let editor = tab
+                .diff
+                .as_ref()
+                .filter(|_| tab.mode == WorkbenchViewMode::Diff)
+                .and_then(|diff| diff.editor.as_ref())
+                .unwrap_or(&tab.editor);
+            editor.read(cx).focus_handle(cx).focus(window, cx);
+        } else {
+            self.panel_focus.focus(window, cx);
+        }
     }
 
     pub(super) fn close_active_tab(&mut self, cx: &mut Context<'_, Self>) {
