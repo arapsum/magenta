@@ -31,6 +31,7 @@ impl PromptComposer {
             && self.workspace_task.is_none()
             && self.project_excerpt_task.is_none()
             && (self.is_model_retry() || self.instructions.ready())
+            && (self.attachments.is_empty() || crate::settings::active_backend(cx).accepts_images())
             && content_ready
             && command_ready
             && self.model.is_some()

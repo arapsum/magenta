@@ -53,9 +53,26 @@ const SETUP_SAVE_ERROR: crate::ErrorPresentation = crate::ErrorPresentation {
 };
 
 impl MainView {
+    fn provider_status(&self, backend: magenta_core::ChatBackend) -> SetupItem {
+        if backend == magenta_core::ChatBackend::OpenAi {
+            account_item(&self.account_state)
+        } else {
+            SetupItem {
+                title: crate::backend::label(backend),
+                detail: crate::backend::description(backend).to_owned(),
+                state: if self.model_catalog_state.is_loaded() {
+                    SetupItemState::Ready
+                } else {
+                    SetupItemState::Attention
+                },
+            }
+        }
+    }
+
     pub(crate) fn setup_readiness(&self, cx: &App) -> SetupReadiness {
         let settings = crate::settings::current(cx);
-        let account = account_item(&self.account_state);
+        let backend = crate::settings::active_backend(cx);
+        let account = self.provider_status(backend);
         let models = model_item(self.model_catalog_state, &self.models, &settings);
         let chat_ready = matches!(self.account_state, AccountState::Connected(_))
             && self.model_catalog_state.is_loaded()
@@ -91,7 +108,12 @@ impl MainView {
             workspace: workspace.map_or_else(
                 || SetupItem {
                     title: "Project folder",
-                    detail: "Choose a folder to read files and review edits.".to_owned(),
+                    detail: if backend.supports_projects() {
+                        "Choose a folder to read files and review edits."
+                    } else {
+                        "Project requests require OpenAI. Existing reviews remain available."
+                    }
+                    .to_owned(),
                     state: SetupItemState::Unavailable,
                 },
                 |root| SetupItem {
@@ -103,7 +125,7 @@ impl MainView {
             file_tools: match capability {
                 AgentCapability::Unavailable => SetupItem {
                     title: "File tools",
-                    detail: "Project tools are unavailable in this build.".to_owned(),
+                    detail: "Project tools are unavailable for this provider.".to_owned(),
                     state: SetupItemState::Unavailable,
                 },
                 AgentCapability::Files | AgentCapability::Commands => SetupItem {
@@ -126,7 +148,7 @@ impl MainView {
                 },
                 AgentCapability::Unavailable => SetupItem {
                     title: "Commands",
-                    detail: "Project tools are unavailable in this build.".to_owned(),
+                    detail: "Project tools are unavailable for this provider.".to_owned(),
                     state: SetupItemState::Unavailable,
                 },
             },

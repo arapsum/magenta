@@ -113,3 +113,120 @@ fn rejected_model_credentials_offer_sign_in_instead_of_repeating_the_request(
     click_primary(&mut visual);
     assert_eq!(ports.login_requests.load(Ordering::SeqCst), 1);
 }
+
+fn local_profile(cx: &TestAppContext) -> Arc<TestPorts> {
+    cx.update(|cx| crate::settings::set_active_backend(ChatBackend::Ollama, cx));
+    let ports = saved_account();
+    let provider = ProviderId::new("ollama");
+    ports.account.lock().as_mut().unwrap().provider = provider.clone();
+    ports.models.lock()[0] = ModelDescriptor {
+        provider,
+        default_effort: EffortLevel::None,
+        supported_efforts: vec![EffortLevel::None],
+        ..model("fixture:latest")
+    };
+    ports.settings.lock().chat_backend = ChatBackend::Ollama;
+    ports
+}
+
+#[gpui_kit::test]
+fn local_catalog_failure_clears_choices_and_never_offers_cloud_login(cx: &mut TestAppContext) {
+    let ports = local_profile(cx);
+    let (window, view) = setup_with_projects(cx, ports.clone());
+    cx.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        let setup = main.setup_readiness(cx);
+        assert!(setup.chat_ready);
+        assert!(setup.account.title.contains("Local"));
+        assert!(!main.tab.composer.read(cx).agent_capability().available());
+        assert_eq!(
+            main.account_state.action(),
+            Some(AccountAction::ReloadModels)
+        );
+    });
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("chat-destination").is_some());
+    ports.fail_models.store(true, Ordering::SeqCst);
+    window
+        .update(&mut visual, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.run_account_action(AccountAction::ReloadModels, window, cx);
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.models, vec![]);
+        let setup = main.setup_readiness(cx);
+        assert!(!setup.chat_ready);
+        assert!(setup.models.detail.contains("OLLAMA_NO_CLOUD"));
+        assert_eq!(setup.primary_action, SetupPrimaryAction::ReloadModels);
+    });
+    assert_eq!(ports.login_requests.load(Ordering::SeqCst), 0);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn local_session_opens_cloud_history_without_replaying_or_retargeting_it(cx: &mut TestAppContext) {
+    let ports = local_profile(cx);
+    let mut cloud = page(7);
+    cloud.page.messages = vec![
+        super::reuse_prompt::stored_message(&cloud, 1, MessageRole::User, "Private question"),
+        super::reuse_prompt::stored_message(&cloud, 2, MessageRole::Assistant, "Private answer"),
+    ];
+    let (window, view) = super::reuse_prompt::load_page(cx, ports.clone(), cloud);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert_eq!(main.tab.id, Some(ConversationId(7)));
+                assert!(!main.can_write(cx));
+                assert_eq!(
+                    main.tab.composer.read(cx).blocking_error().unwrap().code,
+                    "MAG-PROVIDER-MISMATCH"
+                );
+                main.regenerate(MessageId(2), window, cx);
+                main.retry_response(MessageId(2), None, window, cx);
+                assert_eq!(main.operation, Operation::Idle);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn a_removed_local_model_cannot_replace_a_saved_answer(cx: &mut TestAppContext) {
+    let ports = local_profile(cx);
+    let mut history = page(9);
+    history.conversation.generation = GenerationConfig::new(
+        ProviderId::new("ollama"),
+        ModelId::new("removed:latest"),
+        EffortLevel::None,
+    );
+    history.page.messages = vec![
+        super::reuse_prompt::stored_message(&history, 1, MessageRole::User, "Question"),
+        super::reuse_prompt::stored_message(&history, 2, MessageRole::Assistant, "Original"),
+    ];
+    let (window, view) = super::reuse_prompt::load_page(cx, ports.clone(), history);
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                assert!(main.can_write(cx));
+                main.regenerate(MessageId(2), window, cx);
+                assert_eq!(main.operation, Operation::Idle);
+                assert_eq!(
+                    main.tab.composer.read(cx).inline_error().unwrap().code,
+                    "MAG-PROVIDER-MODEL"
+                );
+                assert_eq!(
+                    main.tab.conversation.read(cx).snapshot().unwrap().messages[1].content,
+                    "Original"
+                );
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(ports.saves.lock().is_empty());
+}

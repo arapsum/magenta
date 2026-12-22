@@ -403,7 +403,11 @@ impl MainView {
             self.run_account_action(super::AccountAction::Connect, window, cx);
             return;
         }
-        if !self.can_write(cx) {
+        if !self.can_write(cx)
+            || !self.accepts_generation(&request.generation, cx)
+            || (request.workspace_root.is_some()
+                && !crate::settings::active_backend(cx).supports_projects())
+        {
             return;
         }
         let agent = self.agent.clone();
@@ -477,6 +481,7 @@ impl MainView {
 
     pub(super) fn can_write(&self, cx: &Context<'_, Self>) -> bool {
         self.storage_ready.is_ready()
+            && self.saved_provider_matches(cx)
             && self.notes.is_none()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()
@@ -492,6 +497,7 @@ impl MainView {
     }
 
     pub(super) fn update_composer_availability(&self, cx: &mut Context<'_, Self>) {
+        self.refresh_composer_blocking_error(cx);
         let can_write = self.can_write(cx);
         if let Some(library) = &self.library {
             library.update_availability(&self.tab, can_write, cx);

@@ -1,6 +1,6 @@
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, SharedString, px};
-use magenta_core::{AppSettings, AppearanceMode, FontChoice, MathFontStyle};
+use magenta_core::{AppSettings, AppearanceMode, ChatBackend, FontChoice, MathFontStyle};
 
 use crate::theme::{self, BuiltInTheme};
 
@@ -8,6 +8,21 @@ use crate::theme::{self, BuiltInTheme};
 pub struct SettingsGlobal(pub AppSettings);
 
 impl Global for SettingsGlobal {}
+
+struct ActiveBackend(ChatBackend);
+
+impl Global for ActiveBackend {}
+
+/// Set once when wiring the matching desktop ports. Changing a saved preference
+/// must not retarget an existing tab, title request, retry or background stream.
+pub fn set_active_backend(backend: ChatBackend, cx: &mut App) {
+    cx.set_global(ActiveBackend(backend));
+}
+
+pub fn active_backend(cx: &App) -> ChatBackend {
+    cx.try_global::<ActiveBackend>()
+        .map_or_else(ChatBackend::default, |active| active.0)
+}
 
 pub fn init(cx: &mut App) {
     cx.set_global(SettingsGlobal(AppSettings::default()));

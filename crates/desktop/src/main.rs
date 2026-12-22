@@ -5,6 +5,7 @@
 //! ports into the application workflows and UI. Window and process setup live
 //! here, while interaction and layout belong to `magenta-ui`.
 
+mod backends;
 mod diagnostics;
 
 use std::{borrow::Cow, cell::Cell, path::PathBuf, process::ExitCode, rc::Rc, sync::Arc};
@@ -20,11 +21,8 @@ use magenta_application::{
     ConversationHistory, ProjectCatalog, RegenerateMessage, RunWorkspaceAgent, SendMessage,
 };
 use magenta_core::{
-    AgentProvider, ChatProvider, CommandCatalog, ConversationStore, ModelCatalog,
-    ProviderAuthenticator, RepositoryAccess, SettingsStore, WorkspaceAccess,
-    WorkspaceSessionAccess,
+    ConversationStore, RepositoryAccess, SettingsStore, WorkspaceAccess, WorkspaceSessionAccess,
 };
-use magenta_providers::OpenAiProvider;
 use magenta_workspace::{
     AgentFsWorkspace, BubblewrapCommandRunner, LocalRepository, LocalWorkspace,
 };
@@ -302,12 +300,18 @@ fn app_directory(base: Option<PathBuf>, message: &'static str) -> Result<PathBuf
 fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let window_options = main_window_options(cx);
 
-    let provider = Arc::new(OpenAiProvider::new());
-    let chat_provider: Arc<dyn ChatProvider> = provider.clone();
-    let agent_provider: Arc<dyn AgentProvider> = provider.clone();
-    let authenticator: Arc<dyn ProviderAuthenticator> = provider.clone();
-    let command_catalog: Arc<dyn CommandCatalog> = provider.clone();
-    let model_catalog: Arc<dyn ModelCatalog> = provider;
+    let config_dir = app_directory(dirs::config_dir(), "configuration directory unavailable")?;
+    let settings = magenta_storage::TomlSettingsStore::new(config_dir.join("settings.toml"));
+    let backend = settings.startup_backend();
+    let settings_store: Arc<dyn SettingsStore> = Arc::new(settings);
+    magenta_ui::set_active_backend(backend, cx);
+    let backends::Ports {
+        chat: chat_provider,
+        agent: agent_provider,
+        auth: authenticator,
+        commands: command_catalog,
+        models: model_catalog,
+    } = backends::Ports::new(backend);
 
     let data_dir = app_directory(dirs::data_local_dir(), "local data directory unavailable")?;
     let app_store = Arc::new(magenta_storage::TursoAppStore::new(
@@ -333,11 +337,6 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let code_indexer: Arc<dyn magenta_core::CodeIndexMaintainer> = Arc::new(
         magenta_workspace::WorkspaceCodeIndexer::new(code_index.clone(), embeddings.clone()),
     );
-
-    let config_dir = app_directory(dirs::config_dir(), "configuration directory unavailable")?;
-    let settings_store: Arc<dyn SettingsStore> = Arc::new(magenta_storage::TomlSettingsStore::new(
-        config_dir.join("settings.toml"),
-    ));
 
     let send_message = SendMessage::new(Arc::clone(&chat_provider), Arc::clone(&store))
         .with_command_catalog(Arc::clone(&command_catalog));

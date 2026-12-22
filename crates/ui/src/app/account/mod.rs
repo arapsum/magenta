@@ -1,6 +1,6 @@
 mod state;
 
-use magenta_core::ProviderErrorKind;
+use magenta_core::{ChatBackend, ProviderErrorKind};
 pub use state::{AccountAction, AccountState};
 
 use super::*;
@@ -8,7 +8,7 @@ use super::*;
 impl MainView {
     // Entity::update requires mutable context access across its callback.
     #[allow(clippy::needless_pass_by_ref_mut)]
-    pub(crate) fn refresh_composer_blocking_error(&mut self, cx: &mut Context<'_, Self>) {
+    pub(crate) fn refresh_composer_blocking_error(&self, cx: &mut Context<'_, Self>) {
         let error = match &self.account_state {
             AccountState::Failed { error, .. } => Some(*error),
             AccountState::SignedOut => Some(crate::ErrorPresentation {
@@ -26,6 +26,11 @@ impl MainView {
             AccountState::Restoring
             | AccountState::WaitingForBrowser
             | AccountState::Disconnecting => None,
+        };
+        let error = if self.saved_provider_matches(cx) {
+            error
+        } else {
+            Some(crate::backend::DIFFERENT_PROVIDER)
         };
         self.tab.composer.update(cx, |composer, cx| {
             composer.set_account_error(error, cx);
@@ -45,6 +50,7 @@ impl MainView {
         }
         match action {
             AccountAction::Connect => self.begin_login(window, cx),
+            AccountAction::ReloadModels => self.load_models(window, cx),
             AccountAction::Disconnect | AccountAction::RetryDisconnect => self.sign_out(window, cx),
             AccountAction::RetryKeyring => {
                 self.set_account_state(AccountState::Restoring, cx);
@@ -73,7 +79,7 @@ impl MainView {
                         tracing::warn!(
                             kind = ?error.kind,
                             operation = "account.restore",
-                            "could not restore the OpenAI account"
+                            "could not restore the provider session"
                         );
                         main.set_account_state(AccountState::failure(error.kind), cx);
                     }
@@ -89,30 +95,41 @@ impl MainView {
         self.refresh_composer_blocking_error(cx);
         self.sync_settings_setup(cx);
         let catalog = Arc::clone(&self.model_catalog);
+        let backend = crate::settings::active_backend(cx);
         self.model_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = catalog.models().await;
             _ = view.update_in(window, |main, window, cx| {
                 main.model_task = None;
                 match result {
-                    Ok(models) => {
-                        main.set_model_catalog(models, window, cx);
+                    Ok(models) if models.is_empty() && backend == ChatBackend::Ollama => {
+                        main.clear_model_catalog(cx);
+                        main.model_catalog_state =
+                            ModelCatalogState::Failed(crate::backend::catalog_error(
+                                backend,
+                                ProviderErrorKind::ServiceUnavailable,
+                            ));
+                        main.refresh_composer_blocking_error(cx);
+                        main.sync_settings_setup(cx);
                     }
+                    Ok(models) => main.set_model_catalog(models, window, cx),
                     Err(error) => {
                         tracing::warn!(
                             kind = ?error.kind,
                             operation = "models.load",
-                            "could not load OpenAI models"
+                            "could not load provider models"
                         );
-                        if matches!(
-                            error.kind,
-                            ProviderErrorKind::AuthenticationRequired
-                                | ProviderErrorKind::CredentialStore
-                        ) {
-                            main.clear_model_catalog(cx);
+                        main.clear_model_catalog(cx);
+                        if backend == ChatBackend::OpenAi
+                            && matches!(
+                                error.kind,
+                                ProviderErrorKind::AuthenticationRequired
+                                    | ProviderErrorKind::CredentialStore
+                            )
+                        {
                             main.set_account_state(AccountState::failure(error.kind), cx);
                         } else {
                             main.model_catalog_state = ModelCatalogState::Failed(
-                                crate::provider_error_presentation(error.kind),
+                                crate::backend::catalog_error(backend, error.kind),
                             );
                             main.refresh_composer_blocking_error(cx);
                             main.sync_settings_setup(cx);

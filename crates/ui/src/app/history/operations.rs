@@ -75,7 +75,7 @@ impl MainView {
         let Some(id) = self.tab.id else {
             return;
         };
-        if !self.replay_project_matches(cx) {
+        if !self.replay_project_matches(cx) || !self.accepts_replay(target, None, cx) {
             return;
         }
         if self.tab.conversation.read(cx).is_agent_conversation() {
@@ -181,7 +181,9 @@ impl MainView {
         let Some(id) = self.tab.id else {
             return;
         };
-        if !self.replay_project_matches(cx) {
+        if !self.replay_project_matches(cx)
+            || !self.accepts_replay(target, generation_override.as_ref(), cx)
+        {
             return;
         }
         if self.tab.conversation.read(cx).is_agent_conversation() {
@@ -383,5 +385,60 @@ impl MainView {
 
     pub(crate) fn retry_save(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         self.retry_unsaved_run(window, cx);
+    }
+}
+
+impl MainView {
+    pub(in crate::app) fn saved_provider_matches(&self, cx: &Context<'_, Self>) -> bool {
+        let backend = crate::settings::active_backend(cx);
+        self.tab
+            .conversation
+            .read(cx)
+            .conversation_generation()
+            .is_none_or(|generation| backend.matches(&generation.provider))
+    }
+
+    fn accepts_replay(
+        &self,
+        target: MessageId,
+        override_config: Option<&GenerationConfig>,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        let thread = self.tab.conversation.read(cx);
+        let config = override_config
+            .cloned()
+            .or_else(|| thread.generation_for_message(target))
+            .or_else(|| thread.conversation_generation());
+        let project_enabled = !thread.is_agent_conversation()
+            || crate::settings::active_backend(cx).supports_projects();
+        project_enabled && config.is_some_and(|config| self.accepts_generation(&config, cx))
+    }
+
+    pub(super) fn accepts_generation(
+        &self,
+        config: &GenerationConfig,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        let error = if !crate::settings::active_backend(cx).matches(&config.provider) {
+            crate::backend::DIFFERENT_PROVIDER
+        } else if self.model_catalog_state.is_loaded()
+            && self.models.iter().any(|m| {
+                (&m.provider, &m.id) == (&config.provider, &config.model)
+                    && m.supported_efforts.contains(&config.effort)
+            })
+        {
+            return true;
+        } else {
+            crate::ErrorPresentation {
+                title: "Model or effort unavailable",
+                message: "Reload models or choose an available model before sending a new message.",
+                code: "MAG-PROVIDER-MODEL",
+                severity: crate::ErrorSeverity::Warning,
+            }
+        };
+        self.tab
+            .composer
+            .update(cx, |composer, cx| composer.set_inline_error(error, cx));
+        false
     }
 }

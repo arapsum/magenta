@@ -467,7 +467,7 @@ fn page(id: u64) -> ConversationPage {
             id: ConversationId(id),
             title: format!("Thread {id}"),
             generation: GenerationConfig::new(
-                ProviderId::new("test"),
+                ProviderId::new("openai"),
                 ModelId::new("model"),
                 EffortLevel::Medium,
             ),

@@ -117,7 +117,7 @@ impl SidebarView {
             .child(Self::account_menu_separator(cx))
             .child(Self::account_menu_actions(view, popover, is_dark, cx));
 
-        if connected {
+        if connected && crate::settings::active_backend(cx) == magenta_core::ChatBackend::OpenAi {
             surface = surface
                 .child(Self::account_menu_separator(cx))
                 .child(Self::account_plan_button(view, popover, details, cx));

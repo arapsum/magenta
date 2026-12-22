@@ -6,6 +6,7 @@
 //! Concrete provider, database, and workspace adapters are wired by desktop.
 
 mod app;
+mod backend;
 mod components;
 mod error;
 mod settings;
@@ -25,4 +26,4 @@ pub use self::error::{
     ErrorPresentation, ErrorSeverity, MagentaError, Result, notification_for_error,
     provider_error_presentation,
 };
-pub use self::settings::init as init_settings;
+pub use self::settings::{init as init_settings, set_active_backend};

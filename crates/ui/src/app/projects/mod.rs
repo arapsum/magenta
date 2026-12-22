@@ -20,7 +20,28 @@ impl MainView {
         .detach();
     }
 
+    fn project_access_available(&self, cx: &mut Context<'_, Self>) -> bool {
+        if crate::settings::active_backend(cx).supports_projects() {
+            return true;
+        }
+        self.tab.composer.update(cx, |composer, cx| {
+            composer.set_inline_error(
+                crate::ErrorPresentation {
+                    code: "MAG-PROVIDER-PROJECT",
+                    title: "Project requests require OpenAI",
+                    message: "Choose OpenAI in provider settings and restart to attach a folder.",
+                    severity: crate::ErrorSeverity::Warning,
+                },
+                cx,
+            );
+        });
+        false
+    }
+
     pub(crate) fn choose_project(&self, window: &Window, cx: &mut Context<'_, Self>) {
+        if !self.project_access_available(cx) {
+            return;
+        }
         self.tab
             .composer
             .update(cx, |composer, cx| composer.choose_workspace(window, cx));
@@ -50,7 +71,7 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.can_write(cx) {
+        if !self.can_write(cx) || !self.project_access_available(cx) {
             return;
         }
         let Some(root) = root else {
@@ -119,7 +140,10 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.can_write(cx) || !self.tab.composer.read(cx).can_change_project() {
+        if !self.can_write(cx)
+            || !self.project_access_available(cx)
+            || !self.tab.composer.read(cx).can_change_project()
+        {
             return;
         }
         self.set_project(Some(project.clone()), window, cx);

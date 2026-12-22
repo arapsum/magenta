@@ -22,6 +22,21 @@ pub fn profile_details(account: Option<&ProviderAccount>) -> ProfileDetails {
         };
     };
 
+    if account.provider.0 != "openai" {
+        let (name, detail) = match account.provider.0.as_str() {
+            "ollama" => ("Ollama", "Local · Text only"),
+            "anthropic" => ("Anthropic", "Cloud · API key"),
+            _ => ("Provider settings", "Generation disabled"),
+        };
+        return ProfileDetails {
+            name: name.to_owned(),
+            detail: detail.to_owned(),
+            initial: name[..1].to_owned(),
+            tooltip: format!("{name} · Settings"),
+            email: None,
+            plan: None,
+        };
+    }
     let name = account
         .name
         .clone()

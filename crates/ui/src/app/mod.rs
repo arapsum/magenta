@@ -198,13 +198,15 @@ fn configure_agent_composer(
     agent: Option<&RunWorkspaceAgent>,
     cx: &mut Context<'_, MainView>,
 ) {
-    let capability = agent.map_or(AgentCapability::Unavailable, |agent| {
-        if agent.supports_commands() {
-            AgentCapability::Commands
-        } else {
-            AgentCapability::Files
-        }
-    });
+    let capability = agent
+        .filter(|_| crate::settings::active_backend(cx).supports_projects())
+        .map_or(AgentCapability::Unavailable, |agent| {
+            if agent.supports_commands() {
+                AgentCapability::Commands
+            } else {
+                AgentCapability::Files
+            }
+        });
     composer.update(cx, |composer, cx| {
         composer.set_agent_capability(capability, cx);
     });

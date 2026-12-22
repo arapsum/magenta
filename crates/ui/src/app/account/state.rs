@@ -4,6 +4,7 @@ use crate::{ErrorPresentation, ErrorSeverity};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AccountAction {
+    ReloadModels,
     Connect,
     Disconnect,
     RetryKeyring,
@@ -14,6 +15,7 @@ impl AccountAction {
     pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Connect => "Connect ChatGPT…",
+            Self::ReloadModels => "Reload models",
             Self::Disconnect => "Disconnect",
             Self::RetryKeyring => "Retry keyring",
             Self::RetryDisconnect => "Retry disconnect",
@@ -57,10 +59,13 @@ impl AccountState {
         }
     }
 
-    pub(crate) const fn action(&self) -> Option<AccountAction> {
+    pub(crate) fn action(&self) -> Option<AccountAction> {
         match self {
             Self::Restoring | Self::WaitingForBrowser | Self::Disconnecting => None,
             Self::SignedOut => Some(AccountAction::Connect),
+            Self::Connected(account) if account.provider.0 != "openai" => {
+                Some(AccountAction::ReloadModels)
+            }
             Self::Connected(_) => Some(AccountAction::Disconnect),
             Self::Failed { action, .. } => Some(*action),
         }

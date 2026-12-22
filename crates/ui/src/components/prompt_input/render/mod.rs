@@ -36,7 +36,9 @@ impl Render for PromptComposer {
         let submit_view = cx.entity();
         let generating = self.is_generating();
         let show_project = self.agent_capability.available() || self.workspace_root.is_some();
-        let can_add_attachment = self.attachments.len() < MAX_ATTACHMENTS;
+        let backend = crate::settings::active_backend(cx);
+        let can_add_attachment =
+            backend.accepts_images() && self.attachments.len() < MAX_ATTACHMENTS;
         let has_extras = self.inline_error().is_some()
             || self.blocking_error().is_some()
             || self.is_model_retry()
@@ -119,6 +121,9 @@ impl Render for PromptComposer {
                         )
                     }),
             )
+            .when(backend != magenta_core::ChatBackend::OpenAi, |this| {
+                this.child(destination(backend, cx))
+            })
             .when(show_project, |this| {
                 this.child(self.workspace_rail(submit_view.clone(), cx))
             })
@@ -134,6 +139,8 @@ fn provider_menu_label(provider: &ProviderId) -> String {
         "OpenAI".to_owned()
     } else if id.starts_with("anthropic") || id.starts_with("claude") {
         "Anthropic".to_owned()
+    } else if id == "ollama" {
+        "Ollama · Local".to_owned()
     } else if id.starts_with("google") || id.starts_with("gemini") {
         "Gemini".to_owned()
     } else {
@@ -163,4 +170,13 @@ const fn effort_description(effort: &EffortLevel) -> &'static str {
         EffortLevel::XHigh | EffortLevel::Max => "Deepest",
         EffortLevel::Custom { .. } => "Custom",
     }
+}
+
+fn destination(backend: magenta_core::ChatBackend, cx: &App) -> impl IntoElement {
+    div()
+        .debug_selector(|| "chat-destination".into())
+        .mt(px(4.))
+        .text_size(px(11.))
+        .text_color(cx.theme().muted_foreground)
+        .child(crate::backend::label(backend))
 }

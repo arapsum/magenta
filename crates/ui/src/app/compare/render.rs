@@ -144,6 +144,7 @@ impl Comparison {
                 .child(div().debug_selector(|| "compare-question".into())
                     .child(Textarea::new(&self.prompt).w_full().aria_label("Question for both models"))))
             .child(selectors)
+            .child(div().text_size(px(12.)).font_medium().child(crate::backend::label(crate::settings::active_backend(cx))))
             .child(div().text_color(theme.muted_foreground).text_size(px(13.)).line_height(px(19.))
                 .child("Only the text above goes to each model. Chat history, images, commands and project access stay out. Both requests may use your plan limits or incur charges."))
             .when_some(budgets.err(), |panel, error| panel.child(div()

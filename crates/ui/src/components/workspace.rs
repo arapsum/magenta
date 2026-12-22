@@ -101,18 +101,20 @@ fn render_setup_panel(
         .child(render_setup_item(
             "setup-workspace",
             &setup.workspace,
-            Some(
-                Button::new("setup-choose-workspace")
-                    .ghost()
-                    .small()
-                    .label("Choose…")
-                    .on_click(move |_, window, cx| {
-                        workspace_view.update(cx, |main, cx| {
-                            main.choose_project(window, cx);
-                        });
-                    })
-                    .into_any_element(),
-            ),
+            crate::settings::active_backend(cx)
+                .supports_projects()
+                .then(|| {
+                    Button::new("setup-choose-workspace")
+                        .ghost()
+                        .small()
+                        .label("Choose…")
+                        .on_click(move |_, window, cx| {
+                            workspace_view.update(cx, |main, cx| {
+                                main.choose_project(window, cx);
+                            });
+                        })
+                        .into_any_element()
+                }),
             cx,
         ))
         .when(!compact, |this| {
@@ -181,7 +183,9 @@ fn render_setup_intro(ready: bool, cx: &gpui_kit::App) -> AnyElement {
                 .text_size(px(12.))
                 .line_height(px(18.))
                 .text_color(cx.theme().muted_foreground)
-                .child(if ready {
+                .child(if !crate::settings::active_backend(cx).supports_projects() {
+                    "Review the destination and available models below. Choose a different provider in Settings."
+                } else if ready {
                     "Your account and model are ready. Add a project whenever you need file tools."
                 } else {
                     "Connect ChatGPT to get started. You can add a project later."
