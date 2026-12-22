@@ -28,6 +28,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
 | Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
 | Review inbox | [Projection](src/app/runs/inbox.rs) and [navigation](src/app/review_inbox.rs) for active runs, approvals, failed saves and recovered edits |
+| Message bookmarks | [Finder](src/app/finder/mod.rs) searches bookmarked messages and opens their exact page. The conversation view tracks saved markers across page changes |
 | Working notes | [Notes](src/app/notes/mod.rs) opens a separate editor with revision history, export and a link back to the saved turn |
 | Provider selection | [Settings](src/app/settings_window/providers.rs) chooses the next provider. [Session state](src/settings.rs) pins the current destination until restart |
 | Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
@@ -128,6 +129,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action | Shortcut |
 | --- | --- |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
+| Message bookmarks | Ctrl+Shift+B or Cmd+Shift+B on macOS |
+| Move open tab in its group | Ctrl+Shift+Page Up / Page Down or Cmd+Shift+Page Up / Page Down on macOS |
 | Find in this chat | Ctrl+F or Cmd+F on macOS |
 | Next / previous matching message | Enter / Shift+Enter in Find |
 | New conversation tab | Ctrl+T or Cmd+T on macOS |
@@ -138,6 +141,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Prompt library | Ctrl+Shift+P or Cmd+Shift+P on macOS |
 | Review inbox | Ctrl+Shift+I or Cmd+Shift+I on macOS |
 | Working notes | Ctrl+Shift+N or Cmd+Shift+N on macOS |
+| Reuse the selected note from search | Ctrl+Enter or Cmd+Enter on macOS |
 | Save a note revision | Ctrl+Enter or Cmd+Enter on macOS |
 | Save a template or insert its preview | Ctrl+Enter or Cmd+Enter on macOS |
 | Switch file/diff mode | Ctrl+Shift+D; Cmd+Shift+D on macOS |

@@ -18,6 +18,9 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   a folder without leaving the thread or losing your draft.
 - Conversation tabs with separate drafts and file views, keyboard navigation,
   background replies and a way to reopen a closed draft in the same window.
+- Pin and reorder open conversation tabs within the current window.
+- Bookmark individual questions and answers, search them and jump to the
+  matching message. Search working notes and open the saved text as a draft.
 - Copy or save an entire conversation as Markdown or versioned JSON from
   the sidebar or tab menu. Exports mark partial replies and omitted images.
 - Reuse a question as an editable draft in a new tab without sending it or

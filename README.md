@@ -83,11 +83,19 @@ open conversations and actions for the selected chat.
 | --- | --- | --- |
 | New tab | Ctrl+T | Cmd+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
+| Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
+| Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
 | Close tab | Ctrl+W | Cmd+W |
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
 | Find in conversation | Ctrl+F | Cmd+F |
 | Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
+
+Choose **Pin tab** from the arrow menu to keep that tab in the first group.
+Move it left or right within its group. **Unpin tab** brings it back to
+the other tabs. Reopening a closed tab restores the draft without the pin.
+Sidebar pins still control
+which saved chats stay at the top of history.
 
 When the workbench has focus, next, previous and close act on file tabs.
 You can also close a conversation with its **×** or a middle click. Closing
@@ -109,6 +117,18 @@ from recents and global search. Select **Archived** in the sidebar to browse
 it and **Restore** to resume sending. Archiving keeps messages, images and
 open tabs. Finish pending replies, saves and reviews before archiving.
 A recovered review in an archived chat also appears under **Needs attention**.
+
+### Message bookmarks
+
+Choose the star under a saved question or answer. Open **Search chats →
+Bookmarks** or press **Ctrl+Shift+B** (**Cmd+Shift+B** on macOS). Filter by
+chat title or message text. Use ↑ and ↓ to select, then Enter to jump to
+the saved message. The finder shows the 50 most recent matches. Narrow
+the search to find older results.
+
+Select a starred message's star again to remove its bookmark. Archiving
+a chat hides its results until restored. Deleting the chat removes its
+bookmarks. A branch starts with its own bookmarks.
 
 ### Branch and compare
 
@@ -169,6 +189,11 @@ keeps a link to that reply. Editing a note leaves the transcript and
 project files alone.
 
 Open **Working notes** from the tab menu or press **Ctrl+Shift+N**.
+Type to search titles and the current Markdown. Press ↑ or ↓ to select a
+note, Enter to edit, or **Ctrl+Enter** to open the saved body as a fresh
+draft. The draft starts without project access or attachments. In the
+editor, save changes before choosing **Open as draft**.
+
 Use **Compare revisions** to see a previous version alongside the current
 one. **Restore earlier revision** makes a new saved copy and keeps both
 versions. **View source** opens the saved reply if it still exists.
@@ -261,10 +286,11 @@ for preserving images and other app data.
   and effort choices, and indicators for running replies, reviews and failed saves.
 - A [searchable prompt library](#prompt-library) with named templates,
   reusable variables and live insertion previews.
+- [Message bookmarks](#message-bookmarks) for questions and answers across chats.
 - [Conversation branches and temporary model comparisons](#branch-and-compare).
 - [Explicit file excerpts and project instructions](#project-context).
 - A [review inbox](#review-inbox) across chats and projects.
-- [Working notes](#working-notes) with Markdown export and revision history.
+- [Working notes](#working-notes) with search, reuse, Markdown export and revision history.
 - [Provider selection](#choose-a-provider) with separate model defaults.
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and

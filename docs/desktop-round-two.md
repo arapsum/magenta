@@ -24,6 +24,16 @@ lifetimes. Keeping them separate avoids duplicate chats and copied answers.
 | J2 · Find and reuse notes | [Open WebUI notes](https://docs.openwebui.com/features/notes/) | Search saved titles and current Markdown, then open a matching note as an editable draft. Keep the source, old revisions and existing draft intact. |
 | J3 · Message bookmarks | [Msty conversation bookmarks](https://docs.msty.ai/studio/v3/conversations) | Save a link to a specific question or answer. Filter and return to it across pages and restarts. Deletion removes the link. Branches inherit no bookmarks. |
 
+**Delivered** · [Window tabs](../README.md#conversation-tabs),
+[working notes](../README.md#working-notes) and
+[bookmarks](../README.md#message-bookmarks). Twenty desktop tests passed
+for tabs, notes, bookmarks and the existing finder. Both storage adapters
+passed the [bookmark checks](../crates/storage/test/bookmarks.rs),
+including restore with reused message IDs. X11 kept a pinned draft at
+the front while a third tab moved, recovered two bookmarks in one chat
+and opened a note after restart by matching text inside a code block.
+The copied draft matched the original Markdown byte for byte.
+
 ## K · Reuse and revise
 
 Build on the same navigation, template and branch code. Every action below

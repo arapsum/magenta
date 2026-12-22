@@ -47,7 +47,7 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **5**. Immediate
+persistence with local Turso and `_magenta_schema` version **6**. Immediate
 transactions retain the existing atomic turn lifecycle. Search currently uses
 portable `LIKE` queries; FTS is not enabled in the application adapter.
 
@@ -125,14 +125,24 @@ Turso stages and checks the upgrade before replacing the original.
 under a writer lock before atomic replacement. Reject stale, oversized or
 invalid writes without replacing the previous file.
 
+## Message bookmarks
+
+The [bookmark table](src/bookmarks/schema.sql) stores one message reference
+and timestamp per saved marker. SQLite 12 and Turso app 6 both remove the
+marker when its message is deleted. The finder reads the current title and
+text, filters before limiting the result count and excludes archived chats.
+Markers are independent of sidebar pins, notes and copied branch histories.
+See the [persistence and restore tests](test/bookmarks.rs).
+
 ## Schema and attachments
 
-[schema.sql](src/schema.sql) defines legacy SQLite schema version **11**.
-[migrations](src/migrations/mod.rs) upgrade versions 1–10 transactionally.
+[schema.sql](src/schema.sql) defines legacy SQLite schema version **12**.
+[migrations](src/migrations/mod.rs) upgrade versions 1–11 transactionally.
 They add managed-attachment metadata (v2), agent runs/activity (v3), projects (v4), FTS
 search (v5), omitted-context counts (v6), structured response failures (v7),
 unified assistant traces and thinking duration (v8), typed commands (v9),
-project roots on agent runs (v10), and archives and branches (v11).
+project roots on agent runs (v10), archives and branches (v11) and message
+bookmarks (v12).
 Unknown schema versions are rejected. Update both fresh schema and migrations
 when changing persisted fields.
 

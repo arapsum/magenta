@@ -11,6 +11,8 @@ platform support.
 
 The [desktop feature milestones](docs/feature-milestones.md) compare
 existing AI apps and sequence product work alongside these release gates.
+The [second round](docs/desktop-round-two.md) adds three groups of features
+for finding work, revising it and controlling context.
 
 ## Implementation status — December 22, 2026
 
