@@ -2,6 +2,9 @@ use std::path::PathBuf;
 
 use super::*;
 
+#[path = "send_message/temporary.rs"]
+mod temporary;
+
 #[test]
 fn attachment_only_turn_uses_the_first_image_name_for_its_title() {
     let attachments = vec![AttachmentDraft {

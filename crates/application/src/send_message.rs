@@ -171,6 +171,39 @@ impl SendMessage {
         Ok(requests.map(|(request, _)| self.provider.stream(request)))
     }
 
+    /// Estimate the temporary request using the same context selection as sending it.
+    /// Supply completed pairs in chronological order. Blank pairs are ignored.
+    ///
+    /// # Errors
+    /// Rejects a blank prompt or one that exceeds the model's input budget.
+    pub fn temporary_budget(
+        generation: &GenerationConfig,
+        completed: &[(String, String)],
+        prompt: &str,
+    ) -> Result<ContextBudgetReport, &'static str> {
+        temporary_context(generation, completed, prompt).map(|(_, report)| report)
+    }
+
+    /// Start a plain chat stream with the current prompt and recent completed turns.
+    /// The provider receives selected text from the in-memory session.
+    /// Dropping the stream cancels the request.
+    ///
+    /// # Errors
+    /// Rejects a blank prompt or one that exceeds the model's input budget.
+    pub fn temporary_chat(
+        &self,
+        generation: &GenerationConfig,
+        completed: &[(String, String)],
+        prompt: &str,
+    ) -> Result<GenerationStream, &'static str> {
+        let (messages, _) = temporary_context(generation, completed, prompt)?;
+        Ok(self.provider.stream(GenerationRequest {
+            generation: generation.clone(),
+            messages,
+            instructions: None,
+        }))
+    }
+
     /// Commits the turn before starting the provider.
     ///
     /// # Errors
@@ -265,6 +298,29 @@ impl SendMessage {
     }
 }
 
+fn temporary_context(
+    generation: &GenerationConfig,
+    completed: &[(String, String)],
+    prompt: &str,
+) -> Result<(Vec<Message>, ContextBudgetReport), &'static str> {
+    if prompt.trim().is_empty() {
+        return Err("Enter a message to start a temporary reply.");
+    }
+    let messages = completed
+        .iter()
+        .filter(|(user, answer)| !user.trim().is_empty() && !answer.trim().is_empty())
+        .flat_map(|(user, answer)| {
+            [
+                plain_message(MessageRole::User, user),
+                plain_message(MessageRole::Assistant, answer),
+            ]
+        })
+        .chain(std::iter::once(plain_message(MessageRole::User, prompt)))
+        .collect::<Vec<_>>();
+    select_context(&messages, generation.limits, 0)
+        .map_err(|_| "This message exceeds the selected model’s input budget.")
+}
+
 fn comparison_requests(
     prompt: &str,
     [left, right]: [&ModelDescriptor; 2],
@@ -275,18 +331,7 @@ fn comparison_requests(
     if left.provider != right.provider || left.id == right.id {
         return Err("Choose two different models from the connected provider.");
     }
-    let question = Message {
-        id: MessageId(0),
-        conversation_id: ConversationId(0),
-        role: MessageRole::User,
-        command_id: None,
-        content: prompt.to_owned(),
-        status: MessageStatus::Complete,
-        attachments: Vec::new(),
-        generation_outcome: None,
-        failure: None,
-        assistant_trace: AssistantTrace::default(),
-    };
+    let question = plain_message(MessageRole::User, prompt);
     let request = |model: &ModelDescriptor| {
         let (messages, report) =
             select_context(std::slice::from_ref(&question), model.limits, 0)
@@ -307,6 +352,21 @@ fn comparison_requests(
         ))
     };
     Ok([request(left)?, request(right)?])
+}
+
+fn plain_message(role: MessageRole, content: &str) -> Message {
+    Message {
+        id: MessageId(0),
+        conversation_id: ConversationId(0),
+        role,
+        command_id: None,
+        content: content.to_owned(),
+        status: MessageStatus::Complete,
+        attachments: Vec::new(),
+        generation_outcome: None,
+        failure: None,
+        assistant_trace: AssistantTrace::default(),
+    }
 }
 
 fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
