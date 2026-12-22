@@ -18,6 +18,7 @@ mod tabs;
 #[path = "../../test/app/mod.rs"]
 mod tests;
 mod thread_find;
+mod transient;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 

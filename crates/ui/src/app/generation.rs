@@ -15,6 +15,22 @@ use super::{MainView, SettingsWindow};
 struct GenerationFallbackNotification;
 
 impl MainView {
+    /// A reviewed send must keep the active provider, model and effort.
+    pub(super) fn available_generation(
+        &self,
+        cx: &gpui_kit::App,
+    ) -> Option<magenta_core::GenerationConfig> {
+        let composer = self.tab.composer.read(cx);
+        let generation = composer.selected_generation()?;
+        let account = self.account_state.connected()?;
+        (account.provider == generation.provider
+            && self.model_catalog_state.is_loaded()
+            && crate::settings::active_backend(cx).matches(&generation.provider)
+            && composer.active_model_available()
+            && composer.active_effort_available())
+        .then_some(generation)
+    }
+
     pub(crate) fn set_model_catalog(
         &mut self,
         models: Vec<ModelDescriptor>,

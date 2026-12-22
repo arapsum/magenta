@@ -78,9 +78,9 @@ fn compare_requires_confirmation_and_stopping_one_model_preserves_the_other(
     visual.run_until_parked();
     view.read_with(cx, |main, _| {
         let answers = main.comparison.as_ref().unwrap().answers.as_ref().unwrap();
-        assert_eq!(answers[0].status, "Stopped");
+        assert_eq!(answers[0].status.label(), "Stopped");
         assert_eq!(answers[0].text, "Partial");
-        assert_eq!(answers[1].status, "Complete");
+        assert_eq!(answers[1].status.label(), "Complete");
         assert_eq!(answers[1].text, "Answer B");
     });
     click(&mut visual, "compare-close");

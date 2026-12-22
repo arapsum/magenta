@@ -30,16 +30,8 @@ pub(super) struct ConfirmedTask {
 impl MainView {
     pub(super) fn task_destination(&self, cx: &Context<'_, Self>) -> Option<Destination> {
         let composer = self.tab.composer.read(cx);
-        let generation = composer.selected_generation()?;
+        let generation = self.available_generation(cx)?;
         let backend = crate::settings::active_backend(cx);
-        if !matches!(self.account_state, AccountState::Connected(_))
-            || !self.model_catalog_state.is_loaded()
-            || !backend.matches(&generation.provider)
-            || !composer.active_model_available()
-            || !composer.active_effort_available()
-        {
-            return None;
-        }
         let project = composer.workspace_root().filter(|path| {
             backend.supports_projects()
                 && self.agent.is_some()

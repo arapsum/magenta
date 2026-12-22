@@ -1,6 +1,7 @@
 //! Optional, transient two-model comparison. Only the reviewed question is sent.
 mod render;
 
+use super::transient::Answer;
 use super::*;
 use futures_util::StreamExt as _;
 use gpui_kit::{
@@ -11,9 +12,7 @@ use gpui_kit::{
         select::{SearchableVec, SelectEvent, SelectState},
     },
 };
-use magenta_core::{
-    ContextBudgetReport, FinishReason, GenerationEvent, GenerationStream, ProviderError,
-};
+use magenta_core::{ContextBudgetReport, GenerationStream};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
@@ -36,49 +35,6 @@ pub(super) struct Comparison {
     pickers: [Entity<SelectState<Models>>; 2],
     _subscriptions: Vec<Subscription>,
     pub(super) answers: Option<[Answer; 2]>,
-}
-
-pub(super) struct Answer {
-    model: String,
-    pub(super) text: String,
-    pub(super) status: &'static str,
-    task: Option<Task<()>>,
-}
-
-impl Answer {
-    fn accept(&mut self, event: Option<Result<GenerationEvent, ProviderError>>) -> bool {
-        match event {
-            Some(Ok(
-                GenerationEvent::TextDelta(text)
-                | GenerationEvent::TextDeltaWithPhase { delta: text, .. },
-            )) => {
-                self.text.push_str(&text);
-                self.status = "Responding…";
-                return true;
-            }
-            Some(Ok(GenerationEvent::Completed(outcome))) => {
-                self.status = match outcome.finish_reason {
-                    FinishReason::Stop if !self.text.is_empty() => "Complete",
-                    FinishReason::Length => "Output limit reached",
-                    FinishReason::ContentFilter => "Response filtered",
-                    _ => "Incomplete response",
-                };
-            }
-            Some(Err(error)) => {
-                self.status = crate::provider_error_presentation(error.kind).message;
-            }
-            None => self.status = "Connection ended before the answer finished.",
-            _ => return true,
-        }
-        self.task = None;
-        false
-    }
-
-    fn stop(&mut self) {
-        if self.task.take().is_some() {
-            self.status = "Stopped";
-        }
-    }
 }
 
 impl Comparison {
@@ -205,9 +161,6 @@ impl MainView {
                         return false;
                     };
                     let answer = &mut answers[side];
-                    if answer.task.is_none() {
-                        return false;
-                    }
                     let more = answer.accept(event);
                     cx.notify();
                     more
@@ -217,12 +170,7 @@ impl MainView {
                 }
             }
         });
-        Answer {
-            model,
-            text: String::new(),
-            status: "Waiting for response…",
-            task: Some(task),
-        }
+        Answer::new(model, task)
     }
 
     fn dismiss_comparison(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

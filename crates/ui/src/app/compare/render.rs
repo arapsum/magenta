@@ -308,7 +308,7 @@ impl Answer {
                     .pb(px(6.))
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(self.status),
+                    .child(self.status.label()),
             )
             .child(
                 div()
