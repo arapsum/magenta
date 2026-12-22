@@ -3,9 +3,9 @@ use std::sync::Arc;
 use futures_util::StreamExt as _;
 use magenta_core::{
     AssistantTrace, AttachmentDraft, BeginTurn, ChatProvider, CommandCatalog, CommandId,
-    Conversation, ConversationId, ConversationMode, ConversationStore, GenerationConfig,
-    GenerationEvent, GenerationRequest, GenerationStream, Message, MessageId, MessageRole,
-    MessageStatus,
+    ContextBudgetReport, Conversation, ConversationId, ConversationMode, ConversationStore,
+    GenerationConfig, GenerationEvent, GenerationRequest, GenerationStream, Message, MessageId,
+    MessageRole, MessageStatus, ModelDescriptor, select_context,
 };
 
 use crate::trace::traced_generation_stream;
@@ -111,6 +111,33 @@ impl SendMessage {
         self
     }
 
+    /// Estimate each independent text-only request before the user confirms.
+    ///
+    /// # Errors
+    /// Rejects an empty prompt, duplicate or incompatible models, and a prompt
+    /// that cannot fit in both models' input budgets.
+    pub fn comparison_budgets(
+        prompt: &str,
+        models: [&ModelDescriptor; 2],
+    ) -> Result<[ContextBudgetReport; 2], &'static str> {
+        comparison_requests(prompt, models).map(|requests| requests.map(|(_, budget)| budget))
+    }
+
+    /// Start two temporary plain chat streams after explicit confirmation. No
+    /// history, title request, command resolution or project tools participate.
+    /// Drop either stream to cancel that request independently.
+    ///
+    /// # Errors
+    /// Both budgets and model choices must be valid before either request starts.
+    pub fn compare_text(
+        &self,
+        prompt: &str,
+        models: [&ModelDescriptor; 2],
+    ) -> Result<[GenerationStream; 2], &'static str> {
+        let requests = comparison_requests(prompt, models)?;
+        Ok(requests.map(|(request, _)| self.provider.stream(request)))
+    }
+
     /// Commits the turn before starting the provider.
     ///
     /// # Errors
@@ -203,6 +230,50 @@ impl SendMessage {
             .await?;
         Ok(changed.then_some(title))
     }
+}
+
+fn comparison_requests(
+    prompt: &str,
+    [left, right]: [&ModelDescriptor; 2],
+) -> Result<[(GenerationRequest, ContextBudgetReport); 2], &'static str> {
+    if prompt.trim().is_empty() {
+        return Err("Enter the question you want to compare.");
+    }
+    if left.provider != right.provider || left.id == right.id {
+        return Err("Choose two different models from the connected provider.");
+    }
+    let question = Message {
+        id: MessageId(0),
+        conversation_id: ConversationId(0),
+        role: MessageRole::User,
+        command_id: None,
+        content: prompt.to_owned(),
+        status: MessageStatus::Complete,
+        attachments: Vec::new(),
+        generation_outcome: None,
+        failure: None,
+        assistant_trace: AssistantTrace::default(),
+    };
+    let request = |model: &ModelDescriptor| {
+        let (messages, report) =
+            select_context(std::slice::from_ref(&question), model.limits, 0)
+                .map_err(|_| "This question exceeds a selected model’s input budget.")?;
+        let generation = GenerationConfig::new(
+            model.provider.clone(),
+            model.id.clone(),
+            model.default_effort.clone(),
+        )
+        .with_limits(model.limits);
+        Ok::<_, &'static str>((
+            GenerationRequest {
+                generation,
+                messages,
+                instructions: None,
+            },
+            report,
+        ))
+    };
+    Ok([request(left)?, request(right)?])
 }
 
 fn title_from_prompt(prompt: &str, attachments: &[AttachmentDraft]) -> String {
