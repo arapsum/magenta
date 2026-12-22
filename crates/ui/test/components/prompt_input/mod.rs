@@ -392,7 +392,7 @@ fn active_chat_thread_uses_the_reading_column_width(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn chat_drafts_move_generation_controls_below_the_text_area(cx: &mut TestAppContext) {
+fn typing_keeps_the_model_picker_below_the_input_without_moving_it(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(
         size(gpui_kit::px(720.), gpui_kit::px(420.)),
@@ -401,11 +401,10 @@ fn chat_drafts_move_generation_controls_below_the_text_area(cx: &mut TestAppCont
 
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    let compact_height = visual
-        .debug_bounds("prompt-composer-surface")
-        .expect("the compact composer should be visible")
-        .size
-        .height;
+    let empty = visual.debug_bounds("prompt-composer-surface").unwrap();
+    let picker = visual.debug_bounds("prompt-model-selector").unwrap();
+    let editor = visual.debug_bounds("prompt-input-content").unwrap();
+    assert!(picker.top() >= editor.bottom());
 
     window
         .update(cx, |composer, window, cx| {
@@ -430,8 +429,27 @@ fn chat_drafts_move_generation_controls_below_the_text_area(cx: &mut TestAppCont
         .debug_bounds("prompt-model-selector")
         .expect("the model selector should be visible");
 
-    assert!(expanded.size.height > compact_height);
-    assert!(selector.center().y > input.center().y);
+    assert_eq!(expanded, empty);
+    assert_eq!(selector, picker);
+    assert!(selector.top() >= input.bottom());
+
+    window
+        .update(cx, |composer, window, cx| {
+            composer.input.update(cx, |input, cx| {
+                input.set_value("Line one\nTwo\nThree\nFour\nFive", window, cx);
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    let tall = visual.debug_bounds("prompt-composer-surface").unwrap();
+    assert!(tall.size.height > empty.size.height);
+    assert!(
+        visual.debug_bounds("prompt-model-selector").unwrap().top()
+            >= visual
+                .debug_bounds("prompt-input-content")
+                .unwrap()
+                .bottom()
+    );
 }
 
 #[gpui_kit::test]

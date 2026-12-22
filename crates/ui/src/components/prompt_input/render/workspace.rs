@@ -1,6 +1,7 @@
 use super::*;
 use crate::components::visual::tabbable_button;
 use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::component::button::ButtonCustomVariant;
 
 impl PromptComposer {
     pub(crate) fn code_preview(&self, cx: &Context<'_, Self>) -> impl IntoElement {
@@ -65,9 +66,6 @@ impl PromptComposer {
     fn workspace_controls(&self, view: Entity<Self>, cx: &Context<'_, Self>) -> AnyElement {
         let files_view = view.clone();
         let changes_view = view.clone();
-        if self.workspace_root.is_none() {
-            return self.workspace_button(view, cx);
-        }
         let narrow = self.narrow_layout;
         let utility_button = |id: &'static str, icon, label| {
             Button::new(id)
@@ -146,31 +144,6 @@ impl PromptComposer {
             .into_any_element()
     }
 
-    pub(super) fn compact_row(
-        &self,
-        view: Entity<Self>,
-        generating: bool,
-        ready: bool,
-        can_add_attachment: bool,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        h_flex()
-            .w_full()
-            .min_w_0()
-            .min_h(px(36.))
-            .items_center()
-            .gap(px(7.))
-            .child(self.utility_controls(view.clone(), can_add_attachment, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(self.render_input_content(cx)),
-            )
-            .child(self.generation_controls(view, generating, ready, cx))
-            .into_any_element()
-    }
-
     pub(super) fn footer(
         &self,
         submit_view: Entity<Self>,
@@ -201,32 +174,36 @@ impl PromptComposer {
     ) -> impl IntoElement {
         h_flex()
             .flex_none()
-            .gap(px(6.))
-            .child(self.add_menu_button(view, can_add_attachment, cx))
+            .items_center()
+            .gap(px(4.))
+            .text_color(cx.theme().secondary_foreground)
+            .child(self.add_menu_button(view.clone(), can_add_attachment))
             .when(!self.narrow_layout, |this| {
-                this.child(
-                    Button::new("prompt-library-trigger")
-                        .debug_selector(|| "prompt-library-trigger".into())
-                        .accessibility_label("Open prompt library")
-                        .tooltip("Prompt library")
-                        .ghost()
-                        .size(px(32.))
-                        .p_0()
-                        .rounded(px(9.))
-                        .icon(IconName::BookOpen)
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            cx.emit(PromptComposerEvent::OpenPromptLibrary);
-                        })),
-                )
+                this.child(div().mx(px(3.)).w(px(1.)).h(px(16.)).bg(cx.theme().input))
+                    .child(
+                        Button::new("prompt-library-trigger")
+                            .debug_selector(|| "prompt-library-trigger".into())
+                            .accessibility_label("Open prompt library")
+                            .tooltip("Prompt library")
+                            .ghost()
+                            .compact()
+                            .h(px(32.))
+                            .px(px(7.))
+                            .rounded(px(6.))
+                            .icon(IconName::BookOpen)
+                            .label("Prompts")
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                cx.emit(PromptComposerEvent::OpenPromptLibrary);
+                            })),
+                    )
             })
+            .when(
+                self.workspace_root.is_none() && self.agent_capability.available(),
+                |this| this.child(self.workspace_button(view, cx)),
+            )
     }
 
-    fn add_menu_button(
-        &self,
-        view: Entity<Self>,
-        can_add_attachment: bool,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
+    fn add_menu_button(&self, view: Entity<Self>, can_add_attachment: bool) -> AnyElement {
         let can_choose_project = self.agent_capability.available() && self.can_change_project();
         let show_prompt_library = self.narrow_layout;
         let commands = self
@@ -253,10 +230,7 @@ impl PromptComposer {
             })
             .size(px(32.))
             .p_0()
-            .rounded(px(9.))
-            .border_1()
-            .border_color(cx.theme().border.opacity(0.8))
-            .bg(cx.theme().secondary)
+            .rounded(px(6.))
             .icon(IconName::Plus);
 
         Popover::new("prompt-add-menu")
@@ -534,7 +508,16 @@ impl PromptComposer {
             .child(
                 Button::new("prompt-submit")
                     .when(generating, ButtonVariants::secondary)
-                    .when(!generating, ButtonVariants::primary)
+                    .when(!generating, |button| {
+                        let ink = cx.theme().foreground;
+                        button.custom(
+                            ButtonCustomVariant::new(cx)
+                                .color(ink)
+                                .foreground(cx.theme().background)
+                                .hover(ink.opacity(0.88))
+                                .active(ink.opacity(0.76)),
+                        )
+                    })
                     .disabled(!ready && !generating)
                     .accessibility_id(if generating {
                         "prompt-stop-response"
@@ -547,13 +530,13 @@ impl PromptComposer {
                     } else {
                         submit_label
                     })
-                    .size(px(36.))
+                    .size(px(32.))
                     .p_0()
-                    .rounded_full()
+                    .rounded(px(7.))
                     .icon(if generating {
                         Icon::empty().path("icons/generation-stop.svg")
                     } else {
-                        Icon::new(IconName::ChevronUp)
+                        Icon::new(gpui_kit::assets::IconName::Send)
                     })
                     .on_click(move |_, _window, cx| {
                         submit_view.update(cx, |composer, cx| {

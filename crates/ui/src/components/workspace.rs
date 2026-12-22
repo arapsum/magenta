@@ -1,3 +1,4 @@
+use chrono::Timelike as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
@@ -15,18 +16,18 @@ use crate::app::{
     MainView,
     setup::{SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness},
 };
-use crate::components::{prompt_input::PromptComposer, sidebar::SidebarView};
+use crate::components::prompt_input::PromptComposer;
 
 mod starters;
 
 fn render_landing_content(
     mode: &ConversationMode,
     composer: &Entity<PromptComposer>,
+    name: Option<&str>,
     setup: Option<SetupReadiness>,
     compact_setup: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
-    let show_starters = setup.is_none() && !composer.read(cx).has_draft(cx);
     let has_setup = setup.is_some();
 
     v_flex()
@@ -34,24 +35,31 @@ fn render_landing_content(
         .debug_selector(|| "new-chat-start-content".into())
         .w_full()
         .max_w(px(660.))
-        .gap(px(if has_setup { 16. } else { 24. }))
+        .gap(px(if has_setup { 16. } else { 26. }))
         .child(
             v_flex()
                 .w_full()
-                .gap(px(9.))
+                .items_center()
+                .text_center()
+                .gap(px(8.))
+                .when(!has_setup, |header| header.pb(px(7.)))
                 .child(
                     div()
-                        .text_size(px(if compact_setup { 28. } else { 34. }))
-                        .line_height(px(42.))
-                        .font_medium()
+                        .text_size(px(if compact_setup { 29. } else { 36. }))
+                        .line_height(px(44.))
+                        .font_family(crate::settings::display_font(cx))
                         .text_color(cx.theme().foreground)
-                        .child("What’s on your mind?"),
+                        .child(if has_setup {
+                            "Welcome to Magenta".to_owned()
+                        } else {
+                            greeting(chrono::Local::now().hour(), name)
+                        }),
                 )
-                .when(!compact_setup, |this| {
+                .when(!has_setup || !compact_setup, |this| {
                     this.child(
                         div()
                             .text_size(px(13.))
-                            .line_height(px(21.))
+                            .line_height(px(20.))
                             .text_color(cx.theme().muted_foreground)
                             .child(landing_hint(mode, cx)),
                     )
@@ -61,10 +69,26 @@ fn render_landing_content(
             this.child(render_setup_panel(&setup, compact_setup, cx))
         })
         .child(div().w_full().child(composer.clone()))
-        .when(show_starters, |this| {
+        .when(!has_setup, |this| {
             this.child(starters::render(mode, composer, cx))
         })
         .into_any_element()
+}
+
+fn greeting(hour: u32, name: Option<&str>) -> String {
+    let salutation = match hour {
+        4..=11 => "Good morning",
+        12..=16 => "Good afternoon",
+        _ => "Good evening",
+    };
+    let first = name
+        .filter(|value| !value.contains('@'))
+        .and_then(|value| value.split_whitespace().next())
+        .filter(|value| value.chars().count() <= 18);
+    first.map_or_else(
+        || salutation.to_owned(),
+        |name| format!("{salutation}, {name}"),
+    )
 }
 
 fn landing_hint(mode: &ConversationMode, cx: &gpui_kit::App) -> &'static str {
@@ -80,11 +104,9 @@ fn landing_hint(mode: &ConversationMode, cx: &gpui_kit::App) -> &'static str {
             "Check the provider in Settings and restart Magenta to send messages."
         }
         ChatBackend::OpenAi if *mode == ConversationMode::Agent => {
-            "Ask a question or request a change. You can review edits before applying them."
+            "Explore your project and review proposed changes before applying them."
         }
-        ChatBackend::OpenAi => {
-            "Ask a question, share an image, or attach a project to work with files."
-        }
+        ChatBackend::OpenAi => "Ask a question, share an image or attach a project.",
     }
 }
 
@@ -307,7 +329,11 @@ fn render_setup_item(
         .into_any_element()
 }
 
-fn render_landing_shell(content: AnyElement, cx: &Context<'_, MainView>) -> AnyElement {
+fn render_landing_shell(
+    content: AnyElement,
+    setup: bool,
+    cx: &Context<'_, MainView>,
+) -> AnyElement {
     v_flex()
         .flex_1()
         .min_h_0()
@@ -328,7 +354,7 @@ fn render_landing_shell(content: AnyElement, cx: &Context<'_, MainView>) -> AnyE
                         .justify_center()
                         .px(px(32.))
                         .pt(px(24.))
-                        .pb(px(42.))
+                        .pb(px(if setup { 32. } else { 116. }))
                         .child(content),
                 ),
         )
@@ -338,13 +364,31 @@ fn render_landing_shell(content: AnyElement, cx: &Context<'_, MainView>) -> AnyE
 #[must_use]
 pub fn render(
     composer: &Entity<PromptComposer>,
-    _sidebar: &Entity<SidebarView>,
+    name: Option<&str>,
     setup: Option<SetupReadiness>,
     compact_setup: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
     let mode = composer.read(cx).mode();
-    let content = render_landing_content(&mode, composer, setup, compact_setup, cx);
+    let has_setup = setup.is_some();
+    let content = render_landing_content(&mode, composer, name, setup, compact_setup, cx);
 
-    render_landing_shell(content, cx)
+    render_landing_shell(content, has_setup, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::greeting;
+
+    #[test]
+    fn greeting_uses_a_short_name_and_keeps_addresses_out_of_the_heading() {
+        assert_eq!(greeting(10, Some("  Alex Morgan  ")), "Good morning, Alex");
+        assert_eq!(greeting(13, None), "Good afternoon");
+        assert_eq!(greeting(18, Some("alex@example.com")), "Good evening");
+        assert_eq!(greeting(23, Some("   ")), "Good evening");
+        assert_eq!(
+            greeting(0, Some("averylongaccountdisplayname")),
+            "Good evening"
+        );
+    }
 }

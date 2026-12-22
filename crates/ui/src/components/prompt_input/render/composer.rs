@@ -8,7 +8,7 @@ impl PromptComposer {
 
         v_flex()
             .debug_selector(|| "prompt-input-content".into())
-            .flex_1()
+            .w_full()
             .min_h_0()
             .gap(px(7.))
             .when_some(self.inline_error(), |this, error| {
@@ -95,7 +95,11 @@ impl PromptComposer {
                     .aria_label("Chat message composer")
                     .w_full()
                     .flex_1()
-                    .min_h(px(30.))
+                    .min_h(px(if self.thread_is_active() || self.narrow_layout {
+                        34.
+                    } else {
+                        66.
+                    }))
                     .p_0()
                     .text_size(px(15.))
                     .line_height(px(22.)),
@@ -139,7 +143,10 @@ impl PromptComposer {
                 || label.clone(),
                 |root| format!("Change project, {}", root.display()),
             ))
-            .child(div().min_w_0().truncate().child(label))
+            .when(
+                self.workspace_root.is_some() || !self.narrow_layout,
+                |button| button.child(div().min_w_0().max_w(px(180.)).truncate().child(label)),
+            )
             .tooltip(tooltip)
             .on_click(move |_, window, cx| {
                 view.update(cx, |composer, cx| composer.choose_workspace(window, cx));

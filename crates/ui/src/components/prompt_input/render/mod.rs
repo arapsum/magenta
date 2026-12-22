@@ -36,34 +36,25 @@ impl Render for PromptComposer {
         let ready = self.is_ready(cx) && !self.is_generating();
         let submit_view = cx.entity();
         let generating = self.is_generating();
-        let show_project = self.agent_capability.available() || self.workspace_root.is_some();
         let backend = crate::settings::active_backend(cx);
         let can_add_attachment =
             backend.accepts_images() && self.attachments.len() < MAX_ATTACHMENTS;
-        let has_extras = self.inline_error().is_some()
-            || self.blocking_error().is_some()
-            || self.is_model_retry()
-            || self.selected_command.is_some()
-            || !self.attachments.is_empty()
-            || !self.project_excerpts.is_empty()
-            || self.project_excerpt_task.is_some()
-            || self.text_file_picker.is_some()
-            || !self.preview_source.is_empty();
-        let has_text = !self.input.read(cx).value().is_empty();
         let narrow_layout = self.narrow_layout;
         let layout_view = cx.entity();
-        let expanded = has_extras || has_text || narrow_layout;
         let max_width = if self.thread_is_active() {
             px(736.)
         } else {
             px(660.)
         };
-        let surface_radius = px(18.);
-        let surface_padding = if expanded { px(14.) } else { px(10.) };
-        let border_color = if focused && !generating {
-            cx.theme().ring.opacity(0.65)
+        let min_height = if self.thread_is_active() || narrow_layout {
+            96.
         } else {
-            cx.theme().input.opacity(0.72)
+            128.
+        };
+        let border_color = if focused && !generating {
+            cx.theme().ring.opacity(0.72)
+        } else {
+            cx.theme().input.opacity(0.85)
         };
         let palette = self.command_palette_element(&submit_view, cx);
 
@@ -77,7 +68,7 @@ impl Render for PromptComposer {
                     .id("prompt-composer-surface")
                     .debug_selector(|| "prompt-composer-surface".into())
                     .on_prepaint(move |bounds, _, cx| {
-                        let narrow = bounds.size.width < px(520.);
+                        let narrow = bounds.size.width < px(560.);
                         if narrow != narrow_layout {
                             layout_view.update(cx, |composer, cx| {
                                 composer.narrow_layout = narrow;
@@ -87,44 +78,37 @@ impl Render for PromptComposer {
                     })
                     .relative()
                     .w_full()
-                    .p(surface_padding)
-                    .rounded(surface_radius)
+                    .min_h(px(min_height))
+                    .gap(px(8.))
+                    .justify_between()
+                    .pt(px(10.))
+                    .px(px(11.))
+                    .pb(px(10.))
+                    .rounded(px(12.))
                     .border_1()
                     .border_color(border_color)
                     .bg(super::super::visual::surface(
-                        super::super::visual::SurfaceLevel::Floating,
+                        super::super::visual::SurfaceLevel::Raised,
                         cx,
                     ))
-                    .shadow(super::super::visual::floating_shadow(cx))
-                    .when(!expanded, |this| {
-                        this.child(self.compact_row(
-                            submit_view.clone(),
-                            generating,
-                            ready,
-                            can_add_attachment,
-                            cx,
-                        ))
-                    })
-                    .when(expanded, |this| {
-                        this.child(
-                            v_flex()
-                                .w_full()
-                                .min_h(px(80.))
-                                .gap(px(12.))
-                                .justify_between()
-                                .child(self.render_input_content(cx))
-                                .child(self.footer(
-                                    submit_view.clone(),
-                                    generating,
-                                    ready,
-                                    can_add_attachment,
-                                    cx,
-                                )),
-                        )
-                    }),
+                    .shadow(vec![gpui_kit::component::box_shadow(
+                        0.,
+                        2.,
+                        4.,
+                        -1.,
+                        gpui_kit::rgba(0x0000_0012).into(),
+                    )])
+                    .child(self.render_input_content(cx))
+                    .child(self.footer(
+                        submit_view.clone(),
+                        generating,
+                        ready,
+                        can_add_attachment,
+                        cx,
+                    )),
             )
             .children(destination(backend, cx))
-            .when(show_project, |this| {
+            .when(self.workspace_root.is_some(), |this| {
                 this.child(self.workspace_rail(submit_view.clone(), cx))
             })
             .when_some(palette, |this, palette| {

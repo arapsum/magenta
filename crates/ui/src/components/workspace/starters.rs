@@ -10,20 +10,17 @@ pub(super) fn render(
         [
             (
                 IconName::FolderOpen,
-                "Understand a project",
-                "Map the structure",
+                "Explore project",
                 "Explore this project and explain its structure, main entry points, and how the pieces fit together.",
             ),
             (
                 IconName::GitBranch,
-                "Review the changes",
-                "Get a second opinion",
+                "Review changes",
                 "Review the changes in this project. Look for bugs, edge cases, and anything that needs a closer look.",
             ),
             (
                 IconName::Search,
-                "Investigate an issue",
-                "Find a path forward",
+                "Investigate issue",
                 "Help me investigate an issue in this project. Ask me what is going wrong before you start.",
             ),
         ]
@@ -32,67 +29,58 @@ pub(super) fn render(
             (
                 IconName::Lightbulb,
                 "Explore an idea",
-                "See where it leads",
                 "Help me explore an idea. Start by asking what I have in mind.",
             ),
             (
                 IconName::BookOpen,
                 "Learn something",
-                "Make it click",
                 "Help me understand a concept. Ask me what I want to learn and what I already know.",
             ),
             (
                 IconName::ListTodo,
                 "Make a plan",
-                "Turn thoughts into steps",
                 "Help me make a practical plan. Ask me about my goal and any constraints first.",
             ),
         ]
     };
 
+    let drafting = composer.read(cx).has_draft(cx);
     h_flex()
         .w_full()
+        .justify_center()
+        // Keep the composer steady when suggestions disappear on the first keystroke.
+        .when(drafting, |this| this.invisible())
         .flex_wrap()
-        .items_stretch()
+        .items_center()
         .gap(px(10.))
         .children(
             prompts
                 .into_iter()
                 .enumerate()
-                .map(|(index, (icon, title, detail, prompt))| {
+                .map(|(index, (icon, title, prompt))| {
                     let composer = composer.clone();
                     Button::new(("starter", index))
                         .ghost()
                         .accessibility_label(title)
-                        .flex_1()
-                        .min_w(px(160.))
-                        .h(px(92.))
-                        .p(px(13.))
-                        .rounded(px(12.))
+                        .debug_selector(move || format!("prompt-starter-{index}"))
+                        .disabled(drafting)
+                        .tooltip(prompt)
+                        .h(px(34.))
+                        .px(px(11.))
+                        .rounded(px(7.))
                         .border_1()
                         .border_color(cx.theme().border)
-                        .text_color(cx.theme().foreground)
+                        .text_color(cx.theme().secondary_foreground)
                         .child(
-                            v_flex()
-                                .w_full()
-                                .min_w_0()
-                                .gap(px(9.))
+                            h_flex()
+                                .items_center()
+                                .gap(px(8.))
                                 .child(
                                     Icon::new(icon)
-                                        .xsmall()
+                                        .size(px(15.))
                                         .text_color(cx.theme().muted_foreground),
                                 )
-                                .child(
-                                    v_flex()
-                                        .gap(px(3.))
-                                        .child(div().text_size(px(12.)).font_medium().child(title))
-                                        .child(
-                                            div()
-                                                .text_size(px(11.))
-                                                .text_color(cx.theme().muted_foreground)
-                                                .child(detail),
-                                        ),
-                                ),
+                                .child(div().text_size(px(13.)).child(title)),
                         )
                         .on_click(move |_, window, cx| {
                             composer.update(cx, |composer, cx| {

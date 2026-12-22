@@ -30,7 +30,12 @@ impl MainView {
         } else {
             let readiness = self.setup_readiness(cx);
             let setup = (!readiness.acknowledged).then_some(readiness);
-            workspace::render(&self.tab.composer, &self.sidebar, setup, compact_setup, cx)
+            let name = self
+                .account_state
+                .connected()
+                .filter(|account| account.provider.0 == "openai")
+                .and_then(|account| account.name.as_deref());
+            workspace::render(&self.tab.composer, name, setup, compact_setup, cx)
         };
         let Some(workbench) = self.tab.workbench.as_ref() else {
             return conversation;

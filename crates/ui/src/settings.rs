@@ -8,6 +8,7 @@ use crate::theme::{self, BuiltInTheme};
 struct SettingsGlobal {
     values: AppSettings,
     desktop_motion: Option<bool>,
+    display_font: SharedString,
 }
 
 impl Global for SettingsGlobal {}
@@ -36,7 +37,27 @@ pub fn init(cx: &mut App) {
     cx.set_global(SettingsGlobal {
         values: AppSettings::default(),
         desktop_motion: None,
+        display_font: preferred_installed_font(
+            cx,
+            &[
+                "Source Serif 4",
+                "Georgia",
+                "Liberation Serif",
+                "Noto Serif",
+                "DejaVu Serif",
+            ],
+            ".SystemUIFont",
+        ),
     });
+}
+
+pub fn display_font(cx: &App) -> SharedString {
+    let settings = cx.global::<SettingsGlobal>();
+    if matches!(settings.values.typography.ui_font, FontChoice::SystemUi) {
+        settings.display_font.clone()
+    } else {
+        Theme::global(cx).font_family.clone()
+    }
 }
 
 pub fn current(cx: &App) -> AppSettings {
