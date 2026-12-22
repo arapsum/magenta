@@ -85,7 +85,7 @@ fn newer_app_schema_in_wal_leaves_database_and_sidecars_untouched() {
     make_wal_fixture(
         &path,
         "CREATE TABLE _magenta_schema(component TEXT PRIMARY KEY, version INTEGER NOT NULL);
-         INSERT INTO _magenta_schema VALUES ('app', 5);
+         INSERT INTO _magenta_schema VALUES ('app', 6);
          CREATE TABLE conversations(id INTEGER PRIMARY KEY, updated_at INTEGER NOT NULL);
          CREATE INDEX conversation_recency ON conversations(updated_at);",
     );
@@ -159,7 +159,7 @@ fn migration_publishes_verified_schema_and_keeps_a_readable_wal_backup() {
     assert_eq!(database_files(backup), before);
     assert_eq!(read_version(backup, "app"), 2);
     assert!(index_exists(backup, "conversation_recency"));
-    assert_eq!(read_version(&path, "app"), 4);
+    assert_eq!(read_version(&path, "app"), 5);
     assert!(!index_exists(&path, "conversation_recency"));
     let read_message = |path: &Path| {
         Connection::open(path)
@@ -202,4 +202,36 @@ fn failed_migration_leaves_original_unchanged_and_keeps_the_backup() {
     assert_eq!(database_files(&backups[0]), before);
     assert_eq!(read_version(&path, "app"), 2);
     assert!(index_exists(&path, "conversation_recency"));
+}
+
+#[test]
+fn version_four_archive_migration_leaves_original_on_failure_and_can_retry() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("history.db");
+    let store = TursoAppStore::new(path.clone());
+    smol::block_on(store.initialize()).unwrap();
+    drop(store);
+
+    let configure = |sql| Connection::open(&path).unwrap().execute_batch(sql).unwrap();
+    configure(
+        "DROP TABLE conversation_archives;
+         UPDATE _magenta_schema SET version=4 WHERE component='app';",
+    );
+    let before = database_files(&path);
+    let store = TursoAppStore::new(path.clone());
+    assert!(smol::block_on(store.initialize()).is_err());
+    assert_eq!(database_files(&path), before);
+    assert_eq!(read_version(&path, "app"), 4);
+    let original_backups = backups(directory.path());
+    assert_eq!(original_backups.len(), 1);
+    assert_eq!(database_files(&original_backups[0]), before);
+
+    configure("DROP TABLE conversation_branches;");
+    smol::block_on(async {
+        store.initialize().await.unwrap();
+        assert!(store.archived_summaries().await.unwrap().is_empty());
+    });
+    assert_eq!(read_version(&path, "app"), 5);
+    assert_eq!(backups(directory.path()).len(), 2);
+    assert_eq!(read_version(&original_backups[0], "app"), 4);
 }

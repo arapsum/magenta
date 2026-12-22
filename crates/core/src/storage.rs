@@ -38,6 +38,25 @@ pub struct ConversationSearchResult {
     pub updated_at: Timestamp,
 }
 
+/// One saved message that matches a find query within a conversation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConversationMatch {
+    pub message_id: MessageId,
+    pub message_sequence: MessageSequence,
+    pub snippet: String,
+    pub snippet_highlights: Vec<Range<usize>>,
+}
+
+/// The original saved turn and conversation title at the time of branching.
+/// The source may have been renamed or deleted since.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BranchOrigin {
+    pub conversation_id: ConversationId,
+    pub message_id: MessageId,
+    pub message_sequence: MessageSequence,
+    pub title: String,
+}
+
 /// A single snapshot of the saved conversation in chronological order.
 /// Deliberately excludes project, provider and tool metadata.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +162,29 @@ pub type StorageFuture<T> = Pin<Box<dyn Future<Output = Result<T, StorageError>>
 /// Writes must be atomic. Finalization only changes the addressed streaming message.
 pub trait ConversationStore: Send + Sync {
     fn initialize(&self) -> StorageFuture<()>;
+    /// Recent conversations, excluding the archive.
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>>;
+    fn archived_summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn set_archived(&self, _id: ConversationId, _archived: bool) -> StorageFuture<()> {
+        unsupported_history_operation()
+    }
+    /// Find across the saved messages, including archived chats, in sequence order.
+    fn find_in_conversation(
+        &self,
+        _id: ConversationId,
+        _query: String,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        unsupported_history_operation()
+    }
+    /// Copy history through a terminal assistant message into a detached conversation.
+    fn branch(&self, _id: ConversationId, _through: MessageId) -> StorageFuture<ConversationPage> {
+        unsupported_history_operation()
+    }
+    fn branch_origin(&self, _id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
+        Box::pin(async { Ok(None) })
+    }
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>>;
     /// Read every message in one consistent snapshot, independently of the UI page.
     /// Callers must check for streaming messages before exporting.
@@ -205,4 +246,13 @@ pub trait ConversationStore: Send + Sync {
         message_id: MessageId,
         trace: AssistantTrace,
     ) -> StorageFuture<()>;
+}
+
+fn unsupported_history_operation<T: 'static>() -> StorageFuture<T> {
+    Box::pin(async {
+        Err(StorageError::new(
+            StorageErrorKind::Unavailable,
+            std::io::Error::other("conversation history operation is unavailable"),
+        ))
+    })
 }

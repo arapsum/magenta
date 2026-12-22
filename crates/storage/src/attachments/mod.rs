@@ -1,7 +1,7 @@
 use std::{
     collections::HashSet,
     fs::{self, OpenOptions},
-    io::{Cursor, Write},
+    io::{Cursor, Read as _, Write},
     path::{Path, PathBuf},
 };
 
@@ -16,6 +16,75 @@ use crate::{Result, database_error, failure, unavailable};
 
 const MAX_ATTACHMENTS_PER_TURN: usize = 4;
 const MAX_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
+
+pub struct BranchCopies<'a> {
+    directory: &'a Path,
+    paths: Vec<PathBuf>,
+}
+
+impl<'a> BranchCopies<'a> {
+    pub const fn new(directory: &'a Path) -> Self {
+        Self {
+            directory,
+            paths: Vec::new(),
+        }
+    }
+
+    pub fn copy(&mut self, source: &Path, byte_size: i64) -> Result<&Path> {
+        let unreadable = || {
+            failure(
+                StorageErrorKind::AttachmentUnreadable,
+                "cannot copy saved attachment",
+            )
+        };
+        if source.parent() != Some(self.directory)
+            || !fs::symlink_metadata(source)
+                .map_err(|_| unreadable())?
+                .is_file()
+        {
+            return Err(unreadable());
+        }
+        let extension = source
+            .extension()
+            .and_then(|value| value.to_str())
+            .ok_or_else(unreadable)?;
+        let mut bytes = Vec::new();
+        fs::File::open(source)
+            .map_err(|_| unreadable())?
+            .take(MAX_ATTACHMENT_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| unreadable())?;
+        if i64::try_from(bytes.len()).ok() != Some(byte_size)
+            || bytes.len() as u64 > MAX_ATTACHMENT_BYTES
+        {
+            return Err(unreadable());
+        }
+        let destination = copy_atomically(self.directory, &bytes, extension)?;
+        Ok(self.paths.push_mut(destination).as_path())
+    }
+
+    pub fn sync(&self) -> Result<()> {
+        #[cfg(unix)]
+        if !self.paths.is_empty() {
+            fs::File::open(self.directory)
+                .and_then(|directory| directory.sync_all())
+                .map_err(unavailable)?;
+        }
+        Ok(())
+    }
+
+    pub fn retain(mut self) {
+        self.paths.clear();
+    }
+}
+
+impl Drop for BranchCopies<'_> {
+    fn drop(&mut self) {
+        for path in &self.paths {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
 
 pub fn import(directory: &Path, drafts: &[AttachmentDraft]) -> Result<Vec<Attachment>> {
     if drafts.len() > MAX_ATTACHMENTS_PER_TURN {

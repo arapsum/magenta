@@ -9,6 +9,7 @@ mod agent_database;
 mod attachments;
 mod database;
 mod embeddings;
+mod history;
 mod migrations;
 mod prompts;
 mod records;
@@ -38,10 +39,11 @@ use std::{
 };
 
 use magenta_core::{
-    AssistantTrace, BeginTurn, CommandId, ConversationId, ConversationPage,
-    ConversationSearchResult, ConversationStore, ConversationSummary, ConversationTranscript,
-    Message, MessageId, MessagePage, MessageSequence, PreparedTurn, Project, ProjectStore,
-    StorageError, StorageErrorKind, StorageFuture, Timestamp, TranscriptMessage,
+    AssistantTrace, BeginTurn, BranchOrigin, CommandId, ConversationId, ConversationMatch,
+    ConversationPage, ConversationSearchResult, ConversationStore, ConversationSummary,
+    ConversationTranscript, Message, MessageId, MessagePage, MessageSequence, PreparedTurn,
+    Project, ProjectStore, StorageError, StorageErrorKind, StorageFuture, Timestamp,
+    TranscriptMessage,
 };
 use rusqlite::{Connection, TransactionBehavior, params};
 
@@ -81,6 +83,68 @@ impl SqliteConversationStore {
             operation(&mut connection)
         }))
     }
+
+    fn summaries_where(&self, archived: bool) -> StorageFuture<Vec<ConversationSummary>> {
+        self.run(move |connection| {
+            let mut statement = connection
+                .prepare(
+                    r"
+                        SELECT
+                            id,
+                            title,
+                            COALESCE(
+                                (
+                                    SELECT substr(trim(message.content), 1, 240)
+                                    FROM messages AS message
+                                    WHERE message.conversation_id = conversation.id
+                                      AND message.role = 'user'
+                                      AND trim(message.content) <> ''
+                                    ORDER BY message.sequence DESC
+                                    LIMIT 1
+                                ),
+                                ''
+                            ) AS preview,
+                            pinned,
+                            mode,
+                            workspace_root,
+                            created_at,
+                            updated_at,
+                            json_extract(generation, '$.provider') AS provider
+                        FROM conversations AS conversation
+                        WHERE EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversation.id) = ?1
+                        ORDER BY conversation.updated_at DESC, conversation.id DESC
+                    ",
+                )
+                .map_err(database_error)?;
+            let rows = statement
+                .query_map([archived], |row| {
+                    Ok(ConversationSummary {
+                        id: ConversationId(row.get(0)?),
+                        title: row.get(1)?,
+                        preview: row.get(2)?,
+                        pinned: row.get(3)?,
+                        mode: decode_mode(&row.get::<_, String>(4)?)?,
+                        workspace_root: row
+                            .get::<_, Option<Vec<u8>>>(5)?
+                            .map(records::decode_path)
+                            .transpose()
+                            .map_err(|error| {
+                                rusqlite::Error::FromSqlConversionFailure(
+                                    5,
+                                    rusqlite::types::Type::Blob,
+                                    Box::new(error),
+                                )
+                            })?,
+                        created_at: Timestamp(row.get(6)?),
+                        updated_at: Timestamp(row.get(7)?),
+                        provider: magenta_core::ProviderId(row.get(8)?),
+                    })
+                })
+                .map_err(database_error)?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(database_error)
+        })
+    }
 }
 
 impl ConversationStore for SqliteConversationStore {
@@ -108,6 +172,9 @@ impl ConversationStore for SqliteConversationStore {
                 transaction
                     .execute_batch(include_str!("schema.sql"))
                     .map_err(database_error)?;
+                transaction
+                    .execute_batch(history::SCHEMA)
+                    .map_err(database_error)?;
             } else {
                 migrations::apply(version, &transaction)?;
             }
@@ -131,64 +198,34 @@ impl ConversationStore for SqliteConversationStore {
     }
 
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
-        self.run(|connection| {
-            let mut statement = connection
-                .prepare(
-                    r"
-                        SELECT
-                            id,
-                            title,
-                            COALESCE(
-                                (
-                                    SELECT substr(trim(message.content), 1, 240)
-                                    FROM messages AS message
-                                    WHERE message.conversation_id = conversation.id
-                                      AND message.role = 'user'
-                                      AND trim(message.content) <> ''
-                                    ORDER BY message.sequence DESC
-                                    LIMIT 1
-                                ),
-                                ''
-                            ) AS preview,
-                            pinned,
-                            mode,
-                            workspace_root,
-                            created_at,
-                            updated_at,
-                            json_extract(generation, '$.provider') AS provider
-                        FROM conversations AS conversation
-                        ORDER BY conversation.updated_at DESC, conversation.id DESC
-                    ",
-                )
-                .map_err(database_error)?;
-            let rows = statement
-                .query_map([], |row| {
-                    Ok(ConversationSummary {
-                        id: ConversationId(row.get(0)?),
-                        title: row.get(1)?,
-                        preview: row.get(2)?,
-                        pinned: row.get(3)?,
-                        mode: decode_mode(&row.get::<_, String>(4)?)?,
-                        workspace_root: row
-                            .get::<_, Option<Vec<u8>>>(5)?
-                            .map(records::decode_path)
-                            .transpose()
-                            .map_err(|error| {
-                                rusqlite::Error::FromSqlConversionFailure(
-                                    5,
-                                    rusqlite::types::Type::Blob,
-                                    Box::new(error),
-                                )
-                            })?,
-                        created_at: Timestamp(row.get(6)?),
-                        updated_at: Timestamp(row.get(7)?),
-                        provider: magenta_core::ProviderId(row.get(8)?),
-                    })
-                })
-                .map_err(database_error)?;
-            rows.collect::<std::result::Result<Vec<_>, _>>()
-                .map_err(database_error)
+        self.summaries_where(false)
+    }
+
+    fn archived_summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        self.summaries_where(true)
+    }
+
+    fn set_archived(&self, id: ConversationId, archived: bool) -> StorageFuture<()> {
+        self.run(move |connection| history::sqlite::set_archived(connection, id, archived))
+    }
+
+    fn find_in_conversation(
+        &self,
+        id: ConversationId,
+        query: String,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.run(move |connection| history::sqlite::find(connection, id, &query))
+    }
+
+    fn branch(&self, id: ConversationId, through: MessageId) -> StorageFuture<ConversationPage> {
+        let attachments_path = Arc::clone(&self.attachments_path);
+        self.run(move |connection| {
+            history::sqlite::branch(connection, &attachments_path, id, through)
         })
+    }
+
+    fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
+        self.run(move |connection| history::sqlite::branch_origin(connection, id))
     }
 
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {

@@ -3,11 +3,11 @@ use super::{
     ConversationSearchResult, ConversationStore, ConversationSummary, GenerationConfig, Message,
     MessageId, MessagePage, MessageRole, MessageSequence, MessageStatus, PreparedTurn, Result,
     StorageErrorKind, StorageFuture, StoredMessage, Timestamp, TransactionBehavior, TursoAppStore,
-    as_i64, as_u64, db, decode_optional_path, highlights, migration, params, parse_mode, reading,
-    run_status, status_name, trace, turns,
+    as_i64, as_u64, db, decode_optional_path, highlights, history, migration, params, parse_mode,
+    reading, run_status, status_name, trace, turns,
 };
 use crate::records;
-use magenta_core::{ConversationTranscript, TranscriptMessage};
+use magenta_core::{BranchOrigin, ConversationMatch, ConversationTranscript, TranscriptMessage};
 
 // A sibling lock stays valid across migrations that replace the database file.
 // Keep the file on disk so all contenders always lock the same inode.
@@ -34,20 +34,9 @@ async fn open_history(path: &std::path::Path) -> Result<std::fs::File> {
     Ok(lock)
 }
 
-impl ConversationStore for TursoAppStore {
-    fn initialize(&self) -> StorageFuture<()> {
-        let path = Arc::clone(&self.path);
-        let owner = Arc::clone(&self.owner);
-        Box::pin(async move {
-            owner
-                .get_or_try_init(|| smol::unblock(move || smol::block_on(open_history(&path))))
-                .await?;
-            Ok(())
-        })
-    }
-
-    fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
-        self.run(async |connection| {
+impl TursoAppStore {
+    fn summaries_where(&self, archived: bool) -> StorageFuture<Vec<ConversationSummary>> {
+        self.run(async move |connection| {
             let mut statement = connection
                 .prepare(
                     "SELECT id, title, \
@@ -59,12 +48,13 @@ impl ConversationStore for TursoAppStore {
                      ORDER BY sequence DESC LIMIT 1), ''), \
                      pinned, mode, workspace_root, created_at, updated_at, generation \
                      FROM conversations \
+                     WHERE EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversations.id)=?1 \
                      ORDER BY updated_at DESC, id DESC",
                 )
                 .await
                 .map_err(db)?;
 
-            let mut rows = statement.query(()).await.map_err(db)?;
+            let mut rows = statement.query([i64::from(archived)]).await.map_err(db)?;
 
             let mut result = Vec::new();
 
@@ -89,6 +79,52 @@ impl ConversationStore for TursoAppStore {
             Ok(result)
         })
     }
+}
+
+impl ConversationStore for TursoAppStore {
+    fn initialize(&self) -> StorageFuture<()> {
+        let path = Arc::clone(&self.path);
+        let owner = Arc::clone(&self.owner);
+        Box::pin(async move {
+            owner
+                .get_or_try_init(|| smol::unblock(move || smol::block_on(open_history(&path))))
+                .await?;
+            Ok(())
+        })
+    }
+
+    fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        self.summaries_where(false)
+    }
+
+    fn archived_summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        self.summaries_where(true)
+    }
+
+    fn set_archived(&self, id: ConversationId, archived: bool) -> StorageFuture<()> {
+        self.run(move |connection| history::set_archived(connection, id, archived))
+    }
+
+    fn find_in_conversation(
+        &self,
+        id: ConversationId,
+        query: String,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.run(async move |connection| history::find(&connection, id, &query).await)
+    }
+
+    fn branch(&self, id: ConversationId, through: MessageId) -> StorageFuture<ConversationPage> {
+        let attachments_path = Arc::clone(&self.attachments_path);
+        let branch = self.run(async move |connection| {
+            history::branch(connection, &attachments_path, id, through).await
+        });
+        // Finish committing or rolling back even if the caller drops the future.
+        Box::pin(smol::unblock(move || smol::block_on(branch)))
+    }
+
+    fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
+        self.run(async move |connection| history::branch_origin(&connection, id).await)
+    }
 
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {
         self.run(async move |connection| {
@@ -110,7 +146,8 @@ impl ConversationStore for TursoAppStore {
                            AND lower(content) LIKE ?1 \
                          ORDER BY sequence DESC LIMIT 1 \
                      ) \
-                     WHERE lower(c.title) LIKE ?1 OR m.id IS NOT NULL \
+                     WHERE (lower(c.title) LIKE ?1 OR m.id IS NOT NULL) \
+                       AND NOT EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=c.id) \
                      ORDER BY c.updated_at DESC LIMIT ?2",
                 )
                 .await
@@ -397,13 +434,12 @@ impl ConversationStore for TursoAppStore {
             }
 
             let mut connection = Self::connect_path(&this.path).await?;
-            let managed = reading::read_managed_attachments(&connection, id).await?;
-
             let transaction = connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .await
                 .map_err(db)?;
 
+            let managed = reading::read_managed_attachments(&transaction, id).await?;
             let changed = transaction
                 .execute("DELETE FROM conversations WHERE id=?1", [as_i64(id.0)?])
                 .await

@@ -61,6 +61,7 @@ fn title_search_results(
                 INNER JOIN conversations AS conversation
                     ON conversation.id = conversation_fts.rowid
                 WHERE conversation_fts MATCH ?1
+                  AND NOT EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversation.id)
                 ORDER BY bm25(conversation_fts), conversation.updated_at DESC
                 LIMIT ?2
             ",
@@ -107,6 +108,7 @@ fn message_search_results(
                 INNER JOIN conversations AS conversation
                     ON conversation.id = message.conversation_id
                 WHERE message_fts MATCH ?1
+                  AND NOT EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversation.id)
                 ORDER BY bm25(message_fts), conversation.updated_at DESC
                 LIMIT ?2
             ",

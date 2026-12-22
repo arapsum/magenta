@@ -79,9 +79,10 @@ pub use settings::{
     SettingsStore, TypographySettings,
 };
 pub use storage::{
-    BeginTurn, ConversationPage, ConversationSearchResult, ConversationStore, ConversationSummary,
-    ConversationTranscript, MessagePage, MessageSequence, PreparedTurn, StorageError,
-    StorageErrorKind, StorageFuture, StoredMessage, Timestamp, TranscriptMessage,
+    BeginTurn, BranchOrigin, ConversationMatch, ConversationPage, ConversationSearchResult,
+    ConversationStore, ConversationSummary, ConversationTranscript, MessagePage, MessageSequence,
+    PreparedTurn, StorageError, StorageErrorKind, StorageFuture, StoredMessage, Timestamp,
+    TranscriptMessage,
 };
 pub use workspace::{
     WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation,

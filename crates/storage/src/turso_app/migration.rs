@@ -54,6 +54,10 @@ async fn initialize_empty(path: &Path) -> Result<()> {
         .await
         .map_err(db)?;
     transaction.execute_batch(SCHEMA).await.map_err(db)?;
+    transaction
+        .execute_batch(crate::history::SCHEMA)
+        .await
+        .map_err(db)?;
     write_version(&transaction).await?;
     transaction.commit().await.map_err(db)
 }
@@ -100,6 +104,12 @@ async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
         }
         if (1..=2).contains(&version) {
             migrate_v2_to_v3(&connection).await?;
+        }
+        if version < 5 {
+            connection
+                .execute_batch(crate::history::SCHEMA)
+                .await
+                .map_err(db)?;
         }
         write_version(&connection).await?;
         recover_interrupted_turns(&mut connection).await?;

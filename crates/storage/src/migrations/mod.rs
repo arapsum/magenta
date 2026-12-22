@@ -13,7 +13,7 @@ pub use v9_to_v10::backfill_agent_workspace;
 use magenta_core::StorageErrorKind;
 use rusqlite::Transaction;
 
-use crate::{Result, failure};
+use crate::{Result, database_error, failure, history};
 
 pub fn apply(version: i64, transaction: &Transaction<'_>) -> Result<()> {
     match version {
@@ -68,11 +68,22 @@ pub fn apply(version: i64, transaction: &Transaction<'_>) -> Result<()> {
         }
         8 => v8_to_v9::apply(transaction),
         9 => Ok(()),
-        10 => return Ok(()),
+        10 => return add_history_schema(transaction),
+        11 => return Ok(()),
         _ => Err(failure(
             StorageErrorKind::UnsupportedVersion,
             "unsupported database schema version",
         )),
     }?;
-    v9_to_v10::apply(transaction)
+    v9_to_v10::apply(transaction)?;
+    add_history_schema(transaction)
+}
+
+fn add_history_schema(transaction: &Transaction<'_>) -> Result<()> {
+    transaction
+        .execute_batch(history::SCHEMA)
+        .map_err(database_error)?;
+    transaction
+        .pragma_update(None, "user_version", 11)
+        .map_err(database_error)
 }

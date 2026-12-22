@@ -22,6 +22,8 @@ fn version_four_migration_backfills_full_text_indexes() {
                     DROP TRIGGER message_fts_update;
                     DROP TABLE conversation_fts;
                     DROP TABLE message_fts;
+                    DROP TABLE conversation_archives;
+                    DROP TABLE conversation_branches;
                     DROP INDEX assistant_trace_order;
                     DROP TABLE assistant_traces;
                     CREATE TABLE agent_activities (
@@ -68,7 +70,12 @@ fn version_eight_migration_adds_nullable_command_ids() {
 
         let connection = rusqlite::Connection::open(&path).unwrap();
         connection
-            .execute_batch("ALTER TABLE messages DROP COLUMN command_id; PRAGMA user_version = 8;")
+            .execute_batch(
+                "ALTER TABLE messages DROP COLUMN command_id;
+                 DROP TABLE conversation_archives;
+                 DROP TABLE conversation_branches;
+                 PRAGMA user_version = 8;",
+            )
             .unwrap();
         drop(connection);
 
@@ -89,6 +96,64 @@ fn version_eight_migration_adds_nullable_command_ids() {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
+        assert_eq!(version, 11);
+    });
+}
+
+#[test]
+fn archive_migration_from_version_ten_is_atomic_and_retries_after_failure() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.sqlite3");
+        let store = SqliteConversationStore::new(path.clone());
+        store.initialize().await.unwrap();
+        let turn = store.begin_turn(input(None)).await.unwrap();
+        drop(store);
+
+        let configure = |sql| {
+            rusqlite::Connection::open(&path)
+                .unwrap()
+                .execute_batch(sql)
+                .unwrap();
+        };
+        configure("DROP TABLE conversation_archives; PRAGMA user_version = 10;");
+        let store = SqliteConversationStore::new(path.clone());
+        assert!(store.initialize().await.is_err());
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let archives_exists: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='conversation_archives')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let status: String = connection
+            .query_row(
+                "SELECT status FROM messages WHERE id=?1",
+                [turn.assistant_message.id.0],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(version, 10);
+        assert!(!archives_exists);
+        assert_eq!(status, "streaming");
+        drop(connection);
+
+        configure("DROP TABLE conversation_branches;");
+        store.initialize().await.unwrap();
+        assert!(store.archived_summaries().await.unwrap().is_empty());
+        assert_eq!(store.summaries().await.unwrap()[0].id, turn.conversation.id);
+        store
+            .set_archived(turn.conversation.id, true)
+            .await
+            .unwrap();
+        assert_eq!(
+            store.archived_summaries().await.unwrap()[0].id,
+            turn.conversation.id
+        );
     });
 }

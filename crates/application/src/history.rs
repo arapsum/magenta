@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use magenta_core::{
-    ConversationId, ConversationPage, ConversationSearchResult, ConversationStore,
-    ConversationSummary, Message, MessagePage, MessageSequence, StorageFuture,
+    BranchOrigin, ConversationId, ConversationMatch, ConversationPage, ConversationSearchResult,
+    ConversationStore, ConversationSummary, Message, MessageId, MessagePage, MessageSequence,
+    StorageFuture,
 };
 
 /// Application entry point for history operations, shared by the desktop views.
@@ -23,6 +24,34 @@ impl ConversationHistory {
 
     pub fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
         self.store.summaries()
+    }
+
+    pub fn archived_summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
+        self.store.archived_summaries()
+    }
+
+    pub fn set_archived(&self, id: ConversationId, archived: bool) -> StorageFuture<()> {
+        self.store.set_archived(id, archived)
+    }
+
+    pub fn find_in_conversation(
+        &self,
+        id: ConversationId,
+        query: String,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.store.find_in_conversation(id, query)
+    }
+
+    pub fn branch(
+        &self,
+        id: ConversationId,
+        through: MessageId,
+    ) -> StorageFuture<ConversationPage> {
+        self.store.branch(id, through)
+    }
+
+    pub fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
+        self.store.branch_origin(id)
     }
 
     pub fn search(

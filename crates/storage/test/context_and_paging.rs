@@ -164,6 +164,20 @@ fn transcript_crosses_render_and_storage_pages_on_both_adapters() {
             let transcript = store.transcript(id).await.unwrap();
             assert_eq!(transcript.title, "Context and paging");
             assert_eq!(transcript.messages.len(), 152);
+            let hits = store.find_in_conversation(id, "E".into()).await.unwrap();
+            assert_eq!(hits.len(), 152);
+            for (sequence, entry) in (0..).zip(&hits) {
+                assert_eq!(entry.message_sequence.0, sequence);
+                let highlight = entry.snippet_highlights[0].clone();
+                assert_eq!(&entry.snippet[highlight], "e");
+            }
+            let oldest_match = &hits[0];
+            let page = store
+                .load_around(id, oldest_match.message_sequence)
+                .await
+                .unwrap();
+            assert_eq!(page.page.messages[0].message.id, oldest_match.message_id);
+            assert!(page.page.has_newer);
             let (turns, remainder) = transcript.messages.as_chunks::<2>();
             assert_eq!(remainder, []);
             for (number, [question, answer]) in (1..=76).zip(turns) {
@@ -180,5 +194,38 @@ fn transcript_crosses_render_and_storage_pages_on_both_adapters() {
                 StorageErrorKind::NotFound
             );
         }
+    });
+}
+
+#[test]
+fn find_returns_literal_matches_and_utf8_highlights_in_the_matching_excerpt() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let store = SqliteConversationStore::new(directory.path().join("history.sqlite3"));
+        store.initialize().await.unwrap();
+        let mut turn = input(None);
+        turn.prompt = format!("{} İ% & İ% {}", "é".repeat(300), "é".repeat(300));
+        let started = store.begin_turn(turn).await.unwrap();
+        let id = started.conversation.id;
+        let found = store.find_in_conversation(id, "İ%".into()).await.unwrap();
+        assert_eq!(found.len(), 1);
+        let found = &found[0];
+        assert!(found.snippet.starts_with('…'));
+        assert!(found.snippet.ends_with('…'));
+        assert_eq!(
+            found
+                .snippet_highlights
+                .iter()
+                .map(|range| &found.snippet[range.clone()])
+                .collect::<Vec<_>>(),
+            ["İ%", "İ%"]
+        );
+        assert!(
+            store
+                .find_in_conversation(id, "  ".into())
+                .await
+                .unwrap()
+                .is_empty()
+        );
     });
 }
