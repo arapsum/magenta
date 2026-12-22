@@ -25,6 +25,12 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   two models and stop either temporary answer independently.
 - Attach a file or selected lines with a preview and input estimate. Save
   local project instructions, override them once or skip them for a turn.
+- Open pending approvals, failed saves and recovered edits across projects
+  from the review inbox. Reject stale decisions if a newer request is active.
+- Keep an answer or code block as a local Markdown note with a source link,
+  revision comparison, restore and export.
+- Choose an opt-in Claude or local Ollama chat preview in Settings. Switch
+  at restart and retain separate model presets for each provider.
 - Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.

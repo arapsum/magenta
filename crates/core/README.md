@@ -14,7 +14,8 @@ All public types are re-exported from [src/lib.rs](src/lib.rs).
 | Generation | `ChatProvider`, `GenerationRequest`, `GenerationEvent`, `GenerationConfig`, effort, limits, outcomes and token usage | [generation.rs](src/generation.rs) |
 | Accounts and models | `ProviderAuthenticator`, `AuthorizationSession`, `ModelCatalog`, `ModelDescriptor` | [auth.rs](src/auth.rs), [models.rs](src/models.rs) |
 | Persistence | `ConversationStore`, pages, summaries, `ConversationMatch`, `BranchOrigin`, `ConversationTranscript`, `PreparedTurn`, `StorageError` | [storage.rs](src/storage.rs) |
-| Settings | `SettingsStore`, `AppSettings`, typography and appearance choices | [settings.rs](src/settings.rs) |
+| Settings | `SettingsStore`, `AppSettings`, `ChatBackend`, provider presets, typography and appearance choices | [settings.rs](src/settings.rs) |
+| Working notes | `NoteSource`, `NoteRevision`, `WorkingNote`, `NoteStore` | [notes.rs](src/notes.rs) |
 | Prompt library | `PromptTemplate`, `PromptStore`, `PromptStoreError` | [prompts.rs](src/prompts.rs) |
 | Project instructions | `ProjectInstructionStore`, `MAX_PROJECT_INSTRUCTION_BYTES` | [instructions.rs](src/instructions.rs) |
 | Projects and browsing | `ProjectStore`, `WorkspaceBrowser`, `Project`, `WorkspaceDocument` | [project.rs](src/project.rs) |

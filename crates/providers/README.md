@@ -7,20 +7,22 @@ render UI, persist conversations, or execute workspace tools.
 
 ## Public API
 
-[src/lib.rs](src/lib.rs) exports two providers:
+[src/lib.rs](src/lib.rs) exports the following adapters.
 
 - `OpenAiProvider::new()` implements `ChatProvider`, `AgentProvider`,
   `ModelCatalog`, and `ProviderAuthenticator`. Clones share its authentication
   and HTTP state, allowing desktop composition to inject the same account into
   chat, agent, and model-discovery workflows.
+- `AnthropicProvider::new(key)` and `OllamaProvider::new()` implement
+  chat, model discovery and a chat-only `/explain` catalog. The desktop
+  selects one at startup. Neither implements project agents.
 - `DemoProvider::new(initial_delay, chunk_delay)` implements `ChatProvider` with
   deterministic local responses. Zero durations are useful in tests. It does
   not implement account login, model discovery, or workspace-agent tools.
 
 The current OpenAI adapter uses ChatGPT OAuth and the Codex backend endpoint
 configured in [openai/mod.rs](src/openai/mod.rs). It is not an API-key-configured
-adapter for the public OpenAI API. Other provider logos in the application are
-assets, not implemented adapters.
+adapter for the public OpenAI API.
 
 Model choices come from the signed-in account's live catalog; Magenta does not
 maintain a fixed list of GPT generations. The Codex compatibility version is
@@ -30,6 +32,26 @@ the [current model documentation](https://learn.chatgpt.com/docs/models#choose-a
 This baseline exposes GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Sol, and GPT-6 Luna when
 the account advertises them. The picker scrolls to keep longer catalogs
 reachable. Restart Magenta after upgrading to refresh the model list.
+
+## Chat previews
+
+[Anthropic](src/anthropic/mod.rs) reads the
+[model catalog](https://platform.claude.com/docs/en/api/models/list)
+and rechecks the selected model's limits and image capability before
+sending the Messages request. [Stream decoding](src/anthropic/stream.rs)
+handles [Claude streaming events](https://platform.claude.com/docs/en/build-with-claude/streaming).
+[Fixture tests](test/anthropic.rs) use synthetic credentials and payloads.
+
+[Ollama](src/ollama/mod.rs) accepts installed text chat models on the
+fixed IPv4 loopback endpoint. It checks the server's cloud status before
+discovery and sending, inspects model capabilities and caps the context
+window at 8,192 tokens. [Loopback tests](test/ollama.rs) exercise the
+[chat stream](https://docs.ollama.com/api/chat), a disconnect on
+cancellation and refusal to follow a redirect.
+
+The [shared HTTP client](src/preview.rs) disables proxies and redirects.
+It enters the existing HTTP runtime for each body poll. Dropping the
+stream releases the connection without a detached reader.
 
 ## Source map
 

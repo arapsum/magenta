@@ -2,17 +2,19 @@
 
 Research and implementation plan · 22 December 2026
 
-**Delivered in the current build** · A through E cover
+**Delivered in the current build** · A through G cover
 [portable transcripts](../README.md#export-a-conversation),
 [reusing a question](../README.md#reuse-a-prompt), the
 [prompt library](../README.md#prompt-library),
 [find and archive](../README.md#find-and-archive),
-[branch and compare](../README.md#branch-and-compare) and
-[project context](../README.md#project-context).
+[branch and compare](../README.md#branch-and-compare),
+[project context](../README.md#project-context), the
+[review inbox](../README.md#review-inbox) and
+[working notes](../README.md#working-notes).
 
-**Next** · Bring reviews across projects together in one inbox, preserve
-useful output as local documents, and test additional providers separately
-from the Alpha default.
+**Preview** · H adds [provider selection](../README.md#choose-a-provider)
+and separate model defaults. OpenAI remains the Alpha provider. Qualify
+the new adapters and review command isolation before advancing to I.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
@@ -62,9 +64,9 @@ it would expose. The risk estimates describe relative engineering complexity.
 | C · Find and organize | Find within one chat, archive and restore | Search and verified migrations | Medium | Delivered |
 | D · Branch and compare | Fork at a message, compare two replies | A, stable message identity, attachment ownership | High | Delivered |
 | E · Explicit project context | Attach a file excerpt, view the context budget, save project instructions | Existing workspace policy and context budgeting | High | Delivered |
-| F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Next |
-| G · Working documents | Keep an answer as a local note, compare revisions and export | A and verified migrations | Medium | After A and C |
-| H · Provider choice | Validate a second provider, then local models and presets | Alpha release and provider tests | High | Post-Alpha |
+| F · Review inbox | Collect approvals, unsaved replies and pending edits across projects | Existing run coordinator and recovery | Medium | Delivered |
+| G · Working documents | Keep an answer as a local note, compare revisions and export | A and verified migrations | Medium | Delivered |
+| H · Provider choice | Validate a second provider, then local models and presets | Provider tests and separate release qualification | High | Opt-in previews |
 | I · Repeatable tasks | Manually run a saved task, then consider schedules and isolated worktrees | B, E, F and a reviewed command sandbox | High | Post-Alpha |
 
 ### A · Portable transcripts
@@ -149,6 +151,9 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** a two-project restart restores the correct targets and
   retrying a decision write cannot apply an edit twice. Keep approvals
   specific to a tool invocation. No bulk approval.
+- **Evidence** · [Two-project restart, retries and stale decisions](../crates/ui/test/app/review_inbox.rs),
+  [review navigation and recovery](../crates/ui/test/app/workspace_review.rs)
+  and [inbox ordering](../crates/ui/src/app/runs/inbox.rs).
 
 ### G · Working documents
 
@@ -157,6 +162,9 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** a restart preserves edits, undo restores an earlier revision
   and changes to a note do not rewrite chat history or touch project files.
   Defer executable previews until a separate isolation review.
+- **Evidence** · [Fenced blocks and safe export](../crates/application/test/notes.rs),
+  [persistence](../crates/storage/test/notes.rs) and
+  [desktop revisions and source navigation](../crates/ui/test/app/notes.rs).
 
 ### H · Provider choice
 
@@ -166,6 +174,14 @@ it would expose. The risk estimates describe relative engineering complexity.
 - **Done when** the UI identifies where data will go, incompatible controls
   explain their availability, and a failed local request never silently
   routes to a cloud provider. Verify offline behavior with networking blocked.
+- **Preview** · Each provider has its own default model preset. Selection
+  takes effect on restart. Chat-only previews have no workspace tools.
+  See [Claude fixtures](../crates/providers/test/anthropic.rs),
+  [Ollama loopback tests](../crates/providers/test/ollama.rs),
+  [destination checks](../crates/desktop/test/backends.rs) and
+  [model removal and saved history](../crates/ui/test/app/account.rs).
+  Live Claude API access and an installed Ollama model still need
+  separate qualification before production support.
 
 ### I · Repeatable tasks
 
@@ -201,6 +217,21 @@ file picker and the same synthetic two-message conversation.
 - X11 previewed lines 5–6 of a seven-line file with a token estimate.
   Wayland read back the project instructions after restart. Temporary
   comparison streams used a scripted provider in the desktop tests.
+- X11 opened the review inbox from a second tab and returned to the
+  original reply during a delayed stream. The reply finished once and
+  the second draft survived. Two-project recovery and decision-write
+  failure cases used GPUI test fixtures.
+- X11 created a note, saved an edit, restarted, compared both versions
+  and exported the edited text through the native file picker. The new
+  Markdown file had mode 0600. Wayland restored the earlier text after
+  restart and retained all three revisions.
+- With only a loopback interface and no credentials, both clients streamed
+  and stored replies from a local Ollama protocol fixture. The opening
+  prompt and title request both stayed local. A simulated 503 produced a
+  failed reply. A server reporting cloud mode enabled received only the
+  status check. X11 also selected Anthropic, continued to use the saved
+  local model for a new tab until restart and then displayed guidance
+  for the missing API key.
 
 Release qualification on Ubuntu 24.04 remains a separate check on the
 [Alpha roadmap](../ROADMAP.md).

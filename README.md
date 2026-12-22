@@ -15,7 +15,8 @@ and the [desktop feature milestones](docs/feature-milestones.md).
 It combines streaming conversations, local history, a Git-aware Changes panel,
 and an approval-controlled workspace agent in a native desktop window. Linux is
 the platform exercised by this repository. The production provider is OpenAI
-through ChatGPT browser sign-in. Additional provider icons are visual assets.
+through ChatGPT browser sign-in. [Provider settings](#choose-a-provider) also
+offer experimental chat with Claude or a local Ollama model.
 
 ## Start here
 
@@ -49,6 +50,27 @@ to start with separate history.
 
 The start screen offers suggestions that fill an empty draft for you to review.
 In narrow panes, the controls move below the input.
+
+### Choose a provider
+
+**Settings → Providers** shows the current destination. Select a provider
+and restart Magenta to switch. The composer shows the active destination
+while a change is pending. A failed request stays with the chosen provider.
+To continue a chat saved with a different provider, switch back and restart.
+To send just one question elsewhere, use [Reuse prompt](#reuse-a-prompt)
+and review the new draft before sending.
+
+| Destination | Setup and capabilities |
+| --- | --- |
+| OpenAI · ChatGPT | The default. Connect in the browser for chat, images and project tools. |
+| Anthropic · Cloud | Preview. Make `ANTHROPIC_API_KEY` available to Magenta at launch. Messages and supported images go to Anthropic. [API access](https://platform.claude.com/docs/en/api/getting-started) can incur charges. |
+| Ollama · Local | Preview. Install a chat model and [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) with `OLLAMA_NO_CLOUD=1` on the **server**. Magenta accepts text models only at `127.0.0.1:11434` and requires the server to confirm local-only mode. |
+
+Both previews support streaming, cancellation, comparisons and `/explain`.
+Project agents require OpenAI. Existing project reviews remain available
+in the inbox. Use **Reload models** after starting Ollama or installing a
+model. See [what leaves the device](docs/alpha.md#network-and-diagnostics)
+before using previews with sensitive data.
 
 ### Conversation tabs
 
@@ -126,6 +148,33 @@ and project instructions apply to new messages only. Retry and Regenerate
 check the original project and omit these additions. Earlier answers may
 still quote the text. Avoid including secrets.
 
+### Review inbox
+
+Choose **Review inbox** in the sidebar or press **Ctrl+Shift+I**
+(**Cmd+Shift+I** on macOS). Open an item to see its original message,
+including a recovered review in a closed chat. Requests for permission,
+failed saves and staged edits appear ahead of running responses. Resolve
+each request in the conversation. Opening an item grants no permissions.
+
+If a decision failed to save, retry it there. Magenta retries the record
+of the decision without applying the change twice. Later reviews for the
+same chat wait until the current decision is saved.
+
+### Working notes
+
+Choose **Create note** on a saved reply. Keep the whole answer or use
+**Choose code block…** to start from a fenced block. Edit the title and
+Markdown, then choose **Save revision** or press **Ctrl+Enter**. The note
+keeps a link to that reply. Editing a note leaves the transcript and
+project files alone.
+
+Open **Working notes** from the tab menu or press **Ctrl+Shift+N**.
+Use **Compare revisions** to see a previous version alongside the current
+one. **Restore earlier revision** makes a new saved copy and keeps both
+versions. **View source** opens the saved reply if it still exists.
+**Save Markdown as…** exports the saved body to a new file. Use **Cmd**
+in place of **Ctrl** on macOS.
+
 ### Reuse a prompt
 
 Choose **Reuse prompt in new tab** beside Copy under one of your messages.
@@ -201,6 +250,9 @@ for preserving images and other app data.
   reusable variables and live insertion previews.
 - [Conversation branches and temporary model comparisons](#branch-and-compare).
 - [Explicit file excerpts and project instructions](#project-context).
+- A [review inbox](#review-inbox) across chats and projects.
+- [Working notes](#working-notes) with Markdown export and revision history.
+- [Provider selection](#choose-a-provider) with separate model defaults.
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
   folding. Each open conversation keeps its own workbench when you switch tabs.
@@ -248,7 +300,7 @@ verification commands. The package names below are also the names accepted by
 | --- | --- | --- |
 | [magenta-core](crates/core/README.md) | Domain values, ports, stream contracts, context budgeting | None |
 | [magenta-application](crates/application/README.md) | Sending, regeneration, retry, agent orchestration, history and project workflows | core |
-| [magenta-providers](crates/providers/README.md) | OpenAI authentication, model discovery, streaming; deterministic demo provider | core |
+| [magenta-providers](crates/providers/README.md) | ChatGPT authentication, Claude and Ollama previews, model discovery, streaming and deterministic tests | core |
 | [magenta-storage](crates/storage/README.md) | Turso history and agent data, legacy SQLite, embeddings, attachments, TOML settings | core |
 | [magenta-workspace](crates/workspace/README.md) | Workspace access, AgentFS review, code indexing, repository operations, Bubblewrap commands | core |
 | [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | application, core |
@@ -298,9 +350,11 @@ original response. After changing projects, send a new message instead.
 | AgentFS review overlays | `<platform-local-data>/magenta/agentfs/` |
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
 | Prompt templates | `<platform-local-data>/magenta/prompts.json` |
+| Working notes and writer lock | `<platform-local-data>/magenta/notes.json` and `<platform-local-data>/magenta/notes.json.lock` |
 | Daily rotating logs | `<platform-local-data>/magenta/logs/` |
 | User preferences | `<platform-config>/magenta/settings.toml` |
-| Provider credentials | Operating system keyring |
+| ChatGPT credentials | Operating system keyring |
+| Anthropic API key | Launch environment only |
 
 On Linux, local data normally lives under `~/.local/share` and configuration
 under `~/.config`; `XDG_DATA_HOME` and `XDG_CONFIG_HOME` are respected. History,
@@ -326,14 +380,16 @@ automatically. See [review recovery](docs/alpha.md#recovering-project-edits)
 if the project moved, a file changed, or Magenta closed during Apply.
 
 Deleting a conversation removes its live records and managed image copies.
-Original files, project files and any earlier backups remain. Forgetting a
-project removes its sidebar shortcut and keeps the folder and conversations.
+Original files, project files, working notes and earlier backups remain.
+Forgetting a project removes its sidebar shortcut and keeps the folder and
+conversations.
 
-Settings apply across Magenta windows and persist without blocking the UI. A
-complete schema example is:
+Magenta saves settings across windows. The provider choice takes effect at
+restart. An OpenAI configuration can look like this.
 
 ```toml
 version = 3
+chat_backend = "openai"
 
 [appearance]
 theme = "dark"
@@ -370,9 +426,16 @@ conversation's saved configuration. Supported effort strings are `none`,
 `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. Non-empty provider-specific
 strings are also retained as custom effort values.
 
-If a configured model, provider, or effort is unavailable, Magenta keeps the TOML
-value unchanged, uses the best live fallback, and shows one deduplicated warning
-notice until the requested or effective value changes. An incomplete generation
+The optional top-level `chat_backend` accepts `openai` (the default),
+`anthropic` or `ollama`. An invalid destination disables generation.
+**Settings → Models and defaults** edits the active provider's preset.
+The two chat previews use separate `[generation.anthropic]` and
+`[generation.ollama]` tables with the same keys as `[generation.chat]`
+and effort `none`. Choosing **Automatic** clears just that preset.
+
+If a configured model or effort is unavailable for a new chat, Magenta keeps
+the TOML value, uses an available model from the same provider and shows a warning
+once per change to the requested or effective value. An incomplete generation
 table is treated as Automatic, retained in the source file, and reported to
 diagnostics. Version-1 settings load with both generation preferences unset;
 version-2 settings retain those preferences. Both load with setup unacknowledged
@@ -393,13 +456,16 @@ Settings. Existing saved preferences remain in effect after an update.
 
 TOML saves preserve comments and unknown keys. **Reload from disk** applies a
 successfully parsed file. **Restore defaults** backs up an existing file to a
-`settings.toml.bak-*` sibling before attempting to save defaults. A malformed
-TOML file must be repaired before that save can succeed. Credentials are never
+`settings.toml.bak-*` sibling, retains the selected provider and resets
+model presets. Repair malformed TOML before trying to reset. Credentials are never
 stored in this file.
 
 ### Typed commands
 
 Type `/` at the start of the composer to search the provider's command catalog.
+Claude and Ollama offer `/explain` for text questions. The table covers the
+OpenAI provider.
+
 Select a command with Enter, Tab, or the mouse. You can select a project
 command before attaching a folder. Send becomes available once its
 requirements are met.
@@ -468,8 +534,8 @@ documentation builds, and the manual review checklist.
 
 ## Current boundaries
 
-Additional providers, non-image attachments, remote image URLs, clipboard image
-capture, raw/private reasoning, and rich citation events are not implemented.
+Provider previews have no project tools. Non-image attachments, remote image
+URLs, clipboard image capture and rich citation events are unavailable.
 The Thinking timeline shows provider-authored reasoning summaries and observable
 execution steps only; it never renders encrypted or private reasoning content.
 The workbench does not provide direct editing, Git branch management,

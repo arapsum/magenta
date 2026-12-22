@@ -8,9 +8,9 @@ state, rendering, background-task lifetimes, and recovery presentation.
 
 ## Public entry points
 
-[src/lib.rs](src/lib.rs) exports `MainView`, `MainServices`, `init_settings`,
+[src/lib.rs](src/lib.rs) exports `MainView`, `MainServices`, `init_settings`, `set_active_backend`,
 `MagentaError`, `Result`, and error-presentation helpers. `MainServices` supplies
-account, model, settings and prompt storage ports plus optional agent and
+account, model, settings, note and prompt storage ports plus optional agent and
 project workflows.
 
 The public [theme module](src/theme.rs) registers bundled themes and provides
@@ -27,6 +27,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | --- | --- |
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
 | Transcript export | [app/export](src/app/export/mod.rs) owns format selection, the file picker, background work and clipboard |
+| Review inbox | [Projection](src/app/runs/inbox.rs) and [navigation](src/app/review_inbox.rs) for active runs, approvals, failed saves and recovered edits |
+| Working notes | [Notes](src/app/notes/mod.rs) opens a separate editor with revision history, export and a link back to the saved turn |
+| Provider selection | [Settings](src/app/settings_window/providers.rs) chooses the next provider. [Session state](src/settings.rs) pins the current destination until restart |
 | Prompt library | [app/prompts](src/app/prompts/mod.rs) owns search, editing, preview fields, persistence tasks and the original insertion target |
 | Thread navigation | [Find](src/app/thread_find.rs), [archives](src/app/history/archive.rs) and [branching](src/app/history/branch.rs) |
 | Temporary comparisons | [app/compare](src/app/compare/mod.rs) owns the choices, question, two streams and independent cancellation |
@@ -130,6 +133,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Reopen closed conversation tab | Ctrl+Shift+T or Cmd+Shift+T on macOS |
 | Export saved conversation | Ctrl+Shift+S or Cmd+Shift+S on macOS |
 | Prompt library | Ctrl+Shift+P or Cmd+Shift+P on macOS |
+| Review inbox | Ctrl+Shift+I or Cmd+Shift+I on macOS |
+| Working notes | Ctrl+Shift+N or Cmd+Shift+N on macOS |
+| Save a note revision | Ctrl+Enter or Cmd+Enter on macOS |
 | Save a template or insert its preview | Ctrl+Enter or Cmd+Enter on macOS |
 | Switch file/diff mode | Ctrl+Shift+D; Cmd+Shift+D on macOS |
 | Next / previous diff hunk | F7 / Shift+F7 |

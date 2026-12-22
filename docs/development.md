@@ -33,7 +33,7 @@ sudo apt-get install --yes \
 ```
 
 Package names differ across distributions. Running the app also needs a usable
-Wayland or X11 desktop and graphics drivers. On Linux, provider credentials use
+Wayland or X11 desktop and graphics drivers. On Linux, ChatGPT credentials use
 the desktop Secret Service through the `zbus` keyring store. A working, unlocked
 service is needed for sign-in persistence. The Test job also uses
 `dbus-run-session`, `gnome-keyring-daemon` and `gdbus`. Repository tests
@@ -192,6 +192,21 @@ Exercise the states affected by the change, including:
   estimate. Modify the file externally and confirm sending fails safely.
   Try another project and check that the old attachment is gone. Save a
   project instruction, restart, skip a turn and check that defaults return.
+- Open **Review inbox** with Ctrl+Shift+I. Check a closed conversation
+  with edits to review, a failed save and a running chat. See the
+  [two-project GPUI fixture](../crates/ui/test/app/review_inbox.rs) for
+  stale permissions and retrying persistence after Apply.
+- Use **Create note** on a saved reply with a fenced block. Choose that
+  block, save two revisions and restart. Open Ctrl+Shift+N, compare,
+  restore, export a new file and check the link back to the source.
+- With a disposable profile, select **Ollama** under **Providers** and
+  restart. Use a loopback-only network namespace and a test server with
+  cloud features disabled. Check streaming, cancellation and failure
+  without a second destination. A server with cloud features enabled
+  must receive only the status check. Verify that model defaults survive
+  switching providers. Use synthetic prompts and no credentials for CI.
+  [Preview tests](../crates/providers/test/ollama.rs) require permission
+  to bind an ephemeral loopback socket.
 - Export from the sidebar and the tab menu. Use Ctrl+Shift+S on Linux or
   Cmd+Shift+S on macOS. Check focus, arrow selection, Tab and Escape.
   Compare copied and saved text with older pages, partial replies and an

@@ -32,7 +32,12 @@ existing AI apps and sequence product work alongside these release gates.
   search, variables and insertion previews. The desktop also offers
   [find and archive](README.md#find-and-archive), [branching and model
   comparisons](README.md#branch-and-compare), and [project context controls](README.md#project-context).
-  The next feature milestone is a review inbox across projects.
+  The [review inbox](README.md#review-inbox) now brings pending requests,
+  unsaved answers and recovered project edits together. [Working notes](README.md#working-notes)
+  retain Markdown revisions separately from conversations.
+- [Provider previews](README.md#choose-a-provider) support Claude and
+  local Ollama chat. Both remain outside Alpha release qualification.
+  Repeatable tasks still depend on a reviewed command sandbox.
 - Unfinished reviews now reopen on the original response after a crash.
   Users can preview verified edits and explicitly apply or discard them.
   Subprocess tests cover intact, externally edited and moved projects,
@@ -242,8 +247,9 @@ struct GenerationSettings {
 
 ## After the Alpha
 
-- Add Anthropic as the second production provider to validate the provider,
-  authentication, model-default, and command abstractions.
+- Qualify Anthropic for production with live streaming, cancellation,
+  model access, credential handling, limits, image and cost checks. Exercise
+  the Ollama preview with an installed model on a disconnected machine.
 - Add in-app update notifications before considering an automatic updater.
 - Expand packaging based on tester feedback, beginning with AppImage or Flatpak
   and then additional Linux distributions.
@@ -259,4 +265,4 @@ struct GenerationSettings {
 - `/plan`, `/review`, and `/explain` apply to one submission.
 - Ubuntu 24.04 is the only supported platform.
 - Telemetry, automatic updates, network-enabled workspace commands, and
-  additional providers are out of scope.
+  production support for additional providers are out of scope.

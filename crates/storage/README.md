@@ -28,6 +28,10 @@ decline an incomplete export.
   and comparison. The desktop does not import the old `conversations.sqlite3`.
 - `TomlSettingsStore::new(path)` implements `SettingsStore`. It needs no separate
   initialization; loading a missing file returns `AppSettings::default()`.
+- [`JsonNoteStore::new(path)`](src/notes.rs) stores Markdown revisions
+  and source identities in a versioned JSON file. The separate writer
+  lock survives atomic replacement. A save with an outdated revision count
+  fails without dropping the intervening edit. See [note tests](test/notes.rs).
 - [`JsonPromptStore::new(path)`](src/prompts.rs) implements `PromptStore`.
   Reading a missing file returns an empty library. Version 1 stores a
   `templates` array with a `name` and an unexpanded `body` for each entry.
@@ -145,9 +149,12 @@ sources. Path encoding and managed-file checks also live in
 
 ## Settings behavior
 
-[settings.rs](src/settings.rs) preserves TOML comments and unknown keys. Missing
-or invalid individual values fall back to supported defaults; malformed TOML
-returns an error. Saves are serialized within a shared store, written to a
+[settings.rs](src/settings.rs) preserves TOML comments and unknown keys.
+The desktop reads `chat_backend` before creating any clients. New and older
+profiles without a selection default to OpenAI. An unknown provider or
+unreadable file disables generation. Each chat provider retains a separate
+model preset. Reset preserves the provider selection and clears the presets.
+Malformed TOML returns an error. Saves are serialized within a shared store, written to a
 temporary sibling, flushed, and renamed. Reset first backs up an existing file,
 then saves defaults through the same parser/writer; malformed TOML must be
 repaired before reset can finish. Provider credentials never enter this adapter.

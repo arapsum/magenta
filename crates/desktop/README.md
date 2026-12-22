@@ -16,13 +16,21 @@ It constructs and injects:
 | Adapter/workflow | Used for |
 | --- | --- |
 | `OpenAiProvider` | Shared chat, agent, authentication and model-catalog ports |
+| `AnthropicProvider`, `OllamaProvider` | Opt-in chat previews with provider-specific catalogs and limits |
 | `TursoAppStore` | Conversation history, assistant traces, and project registration |
 | `TursoAgentDatabase`, `LocalEmbeddingProvider` | Project instructions, memory, indexed code, content cache, sessions and local embeddings |
 | `TomlSettingsStore` | Persistent appearance, typography, generation, and onboarding preferences |
+| `JsonNoteStore` | Working notes, source links and revisions in `notes.json` |
 | `JsonPromptStore` | Named templates in `prompts.json` under the local Magenta data directory |
 | `LocalWorkspace`, `AgentFsWorkspace`, `WorkspaceCodeIndexer` | Read-only browsing, staged workspace tools, final review, and code indexing |
 | `BubblewrapCommandRunner` readiness probe | Reports local sandbox availability; commands remain disabled in the current desktop build |
 | `SendMessage`, `RegenerateMessage`, `RunWorkspaceAgent`, `ConversationHistory`, `ProjectCatalog` | Workflows passed into the UI |
+
+[Provider wiring](src/backends.rs) reads the selected destination before
+creating clients. A session uses one chat provider, including for titles
+and retries. Missing configuration disables the affected preview. Chat-only
+sessions retain local review recovery. [Boundary tests](test/backends.rs)
+reject even same-named models across providers.
 
 The startup paths are selected here using platform data/config directories.
 The UI performs asynchronous account/history/settings loading after composition.

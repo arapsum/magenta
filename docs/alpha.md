@@ -18,9 +18,11 @@ listed in the [development guide](development.md).
 OpenAI through ChatGPT browser sign-in is the sole production provider. Sign-in
 uses a loopback callback on port 1455. Finish in the newest browser tab
 within five minutes. Available models depend on the live catalog and account
-access. Additional provider icons are visual assets.
+access. [Anthropic and Ollama](../README.md#choose-a-provider) are opt-in
+chat previews outside the Alpha support target. Provider selection takes
+effect at launch and does not sign you out of ChatGPT.
 
-Magenta saves credentials in the OS keyring. If the service starts late or is
+Magenta saves ChatGPT credentials in the OS keyring. If the service starts late or is
 locked, start or unlock it and select **Retry keyring** from the account menu
 or Settings. A failed disconnect clears the active account and models, but
 the saved entry may remain. Unlock the keyring and **Retry disconnect** before
@@ -111,16 +113,17 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | History ownership lock | Local data: `magenta/magenta.db.lock` |
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
+| Working notes, revisions and writer lock | Local data: `magenta/notes.json` and `magenta/notes.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
 | Project instructions and writer lock | Local data: `magenta/projects/<root-hash>/instructions.txt` and `instructions.lock` |
 | AgentFS overlays | Local data: `magenta/agentfs/` |
 | Downloaded embedding models | Local data: `magenta/models/` |
 | Daily rotating diagnostics, seven retained files | Local data: `magenta/logs/` |
-| Appearance, generation, onboarding preferences | Configuration: `magenta/settings.toml` |
-| Provider credentials | OS keyring service `dev.magenta.desktop`, account `openai-codex` |
+| Appearance, provider, model presets and onboarding | Configuration: `magenta/settings.toml` |
+| ChatGPT credentials | OS keyring service `dev.magenta.desktop`, account `openai-codex` |
 
-History, backups, prompt templates, attachments, project context, overlays
+History, backups, templates, notes, attachments, project context, overlays
 and diagnostics are local and unencrypted. Traces and caches can contain
 tool inputs, outputs and source code. The desktop uses Turso. It leaves an old
 `conversations.sqlite3` untouched. Preserve it if upgrading from a legacy build.
@@ -131,6 +134,14 @@ to keep templates. Filling in variables only changes the preview. Inserting
 puts the expanded text into a draft. Sending it saves a normal message.
 Removing a template leaves copies in chats intact. Deleting a chat also
 leaves any templates you saved from it intact.
+
+[Working notes](../README.md#working-notes) store the text of every saved
+revision, including any copied code and a link to the original message.
+The link can become unavailable after deletion. Notes and exported Markdown
+remain independent of conversation deletion. Include `notes.json` in backups.
+There is no individual note deletion control in this preview. To remove all
+notes, quit Magenta and remove that file. Check backups and any external
+Markdown copies as well.
 
 Archiving hides a conversation from ordinary search and keeps its data.
 A branch retains the copied text, managed images and source title even
@@ -167,6 +178,19 @@ response. The first semantic operation downloads the embedding model to the
 local cache. Later operations can reuse it offline. If embedding initialization
 fails, retrieval falls back to lexical matching. Native inference runtime
 binaries can also be downloaded while building dependencies.
+
+The active provider also handles model discovery, title generation from
+the opening prompt and both requests in a model comparison. Claude uses
+the Anthropic API key supplied in the launch environment. Magenta does
+not write that key to settings, history or the ChatGPT keyring. Treat it
+as a secret. Only start Magenta with the key when using that preview.
+
+The local chat preview uses the Ollama server on the same machine.
+Use a trusted server. Magenta checks its reported cloud setting and
+blocks redirects and proxy routing. It cannot enforce how another
+process handles a prompt. If the local model fails, Magenta keeps the
+failure local. Preview sessions can still inspect existing conversations
+and resolve recovered project reviews, including an explicit Apply.
 
 There is no built-in telemetry or automatic diagnostic upload. Logs are local,
 but technical error chains may include local details. Increasing `RUST_LOG`
