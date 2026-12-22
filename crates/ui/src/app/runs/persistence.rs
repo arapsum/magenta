@@ -322,6 +322,18 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let active = self.tab.id == Some(id);
+        // Make room for review controls beside the diff when both panels
+        // fit with the sidebar folded. Background edits must not move it.
+        if active
+            && self.tab.workbench.is_some()
+            && window.viewport_size().width >= Self::WORKBENCH_SPLIT_WIDTH
+            && self.compact_workbench(window, cx)
+        {
+            self.sidebar.update(
+                cx,
+                crate::components::sidebar::SidebarView::toggle_collapsed,
+            );
+        }
         if let Some(tab) = self.tab_for_conversation_mut(id)
             && let Some(workbench) = &tab.workbench
         {

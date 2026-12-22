@@ -585,6 +585,7 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
     assert_eq!(*workspace.previews.lock(), ["src/main.rs"]);
     view.read_with(cx, |main, cx| {
         assert!(main.tab.workbench_open);
+        assert!(main.sidebar.read(cx).is_collapsed());
         assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
     });
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);

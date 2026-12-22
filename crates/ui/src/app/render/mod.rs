@@ -2,6 +2,8 @@ use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
 impl MainView {
+    pub(super) const WORKBENCH_SPLIT_WIDTH: gpui_kit::Pixels = px(920.);
+
     fn titlebar_controls(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
         let sidebar_view = self.sidebar.clone();
         let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
@@ -231,7 +233,7 @@ impl MainView {
     }
 
     pub(super) fn compact_workbench(&self, window: &Window, cx: &gpui_kit::App) -> bool {
-        self.panel_width(window.viewport_size().width, cx) < px(920.)
+        self.panel_width(window.viewport_size().width, cx) < Self::WORKBENCH_SPLIT_WIDTH
     }
 
     fn render_frame(

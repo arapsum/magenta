@@ -369,6 +369,11 @@ still quote the text. Avoid including secrets.
 
 ### Discuss a change
 
+If a project review and its diff fit together with the sidebar hidden,
+Magenta folds the sidebar when opening the change. Use **Toggle sidebar**
+from **F1** to restore it. On smaller screens use **Close code view** to
+return to the review controls.
+
 In the workbench **Diff** view, use the previous and next change arrows
 to select a hunk. Choose **Ask about this change** to preview its path,
 position and patch in a [side chat](#ask-on-the-side). Check the quoted

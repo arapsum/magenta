@@ -252,6 +252,7 @@ fn delayed_history_and_background_file_changes_cannot_replace_the_selected_tab(
                     cx,
                 );
                 assert!(!main.tab.workbench_open);
+                assert!(!main.sidebar.read(cx).is_collapsed());
                 assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
                 main.start_navigation(Navigation::SelectTab(first), window, cx);
                 assert!(main.tab.workbench_open);
