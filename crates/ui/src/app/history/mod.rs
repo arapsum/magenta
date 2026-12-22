@@ -426,6 +426,9 @@ impl MainView {
 
     pub(super) fn update_composer_availability(&self, cx: &mut Context<'_, Self>) {
         let can_write = self.can_write(cx);
+        if let Some(library) = &self.library {
+            library.update_availability(&self.tab, can_write, cx);
+        }
         let storage_ready = self.storage_ready.is_ready();
         self.tab.composer.update(cx, |composer, cx| {
             composer.set_storage_ready(storage_ready, cx);

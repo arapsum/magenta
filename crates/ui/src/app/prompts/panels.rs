@@ -95,7 +95,7 @@ impl PromptLibrary {
         };
         let theme = cx.theme();
         let disabled = issue.is_some();
-        let insert_label = match (self.source.has_selection, compact) {
+        let insert_label = match (!self.source.selection.is_empty(), compact) {
             (true, false) => "Replace selection",
             (true, true) => "Replace",
             (false, false) => "Insert at cursor",

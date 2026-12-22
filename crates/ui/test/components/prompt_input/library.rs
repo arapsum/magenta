@@ -41,9 +41,12 @@ fn insertion_replaces_a_unicode_selection_and_keeps_other_draft_state(cx: &mut T
                 );
             });
             composer.prepare_model_retry(MessageId(17), window, cx);
-            assert!(composer.has_selection(cx));
+            assert_eq!(
+                composer.prompt_selection(cx),
+                prefix.len()..prefix.len() + selected.len()
+            );
             composer.insert_prompt(template, window, cx);
-            assert!(!composer.has_selection(cx));
+            assert!(composer.prompt_selection(cx).is_empty());
             assert!(!composer.is_model_retry());
             assert_eq!(composer.prompt_text(cx), inserted);
             let input = composer.input.read(cx);

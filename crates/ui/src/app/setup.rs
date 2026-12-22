@@ -191,7 +191,7 @@ impl MainView {
                     Ok(()) => {
                         crate::settings::replace(next, cx);
                         main.setup_error = None;
-                        if focus_composer {
+                        if focus_composer && main.library.is_none() {
                             main.tab.composer.update(cx, |composer, cx| {
                                 composer.focus(window, cx);
                             });

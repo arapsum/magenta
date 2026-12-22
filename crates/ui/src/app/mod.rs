@@ -480,6 +480,9 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::Submit(request) => {
+                        if main.library.is_some() {
+                            return;
+                        }
                         if let Some(target) = request.retry_target {
                             main.retry_response(
                                 target,

@@ -43,11 +43,29 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 pub(super) struct OpenLibrary {
     pub(super) view: Entity<PromptLibrary>,
     return_focus: Option<FocusHandle>,
-    target: u64,
+    target: (u64, Option<ConversationId>),
     _subscription: Subscription,
 }
 
 impl OpenLibrary {
+    fn matches_draft(&self, tab: &ConversationTab, cx: &App) -> bool {
+        let source = &self.view.read(cx).source;
+        let composer = tab.composer.read(cx);
+        self.target == (tab.key(), tab.id)
+            && source.selection == composer.prompt_selection(cx)
+            && source.draft == composer.prompt_text(cx)
+    }
+
+    pub(super) fn update_availability(&self, tab: &ConversationTab, can_write: bool, cx: &mut App) {
+        let can_insert = can_write && self.matches_draft(tab, cx);
+        if self.view.read(cx).source.can_insert != can_insert {
+            self.view.update(cx, |library, cx| {
+                library.source.can_insert = can_insert;
+                cx.notify();
+            });
+        }
+    }
+
     pub(super) fn saving(&self, cx: &App) -> bool {
         let library = self.view.read(cx);
         library.task.is_some() && !matches!(library.screen, Screen::Loading)
@@ -81,7 +99,7 @@ impl MainView {
         let composer = self.tab.composer.read(cx);
         let initial = Source {
             draft: composer.prompt_text(cx),
-            has_selection: composer.has_selection(cx),
+            selection: composer.prompt_selection(cx),
             can_insert: self.can_write(cx),
             from_message,
         };
@@ -93,7 +111,7 @@ impl MainView {
         self.library = Some(OpenLibrary {
             view,
             return_focus,
-            target: self.tab.key(),
+            target: (self.tab.key(), self.tab.id),
             _subscription: subscription,
         });
         cx.notify();
@@ -110,26 +128,26 @@ impl MainView {
         };
         // A history load or a background turn can finish while the library
         // is open. Never insert a preview into a different or replaced draft.
-        if let LibraryEvent::Insert(_) = event {
-            let composer = self.tab.composer.read(cx);
-            if self.tab.key() != dialog.target
-                || !self.can_write(cx)
-                || composer.prompt_text(cx) != dialog.view.read(cx).source.draft
-                || composer.has_selection(cx) != dialog.view.read(cx).source.has_selection
-            {
-                dialog.view.update(cx, |library, cx| {
-                    library.source.can_insert = false;
-                    library.error =
-                        Some("The original draft changed. Open the prompt in a new tab.".into());
-                    cx.notify();
-                });
-                return;
-            }
+        if matches!(event, LibraryEvent::Insert(_))
+            && (!self.can_write(cx) || !dialog.matches_draft(&self.tab, cx))
+        {
+            dialog.view.update(cx, |library, cx| {
+                library.source.can_insert = false;
+                library.error =
+                    Some("The original draft changed. Open the prompt in a new tab.".into());
+                cx.notify();
+            });
+            return;
         }
         let Some(dialog) = self.library.take() else {
             return;
         };
         match event {
+            LibraryEvent::Dismiss if dialog.target != (self.tab.key(), self.tab.id) => {
+                self.tab
+                    .composer
+                    .update(cx, |composer, cx| composer.focus(window, cx));
+            }
             LibraryEvent::Dismiss => {
                 dialog
                     .return_focus
@@ -152,7 +170,7 @@ impl MainView {
 
 struct Source {
     draft: String,
-    has_selection: bool,
+    selection: std::ops::Range<usize>,
     can_insert: bool,
     from_message: Option<String>,
 }

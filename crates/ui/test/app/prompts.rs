@@ -97,3 +97,72 @@ fn a_saved_template_reopens_and_inserts_only_after_all_fields_are_filled(cx: &mu
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert!(!ports.prompts.lock()[0].body.contains("children"));
 }
+
+#[gpui_kit::test]
+fn a_late_history_load_keeps_search_focused_and_the_new_conversation_untouched(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    let (sender, receiver) = futures_channel::oneshot::channel();
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async move { receiver.await.unwrap() }));
+    ports
+        .prompts
+        .lock()
+        .extend([template("Alpha", "First"), template("Beta", "Second")]);
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            main.navigate(Some(ConversationId(9)), window, cx)
+        })
+    });
+    visual.simulate_keystrokes(OPEN);
+    visual.run_until_parked();
+    let original_key = view.read_with(cx, |main, _| main.tab.key());
+    assert!(visual.debug_bounds("library-search").is_some());
+    sender.send(Ok(page(9))).unwrap();
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert_eq!(main.tab.id, Some(ConversationId(9)));
+        // History can reuse a pristine tab. The tab key alone cannot identify the draft.
+        assert_eq!(main.tab.key(), original_key);
+    });
+    visual.simulate_input("beta");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert_eq!(draft(&view, cx), "");
+    assert!(visual.debug_bounds("library-preview").is_some());
+    visual.simulate_keystrokes(CONFIRM);
+    click(&mut visual, "library-new-tab");
+    assert_eq!(draft(&view, cx), "Second");
+    assert_eq!(view.read_with(cx, |main, _| main.open_tabs().count()), 2);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn a_preview_becomes_insertable_when_the_original_draft_is_ready(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports.prompts.lock().push(template("Greeting", "World"));
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.simulate_input("Hello ");
+    let set_operation = |visual: &mut VisualTestContext, operation| {
+        visual.update(|_, cx| {
+            view.update(cx, |main, cx| {
+                main.operation = operation;
+                main.update_composer_availability(cx);
+            })
+        });
+        visual.run_until_parked();
+    };
+    set_operation(&mut visual, Operation::Preparing);
+    visual.simulate_keystrokes(OPEN);
+    click(&mut visual, "library-row-0");
+    click(&mut visual, "library-insert");
+    assert_eq!(draft(&view, cx), "Hello ");
+    set_operation(&mut visual, Operation::Idle);
+    click(&mut visual, "library-insert");
+    assert_eq!(draft(&view, cx), "Hello World");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

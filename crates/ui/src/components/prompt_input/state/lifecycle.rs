@@ -74,8 +74,8 @@ impl PromptComposer {
         self.input.read(cx).text().to_string()
     }
 
-    pub(crate) fn has_selection(&self, cx: &App) -> bool {
-        !self.input.read(cx).selected_range().is_empty()
+    pub(crate) fn prompt_selection(&self, cx: &App) -> std::ops::Range<usize> {
+        self.input.read(cx).selected_range()
     }
 
     pub(crate) fn insert_prompt(

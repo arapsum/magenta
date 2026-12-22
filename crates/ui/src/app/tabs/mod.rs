@@ -134,7 +134,9 @@ impl MainView {
             }
             composer.set_generation_settings(crate::settings::current(cx).generation, cx);
             composer.set_generating(self.response_runs.has_active_for(self.tab.id), cx);
-            composer.focus(window, cx);
+            if self.library.is_none() {
+                composer.focus(window, cx);
+            }
             composer.workspace_root()
         });
         let project = root
