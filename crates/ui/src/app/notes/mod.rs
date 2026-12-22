@@ -1,10 +1,11 @@
 mod panel;
 mod render;
+mod search;
 
 use super::history::Navigation;
 use super::*;
 use gpui_kit::{
-    App, EventEmitter,
+    App, EventEmitter, ScrollHandle,
     component::input::{Textarea, TextareaState},
 };
 use magenta_application::{NoteDraft, note_source, save_note_as, verify_note_source};
@@ -16,6 +17,8 @@ pub(super) enum NotesAction {
     Open,
     Back,
     Save,
+    Previous,
+    Next,
 }
 
 pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
@@ -24,11 +27,14 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
     } else {
         ("ctrl-shift-n", "ctrl-enter")
     };
-    let dialog = Some("WorkingNotes || (WorkingNotes > Input)");
+    let dialog = Some("WorkingNotes || (WorkingNotes > Input) || (NoteSearch > Input)");
+    let search = Some("NoteSearch > Input");
     cx.bind_keys([
         KeyBinding::new(open, NotesAction::Open, None),
         KeyBinding::new("escape", NotesAction::Back, dialog),
         KeyBinding::new(save, NotesAction::Save, dialog),
+        KeyBinding::new("up", NotesAction::Previous, search),
+        KeyBinding::new("down", NotesAction::Next, search),
     ]);
 }
 
@@ -98,6 +104,9 @@ impl MainView {
                     window,
                     cx,
                 ),
+                NotesEvent::OpenDraft(markdown) => {
+                    main.start_navigation(Navigation::ReusePrompt(markdown.clone()), window, cx);
+                }
             }
             main.update_composer_availability(cx);
             cx.notify();
@@ -115,6 +124,7 @@ impl MainView {
 enum NotesEvent {
     Close,
     OpenSource(NoteSource),
+    OpenDraft(String),
 }
 
 impl EventEmitter<NotesEvent> for NotesPanel {}
@@ -126,6 +136,11 @@ pub(super) struct NotesPanel {
     requested_source: Option<NoteSource>,
     promotion: Option<NoteDraft>,
     notes: Vec<WorkingNote>,
+    search: Entity<InputState>,
+    _search_subscription: Subscription,
+    results: Vec<usize>,
+    selected: usize,
+    scroll: ScrollHandle,
     screen: Screen,
     task: Option<Task<()>>,
     error: Option<String>,

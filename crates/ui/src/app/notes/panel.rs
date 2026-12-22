@@ -8,6 +8,26 @@ impl NotesPanel {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
+        let search =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Search titles and Markdown"));
+        let search_subscription = cx.subscribe_in(
+            &search,
+            window,
+            |panel, _, event: &InputEvent, window, cx| {
+                if !matches!(panel.screen, Screen::Browse) {
+                    return;
+                }
+                match event {
+                    InputEvent::Change => panel.filter(cx),
+                    InputEvent::PressEnter { .. } => {
+                        if let Some(index) = panel.selected_note() {
+                            panel.open_note(index, window, cx);
+                        }
+                    }
+                    _ => {}
+                }
+            },
+        );
         let mut panel = Self {
             store,
             history,
@@ -15,6 +35,11 @@ impl NotesPanel {
             requested_source,
             promotion: None,
             notes: Vec::new(),
+            search,
+            _search_subscription: search_subscription,
+            results: Vec::new(),
+            selected: 0,
+            scroll: ScrollHandle::new(),
             screen: Screen::Loading,
             task: None,
             error: None,
@@ -26,6 +51,9 @@ impl NotesPanel {
     }
 
     pub(super) fn load(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        if self.task.is_some() {
+            return;
+        }
         self.screen = Screen::Loading;
         self.clear_feedback();
         let store = self.store.clone();
@@ -45,15 +73,17 @@ impl NotesPanel {
                 match result {
                     Ok(notes) => {
                         panel.notes = notes;
-                        panel.screen = Screen::Browse;
                         match draft {
                             Some(Ok(draft)) => {
                                 let revision = draft.revision.clone();
                                 panel.promotion = Some(draft);
                                 panel.open_editor(None, revision, window, cx);
                             }
-                            Some(Err(error)) => panel.error = Some(error.to_string()),
-                            None => {}
+                            Some(Err(error)) => {
+                                panel.browse(None, window, cx);
+                                panel.error = Some(error.to_string());
+                            }
+                            None => panel.browse(None, window, cx),
                         }
                     }
                     Err(error) => {
@@ -120,11 +150,11 @@ impl NotesPanel {
                     Some("Save the revision or discard your changes before leaving.".into());
             }
             Screen::Compare { note, .. } => self.open_note(*note, window, cx),
-            Screen::Edit(_) => {
-                self.screen = Screen::Browse;
+            Screen::Edit(editor) => {
+                let note = editor.note;
                 self.promotion = None;
                 self.requested_source = None;
-                self.focus.focus(window, cx);
+                self.browse(note, window, cx);
             }
             Screen::Browse | Screen::Failed => cx.emit(NotesEvent::Close),
             Screen::Loading => {}

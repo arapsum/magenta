@@ -2,6 +2,19 @@ use super::reuse_prompt::{click, load_page, stored_message};
 use super::*;
 use gpui_kit::VisualTestContext;
 
+#[cfg(target_os = "macos")]
+const OPEN_NOTES: &str = "cmd-shift-n";
+#[cfg(not(target_os = "macos"))]
+const OPEN_NOTES: &str = "ctrl-shift-n";
+#[cfg(target_os = "macos")]
+const SELECT_ALL: &str = "cmd-a";
+#[cfg(not(target_os = "macos"))]
+const SELECT_ALL: &str = "ctrl-a";
+#[cfg(target_os = "macos")]
+const OPEN_DRAFT: &str = "cmd-enter";
+#[cfg(not(target_os = "macos"))]
+const OPEN_DRAFT: &str = "ctrl-enter";
+
 impl NoteStore for TestPorts {
     fn load(&self) -> Result<Vec<WorkingNote>, NoteStoreError> {
         Ok(self.notes.lock().clone())
@@ -55,11 +68,6 @@ fn queue_answer(ports: &TestPorts, answer: ConversationPage) {
 
 #[gpui_kit::test]
 fn notes_promote_a_saved_block_and_restore_without_editing_the_chat(cx: &mut TestAppContext) {
-    #[cfg(target_os = "macos")]
-    let (open, select_all) = ("cmd-shift-n", "cmd-a");
-    #[cfg(not(target_os = "macos"))]
-    let (open, select_all) = ("ctrl-shift-n", "ctrl-a");
-
     let ports = Arc::new(TestPorts::default());
     let mut answer = page(7);
     let fence = "```rust\nfn demo() {}\n```\n";
@@ -81,7 +89,7 @@ fn notes_promote_a_saved_block_and_restore_without_editing_the_chat(cx: &mut Tes
     assert_eq!(ports.notes.lock()[0].revisions[0].markdown, fence);
 
     click(&mut visual, "note-body");
-    visual.simulate_keystrokes(select_all);
+    visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_input("Revised Markdown");
     click(&mut visual, "note-save");
     assert_eq!(
@@ -94,7 +102,7 @@ fn notes_promote_a_saved_block_and_restore_without_editing_the_chat(cx: &mut Tes
     click(&mut visual, "notes-back");
     click(&mut visual, "notes-back");
 
-    visual.simulate_keystrokes(open);
+    visual.simulate_keystrokes(OPEN_NOTES);
     visual.run_until_parked();
     click(&mut visual, "open-note-1");
     queue_answer(&ports, answer.clone());
@@ -117,5 +125,165 @@ fn notes_promote_a_saved_block_and_restore_without_editing_the_chat(cx: &mut Tes
         );
     });
     assert!(ports.saves.lock().is_empty());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+fn note(id: u64, revisions: &[(&str, &str)]) -> WorkingNote {
+    WorkingNote {
+        id,
+        source: NoteSource {
+            conversation_id: ConversationId(7),
+            message_id: MessageId(21),
+            message_sequence: MessageSequence(21),
+        },
+        revisions: revisions
+            .iter()
+            .map(|(title, markdown)| NoteRevision {
+                title: (*title).to_owned(),
+                markdown: (*markdown).to_owned(),
+            })
+            .collect(),
+    }
+}
+
+fn search(visual: &mut VisualTestContext, query: &str) {
+    click(visual, "notes-search");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input(query);
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn notes_searches_only_current_revisions_and_reuses_a_match_with_the_keyboard(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    *ports.account.lock() = Some(ProviderAccount {
+        provider: ProviderId::new("openai"),
+        name: None,
+        email: None,
+        plan: None,
+    });
+    ports.models.lock().push(model("gpt-test"));
+    let markdown = "/explain\n\n  Keep this current keyword and Markdown.  ";
+    let saved = vec![
+        note(
+            1,
+            &[
+                ("Retired title", "Retired-only marker"),
+                ("Café plan", markdown),
+            ],
+        ),
+        note(2, &[("Another note", "Another current keyword match")]),
+        note(
+            3,
+            &[
+                ("Past keyword", "current keyword"),
+                ("Elsewhere", "Different Markdown"),
+            ],
+        ),
+    ];
+    *ports.notes.lock() = saved.clone();
+    let (window, view) = load_page(cx, ports.clone(), page(7));
+    let source = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.simulate_input("Original unsent chat draft");
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+
+    search(&mut visual, "CAFÉ PLAN");
+    assert!(visual.debug_bounds("open-note-1").is_some());
+    assert!(visual.debug_bounds("open-note-2").is_none());
+    let button = visual.debug_bounds("note-open-draft-1").unwrap();
+    assert!(button.left() >= px(0.) && button.right() <= px(420.));
+
+    search(&mut visual, "retired-only");
+    assert!(visual.debug_bounds("notes-empty-results").is_some());
+    visual.simulate_keystrokes(OPEN_DRAFT);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("working-notes").is_some());
+
+    search(&mut visual, "  CURRENT KEYWORD  ");
+    assert!(visual.debug_bounds("open-note-1").is_some());
+    assert!(visual.debug_bounds("open-note-2").is_some());
+    assert!(visual.debug_bounds("open-note-3").is_none());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("note-body").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("down");
+    visual.simulate_keystrokes(OPEN_DRAFT);
+    visual.run_until_parked();
+
+    assert!(visual.debug_bounds("working-notes").is_none());
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.open_tabs().count(), 2);
+        assert_ne!(main.tab.key(), source);
+        assert!(main.tab.id.is_none());
+        let draft = main.tab.composer.read(cx);
+        assert_eq!(draft.prompt_text(cx), markdown);
+        assert!(draft.workspace_root().is_none());
+        assert!(draft.request(cx).unwrap().command_id.is_none());
+    });
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("Edited independently");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "Edited independently"
+        );
+        assert_eq!(
+            main.open_tabs()
+                .find(|tab| tab.key() == source)
+                .unwrap()
+                .composer
+                .read(cx)
+                .prompt_text(cx),
+            "Original unsent chat draft"
+        );
+    });
+    assert_eq!(*ports.notes.lock(), saved);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn opening_a_note_draft_preserves_editor_changes_until_the_revision_is_saved(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .notes
+        .lock()
+        .push(note(1, &[("Implementation", "Saved Markdown")]));
+    let (window, view) = load_page(cx, ports.clone(), page(7));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+    click(&mut visual, "open-note-1");
+    click(&mut visual, "note-body");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("An unsaved revision");
+    click(&mut visual, "note-editor-open-draft");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("note-body").is_some());
+    view.read_with(cx, |main, _| assert_eq!(main.open_tabs().count(), 1));
+    assert_eq!(ports.notes.lock()[0].revisions.len(), 1);
+
+    click(&mut visual, "note-save");
+    click(&mut visual, "note-editor-open-draft");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.open_tabs().count(), 2);
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "An unsaved revision"
+        );
+    });
+    let notes = ports.notes.lock();
+    assert_eq!(notes[0].revisions[0].markdown, "Saved Markdown");
+    assert_eq!(notes[0].revisions[1].markdown, "An unsaved revision");
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

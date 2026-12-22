@@ -35,7 +35,9 @@ impl Render for NotesPanel {
                     .on_action(cx.listener(
                         |notes, action: &NotesAction, window, cx| match action {
                             NotesAction::Back => notes.back(false, window, cx),
-                            NotesAction::Save => notes.save_editor(window, cx),
+                            NotesAction::Save => notes.save_or_open_draft(window, cx),
+                            NotesAction::Previous => notes.move_selection(false, cx),
+                            NotesAction::Next => notes.move_selection(true, cx),
                             NotesAction::Open => {}
                         },
                     ))
@@ -80,7 +82,7 @@ impl Render for NotesPanel {
                                 cx.listener(|panel, _, window, cx| panel.load(window, cx)),
                             ))
                             .into_any_element(),
-                        Screen::Browse => self.browser(cx),
+                        Screen::Browse => self.browser(window.viewport_size().width < px(480.), cx),
                         Screen::Edit(editor) => self.editor(editor, busy, cx),
                         Screen::Compare { note, earlier } => {
                             self.comparison(*note, *earlier, compact, busy, cx)
@@ -126,49 +128,109 @@ impl NotesPanel {
             )
     }
 
-    fn browser(&self, cx: &Context<'_, Self>) -> AnyElement {
-        let mut rows = v_flex()
+    fn browser(&self, compact: bool, cx: &Context<'_, Self>) -> AnyElement {
+        let rows = v_flex()
             .id("notes-list")
+            .track_scroll(&self.scroll)
             .flex_1()
             .min_h_0()
-            .overflow_y_scrollbar()
+            .overflow_y_scroll()
             .gap(px(4.))
-            .p(px(12.));
-        if self.notes.is_empty() {
-            rows = rows.child(
+            .p(px(12.))
+            .when(self.results.is_empty(), |rows| {
+                rows.child(
+                    div()
+                        .id("notes-empty-results")
+                        .debug_selector(|| "notes-empty-results".into())
+                        .px(px(4.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(if self.notes.is_empty() {
+                            "Use Create note on a saved response to start a working note."
+                        } else {
+                            "No notes match your search."
+                        }),
+                )
+            })
+            .children(self.results.iter().enumerate().map(|(position, &index)| {
+                self.note_row(index, self.selected == position, compact, cx)
+            }))
+            .vertical_scrollbar(&self.scroll);
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(
                 div()
-                    .px(px(4.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child("Use Create note on a saved response to start a working note."),
-            );
-        }
-        rows.children(
-            self.notes
-                .iter()
-                .enumerate()
-                .rev()
-                .filter_map(|(index, note)| {
-                    let title = note.revisions.last()?.title.clone();
-                    let id = note.id;
-                    Some(
-                        Button::new(("open-note", id))
-                            .debug_selector(move || format!("open-note-{id}"))
-                            .accessibility_id(format!("open-note-{id}"))
-                            .label(title)
-                            .ghost()
+                    .id("notes-search")
+                    .debug_selector(|| "notes-search".into())
+                    .key_context("NoteSearch")
+                    .flex_none()
+                    .px(px(12.))
+                    .pt(px(12.))
+                    .child(
+                        Input::new(&self.search)
+                            .prefix(IconName::Search)
                             .w_full()
-                            .justify_start()
-                            .on_click(cx.listener(move |panel, _, window, cx| {
-                                panel.open_note(index, window, cx);
-                            })),
-                    )
-                }),
-        )
-        .into_any_element()
+                            .aria_label("Search note titles and Markdown"),
+                    ),
+            )
+            .child(rows)
+            .into_any_element()
+    }
+
+    fn note_row(
+        &self,
+        index: usize,
+        selected: bool,
+        compact: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        let note = &self.notes[index];
+        let id = note.id;
+        let title = note
+            .revisions
+            .last()
+            .map_or("", |revision| revision.title.as_str());
+        let theme = cx.theme();
+        h_flex()
+            .id(("note-row", id))
+            .w_full()
+            .min_w_0()
+            .gap(px(4.))
+            .rounded(px(7.))
+            .when(selected, |row| row.bg(theme.accent))
+            .child(
+                Button::new(("open-note", id))
+                    .debug_selector(move || format!("open-note-{id}"))
+                    .accessibility_id(format!("open-note-{id}"))
+                    .accessibility_label(format!("Edit note {title}"))
+                    .ghost()
+                    .small()
+                    .flex_1()
+                    .min_w_0()
+                    .justify_start()
+                    .child(div().min_w_0().truncate().child(title.to_owned()))
+                    .on_click(
+                        cx.listener(move |panel, _, window, cx| panel.open_note(index, window, cx)),
+                    ),
+            )
+            .child(
+                Button::new(("note-open-draft", id))
+                    .debug_selector(move || format!("note-open-draft-{id}"))
+                    .accessibility_label(format!("Open {title} as a draft in a new tab"))
+                    .tooltip(if cfg!(target_os = "macos") {
+                        "Open as draft in a new tab (⌘ Enter on selected note)"
+                    } else {
+                        "Open as draft in a new tab (Ctrl+Enter on selected note)"
+                    })
+                    .ghost()
+                    .small()
+                    .flex_none()
+                    .label(if compact { "Draft" } else { "Open as draft" })
+                    .on_click(cx.listener(move |panel, _, _, cx| panel.open_draft(index, cx))),
+            )
     }
 
     fn editor(&self, editor: &Editor, busy: bool, cx: &Context<'_, Self>) -> AnyElement {
-        let clean = !editor.dirty(cx);
         let picking = self
             .promotion
             .as_ref()
@@ -225,47 +287,63 @@ impl NotesPanel {
                             ),
                     ),
             )
-            .child(
-                footer(cx)
-                    .when_some(editor.note, |controls, index| {
-                        controls
-                            .child(
-                                button("note-source", "View source")
-                                    .outline()
-                                    .disabled(busy || !clean)
-                                    .on_click(cx.listener(move |panel, _, window, cx| {
-                                        panel.open_source(index, window, cx);
-                                    })),
-                            )
-                            .child(
-                                button("note-compare", "Compare revisions")
-                                    .outline()
-                                    .disabled(
-                                        busy || !clean || self.notes[index].revisions.len() < 2,
-                                    )
-                                    .on_click(cx.listener(move |panel, _, window, cx| {
-                                        panel.compare(index, window, cx);
-                                    })),
-                            )
-                            .child(
-                                button("note-save-as", "Save Markdown as…")
-                                    .outline()
-                                    .disabled(busy || !clean)
-                                    .on_click(cx.listener(move |panel, _, window, cx| {
-                                        panel.save_as(index, window, cx);
-                                    })),
-                            )
-                    })
-                    .child(
-                        button("note-save", if busy { "Working…" } else { "Save revision" })
-                            .primary()
-                            .disabled(busy || clean)
-                            .on_click(
-                                cx.listener(|panel, _, window, cx| panel.save_editor(window, cx)),
-                            ),
-                    ),
-            )
+            .child(self.editor_footer(editor, busy, cx))
             .into_any_element()
+    }
+
+    fn editor_footer(
+        &self,
+        editor: &Editor,
+        busy: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        let clean = !editor.dirty(cx);
+        let disable_saved_actions = busy || !clean;
+        footer(cx)
+            .when_some(editor.note, |controls, index| {
+                controls
+                    .child(
+                        button("note-source", "View source")
+                            .outline()
+                            .disabled(disable_saved_actions)
+                            .on_click(cx.listener(move |panel, _, window, cx| {
+                                panel.open_source(index, window, cx);
+                            })),
+                    )
+                    .child(
+                        button("note-compare", "Compare revisions")
+                            .outline()
+                            .disabled(
+                                disable_saved_actions || self.notes[index].revisions.len() < 2,
+                            )
+                            .on_click(cx.listener(move |panel, _, window, cx| {
+                                panel.compare(index, window, cx);
+                            })),
+                    )
+                    .child(
+                        button("note-save-as", "Save Markdown as…")
+                            .outline()
+                            .disabled(disable_saved_actions)
+                            .on_click(cx.listener(move |panel, _, window, cx| {
+                                panel.save_as(index, window, cx);
+                            })),
+                    )
+                    .child(
+                        button("note-editor-open-draft", "Open as draft")
+                            .outline()
+                            .tooltip("Open the saved Markdown as an editable draft in a new tab")
+                            .disabled(disable_saved_actions)
+                            .on_click(cx.listener(move |panel, _, _, cx| {
+                                panel.open_draft(index, cx);
+                            })),
+                    )
+            })
+            .child(
+                button("note-save", if busy { "Working…" } else { "Save revision" })
+                    .primary()
+                    .disabled(busy || clean)
+                    .on_click(cx.listener(|panel, _, window, cx| panel.save_editor(window, cx))),
+            )
     }
 
     fn block_picker(draft: &NoteDraft, cx: &Context<'_, Self>) -> impl IntoElement {
