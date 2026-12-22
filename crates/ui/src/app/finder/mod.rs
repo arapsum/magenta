@@ -175,7 +175,8 @@ impl MainView {
     fn new_chat_from_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.close_finder(window, cx);
         self.navigate(None, window, cx);
-        self.composer
+        self.tab
+            .composer
             .update(cx, |composer, cx| composer.focus(window, cx));
     }
 

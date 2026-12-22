@@ -13,18 +13,18 @@ impl MainView {
             return;
         };
         let conversation_id = run.conversation.id;
-        if self.active_conversation == Some(conversation_id)
+        if self.tab.id == Some(conversation_id)
             && let Some(snapshot) = self
                 .response_runs
                 .snapshot_for_conversation(conversation_id)
         {
-            self.conversation.update(cx, |conversation, cx| {
+            self.tab.conversation.update(cx, |conversation, cx| {
                 conversation.apply_live_run(snapshot, cx);
                 if run.save_state == super::RunSaveState::Saved {
                     conversation.remeasure_message(assistant_id);
                 }
             });
-            self.composer.update(cx, |composer, cx| {
+            self.tab.composer.update(cx, |composer, cx| {
                 composer
                     .set_generating(self.response_runs.has_active_for(Some(conversation_id)), cx);
             });
@@ -107,7 +107,7 @@ impl MainView {
     }
 
     pub(crate) fn stop_active_run(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        let Some(conversation_id) = self.active_conversation else {
+        let Some(conversation_id) = self.tab.id else {
             return;
         };
         let Some(message_id) = self
@@ -187,8 +187,8 @@ impl MainView {
                             main.show_next_review(conversation_id, window, cx);
                         }
                         if (action != WorkspaceReviewAction::Finish || saving_decision.is_some())
-                            && main.active_conversation == Some(conversation_id) {
-                            if let Some(workbench) = &main.workbench {
+                            && main.tab.id == Some(conversation_id) {
+                            if let Some(workbench) = &main.tab.workbench {
                                 let discarded = action == WorkspaceReviewAction::Discard
                                     || saving_decision == Some(magenta_core::AgentSessionState::Discarded);
                                 workbench.update(cx, |workbench, cx| {
@@ -282,7 +282,7 @@ impl MainView {
         if self.operation != super::super::history::Operation::Idle {
             return;
         }
-        let Some(conversation_id) = self.active_conversation else {
+        let Some(conversation_id) = self.tab.id else {
             return;
         };
         let Some(message_id) = self
@@ -303,8 +303,8 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if let Some(workbench) = &self.workbench {
-            self.workbench_open = true;
+        if let Some(workbench) = &self.tab.workbench {
+            self.tab.workbench_open = true;
             workbench.update(cx, |workbench, cx| {
                 workbench.prepare_to_show(window, cx);
                 workbench.show_change(change, window, cx);
@@ -318,8 +318,8 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if let Some(workbench) = &self.workbench {
-            let visible = self.workbench_open;
+        if let Some(workbench) = &self.tab.workbench {
+            let visible = self.tab.workbench_open;
             workbench.update(cx, |workbench, cx| {
                 workbench.mark_workspace_invalidated(visible, window, cx);
             });

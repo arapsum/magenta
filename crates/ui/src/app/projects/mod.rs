@@ -21,7 +21,8 @@ impl MainView {
     }
 
     pub(crate) fn choose_project(&self, window: &Window, cx: &mut Context<'_, Self>) {
-        self.composer
+        self.tab
+            .composer
             .update(cx, |composer, cx| composer.choose_workspace(window, cx));
     }
 
@@ -95,15 +96,15 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let root = project.as_ref().map(|project| project.root.clone());
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_workspace(root.clone(), cx);
         });
         self.sidebar
             .update(cx, |sidebar, cx| sidebar.set_active_project(root, cx));
         if project.is_none() {
-            self.workbench_open = false;
+            self.tab.workbench_open = false;
         }
-        if let Some(workbench) = &self.workbench {
+        if let Some(workbench) = &self.tab.workbench {
             workbench.update(cx, |workbench, cx| {
                 workbench.set_project(project, window, cx);
             });
@@ -118,7 +119,7 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.can_write(cx) || !self.composer.read(cx).can_change_project() {
+        if !self.can_write(cx) || !self.tab.composer.read(cx).can_change_project() {
             return;
         }
         self.set_project(Some(project.clone()), window, cx);
@@ -144,7 +145,7 @@ impl MainView {
         let Some(catalog) = self.projects.clone() else {
             return;
         };
-        if self.composer.read(cx).workspace_root().as_ref() == Some(&root) {
+        if self.tab.composer.read(cx).workspace_root().as_ref() == Some(&root) {
             if !self.can_write(cx) {
                 return;
             }

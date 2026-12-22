@@ -66,7 +66,7 @@ impl MainView {
             )
             .config
             .is_some();
-        let composer = self.composer.read(cx);
+        let composer = self.tab.composer.read(cx);
         let capability = composer.agent_capability();
         let workspace = composer.workspace_root();
 
@@ -192,7 +192,7 @@ impl MainView {
                         crate::settings::replace(next, cx);
                         main.setup_error = None;
                         if focus_composer {
-                            main.composer.update(cx, |composer, cx| {
+                            main.tab.composer.update(cx, |composer, cx| {
                                 composer.focus(window, cx);
                             });
                         }

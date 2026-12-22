@@ -31,8 +31,7 @@ impl MainView {
             return;
         };
         let conversation = run.conversation.id;
-        if self.active_conversation != Some(conversation) || !controller.is_workspace_review_for(id)
-        {
+        if self.tab.id != Some(conversation) || !controller.is_workspace_review_for(id) {
             return;
         }
         let generation = self.load_generation;
@@ -41,7 +40,7 @@ impl MainView {
             _ = view.update_in(window, |main, window, cx| {
                 main.response_runs.preview_task = None;
                 if main.load_generation != generation
-                    || main.active_conversation != Some(conversation)
+                    || main.tab.id != Some(conversation)
                     || main.response_runs.control_tasks.contains_key(&id)
                     || !controller.is_workspace_review_for(id)
                 {
@@ -49,7 +48,7 @@ impl MainView {
                 }
                 match result {
                     Ok(Some(change)) => {
-                        let opening = !main.workbench_open;
+                        let opening = !main.tab.workbench_open;
                         main.show_workspace_change(change, window, cx);
                         if opening {
                             main.reveal_review_actions(id, window, cx);
@@ -96,7 +95,7 @@ impl MainView {
                     .run_for_message(id)
                     .is_some_and(ResponseRun::has_workspace_review)
             {
-                main.conversation.update(cx, |conversation, cx| {
+                main.tab.conversation.update(cx, |conversation, cx| {
                     conversation.reveal_review_actions(id, cx);
                 });
             }
@@ -138,7 +137,7 @@ impl MainView {
 
     pub(in crate::app) fn history_warning(&self) -> Option<ErrorPresentation> {
         self.history_error.or_else(|| {
-            let id = self.active_conversation?;
+            let id = self.tab.id?;
             self.response_runs.unavailable_reviews.contains(&id).then_some(ErrorPresentation {
                 code: "MAG-REVIEW-HISTORY",
                 severity: ErrorSeverity::Warning,
@@ -163,7 +162,7 @@ impl MainView {
         }
         if let Some(next) = next {
             self.install_review(next, cx);
-            if self.active_conversation == Some(id) && self.loading_conversation.is_none() {
+            if self.tab.id == Some(id) && self.loading_conversation.is_none() {
                 self.navigate(Some(id), window, cx);
             }
         }

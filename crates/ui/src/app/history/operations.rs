@@ -21,7 +21,7 @@ impl MainView {
                 self.response_runs.start_chat(turn, window, cx),
             ),
             PendingResponse::Project(turn) => {
-                if let Some(workbench) = &self.workbench {
+                if let Some(workbench) = &self.tab.workbench {
                     workbench.update(cx, AgentWorkbench::begin_agent_run);
                 }
                 (
@@ -31,13 +31,13 @@ impl MainView {
             }
         };
         let id = conversation.id;
-        let show_run = self.active_conversation == Some(id)
-            || (self.active_conversation.is_none() && self.deferred_navigation.is_none());
+        let show_run = self.tab.id == Some(id)
+            || (self.tab.id.is_none() && self.deferred_navigation.is_none());
         if show_run {
-            self.active_conversation = Some(id);
+            self.tab.id = Some(id);
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.set_active(Some(id), cx));
-            self.composer.update(cx, |composer, cx| {
+            self.tab.composer.update(cx, |composer, cx| {
                 composer.set_workspace(conversation.workspace_root.clone(), cx);
                 composer.set_configuration(&conversation.generation, cx);
             });
@@ -51,17 +51,17 @@ impl MainView {
     // An attachment takes effect on the next send. Until then, never replay
     // against the last saved project behind a different visible selection.
     pub(in crate::app) fn replay_project_matches(&self, cx: &mut Context<'_, Self>) -> bool {
-        let Some(saved) = self.conversation.read(cx).conversation_details() else {
+        let Some(saved) = self.tab.conversation.read(cx).conversation_details() else {
             return false;
         };
-        if self.composer.read(cx).workspace_root() != saved.workspace_root {
-            self.composer.update(cx, |composer, cx| {
+        if self.tab.composer.read(cx).workspace_root() != saved.workspace_root {
+            self.tab.composer.update(cx, |composer, cx| {
                 composer.clear_model_retry(cx);
                 composer.set_inline_error(crate::error::PROJECT_CHANGED, cx);
             });
             return false;
         }
-        self.composer.read(cx).can_change_project()
+        self.tab.composer.read(cx).can_change_project()
     }
 
     pub(crate) fn regenerate(
@@ -73,13 +73,13 @@ impl MainView {
         if !self.can_write(cx) || !matches!(self.account_state, AccountState::Connected(_)) {
             return;
         }
-        let Some(id) = self.active_conversation else {
+        let Some(id) = self.tab.id else {
             return;
         };
         if !self.replay_project_matches(cx) {
             return;
         }
-        if self.conversation.read(cx).is_agent_conversation() {
+        if self.tab.conversation.read(cx).is_agent_conversation() {
             self.regenerate_agent_response(target, id, window, cx);
             return;
         }
@@ -98,7 +98,8 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(pending) => {
-                        let Some(conversation) = main.conversation.read(cx).conversation_details()
+                        let Some(conversation) =
+                            main.tab.conversation.read(cx).conversation_details()
                         else {
                             return;
                         };
@@ -178,19 +179,24 @@ impl MainView {
         if !self.can_write(cx) || !matches!(self.account_state, AccountState::Connected(_)) {
             return;
         }
-        let Some(id) = self.active_conversation else {
+        let Some(id) = self.tab.id else {
             return;
         };
         if !self.replay_project_matches(cx) {
             return;
         }
-        if self.conversation.read(cx).is_agent_conversation() {
+        if self.tab.conversation.read(cx).is_agent_conversation() {
             self.retry_agent_response(target, generation_override, id, window, cx);
             return;
         }
         let generation = generation_override
-            .or_else(|| self.conversation.read(cx).generation_for_message(target))
-            .or_else(|| self.conversation.read(cx).conversation_generation());
+            .or_else(|| {
+                self.tab
+                    .conversation
+                    .read(cx)
+                    .generation_for_message(target)
+            })
+            .or_else(|| self.tab.conversation.read(cx).conversation_generation());
         let Some(generation) = generation else {
             return;
         };
@@ -210,7 +216,9 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(pending) => {
-                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.tab
+                            .composer
+                            .update(cx, PromptComposer::clear_model_retry);
                         let assistant_id = main.response_runs.start_retry(pending, window, cx);
                         main.sync_run(assistant_id, cx);
                         main.continue_navigation(window, cx);
@@ -221,7 +229,9 @@ impl MainView {
                             window,
                             cx,
                         );
-                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.tab
+                            .composer
+                            .update(cx, PromptComposer::clear_model_retry);
                         main.continue_navigation(window, cx);
                     }
                 }
@@ -242,8 +252,13 @@ impl MainView {
             return;
         };
         let generation = generation_override
-            .or_else(|| self.conversation.read(cx).generation_for_message(target))
-            .or_else(|| self.conversation.read(cx).conversation_generation());
+            .or_else(|| {
+                self.tab
+                    .conversation
+                    .read(cx)
+                    .generation_for_message(target)
+            })
+            .or_else(|| self.tab.conversation.read(cx).conversation_generation());
         let Some(generation) = generation else {
             return;
         };
@@ -262,7 +277,9 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(pending) => {
-                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.tab
+                            .composer
+                            .update(cx, PromptComposer::clear_model_retry);
                         let assistant_id =
                             main.response_runs.start_agent_retry(pending, window, cx);
                         main.sync_run(assistant_id, cx);
@@ -274,7 +291,9 @@ impl MainView {
                             window,
                             cx,
                         );
-                        main.composer.update(cx, PromptComposer::clear_model_retry);
+                        main.tab
+                            .composer
+                            .update(cx, PromptComposer::clear_model_retry);
                         main.continue_navigation(window, cx);
                     }
                 }
@@ -290,7 +309,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let prompt = "Continue from the completed work above. Do not repeat operations that already succeeded; inspect the current state first.";
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.prepare_continuation(prompt, window, cx);
         });
         tracing::info!(
@@ -321,7 +340,7 @@ impl MainView {
                 main.title_task = None;
                 match result {
                     Ok(Some(title)) => {
-                        main.conversation.update(cx, |conversation, cx| {
+                        main.tab.conversation.update(cx, |conversation, cx| {
                             conversation.rename(id, title.clone(), cx);
                         });
                         main.sidebar.update(cx, |sidebar, cx| {
@@ -346,12 +365,13 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let Some(conversation) = self.conversation.read(cx).conversation_details() else {
+        let Some(conversation) = self.tab.conversation.read(cx).conversation_details() else {
             return;
         };
         let message_id = message.id;
         self.response_runs.insert_terminal(message, conversation);
-        self.composer
+        self.tab
+            .composer
             .update(cx, |composer, cx| composer.set_generating(false, cx));
         self.sync_run(message_id, cx);
         self.retry_unsaved_run(window, cx);

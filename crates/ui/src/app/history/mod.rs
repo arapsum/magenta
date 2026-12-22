@@ -128,8 +128,8 @@ impl MainView {
         if !self.storage_ready.is_ready() {
             return;
         }
-        let changes_context = id != self.active_conversation
-            || (id.is_none() && self.sidebar.read(cx).active_project().is_some());
+        let changes_context =
+            id != self.tab.id || (id.is_none() && self.sidebar.read(cx).active_project().is_some());
         if changes_context {
             self.clear_workbench_session(cx);
         }
@@ -164,15 +164,15 @@ impl MainView {
         if !self.storage_ready.is_ready() {
             return;
         }
-        if self.active_conversation != Some(result.conversation_id) {
+        if self.tab.id != Some(result.conversation_id) {
             self.clear_workbench_session(cx);
         }
         self.start_navigation(Navigation::SearchResult(result), window, cx);
     }
 
     pub(super) fn clear_workbench_session(&mut self, cx: &mut Context<'_, Self>) {
-        self.workbench_open = false;
-        if let Some(workbench) = &self.workbench {
+        self.tab.workbench_open = false;
+        if let Some(workbench) = &self.tab.workbench {
             workbench.update(cx, AgentWorkbench::clear_session);
         }
     }
@@ -183,19 +183,19 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let root = self.composer.update(cx, |composer, cx| {
-            composer.switch_conversation(self.active_conversation, next, window, cx);
+        let root = self.tab.composer.update(cx, |composer, cx| {
+            composer.switch_conversation(self.tab.id, next, window, cx);
             composer.workspace_root()
         });
-        self.active_conversation = next.map(|conversation| conversation.id);
+        self.tab.id = next.map(|conversation| conversation.id);
         let project = root
             .as_ref()
             .map(|path| self.project_for_history(path.clone(), cx));
         self.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_active(self.active_conversation, cx);
+            sidebar.set_active(self.tab.id, cx);
             sidebar.set_active_project(root, cx);
         });
-        if let Some(workbench) = &self.workbench {
+        if let Some(workbench) = &self.tab.workbench {
             workbench.update(cx, |workbench, cx| {
                 workbench.set_project(project, window, cx);
             });
@@ -204,8 +204,10 @@ impl MainView {
     }
 
     fn show_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.conversation.update(cx, super::ConversationView::clear);
-        self.workbench_open = false;
+        self.tab
+            .conversation
+            .update(cx, super::ConversationView::clear);
+        self.tab.workbench_open = false;
         self.activate_thread(None, window, cx);
         self.update_composer_availability(cx);
         cx.notify();
@@ -253,7 +255,8 @@ impl MainView {
                         let loaded = main.response_runs.overlay_page(loaded);
                         main.history_error = None;
                         main.activate_thread(Some(&loaded.conversation), window, cx);
-                        main.conversation
+                        main.tab
+                            .conversation
                             .update(cx, |view, cx| view.load_page(loaded, cx));
                         if let Some(run) = main
                             .response_runs
@@ -263,7 +266,7 @@ impl MainView {
                             main.sync_run(run, cx);
                         }
                         if let Some((_, message_id)) = target {
-                            main.conversation.update(cx, |view, cx| {
+                            main.tab.conversation.update(cx, |view, cx| {
                                 view.scroll_to_message(message_id, cx);
                             });
                             if open_thread {
@@ -287,29 +290,32 @@ impl MainView {
         if self.page_task.is_some() || self.loading_conversation.is_some() {
             return;
         }
-        let Some(id) = self.active_conversation else {
+        let Some(id) = self.tab.id else {
             return;
         };
-        let Some(cursor) = self.conversation.read(cx).earlier_cursor() else {
+        let Some(cursor) = self.tab.conversation.read(cx).earlier_cursor() else {
             return;
         };
         let generation = self.load_generation;
         let history = self.history.clone();
-        self.conversation
+        self.tab
+            .conversation
             .update(cx, |view, cx| view.set_loading_earlier(true, cx));
         self.page_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = history.earlier(id, cursor).await;
             _ = view.update_in(window, |main, _window, cx| {
-                if main.active_conversation != Some(id) || main.load_generation != generation {
+                if main.tab.id != Some(id) || main.load_generation != generation {
                     return;
                 }
                 main.page_task = None;
                 match result {
                     Ok(page) => main
+                        .tab
                         .conversation
                         .update(cx, |view, cx| view.prepend_page(page, cx)),
                     Err(source) => {
-                        main.conversation
+                        main.tab
+                            .conversation
                             .update(cx, |view, cx| view.set_loading_earlier(false, cx));
                         main.history_error =
                             Some(MagentaError::StorageLoad { source }.presentation());
@@ -323,29 +329,32 @@ impl MainView {
         if self.page_task.is_some() || self.loading_conversation.is_some() {
             return;
         }
-        let Some(id) = self.active_conversation else {
+        let Some(id) = self.tab.id else {
             return;
         };
-        let Some(cursor) = self.conversation.read(cx).later_cursor() else {
+        let Some(cursor) = self.tab.conversation.read(cx).later_cursor() else {
             return;
         };
         let generation = self.load_generation;
         let history = self.history.clone();
-        self.conversation
+        self.tab
+            .conversation
             .update(cx, |view, cx| view.set_loading_newer(true, cx));
         self.page_task = Some(cx.spawn_in(window, async move |view, window| {
             let result = history.later(id, cursor).await;
             _ = view.update_in(window, |main, _window, cx| {
-                if main.active_conversation != Some(id) || main.load_generation != generation {
+                if main.tab.id != Some(id) || main.load_generation != generation {
                     return;
                 }
                 main.page_task = None;
                 match result {
                     Ok(page) => main
+                        .tab
                         .conversation
                         .update(cx, |view, cx| view.append_page(page, cx)),
                     Err(source) => {
-                        main.conversation
+                        main.tab
+                            .conversation
                             .update(cx, |view, cx| view.set_loading_newer(false, cx));
                         main.history_error =
                             Some(MagentaError::StorageLoad { source }.presentation());
@@ -371,12 +380,10 @@ impl MainView {
         }
         let agent = self.agent.clone();
         let workflow = self.send_message.clone();
-        let should_generate_title = self.active_conversation.is_none();
+        let should_generate_title = self.tab.id.is_none();
         let submitted = request.clone();
         let input = SendMessageInput {
-            target: self
-                .active_conversation
-                .map_or(SendTarget::New, SendTarget::Existing),
+            target: self.tab.id.map_or(SendTarget::New, SendTarget::Existing),
             prompt: request.prompt.to_string(),
             command_id: request.command_id.clone(),
             attachments: request.attachment_drafts(),
@@ -410,7 +417,7 @@ impl MainView {
                                 conversation.generation.clone(),
                             )
                         });
-                        main.composer.update(cx, |composer, cx| {
+                        main.tab.composer.update(cx, |composer, cx| {
                             composer.clear_submitted(&submitted, window, cx);
                         });
                         main.start_pending(pending, window, cx);
@@ -435,21 +442,17 @@ impl MainView {
         self.storage_ready.is_ready()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()
-            && !self.response_runs.has_active_for(self.active_conversation)
-            && !self
-                .response_runs
-                .has_unfinalized_for(self.active_conversation)
-            && !self
-                .response_runs
-                .has_workspace_review_for(self.active_conversation)
-            && !self.conversation.read(cx).is_streaming()
-            && !self.conversation.read(cx).is_viewing_older_messages()
+            && !self.response_runs.has_active_for(self.tab.id)
+            && !self.response_runs.has_unfinalized_for(self.tab.id)
+            && !self.response_runs.has_workspace_review_for(self.tab.id)
+            && !self.tab.conversation.read(cx).is_streaming()
+            && !self.tab.conversation.read(cx).is_viewing_older_messages()
     }
 
     pub(super) fn update_composer_availability(&self, cx: &mut Context<'_, Self>) {
         let can_write = self.can_write(cx);
         let storage_ready = self.storage_ready.is_ready();
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_storage_ready(storage_ready, cx);
             composer.set_submission_ready(can_write, cx);
         });
@@ -538,7 +541,7 @@ impl MainView {
             operation = "composer.submit",
             "message validation failed"
         );
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_inline_error(error.presentation(), cx);
         });
     }

@@ -111,7 +111,7 @@ fn preview(
     let view = slot.borrow().clone().unwrap();
     cx.update_window(handle.into(), |_, _, cx| {
         view.update(cx, |main, cx| {
-            main.composer.update(cx, |composer, cx| {
+            main.tab.composer.update(cx, |composer, cx| {
                 composer.set_agent_capability(AgentCapability::Files, cx);
             });
         });
@@ -163,11 +163,11 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
         assistant_trace: AssistantTrace::default(),
     }).collect();
     view.update(cx, |main, cx| {
-        main.active_conversation = Some(ConversationId(1));
+        main.tab.id = Some(ConversationId(1));
         main.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_active(main.active_conversation, cx);
+            sidebar.set_active(main.tab.id, cx);
         });
-        main.conversation.update(cx, |conversation, cx| {
+        main.tab.conversation.update(cx, |conversation, cx| {
             conversation.load(
                 ConversationThread {
                     conversation: Conversation {
@@ -203,7 +203,7 @@ fn export_design_previews() {
             .unwrap();
             cx.run_until_parked();
             view.read_with(&cx, |main, cx| {
-                let root = main.composer.read(cx).workspace_root();
+                let root = main.tab.composer.read(cx).workspace_root();
                 assert_eq!(root.is_some(), attached);
                 assert_eq!(main.sidebar.read(cx).active_project(), root);
             });
@@ -221,7 +221,7 @@ fn export_design_previews() {
     populate_conversation(&mut cx, &view);
     cx.update_window(handle.into(), |_, window, cx| {
         view.update(cx, |main, cx| {
-            main.workbench_open = true;
+            main.tab.workbench_open = true;
             let project = Project {
                 name: "Magenta".to_owned(),
                 root: PathBuf::from("/workspace/magenta"),
@@ -229,7 +229,7 @@ fn export_design_previews() {
                 last_opened_at: Timestamp(0),
             };
             main.activate_project(project, window, cx);
-            main.workbench.as_ref().unwrap().update(cx, |workbench, cx| {
+            main.tab.workbench.as_ref().unwrap().update(cx, |workbench, cx| {
                 workbench.show_change(AgentWorkspaceChange {
                     call_id: "preview".to_owned(),
                     path: "src/workspace.rs".to_owned(),

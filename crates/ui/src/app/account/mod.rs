@@ -27,7 +27,7 @@ impl MainView {
             | AccountState::WaitingForBrowser
             | AccountState::Disconnecting => None,
         };
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_account_error(error, cx);
         });
     }
@@ -267,7 +267,7 @@ impl MainView {
                             main.run_account_action(*action, window, cx);
                         }
                         SettingsWindowEvent::TypographyChanged => {
-                            main.conversation.update(cx, |conversation, cx| {
+                            main.tab.conversation.update(cx, |conversation, cx| {
                                 conversation.refresh_math_typography(cx);
                             });
                         }

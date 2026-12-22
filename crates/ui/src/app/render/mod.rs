@@ -16,7 +16,8 @@ impl MainView {
             "Hide sidebar"
         };
         let title = self
-            .active_conversation
+            .tab
+            .id
             .and_then(|id| self.sidebar.read(cx).title_for(id))
             .as_deref()
             .map_or_else(
@@ -62,17 +63,17 @@ impl MainView {
         compact_setup: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let conversation = if self.active_conversation.is_some() {
-            self.conversation.clone().into_any_element()
+        let conversation = if self.tab.id.is_some() {
+            self.tab.conversation.clone().into_any_element()
         } else {
             let readiness = self.setup_readiness(cx);
             let setup = (!readiness.acknowledged).then_some(readiness);
-            workspace::render(&self.composer, &self.sidebar, setup, compact_setup, cx)
+            workspace::render(&self.tab.composer, &self.sidebar, setup, compact_setup, cx)
         };
-        let Some(workbench) = self.workbench.as_ref() else {
+        let Some(workbench) = self.tab.workbench.as_ref() else {
             return conversation;
         };
-        if !self.workbench_open {
+        if !self.tab.workbench_open {
             return conversation;
         }
         if narrow {
@@ -225,7 +226,7 @@ impl MainView {
                 )
             })
             .when(
-                self.response_runs.has_unsaved_for(self.active_conversation)
+                self.response_runs.has_unsaved_for(self.tab.id)
                     && self.operation == history::Operation::Idle,
                 |this| {
                     this.child(
@@ -278,7 +279,7 @@ impl MainView {
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
-        let _ = &self.subscriptions;
+        let _ = (&self.subscriptions, &self.tab_subscriptions);
         let narrow = window.viewport_size().width < px(696.);
         let compact_workbench = window.viewport_size().width < px(920.);
         let compact_setup = window.viewport_size().height < px(800.);

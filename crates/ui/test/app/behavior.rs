@@ -196,7 +196,7 @@ fn initialization_failure_can_be_retried_without_demo_history(cx: &mut TestAppCo
     cx.run_until_parked();
     view.read_with(cx, |main, _| {
         assert_eq!(main.storage_ready, StorageState::Failed);
-        assert!(main.active_conversation.is_none());
+        assert!(main.tab.id.is_none());
     });
     ports.fail_initialize.store(false, Ordering::SeqCst);
     window
@@ -230,7 +230,7 @@ fn stale_and_failed_loads_keep_the_correct_selection(cx: &mut TestAppContext) {
         })
         .unwrap();
     cx.run_until_parked();
-    assert!(view.read_with(cx, |main, _| main.active_conversation.is_none()));
+    assert!(view.read_with(cx, |main, _| main.tab.id.is_none()));
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
@@ -242,7 +242,7 @@ fn stale_and_failed_loads_keep_the_correct_selection(cx: &mut TestAppContext) {
     let _ = sender.send(Ok(page(1)));
     cx.run_until_parked();
     assert_eq!(
-        view.read_with(cx, |main, _| main.active_conversation),
+        view.read_with(cx, |main, _| main.tab.id),
         Some(ConversationId(2))
     );
     window
@@ -254,7 +254,7 @@ fn stale_and_failed_loads_keep_the_correct_selection(cx: &mut TestAppContext) {
         .unwrap();
     cx.run_until_parked();
     view.read_with(cx, |main, _| {
-        assert_eq!(main.active_conversation, Some(ConversationId(2)));
+        assert_eq!(main.tab.id, Some(ConversationId(2)));
         assert!(main.loading_conversation.is_none());
     });
 }
@@ -268,7 +268,7 @@ fn switching_conversations_immediately_closes_and_clears_the_workbench(cx: &mut 
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                let workbench = main.workbench.clone().unwrap();
+                let workbench = main.tab.workbench.clone().unwrap();
                 workbench.update(cx, |workbench, cx| {
                     workbench.show_change(
                         AgentWorkspaceChange {
@@ -284,12 +284,12 @@ fn switching_conversations_immediately_closes_and_clears_the_workbench(cx: &mut 
                         cx,
                     );
                 });
-                main.active_conversation = Some(ConversationId(1));
-                main.workbench_open = true;
+                main.tab.id = Some(ConversationId(1));
+                main.tab.workbench_open = true;
 
                 main.navigate(Some(ConversationId(2)), window, cx);
 
-                assert!(!main.workbench_open);
+                assert!(!main.tab.workbench_open);
                 assert_eq!(workbench.read(cx).tab_count(), 0);
             });
         })
@@ -309,22 +309,26 @@ fn collapsed_sidebar_workbench_fills_a_wide_window(cx: &mut TestAppContext) {
                     sidebar.toggle_collapsed(cx);
                     sidebar.set_active_project(Some(std::path::PathBuf::from("/workspace")), cx);
                 });
-                main.workbench.clone().unwrap().update(cx, |workbench, cx| {
-                    workbench.show_change(
-                        AgentWorkspaceChange {
-                            call_id: "call-1".to_owned(),
-                            path: "src/lib.rs".to_owned(),
-                            kind: WorkspaceChangeKind::Modify,
-                            content: "fn main() {}".to_owned(),
-                            diff: String::new(),
-                            state: WorkspaceChangeState::Committed,
-                            error: None,
-                        },
-                        window,
-                        cx,
-                    );
-                });
-                main.workbench_open = true;
+                main.tab
+                    .workbench
+                    .clone()
+                    .unwrap()
+                    .update(cx, |workbench, cx| {
+                        workbench.show_change(
+                            AgentWorkspaceChange {
+                                call_id: "call-1".to_owned(),
+                                path: "src/lib.rs".to_owned(),
+                                kind: WorkspaceChangeKind::Modify,
+                                content: "fn main() {}".to_owned(),
+                                diff: String::new(),
+                                state: WorkspaceChangeState::Committed,
+                                error: None,
+                            },
+                            window,
+                            cx,
+                        );
+                    });
+                main.tab.workbench_open = true;
             });
         })
         .unwrap();
@@ -362,8 +366,9 @@ fn failed_finalization_remains_retryable_after_navigation(cx: &mut TestAppContex
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.active_conversation = Some(ConversationId(1));
-                main.conversation
+                main.tab.id = Some(ConversationId(1));
+                main.tab
+                    .conversation
                     .update(cx, |conversation, cx| conversation.load_page(page(1), cx));
                 main.save_response(response.clone(), window, cx);
             });
@@ -380,9 +385,9 @@ fn failed_finalization_remains_retryable_after_navigation(cx: &mut TestAppContex
                 assert!(main.response_runs.has_unsaved_for(Some(ConversationId(1))));
                 assert_eq!(main.operation, Operation::Idle);
                 main.navigate(None, window, cx);
-                assert_eq!(main.active_conversation, None);
+                assert_eq!(main.tab.id, None);
                 assert!(!main.request_close(window, cx));
-                main.active_conversation = Some(ConversationId(1));
+                main.tab.id = Some(ConversationId(1));
             });
         })
         .unwrap();
@@ -395,7 +400,7 @@ fn failed_finalization_remains_retryable_after_navigation(cx: &mut TestAppContex
     cx.run_until_parked();
     view.read_with(cx, |main, _| {
         assert!(!main.response_runs.has_unsaved_for(Some(ConversationId(1))));
-        assert_eq!(main.active_conversation, Some(ConversationId(1)));
+        assert_eq!(main.tab.id, Some(ConversationId(1)));
     });
     assert_eq!(ports.saves.lock().as_slice(), &[response.clone(), response]);
 }
@@ -410,8 +415,9 @@ fn delete_confirmation_removes_the_thread_and_clears_the_active_view(cx: &mut Te
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.active_conversation = Some(ConversationId(1));
-                main.conversation
+                main.tab.id = Some(ConversationId(1));
+                main.tab
+                    .conversation
                     .update(cx, |conversation, cx| conversation.load_page(page(1), cx));
                 main.sidebar.update(cx, |sidebar, cx| {
                     sidebar.set_active(Some(ConversationId(1)), cx);
@@ -433,7 +439,7 @@ fn delete_confirmation_removes_the_thread_and_clears_the_active_view(cx: &mut Te
 
     assert_eq!(ports.deleted.lock().as_slice(), &[ConversationId(1)]);
     view.read_with(cx, |main, _| {
-        assert!(main.active_conversation.is_none());
+        assert!(main.tab.id.is_none());
         assert!(main.pending_deletion.is_none());
         assert_eq!(main.operation, Operation::Idle);
     });
@@ -455,7 +461,7 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
                 main.navigate(Some(ConversationId(7)), window, cx);
-                main.composer.update(cx, |composer, cx| {
+                main.tab.composer.update(cx, |composer, cx| {
                     composer.set_agent_capability(AgentCapability::Files, cx);
                 });
             });
@@ -477,10 +483,13 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
         });
         cx.run_until_parked();
         view.read_with(cx, |main, cx| {
-            assert_eq!(main.active_conversation, Some(ConversationId(7)));
-            assert_eq!(main.composer.read(cx).workspace_root(), Some(root.clone()));
+            assert_eq!(main.tab.id, Some(ConversationId(7)));
+            assert_eq!(
+                main.tab.composer.read(cx).workspace_root(),
+                Some(root.clone())
+            );
             assert_eq!(main.sidebar.read(cx).active_project(), Some(root.clone()));
-            assert!(main.composer.read(cx).can_change_project());
+            assert!(main.tab.composer.read(cx).can_change_project());
         });
     }
 
@@ -489,7 +498,7 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
             view.update(cx, |main, cx| {
                 assert!(!main.replay_project_matches(cx));
                 assert_eq!(
-                    main.composer.read(cx).inline_error(),
+                    main.tab.composer.read(cx).inline_error(),
                     Some(crate::error::PROJECT_CHANGED)
                 );
                 main.activate_project(
@@ -503,11 +512,11 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
                     cx,
                 );
                 assert_eq!(
-                    main.composer.read(cx).workspace_root(),
+                    main.tab.composer.read(cx).workspace_root(),
                     Some("/example/another".into())
                 );
-                main.workbench_open = true;
-                main.composer.update(cx, |composer, cx| {
+                main.tab.workbench_open = true;
+                main.tab.composer.update(cx, |composer, cx| {
                     composer.prepare_model_retry(MessageId(41), window, cx);
                     composer.detach_project(cx);
                 });
@@ -516,12 +525,12 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
         .unwrap();
     cx.run_until_parked();
     view.read_with(cx, |main, cx| {
-        assert_eq!(main.active_conversation, Some(ConversationId(7)));
-        assert_eq!(main.composer.read(cx).workspace_root(), None);
-        assert!(!main.composer.read(cx).is_model_retry());
-        assert!(main.composer.read(cx).inline_error().is_none());
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(main.tab.composer.read(cx).workspace_root(), None);
+        assert!(!main.tab.composer.read(cx).is_model_retry());
+        assert!(main.tab.composer.read(cx).inline_error().is_none());
         assert_eq!(main.sidebar.read(cx).active_project(), None);
-        assert!(!main.workbench_open);
+        assert!(!main.tab.workbench_open);
     });
 }
 
@@ -561,13 +570,13 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
                             window,
                             cx,
                         );
-                        main.composer.update(cx, |composer, cx| {
+                        main.tab.composer.update(cx, |composer, cx| {
                             composer.prepare_continuation("Unsent", window, cx);
                         });
                     }
                     let expected = (id == 7).then(|| root.clone());
-                    assert_eq!(main.composer.read(cx).has_draft(cx), id == 7);
-                    assert_eq!(main.composer.read(cx).workspace_root(), expected);
+                    assert_eq!(main.tab.composer.read(cx).has_draft(cx), id == 7);
+                    assert_eq!(main.tab.composer.read(cx).workspace_root(), expected);
                     assert_eq!(main.sidebar.read(cx).active_project(), expected);
                     if index == 2 {
                         main.confirm_delete_conversation(ConversationId(7), window, cx);
@@ -579,9 +588,9 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
     }
     cx.run_until_parked();
     view.read_with(cx, |main, cx| {
-        assert_eq!(main.active_conversation, None);
-        assert!(!main.composer.read(cx).has_draft(cx));
-        assert!(main.composer.read(cx).workspace_root().is_none());
+        assert_eq!(main.tab.id, None);
+        assert!(!main.tab.composer.read(cx).has_draft(cx));
+        assert!(main.tab.composer.read(cx).workspace_root().is_none());
         assert!(main.sidebar.read(cx).active_project().is_none());
     });
 }

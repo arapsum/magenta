@@ -58,7 +58,7 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(()) => {
-                        main.conversation.update(cx, |conversation, cx| {
+                        main.tab.conversation.update(cx, |conversation, cx| {
                             conversation.rename(id, title, cx);
                         });
                         main.sidebar.update(cx, |sidebar, cx| {
@@ -146,14 +146,15 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(()) => {
-                        let was_active = main.active_conversation == Some(id);
+                        let was_active = main.tab.id == Some(id);
                         main.sidebar
                             .update(cx, |sidebar, cx| sidebar.delete_succeeded(id, cx));
                         if was_active {
                             main.clear_workbench_session(cx);
                             main.show_new_chat(window, cx);
                         }
-                        main.composer
+                        main.tab
+                            .composer
                             .update(cx, |composer, _| composer.forget_draft(id));
                         main.refresh_summaries(window, cx);
                     }

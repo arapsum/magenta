@@ -30,7 +30,7 @@ fn finder_filters_persisted_history_and_opens_selected_conversation(cx: &mut Tes
 
     view.read_with(cx, |main, _| {
         assert_eq!(main.finder_open, PanelState::Closed);
-        assert_eq!(main.active_conversation, Some(ConversationId(2)));
+        assert_eq!(main.tab.id, Some(ConversationId(2)));
     });
     let sidebar = view.read_with(cx, |main, _| main.sidebar.clone());
     assert_eq!(
@@ -78,7 +78,7 @@ fn finder_message_match_loads_the_page_around_that_message(cx: &mut TestAppConte
         &[(ConversationId(7), MessageSequence(64))]
     );
     assert_eq!(
-        view.read_with(cx, |main, _| main.active_conversation),
+        view.read_with(cx, |main, _| main.tab.id),
         Some(ConversationId(7))
     );
 }
@@ -103,7 +103,7 @@ fn closing_finder_clears_query_without_changing_selection(cx: &mut TestAppContex
     view.read_with(cx, |main, app| {
         assert_eq!(main.finder_open, PanelState::Closed);
         assert!(main.finder_input.read(app).value().is_empty());
-        assert!(main.active_conversation.is_none());
+        assert!(main.tab.id.is_none());
     });
 }
 
@@ -130,7 +130,7 @@ fn finder_arrow_navigation_opens_highlighted_conversation(cx: &mut TestAppContex
 
     view.read_with(cx, |main, _| {
         assert_eq!(main.finder_open, PanelState::Closed);
-        assert_eq!(main.active_conversation, Some(ConversationId(2)));
+        assert_eq!(main.tab.id, Some(ConversationId(2)));
     });
 }
 

@@ -23,7 +23,7 @@ impl MainView {
     ) {
         self.models.clone_from(&models);
         self.model_catalog_state = ModelCatalogState::Loaded;
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_models(models.clone(), cx);
         });
         if let Some(settings_view) = self.settings_view.as_ref() {
@@ -40,7 +40,7 @@ impl MainView {
         self.model_catalog_state = ModelCatalogState::NotLoaded;
         self.chat_fallback_key = None;
         self.work_fallback_key = None;
-        self.composer.update(cx, PromptComposer::clear_models);
+        self.tab.composer.update(cx, PromptComposer::clear_models);
         if let Some(settings_view) = self.settings_view.as_ref() {
             settings_view.update(cx, SettingsWindow::clear_models);
         }
@@ -55,7 +55,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let settings = crate::settings::current(cx);
-        self.composer.update(cx, |composer, cx| {
+        self.tab.composer.update(cx, |composer, cx| {
             composer.set_generation_settings(settings.generation.clone(), cx);
         });
 

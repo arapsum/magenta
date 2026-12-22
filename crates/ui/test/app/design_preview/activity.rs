@@ -115,11 +115,11 @@ fn populate(cx: &mut HeadlessAppContext, view: &Entity<MainView>, loading_only: 
         .unwrap();
     progress.phase = GenerationPhase::Thinking;
     view.update(cx, |main, cx| {
-        main.active_conversation = Some(conversation.id);
+        main.tab.id = Some(conversation.id);
         main.sidebar.update(cx, |sidebar, cx| {
-            sidebar.set_active(main.active_conversation, cx);
+            sidebar.set_active(main.tab.id, cx);
         });
-        main.conversation.update(cx, |view, cx| {
+        main.tab.conversation.update(cx, |view, cx| {
             view.load(
                 ConversationThread {
                     conversation: conversation.clone(),
@@ -164,7 +164,8 @@ fn export_activity_previews() {
             (TraceTab::Tools, "tools"),
         ] {
             view.update(&mut cx, |main, cx| {
-                main.conversation
+                main.tab
+                    .conversation
                     .update(cx, |view, cx| view.select_trace_tab(MessageId(2), tab, cx));
             });
             save(&mut cx, handle, &format!("{name}-activity-{label}"));

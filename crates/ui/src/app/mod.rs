@@ -8,6 +8,7 @@ mod render;
 mod runs;
 mod settings_window;
 pub mod setup;
+mod tabs;
 #[cfg(test)]
 #[path = "../../test/app/mod.rs"]
 mod tests;
@@ -39,6 +40,7 @@ use magenta_core::{
 
 pub use self::account::{AccountAction, AccountState};
 use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowEvent};
+use self::tabs::ConversationTab;
 use crate::components::{
     agent_workbench::{AgentWorkbench, AgentWorkbenchEvent, WorkbenchSection},
     conversation::{ConversationView, ConversationViewEvent},
@@ -82,10 +84,8 @@ const OPEN_FINDER_KEY: &str = "ctrl-k";
 
 pub struct MainView {
     sidebar: Entity<SidebarView>,
-    composer: Entity<PromptComposer>,
-    conversation: Entity<ConversationView>,
-    workbench: Option<Entity<AgentWorkbench>>,
-    workbench_open: bool,
+    tab: ConversationTab,
+    tab_subscriptions: Vec<Subscription>,
     send_message: SendMessage,
     agent: Option<RunWorkspaceAgent>,
     regenerate_message: RegenerateMessage,
@@ -111,7 +111,6 @@ pub struct MainView {
     loading_conversation: Option<ConversationId>,
     deferred_navigation: Option<history::Navigation>,
     close_requested: CloseState,
-    active_conversation: Option<ConversationId>,
     pending_deletion: Option<PendingDeletion>,
     account_state: AccountState,
     finder_open: PanelState,
@@ -306,22 +305,19 @@ impl MainView {
         composer.update(cx, |composer, cx| {
             composer.set_command_catalog(Arc::clone(&services.command_catalog), cx);
         });
-        let subscriptions = Self::subscribe_to_children(
-            &composer,
-            &sidebar,
-            &conversation,
-            workbench.as_ref(),
-            &finder_input,
-            window,
-            cx,
-        );
-
-        let mut main = Self {
-            sidebar,
+        let tab = ConversationTab {
+            id: None,
             composer,
             conversation,
             workbench,
             workbench_open: false,
+        };
+        let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
+        let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
+        let mut main = Self {
+            sidebar,
+            tab,
+            tab_subscriptions,
             send_message,
             agent: services.agent,
             regenerate_message,
@@ -347,7 +343,6 @@ impl MainView {
             loading_conversation: None,
             deferred_navigation: None,
             close_requested: CloseState::Open,
-            active_conversation: None,
             pending_deletion: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
@@ -384,59 +379,13 @@ impl MainView {
         main
     }
 
-    #[allow(clippy::too_many_lines)]
-    fn subscribe_to_children(
-        composer: &Entity<PromptComposer>,
+    fn subscribe_to_window(
         sidebar: &Entity<SidebarView>,
-        conversation: &Entity<ConversationView>,
-        workbench: Option<&Entity<AgentWorkbench>>,
         finder_input: &Entity<InputState>,
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
-        let mut subscriptions = vec![
-            cx.observe(composer, |main, _, cx| {
-                if main.active_conversation.is_none() {
-                    cx.notify();
-                }
-            }),
-            cx.subscribe_in(
-                composer,
-                window,
-                |main, _, event: &PromptComposerEvent, window, cx| match event {
-                    PromptComposerEvent::Submit(request) => {
-                        if let Some(target) = request.retry_target {
-                            main.retry_response(
-                                target,
-                                Some(request.generation.clone()),
-                                window,
-                                cx,
-                            );
-                        } else {
-                            main.submit(request, window, cx);
-                        }
-                    }
-                    PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
-                    PromptComposerEvent::WorkspaceChanged(root) => {
-                        main.change_project(root.clone(), window, cx);
-                    }
-                    PromptComposerEvent::OpenWorkspacePanel(panel) => {
-                        let section = match panel {
-                            PromptWorkspacePanel::Files => WorkbenchSection::Files,
-                            PromptWorkspacePanel::Changes => WorkbenchSection::Changes,
-                        };
-
-                        if let Some(workbench) = &main.workbench {
-                            main.workbench_open = true;
-                            workbench.update(cx, |workbench, cx| {
-                                workbench.show_section(section, window, cx);
-                                workbench.prepare_to_show(window, cx);
-                            });
-                            cx.notify();
-                        }
-                    }
-                },
-            ),
+        vec![
             cx.subscribe_in(
                 sidebar,
                 window,
@@ -444,7 +393,8 @@ impl MainView {
                     SidebarEvent::NewChat => {
                         tracing::info!(operation = "sidebar.new_chat", "started a new chat");
                         main.navigate(None, window, cx);
-                        main.composer
+                        main.tab
+                            .composer
                             .update(cx, |composer, cx| composer.focus(window, cx));
                     }
                     SidebarEvent::OpenConversation(id) => {
@@ -489,7 +439,6 @@ impl MainView {
                     }
                 },
             ),
-            Self::subscribe_to_conversation(conversation, window, cx),
             cx.subscribe_in(
                 finder_input,
                 window,
@@ -500,14 +449,67 @@ impl MainView {
                     }
                 },
             ),
+        ]
+    }
+
+    fn subscribe_to_tab(
+        tab: &ConversationTab,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Vec<Subscription> {
+        let composer = &tab.composer;
+        let mut subscriptions = vec![
+            cx.observe(composer, |main, _, cx| {
+                if main.tab.id.is_none() {
+                    cx.notify();
+                }
+            }),
+            cx.subscribe_in(
+                composer,
+                window,
+                |main, _, event: &PromptComposerEvent, window, cx| match event {
+                    PromptComposerEvent::Submit(request) => {
+                        if let Some(target) = request.retry_target {
+                            main.retry_response(
+                                target,
+                                Some(request.generation.clone()),
+                                window,
+                                cx,
+                            );
+                        } else {
+                            main.submit(request, window, cx);
+                        }
+                    }
+                    PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
+                    PromptComposerEvent::WorkspaceChanged(root) => {
+                        main.change_project(root.clone(), window, cx);
+                    }
+                    PromptComposerEvent::OpenWorkspacePanel(panel) => {
+                        let section = match panel {
+                            PromptWorkspacePanel::Files => WorkbenchSection::Files,
+                            PromptWorkspacePanel::Changes => WorkbenchSection::Changes,
+                        };
+
+                        if let Some(workbench) = &main.tab.workbench {
+                            main.tab.workbench_open = true;
+                            workbench.update(cx, |workbench, cx| {
+                                workbench.show_section(section, window, cx);
+                                workbench.prepare_to_show(window, cx);
+                            });
+                            cx.notify();
+                        }
+                    }
+                },
+            ),
+            Self::subscribe_to_conversation(&tab.conversation, window, cx),
         ];
-        if let Some(workbench) = workbench {
+        if let Some(workbench) = &tab.workbench {
             subscriptions.push(cx.subscribe_in(
                 workbench,
                 window,
                 |main, _, event: &AgentWorkbenchEvent, _, cx| match event {
                     AgentWorkbenchEvent::Closed => {
-                        main.workbench_open = false;
+                        main.tab.workbench_open = false;
                         cx.notify();
                     }
                 },
@@ -526,7 +528,8 @@ impl MainView {
             window,
             |main, _, event: &ConversationViewEvent, window, cx| match event {
                 ConversationViewEvent::GenerationStarted => {
-                    main.composer
+                    main.tab
+                        .composer
                         .update(cx, |composer, cx| composer.set_generating(true, cx));
                 }
                 ConversationViewEvent::GenerationFinished(message) => {
@@ -547,7 +550,7 @@ impl MainView {
                 ConversationViewEvent::LoadEarlier => main.load_earlier(window, cx),
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),
                 ConversationViewEvent::ReturnToLatest => {
-                    if let Some(id) = main.active_conversation {
+                    if let Some(id) = main.tab.id {
                         main.start_navigation(history::Navigation::Latest(id), window, cx);
                     }
                 }
@@ -564,18 +567,19 @@ impl MainView {
                     if !main.replay_project_matches(cx) {
                         return;
                     }
-                    main.composer.update(cx, |composer, cx| {
+                    main.tab.composer.update(cx, |composer, cx| {
                         composer.prepare_model_retry(*message_id, window, cx);
                     });
                 }
                 ConversationViewEvent::FocusComposer => {
-                    main.composer
+                    main.tab
+                        .composer
                         .update(cx, |composer, cx| composer.focus(window, cx));
                 }
                 ConversationViewEvent::OpenProviderSettings => main.open_settings(window, cx),
                 ConversationViewEvent::WorkspaceChange(change) => {
-                    if let Some(workbench) = &main.workbench {
-                        main.workbench_open = true;
+                    if let Some(workbench) = &main.tab.workbench {
+                        main.tab.workbench_open = true;
                         workbench.update(cx, |workbench, cx| {
                             workbench.prepare_to_show(window, cx);
                             workbench.show_change(change.clone(), window, cx);
@@ -584,8 +588,8 @@ impl MainView {
                     }
                 }
                 ConversationViewEvent::WorkspaceInvalidated => {
-                    if let Some(workbench) = &main.workbench {
-                        let visible = main.workbench_open;
+                    if let Some(workbench) = &main.tab.workbench {
+                        let visible = main.tab.workbench_open;
                         workbench.update(cx, |workbench, cx| {
                             workbench.mark_workspace_invalidated(visible, window, cx);
                         });

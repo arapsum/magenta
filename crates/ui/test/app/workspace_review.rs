@@ -250,7 +250,7 @@ fn start_review(
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.active_conversation = Some(THREAD);
+                main.tab.id = Some(THREAD);
                 let message_id = main.response_runs.start_agent(pending, window, cx);
                 main.sync_run(message_id, cx);
             });
@@ -567,8 +567,8 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
     visual.run_until_parked();
     assert_eq!(*workspace.previews.lock(), ["src/main.rs"]);
     view.read_with(cx, |main, cx| {
-        assert!(main.workbench_open);
-        assert_eq!(main.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
+        assert!(main.tab.workbench_open);
+        assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
     });
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
@@ -595,6 +595,6 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
     assert!(ports.saves.lock().is_empty());
     view.read_with(cx, |main, cx| {
         assert!(!main.response_runs.blocks_deletion(THREAD));
-        assert_eq!(main.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
+        assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 0);
     });
 }
