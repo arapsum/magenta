@@ -208,11 +208,7 @@ impl MainView {
     }
 
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.library.is_some()
-            || self.comparison.is_some()
-            || self.has_review_or_notes()
-            || self.export.is_some()
-            || self.pending_deletion.is_some()
+        if self.has_dialog()
             || self.close_requested.is_requested()
             || self.sidebar.read(cx).rename_is_open()
             || self.tab.conversation.read(cx).attachment_preview_is_open()

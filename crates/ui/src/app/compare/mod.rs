@@ -115,15 +115,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.comparison.is_some()
-            || self.library.is_some()
-            || self.has_review_or_notes()
-            || self.export.is_some()
-            || self.pending_deletion.is_some()
-            || self.finder_open.is_open()
-            || self.close_requested.is_requested()
-            || self.tab.conversation.read(cx).attachment_preview_is_open()
-        {
+        if !self.can_open_dialog(cx) {
             return;
         }
         self.close_thread_find(false, window, cx);

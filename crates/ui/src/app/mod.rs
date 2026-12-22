@@ -317,6 +317,24 @@ impl PanelState {
 }
 
 impl MainView {
+    /// The finder can switch scopes in place. Other dialogs need exclusive focus.
+    const fn has_dialog(&self) -> bool {
+        self.review_inbox.is_some()
+            || self.notes.is_some()
+            || self.library.is_some()
+            || self.comparison.is_some()
+            || self.export.is_some()
+            || self.pending_deletion.is_some()
+    }
+
+    fn can_open_dialog(&self, cx: &gpui_kit::App) -> bool {
+        !self.has_dialog()
+            && !self.finder_open.is_open()
+            && !self.close_requested.is_requested()
+            && !self.sidebar.read(cx).rename_is_open()
+            && !self.tab.conversation.read(cx).attachment_preview_is_open()
+    }
+
     pub fn new(
         send_message: SendMessage,
         regenerate_message: RegenerateMessage,
@@ -523,10 +541,7 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::Submit(request) => {
-                        if main.library.is_some()
-                            || main.comparison.is_some()
-                            || main.has_review_or_notes()
-                        {
+                        if main.has_dialog() || main.finder_open.is_open() {
                             return;
                         }
                         if let Some(target) = request.retry_target {
@@ -589,9 +604,8 @@ impl MainView {
                     }
                     AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
                         if main.can_write(cx)
-                            && main.library.is_none()
-                            && main.comparison.is_none()
-                            && !main.has_review_or_notes()
+                            && !main.has_dialog()
+                            && !main.finder_open.is_open()
                             && let Some(catalog) = main.projects.clone()
                         {
                             let added = main.tab.composer.update(cx, |composer, cx| {

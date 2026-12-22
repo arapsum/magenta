@@ -52,25 +52,13 @@ impl Notes {
 }
 
 impl MainView {
-    pub(super) const fn has_review_or_notes(&self) -> bool {
-        self.review_inbox.is_some() || self.notes.is_some()
-    }
-
     pub(super) fn open_notes(
         &mut self,
         source: Option<NoteSource>,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.has_review_or_notes()
-            || self.export.is_some()
-            || self.library.is_some()
-            || self.comparison.is_some()
-            || self.pending_deletion.is_some()
-            || self.finder_open.is_open()
-            || self.close_requested.is_requested()
-            || self.tab.conversation.read(cx).attachment_preview_is_open()
-        {
+        if !self.can_open_dialog(cx) {
             return;
         }
         if let Some(source) = &source

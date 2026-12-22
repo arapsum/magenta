@@ -71,14 +71,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.export.is_some()
-            || self.library.is_some()
-            || self.has_review_or_notes()
-            || self.comparison.is_some()
-            || self.pending_deletion.is_some()
-            || self.finder_open.is_open()
-            || !self.can_edit_history()
-        {
+        if !self.can_open_dialog(cx) || !self.can_edit_history() {
             return;
         }
         if self.response_runs.has_unfinalized_for(Some(id)) {

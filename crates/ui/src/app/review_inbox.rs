@@ -46,16 +46,7 @@ impl MainView {
     }
 
     pub(super) fn open_review_inbox(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.has_review_or_notes()
-            || self.finder_open.is_open()
-            || self.export.is_some()
-            || self.library.is_some()
-            || self.comparison.is_some()
-            || self.pending_deletion.is_some()
-            || self.sidebar.read(cx).rename_is_open()
-            || self.tab.conversation.read(cx).attachment_preview_is_open()
-            || self.close_requested.is_requested()
-        {
+        if !self.can_open_dialog(cx) {
             return;
         }
         let focus = cx.focus_handle();

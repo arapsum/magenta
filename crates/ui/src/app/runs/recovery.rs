@@ -190,7 +190,7 @@ impl MainView {
             if self.tab.id == Some(id)
                 && self.loading_conversation.is_none()
                 && self.deferred_navigation.is_none()
-                && !self.has_review_or_notes()
+                && !self.has_dialog()
             {
                 self.navigate(Some(id), window, cx);
             }

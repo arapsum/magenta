@@ -116,15 +116,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.finder_open.is_open()
-            || self.export.is_some()
-            || self.library.is_some()
-            || self.has_review_or_notes()
-            || self.comparison.is_some()
-            || self.pending_deletion.is_some()
-            || self.sidebar.read(cx).rename_is_open()
-            || self.tab.conversation.read(cx).attachment_preview_is_open()
-        {
+        if !self.can_open_dialog(cx) {
             return;
         }
         match action {

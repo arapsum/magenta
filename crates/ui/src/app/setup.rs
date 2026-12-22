@@ -210,7 +210,7 @@ impl MainView {
                     Ok(()) => {
                         crate::settings::replace(next, cx);
                         main.setup_error = None;
-                        if focus_composer && main.library.is_none() && main.comparison.is_none() {
+                        if focus_composer && !main.has_dialog() && !main.finder_open.is_open() {
                             main.tab.composer.update(cx, |composer, cx| {
                                 composer.focus(window, cx);
                             });
