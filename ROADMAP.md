@@ -9,6 +9,10 @@ The Alpha is intended to turn the current prototype into an installable,
 recoverable, and testable release without prematurely expanding provider or
 platform support.
 
+The [desktop feature milestones](docs/feature-milestones.md) compare
+existing AI apps and sequence product work alongside these release gates.
+The first feature addresses portable export in Milestone 5.
+
 ## Implementation status — December 18, 2026
 
 - Milestone 1 now has the Alpha candidate version, shared package metadata,

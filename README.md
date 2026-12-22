@@ -7,7 +7,8 @@ currently pins `gpui-kit` to `0.9.0`.
 The first Alpha candidate is **`0.1.0-alpha.1`** and is not yet released. Its
 support target is Ubuntu 24.04 on Wayland and X11. Read
 [Alpha limitations and privacy](docs/alpha.md), [release notes](CHANGELOG.md),
-and [contribution guidance](CONTRIBUTING.md) alongside the [roadmap](ROADMAP.md).
+and [contribution guidance](CONTRIBUTING.md) alongside the [Alpha roadmap](ROADMAP.md)
+and the [desktop feature milestones](docs/feature-milestones.md).
 
 ![Magenta conversation with structured Markdown, code, and the compact composer](assets/magenta-conversation.png)
 
