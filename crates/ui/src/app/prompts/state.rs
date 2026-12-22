@@ -185,7 +185,7 @@ impl PromptLibrary {
             | Screen::ReviewTask(preview, _)
             | Screen::Delete(preview) => self.show_preview(preview, window, cx),
             Screen::Edit(_) | Screen::Preview(_) | Screen::ReviewImport(_) => {
-                self.browse(window, cx)
+                self.browse(window, cx);
             }
             _ => cx.emit(LibraryEvent::Dismiss),
         }
