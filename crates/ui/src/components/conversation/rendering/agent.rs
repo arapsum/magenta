@@ -21,13 +21,62 @@ impl ConversationView {
                 .is_some_and(|progress| progress.final_answer_started)
     }
 
+    pub(crate) const fn activity_view(&self) -> ActivityView {
+        self.activity_view
+    }
+
+    pub(crate) fn set_activity_view(&mut self, mode: ActivityView, cx: &mut Context<'_, Self>) {
+        self.activity_view = mode;
+        // Reset manual disclosure for completed turns only. Preserve the
+        // user's current inspection of a running tool or a failed request.
+        for item in &self.messages {
+            if item.message.status == MessageStatus::Complete {
+                self.trace_disclosure_overrides.remove(&item.message.id);
+            }
+        }
+        self.list_state.remeasure_items(0..self.messages.len());
+        cx.notify();
+    }
+
+    pub(in crate::components::conversation) fn show_activity(&self, message: &Message) -> bool {
+        if Self::trace_is_active(message) {
+            return true;
+        }
+        let entries = &message.assistant_trace.entries;
+        if entries.is_empty() {
+            return false;
+        }
+        // Leave exceptions and outstanding decisions in the transcript even
+        // if the model managed to complete its final answer.
+        self.activity_view != ActivityView::Quiet
+            || message.status != MessageStatus::Complete
+            || message.content.trim().is_empty()
+            || message.failure.is_some()
+            || entries
+                .iter()
+                .any(|entry| entry.status != AssistantTraceStatus::Completed)
+            || self
+                .pending_agent_approval
+                .as_ref()
+                .is_some_and(|(id, _)| *id == message.id)
+            || self
+                .workspace_review_status
+                .is_some_and(|(id, _)| id == message.id)
+            || self
+                .agent_controller
+                .as_ref()
+                .is_some_and(|controller| controller.is_workspace_review_for(message.id))
+    }
+
     fn trace_is_open(&self, message: &Message) -> bool {
         self.trace_disclosure_overrides
             .get(&message.id)
             .map_or_else(
                 || {
-                    Self::trace_is_active(message)
-                        && !self.trace_is_final_answer_started(message.id)
+                    (Self::trace_is_active(message)
+                        && !self.trace_is_final_answer_started(message.id))
+                        || (message.status == MessageStatus::Complete
+                            && self.activity_view == ActivityView::Expanded)
                 },
                 |override_state| *override_state == TraceDisclosureOverride::Open,
             )

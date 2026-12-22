@@ -279,6 +279,26 @@ impl TraceTab {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ActivityView {
+    Quiet,
+    #[default]
+    Standard,
+    Expanded,
+}
+
+impl ActivityView {
+    pub(crate) const ALL: [Self; 3] = [Self::Quiet, Self::Standard, Self::Expanded];
+
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Quiet => "Quiet activity view",
+            Self::Standard => "Standard activity view",
+            Self::Expanded => "Expanded activity view",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum TraceDisclosureOverride {
     Open,
@@ -326,6 +346,7 @@ pub struct ConversationView {
     workspace_review_task: Option<Task<()>>,
     pending_agent_approval: Option<(MessageId, AgentApprovalRequest)>,
     live_commands: HashMap<(MessageId, String), LiveCommand>,
+    activity_view: ActivityView,
     trace_disclosure_overrides: HashMap<MessageId, TraceDisclosureOverride>,
     trace_entry_overrides: HashMap<(MessageId, String), bool>,
     trace_tab_selections: HashMap<MessageId, TraceTab>,

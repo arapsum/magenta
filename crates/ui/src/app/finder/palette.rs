@@ -19,6 +19,9 @@ pub(super) enum Command {
     PreviousQuestion,
     NextQuestion,
     Export,
+    Quiet,
+    Standard,
+    Expanded,
     TogglePin,
     Split,
     FocusOther,
@@ -29,7 +32,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 25] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -45,6 +48,9 @@ impl Command {
         Self::PreviousQuestion,
         Self::NextQuestion,
         Self::Export,
+        Self::Quiet,
+        Self::Standard,
+        Self::Expanded,
         Self::TogglePin,
         Self::Split,
         Self::FocusOther,
@@ -74,6 +80,9 @@ impl Command {
             Self::Split => "Toggle split view",
             Self::LatestUnread => "Go to latest unread reply",
             Self::FocusOther => "Focus the other pane",
+            Self::Quiet => ActivityView::Quiet.label(),
+            Self::Standard => ActivityView::Standard.label(),
+            Self::Expanded => ActivityView::Expanded.label(),
             Self::TogglePin if pinned => "Unpin tab",
             Self::TogglePin => "Pin tab",
             Self::Sidebar => "Toggle sidebar",
@@ -99,6 +108,9 @@ impl Command {
             Self::PreviousQuestion => "jump earlier prompt turn",
             Self::NextQuestion => "jump later prompt turn",
             Self::Export => "save copy transcript markdown json",
+            Self::Quiet => "hide completed steps summary tools",
+            Self::Standard => "fold finished steps default tools",
+            Self::Expanded => "show all completed steps detailed tools",
             Self::TogglePin => "window keep",
             Self::Split => "two conversations side by side panels",
             Self::LatestUnread => "new finished failed background response",
@@ -213,6 +225,9 @@ impl MainView {
             Command::Split => self.on_tab_action(tabs::TabAction::Split, window, cx),
             Command::LatestUnread => self.on_tab_action(tabs::TabAction::LatestUnread, window, cx),
             Command::FocusOther => self.on_tab_action(tabs::TabAction::FocusOther, window, cx),
+            Command::Quiet => self.set_activity_view(ActivityView::Quiet, cx),
+            Command::Standard => self.set_activity_view(ActivityView::Standard, cx),
+            Command::Expanded => self.set_activity_view(ActivityView::Expanded, cx),
             Command::TogglePin => self.on_tab_action(tabs::TabAction::TogglePin, window, cx),
             Command::Sidebar => self.sidebar.update(cx, SidebarView::toggle_collapsed),
             Command::Settings => self.open_settings(window, cx),

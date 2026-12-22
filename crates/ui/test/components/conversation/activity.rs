@@ -281,3 +281,73 @@ fn more_search_results_expand_and_collapse_in_place(cx: &mut TestAppContext) {
             .is_none()
     );
 }
+
+#[gpui_kit::test]
+fn activity_modes_change_completed_timelines_and_keep_exceptions(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(900.), px(640.)), |window, cx| {
+        let composer = cx.new(|cx| PromptComposer::new(window, cx));
+        ConversationView::new(composer, window, cx)
+    });
+    let mut done = assistant();
+    done.status = MessageStatus::Complete;
+    done.content = "All checks passed.".into();
+    window
+        .update(cx, |view, _, cx| {
+            view.load(
+                ConversationThread {
+                    conversation: conversation(),
+                    messages: vec![done.clone()],
+                },
+                cx,
+            );
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    for (mode, header, open) in [
+        (ActivityView::Standard, true, false),
+        (ActivityView::Expanded, true, true),
+        (ActivityView::Quiet, false, false),
+        (ActivityView::Standard, true, false),
+    ] {
+        window
+            .update(cx, |view, _, cx| view.set_activity_view(mode, cx))
+            .unwrap();
+        visual.run_until_parked();
+        assert_eq!(
+            visual.debug_bounds("assistant-trace-header").is_some(),
+            header
+        );
+        assert_eq!(
+            visual.debug_bounds("assistant-trace-viewport").is_some(),
+            open
+        );
+    }
+    window
+        .update(cx, |view, _, cx| {
+            view.set_activity_view(ActivityView::Quiet, cx);
+            assert!(!view.show_activity(&done));
+            for status in [
+                MessageStatus::Failed,
+                MessageStatus::Stopped,
+                MessageStatus::Streaming,
+            ] {
+                let mut pending = done.clone();
+                pending.status = status;
+                assert!(view.show_activity(&pending));
+            }
+            for status in [
+                AssistantTraceStatus::Running,
+                AssistantTraceStatus::Failed,
+                AssistantTraceStatus::Rejected,
+                AssistantTraceStatus::AwaitingApproval,
+            ] {
+                let mut pending = done.clone();
+                pending.assistant_trace.entries[0].status = status;
+                assert!(view.show_activity(&pending));
+            }
+            done.content.clear();
+            assert!(view.show_activity(&done));
+        })
+        .unwrap();
+}

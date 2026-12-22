@@ -53,7 +53,7 @@ use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowE
 use self::tabs::ConversationTab;
 use crate::components::{
     agent_workbench::{AgentWorkbench, AgentWorkbenchEvent, WorkbenchSection},
-    conversation::{ConversationView, ConversationViewEvent},
+    conversation::{ActivityView, ConversationView, ConversationViewEvent},
     prompt_input::{AgentCapability, PromptComposer, PromptComposerEvent, PromptWorkspacePanel},
     sidebar::{SidebarEvent, SidebarView},
     titlebar, workspace,

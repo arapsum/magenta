@@ -405,6 +405,7 @@ impl ConversationView {
             workspace_review_task: None,
             pending_agent_approval: None,
             live_commands: HashMap::new(),
+            activity_view: ActivityView::default(),
             trace_disclosure_overrides: HashMap::new(),
             trace_entry_overrides: HashMap::new(),
             trace_tab_selections: HashMap::new(),

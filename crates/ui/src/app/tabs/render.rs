@@ -2,7 +2,7 @@ use super::super::runs::RunIndicator;
 use super::actions::TabAction;
 use super::*;
 use gpui_kit::component::{
-    menu::{DropdownMenu as _, PopupMenuItem},
+    menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
     tooltip::Tooltip,
 };
 use gpui_kit::{App, Pixels, RenderOnce};
@@ -237,6 +237,75 @@ impl MainView {
             .into_any_element()
     }
 
+    pub(in crate::app) fn set_activity_view(&self, mode: ActivityView, cx: &mut Context<'_, Self>) {
+        self.tab
+            .conversation
+            .update(cx, |chat, cx| chat.set_activity_view(mode, cx));
+    }
+
+    fn saved_chat_actions(
+        &self,
+        mut menu: PopupMenu,
+        view: &Entity<Self>,
+        window: &Window,
+        cx: &App,
+    ) -> PopupMenu {
+        if let Some(id) = self.tab.id {
+            let archived = self.sidebar.read(cx).is_archived(id);
+            let archive_blocked = self.response_runs.blocks_deletion(id)
+                || self.response_runs.has_unfinalized_for(Some(id));
+            let find_label = if cfg!(target_os = "macos") {
+                "Find in conversation…  ⌘F"
+            } else {
+                "Find in conversation…  Ctrl+F"
+            };
+            menu = menu
+                .item(
+                    PopupMenuItem::new("Export conversation…")
+                        .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
+                        .on_click(window.listener_for(view, move |_, _, window, cx| {
+                            cx.defer_in(window, move |main, window, cx| {
+                                main.open_export(id, window, cx);
+                            });
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(find_label)
+                        .icon(Icon::new(IconName::Search))
+                        .disabled(!self.can_edit_history())
+                        .on_click(window.listener_for(view, move |_, _, window, cx| {
+                            cx.defer_in(window, move |main, window, cx| {
+                                main.on_thread_find_action(
+                                    super::super::thread_find::FindInThread::Open,
+                                    window,
+                                    cx,
+                                );
+                            });
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(if archived {
+                        "Restore conversation"
+                    } else {
+                        "Archive conversation"
+                    })
+                    .icon(Icon::new(if archived {
+                        gpui_kit::assets::IconName::ArchiveRestore
+                    } else {
+                        gpui_kit::assets::IconName::Archive
+                    }))
+                    .disabled(!self.can_edit_history() || (!archived && archive_blocked))
+                    .on_click(window.listener_for(
+                        view,
+                        move |main, _, window, cx| {
+                            main.set_conversation_archived(id, !archived, window, cx);
+                        },
+                    )),
+                );
+        }
+        menu
+    }
+
     fn tab_menu(view: Entity<Self>, focus: &FocusHandle) -> AnyElement {
         Button::new("conversation-tab-menu")
             .debug_selector(|| "conversation-tab-menu".into())
@@ -264,65 +333,28 @@ impl MainView {
                     );
                 }
                 menu = menu.item(PopupMenuItem::separator());
-                if let Some(id) = main.tab.id {
-                    let archived = main.sidebar.read(cx).is_archived(id);
-                    let archive_blocked = main.response_runs.blocks_deletion(id)
-                        || main.response_runs.has_unfinalized_for(Some(id));
-                    let find_label = if cfg!(target_os = "macos") {
-                        "Find in conversation…  ⌘F"
-                    } else {
-                        "Find in conversation…  Ctrl+F"
-                    };
-                    menu = menu
-                        .item(
-                            PopupMenuItem::new("Export conversation…")
-                                .icon(Icon::new(gpui_kit::assets::IconName::FileDown))
-                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
-                                    cx.defer_in(window, move |main, window, cx| {
-                                        main.open_export(id, window, cx);
-                                    });
-                                })),
-                        )
-                        .item(
-                            PopupMenuItem::new(find_label)
-                                .icon(Icon::new(IconName::Search))
-                                .disabled(!main.can_edit_history())
-                                .on_click(window.listener_for(&view, move |_, _, window, cx| {
-                                    cx.defer_in(window, move |main, window, cx| {
-                                        main.on_thread_find_action(
-                                            super::super::thread_find::FindInThread::Open,
-                                            window,
-                                            cx,
-                                        );
-                                    });
-                                })),
-                        )
-                        .item(
-                            PopupMenuItem::new(if archived {
-                                "Restore conversation"
-                            } else {
-                                "Archive conversation"
-                            })
-                            .icon(Icon::new(if archived {
-                                gpui_kit::assets::IconName::ArchiveRestore
-                            } else {
-                                gpui_kit::assets::IconName::Archive
-                            }))
-                            .disabled(!main.can_edit_history() || (!archived && archive_blocked))
-                            .on_click(window.listener_for(
-                                &view,
-                                move |main, _, window, cx| {
-                                    main.set_conversation_archived(id, !archived, window, cx);
-                                },
-                            )),
-                        );
-                }
+                menu = main.saved_chat_actions(menu, &view, window, cx);
                 for action in Self::tab_order_menu_items(main, &view, window) {
                     menu = menu.item(action);
                 }
-                menu.item(
+                let nothing_to_reopen = main.tabs.closed.is_empty();
+                let current = main.tab.conversation.read(cx).activity_view();
+                let target = view.clone();
+                menu.submenu("Activity view", window, cx, move |mut menu, window, _| {
+                    for mode in ActivityView::ALL {
+                        menu = menu.item(
+                            PopupMenuItem::new(mode.label())
+                                .checked(current == mode)
+                                .on_click(window.listener_for(&target, move |main, _, _, cx| {
+                                    main.set_activity_view(mode, cx);
+                                })),
+                        );
+                    }
+                    menu
+                })
+                .item(
                     PopupMenuItem::new("Reopen closed tab")
-                        .disabled(main.tabs.closed.is_empty())
+                        .disabled(nothing_to_reopen)
                         .on_click(window.listener_for(&view, |main, _, window, cx| {
                             main.on_tab_action(TabAction::Reopen, window, cx);
                         })),

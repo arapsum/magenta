@@ -20,6 +20,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
   background replies and a way to reopen a closed draft in the same window.
 - Resizable split conversations, unread reply indicators and a searchable
   list of open tabs with filters for drafts, pins, activity and reviews.
+- Choose a split partner from search, review idle tabs before closing
+  them together and adjust how much completed activity each chat shows.
 - Quote selected text or a full reply, ask about it in a temporary side
   chat, and jump between questions across conversation pages.
 - Quick open project files, draft questions about attached lines and

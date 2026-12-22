@@ -50,3 +50,17 @@ file search, workbench handling and [diff discussion](../README.md#discuss-a-cha
 The captured side request contained the second of three hunks, its label
 and the question. Separate editor tests cover the selection, attachment,
 draft and undo steps for [file feedback](../README.md#project-context).
+
+## P · Manage a busy window
+
+| Feature | First-party reference | Acceptance check |
+| --- | --- | --- |
+| Open beside | [MonoCode panes](https://github.com/hardbeat920/monocode) and [Ghostex Quick Access](https://ghostex.dev/docs/basics/quick-access) | Choose an exact partner from search and keep the focused pane, draft and displaced tab. |
+| Review idle tabs | [Ghostex sidebar actions](https://ghostex.dev/docs/basics/sidebar) | Review and narrow the list before closing. Leave drafts, projects, pins, unread replies and open work alone. |
+| Activity view | [Ghostex chat views](https://ghostex.dev/docs/basics/chat) | Change the amount of completed activity per tab. Keep live steps, failures and pending decisions visible. |
+
+**Verified** · The desktop tests cover split focus, changing partners by
+keyboard and pointer, idle filters and reopening saved chats. The activity
+tests check all three [views](../README.md#activity-view), independent
+tab settings and the exceptions to Quiet. The final focused run passed
+28 checks covering the finder, tabs and conversation activity.

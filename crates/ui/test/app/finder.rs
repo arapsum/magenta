@@ -497,3 +497,31 @@ fn idle_filter_can_be_narrowed_to_one_title(cx: &mut TestAppContext) {
         assert_eq!(main.tab.id, Some(ConversationId(3)));
     });
 }
+
+#[gpui_kit::test]
+fn activity_view_is_local_to_the_focused_conversation(cx: &mut TestAppContext) {
+    use super::super::tabs::TabAction;
+    use crate::components::conversation::ActivityView;
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    let mode = || {
+        view.read_with(cx, |main, app| {
+            main.tab.conversation.read(app).activity_view()
+        })
+    };
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("Quiet activity");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert_eq!(mode(), ActivityView::Quiet);
+    visual.dispatch_action(TabAction::New);
+    assert_eq!(mode(), ActivityView::Standard);
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("Expanded activity");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert_eq!(mode(), ActivityView::Expanded);
+    visual.dispatch_action(TabAction::Previous);
+    assert_eq!(mode(), ActivityView::Quiet);
+}

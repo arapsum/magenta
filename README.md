@@ -160,6 +160,19 @@ tool request. Selecting a third tab replaces the focused side. Narrow
 windows and open project workbenches keep the two headers visible and
 show one chat at a time. **Exit split view** keeps both tabs open.
 
+### Activity view
+
+Open the tab menu and choose **Activity view**, or search for the view
+with **F1**. Each open tab has its own setting.
+
+- **Standard** folds completed timelines into a summary line.
+- **Quiet** hides successful steps when there is a final answer. Live
+  work, failed steps, outstanding reviews and approvals remain visible.
+- **Expanded** opens completed timelines. You can still collapse an
+  individual timeline or inspect the details of a step.
+
+Changing views keeps conversation history and model requests intact.
+
 ### Action palette
 
 Press **F1** or open **Search chats → Actions**. Type a name, shortcut or

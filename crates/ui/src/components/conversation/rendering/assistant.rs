@@ -61,10 +61,9 @@ impl ConversationView {
                 Self::render_context_notice(rendered),
                 gpui_kit::ParentElement::child,
             )
-            .when(
-                !message.assistant_trace.entries.is_empty() || streaming,
-                |this| this.child(self.render_assistant_trace(message, cx, view)),
-            )
+            .when(self.show_activity(message), |this| {
+                this.child(self.render_assistant_trace(message, cx, view))
+            })
             .when(!self.reading_pane, |this| {
                 this.when_some(
                     self.render_agent_approval(message.id, cx, view),
