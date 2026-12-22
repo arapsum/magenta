@@ -112,7 +112,7 @@ fn folding_history_keeps_attention_items_and_finder_results(cx: &mut TestAppCont
             ConversationId(2),
             Some(crate::components::sidebar::ConversationActivity::AwaitingApproval),
             cx,
-        )
+        );
     });
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
@@ -133,4 +133,26 @@ fn folding_history_keeps_attention_items_and_finder_results(cx: &mut TestAppCont
             1
         );
     }
+}
+
+#[gpui_kit::test]
+fn compact_setup_keeps_chat_action_above_optional_tool_checks(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, _) = setup_at(cx, ports.clone(), size(px(520.), px(610.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("setup-commands").is_none());
+    for expanded in [true, false] {
+        let button = visual.debug_bounds("setup-tools").unwrap();
+        visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds("setup-commands").is_some(), expanded);
+        let primary = visual.debug_bounds("setup-primary-action").unwrap();
+        assert!(
+            primary.top() > px(0.)
+                && primary.bottom() <= visual.debug_bounds("setup-tools").unwrap().top()
+        );
+    }
+    assert_eq!(ports.login_requests.load(Ordering::SeqCst), 0);
 }

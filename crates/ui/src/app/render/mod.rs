@@ -31,7 +31,8 @@ impl MainView {
             self.tab.conversation.clone().into_any_element()
         } else {
             let readiness = self.setup_readiness(cx);
-            let setup = (!readiness.acknowledged).then_some(readiness);
+            let setup =
+                (!readiness.acknowledged).then_some((readiness, self.setup_checks_expanded));
             let name = self
                 .account_state
                 .connected()

@@ -24,7 +24,7 @@ fn render_landing_content(
     mode: &ConversationMode,
     composer: &Entity<PromptComposer>,
     name: Option<&str>,
-    setup: Option<SetupReadiness>,
+    setup: Option<(SetupReadiness, bool)>,
     compact_setup: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
@@ -55,7 +55,7 @@ fn render_landing_content(
                             greeting(chrono::Local::now().hour(), name)
                         }),
                 )
-                .when(!has_setup || !compact_setup, |this| {
+                .when(!has_setup, |this| {
                     this.child(
                         div()
                             .text_size(px(13.))
@@ -65,8 +65,8 @@ fn render_landing_content(
                     )
                 }),
         )
-        .when_some(setup, |this, setup| {
-            this.child(render_setup_panel(&setup, compact_setup, cx))
+        .when_some(setup, |this, (setup, expanded)| {
+            this.child(render_setup_panel(&setup, expanded, cx))
         })
         .child(div().w_full().child(composer.clone()))
         .when(!has_setup, |this| {
@@ -112,30 +112,129 @@ fn landing_hint(mode: &ConversationMode, cx: &gpui_kit::App) -> &'static str {
 
 fn render_setup_panel(
     setup: &SetupReadiness,
-    compact: bool,
+    expanded: bool,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
-    let primary = primary_setup_action(setup, cx);
     let dismiss_view = cx.entity();
-    let workspace_view = dismiss_view.clone();
-    let checks = v_flex()
+    v_flex()
+        .id("setup-readiness-panel")
+        .debug_selector(|| "setup-readiness-panel".into())
         .w_full()
-        .rounded(px(10.))
+        .gap(px(8.))
+        .p(px(12.))
+        .rounded(cx.theme().radius_lg)
         .border_1()
-        .border_color(cx.theme().border.opacity(0.7))
-        .child(render_setup_item("setup-account", &setup.account, None, cx))
-        .child(render_setup_item("setup-models", &setup.models, None, cx))
+        .border_color(cx.theme().border)
+        .bg(super::visual::surface(
+            super::visual::SurfaceLevel::Raised,
+            cx,
+        ))
         .child(
-            div()
-                .px(px(12.))
-                .pt(px(12.))
-                .pb(px(4.))
-                .border_t_1()
-                .border_color(cx.theme().border.opacity(0.7))
-                .text_size(px(10.))
-                .font_medium()
-                .text_color(cx.theme().muted_foreground)
-                .child("PROJECT TOOLS · OPTIONAL"),
+            h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .px(px(10.))
+                .pt(px(4.))
+                .child(div().font_semibold().text_size(px(15.)).child("Chat setup"))
+                .when(setup.chat_ready, |row| {
+                    row.child(
+                        h_flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .rounded(px(6.))
+                            .px(px(7.))
+                            .py(px(3.))
+                            .text_size(px(12.))
+                            .text_color(cx.theme().green)
+                            .bg(cx.theme().green.opacity(0.10))
+                            .child(Icon::new(IconName::CircleCheck).xsmall())
+                            .child("Ready"),
+                    )
+                }),
+        )
+        .child(
+            v_flex()
+                .w_full()
+                .child(render_setup_item("setup-account", &setup.account, None, cx))
+                .child(render_setup_item("setup-models", &setup.models, None, cx)),
+        )
+        .when_some(setup.error, |this, error| {
+            this.child(
+                h_flex()
+                    .items_start()
+                    .gap(px(7.))
+                    .text_size(px(11.))
+                    .text_color(cx.theme().danger)
+                    .child(Icon::new(IconName::CircleX).xsmall())
+                    .child(format!("{} Reference: {}", error.message, error.code)),
+            )
+        })
+        .child(render_setup_actions(
+            setup.saving,
+            primary_setup_action(setup, cx),
+            dismiss_view,
+        ))
+        .child(render_project_checks(setup, expanded, cx))
+        .into_any_element()
+}
+
+fn render_project_checks(
+    setup: &SetupReadiness,
+    expanded: bool,
+    cx: &Context<'_, MainView>,
+) -> impl IntoElement {
+    let workspace_view = cx.entity();
+    v_flex()
+        .w_full()
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .pt(px(7.))
+        .child(
+            Button::new("setup-tools")
+                .debug_selector(|| "setup-tools".into())
+                .ghost()
+                .compact()
+                .accessibility_label(if expanded {
+                    "Hide optional project checks"
+                } else {
+                    "Show optional project checks"
+                })
+                .h(px(32.))
+                .px(px(10.))
+                .w_full()
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(Icon::new(IconName::FolderOpen).xsmall())
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_medium()
+                                .child("Project tools"),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(cx.theme().muted_foreground)
+                                .child("Optional"),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            Icon::new(if expanded {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronRight
+                            })
+                            .xsmall(),
+                        ),
+                )
+                .on_click(cx.listener(move |main, _, _, cx| {
+                    main.setup_checks_expanded = !expanded;
+                    cx.notify();
+                })),
         )
         .child(render_setup_item(
             "setup-workspace",
@@ -147,6 +246,7 @@ fn render_setup_panel(
                         .ghost()
                         .small()
                         .label("Choose…")
+                        .tooltip("Choose a project folder")
                         .on_click(move |_, window, cx| {
                             workspace_view.update(cx, |main, cx| {
                                 main.choose_project(window, cx);
@@ -156,7 +256,7 @@ fn render_setup_panel(
                 }),
             cx,
         ))
-        .when(!compact, |this| {
+        .when(expanded, |this| {
             this.child(render_setup_item(
                 "setup-file-tools",
                 &setup.file_tools,
@@ -175,62 +275,7 @@ fn render_setup_panel(
                 None,
                 cx,
             ))
-        });
-
-    v_flex()
-        .id("setup-readiness-panel")
-        .debug_selector(|| "setup-readiness-panel".into())
-        .w_full()
-        .gap(px(14.))
-        .p(px(18.))
-        .rounded(cx.theme().radius_lg)
-        .border_1()
-        .border_color(cx.theme().border)
-        .bg(super::visual::surface(
-            super::visual::SurfaceLevel::Raised,
-            cx,
-        ))
-        .when(!compact, |this| {
-            this.child(render_setup_intro(setup.chat_ready, cx))
         })
-        .child(checks)
-        .when_some(setup.error, |this, error| {
-            this.child(
-                h_flex()
-                    .items_start()
-                    .gap(px(7.))
-                    .text_size(px(11.))
-                    .text_color(cx.theme().danger)
-                    .child(Icon::new(IconName::CircleX).xsmall())
-                    .child(format!("{} Reference: {}", error.message, error.code)),
-            )
-        })
-        .child(render_setup_actions(setup.saving, primary, dismiss_view))
-        .into_any_element()
-}
-
-fn render_setup_intro(ready: bool, cx: &gpui_kit::App) -> AnyElement {
-    v_flex()
-        .gap(px(5.))
-        .child(div().text_size(px(15.)).font_medium().child(if ready {
-            "You’re ready to chat"
-        } else {
-            "Welcome to Magenta"
-        }))
-        .child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(cx.theme().muted_foreground)
-                .child(if !crate::settings::active_backend(cx).supports_projects() {
-                    "Review the destination and available models below. Choose a different provider in Settings."
-                } else if ready {
-                    "Your account and model are ready. Add a project whenever you need file tools."
-                } else {
-                    "Connect ChatGPT to get started. You can add a project later."
-                }),
-        )
-        .into_any_element()
 }
 
 fn render_setup_actions(saving: bool, primary: AnyElement, view: Entity<MainView>) -> AnyElement {
@@ -302,6 +347,7 @@ fn render_setup_item(
 
     h_flex()
         .id(id)
+        .debug_selector(move || id.into())
         .w_full()
         .min_h(px(38.))
         .items_center()
@@ -314,10 +360,10 @@ fn render_setup_item(
                 .flex_1()
                 .min_w_0()
                 .gap(px(1.))
-                .child(div().text_size(px(12.)).font_medium().child(item.title))
+                .child(div().text_size(px(13.)).font_medium().child(item.title))
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
                         .overflow_hidden()
                         .text_ellipsis()
@@ -374,7 +420,7 @@ fn render_landing_shell(
 pub fn render(
     composer: &Entity<PromptComposer>,
     name: Option<&str>,
-    setup: Option<SetupReadiness>,
+    setup: Option<(SetupReadiness, bool)>,
     compact_setup: bool,
     recent: Option<AnyElement>,
     cx: &Context<'_, MainView>,
