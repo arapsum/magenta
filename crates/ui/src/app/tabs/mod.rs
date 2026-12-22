@@ -1,5 +1,6 @@
 mod actions;
 mod render;
+mod split;
 
 use super::history::Navigation;
 use super::*;
@@ -43,6 +44,8 @@ pub(super) struct Tabs {
     inactive: Vec<ConversationTab>,
     index: usize,
     closed: Vec<ClosedTab>,
+    split: Option<split::Split>,
+    previous: Option<u64>,
     commands: Arc<dyn CommandCatalog>,
     repository: Option<Arc<dyn RepositoryAccess>>,
     instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
@@ -58,6 +61,8 @@ impl Tabs {
             inactive: Vec::new(),
             index: 0,
             closed: Vec::new(),
+            split: None,
+            previous: None,
             commands,
             repository,
             instruction_store,
@@ -162,8 +167,10 @@ impl MainView {
         self.tab
             .composer
             .update(cx, |composer, cx| composer.suspend(window, cx));
+        self.tabs.previous = Some(self.tab.key());
         self.tab.conversation.update(cx, |conversation, cx| {
             conversation.close_attachment_preview(window, cx);
+            conversation.set_reading_pane(true, cx);
         });
         if let Some(workbench) = &self.tab.workbench {
             workbench.update(cx, |workbench, _| workbench.suspend());
@@ -171,6 +178,9 @@ impl MainView {
     }
 
     fn resume_tab(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.tab
+            .conversation
+            .update(cx, |view, cx| view.set_reading_pane(false, cx));
         self.tab_subscriptions = Self::subscribe_to_tab(&self.tab, window, cx);
         let root = self.tab.composer.update(cx, |composer, cx| {
             if self.model_catalog_state.is_loaded() {
@@ -220,6 +230,9 @@ impl MainView {
 
     pub(super) fn select_tab(&mut self, key: u64, window: &mut Window, cx: &mut Context<'_, Self>) {
         if let Some(pos) = self.tabs.inactive.iter().position(|tab| tab.key() == key) {
+            if let Some(split) = &mut self.tabs.split {
+                split.activate(key, self.tab.key());
+            }
             self.leave_tab(window, cx);
             let next = self.tabs.inactive.remove(pos);
             let index = pos + usize::from(pos >= self.tabs.index);
@@ -310,6 +323,7 @@ impl MainView {
         {
             return;
         }
+        self.detach_split_for_close(key, window, cx);
         let active = self.tab.key() == key;
         let closed = if active {
             self.leave_tab(window, cx);

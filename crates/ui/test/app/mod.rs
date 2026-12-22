@@ -25,6 +25,7 @@ mod notes;
 mod prompts;
 mod reuse_prompt;
 mod review_inbox;
+mod split;
 mod tabs;
 mod temporary;
 mod thread_organization;

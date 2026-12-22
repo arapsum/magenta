@@ -138,7 +138,7 @@ impl ConversationView {
                 },
             );
 
-        let attachments = Self::render_user_attachments(&message.message, view, cx);
+        let attachments = self.render_user_attachments(&message.message, view, cx);
         let command_badge = message.message.command_id.as_ref().map(|command| {
             h_flex()
                 .items_center()
@@ -183,7 +183,9 @@ impl ConversationView {
                         ),
                 )
             })
-            .child(self.user_message_actions(message, view))
+            .when(!self.reading_pane, |row| {
+                row.child(self.user_message_actions(message, view))
+            })
             .into_any_element()
     }
 
@@ -328,12 +330,24 @@ impl ConversationView {
     }
 
     fn render_user_attachments(
+        &self,
         message: &Message,
         view: &Entity<Self>,
         cx: &App,
     ) -> Option<AnyElement> {
         if message.attachments.is_empty() {
             return None;
+        }
+
+        if self.reading_pane {
+            return Some(
+                v_flex()
+                    .gap(px(3.))
+                    .text_color(cx.theme().muted_foreground)
+                    .text_size(px(12.))
+                    .children(message.attachments.iter().map(|file| file.name.clone()))
+                    .into_any_element(),
+            );
         }
 
         let multiple = message.attachments.len() > 1;

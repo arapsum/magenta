@@ -15,13 +15,15 @@ pub(super) enum Command {
     Find,
     Export,
     TogglePin,
+    Split,
+    FocusOther,
     Sidebar,
     Settings,
     Setup,
 }
 
 impl Command {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 16] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -33,6 +35,8 @@ impl Command {
         Self::Find,
         Self::Export,
         Self::TogglePin,
+        Self::Split,
+        Self::FocusOther,
         Self::Sidebar,
         Self::Settings,
         Self::Setup,
@@ -50,6 +54,8 @@ impl Command {
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
             Self::Export => "Export conversation…",
+            Self::Split => "Toggle split view",
+            Self::FocusOther => "Focus the other pane",
             Self::TogglePin if pinned => "Unpin tab",
             Self::TogglePin => "Pin tab",
             Self::Sidebar => "Toggle sidebar",
@@ -71,6 +77,8 @@ impl Command {
             Self::Find => "thread search text",
             Self::Export => "save copy transcript markdown json",
             Self::TogglePin => "window keep",
+            Self::Split => "two conversations side by side panels",
+            Self::FocusOther => "switch split pane",
             Self::Sidebar => "show hide panel",
             Self::Settings => "appearance theme preferences",
             Self::Setup => "provider account connect project status",
@@ -80,6 +88,8 @@ impl Command {
     const fn shortcut(self) -> &'static str {
         let mac = cfg!(target_os = "macos");
         let (linux_key, mac_key) = match self {
+            Self::Split => ("Ctrl+Alt+S", "⌥⌘S"),
+            Self::FocusOther => ("F6", "F6"),
             Self::NewTab => ("Ctrl+T", "⌘T"),
             Self::Temporary => ("Ctrl+Shift+M", "⇧⌘M"),
             Self::Library => ("Ctrl+Shift+P", "⇧⌘P"),
@@ -96,6 +106,7 @@ impl Command {
 
     fn available(self, main: &MainView) -> bool {
         match self {
+            Self::FocusOther => main.other_pane_key().is_some(),
             Self::Find | Self::Export => main.tab.id.is_some() && main.can_edit_history(),
             _ => true,
         }
@@ -156,6 +167,8 @@ impl MainView {
                     self.open_export(id, window, cx);
                 }
             }
+            Command::Split => self.on_tab_action(tabs::TabAction::Split, window, cx),
+            Command::FocusOther => self.on_tab_action(tabs::TabAction::FocusOther, window, cx),
             Command::TogglePin => self.on_tab_action(tabs::TabAction::TogglePin, window, cx),
             Command::Sidebar => self.sidebar.update(cx, SidebarView::toggle_collapsed),
             Command::Settings => self.open_settings(window, cx),

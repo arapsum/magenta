@@ -7,9 +7,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::{App, Pixels, RenderOnce};
 
-struct TabLabel {
+pub(super) struct TabLabel {
     key: u64,
-    title: String,
+    pub(super) title: String,
     pinned: bool,
     activity: Option<RunIndicator>,
 }
@@ -48,7 +48,7 @@ impl RenderOnce for TabMenu {
 }
 
 impl MainView {
-    fn tab_label(&self, tab: &ConversationTab, cx: &gpui_kit::App) -> TabLabel {
+    pub(super) fn tab_label(&self, tab: &ConversationTab, cx: &gpui_kit::App) -> TabLabel {
         let title = tab.id.map_or_else(
             || tab.composer.read(cx).draft_title(cx),
             |id| {
@@ -81,7 +81,7 @@ impl MainView {
     ) -> AnyElement {
         // Leave space for the sidebar toggle, new tab and menu buttons,
         // window controls and a draggable section of the title bar.
-        let available = (width - px(258.)).max(px(68.));
+        let available = (width - px(285.)).max(px(68.));
         let count = self.tabs.inactive.len() + 1;
         let mut slots = 1;
         let mut remaining = available - px(116.);
@@ -145,6 +145,7 @@ impl MainView {
                         main.on_tab_action(TabAction::New, window, cx);
                     })),
             )
+            .child(self.split_button(cx))
             .child(TabMenu { view: cx.entity() })
             .into_any_element()
     }

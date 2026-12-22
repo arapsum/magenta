@@ -102,65 +102,74 @@ impl MainView {
                         .overflow_hidden()
                         .bg(cx.theme().tokens.background.background)
                         .child(
-                            v_flex()
-                                .size_full()
-                                .min_h_0()
-                                .when_some(self.history_warning(), |this, error| {
-                                    let retry_view = view.clone();
-                                    this.child(
-                                        h_flex()
-                                            .id("history-error-banner")
-                                            .role(Role::Alert)
-                                            .aria_label(format!(
-                                                "{}: {}",
-                                                error.title, error.message
-                                            ))
-                                            .items_center()
-                                            .justify_between()
-                                            .gap(px(10.))
-                                            .px(px(12.))
-                                            .py(px(8.))
-                                            .border_b_1()
-                                            .border_color(cx.theme().danger.opacity(0.45))
-                                            .bg(cx.theme().danger.opacity(0.08))
-                                            .child(Icon::new(IconName::CircleX).xsmall())
-                                            .child(
-                                                v_flex()
-                                                    .gap(px(2.))
-                                                    .child(div().font_medium().child(error.title))
-                                                    .child(
-                                                        div()
-                                                            .text_size(px(12.))
-                                                            .text_color(cx.theme().muted_foreground)
-                                                            .child(format!(
-                                                                "{} Reference: {}",
-                                                                error.message, error.code
-                                                            )),
-                                                    ),
-                                            )
-                                            .child(
-                                                Button::new("retry-history-inline")
-                                                    .outline()
-                                                    .small()
-                                                    .label("Retry")
-                                                    .on_click(move |_, window, cx| {
-                                                        retry_view.update(cx, |main, cx| {
-                                                            main.load_history(window, cx);
-                                                        });
-                                                    }),
-                                            ),
-                                    )
-                                })
-                                .when_some(self.render_archived_banner(cx), |this, banner| {
-                                    this.child(banner)
-                                })
-                                .when_some(self.branch_banner(cx), |this, banner| {
-                                    this.child(banner)
-                                })
-                                .when_some(self.render_thread_find(cx), |this, find| {
-                                    this.child(find)
-                                })
-                                .child(content),
+                            self.render_panes(
+                                v_flex()
+                                    .size_full()
+                                    .min_h_0()
+                                    .when_some(self.history_warning(), |this, error| {
+                                        let retry_view = view.clone();
+                                        this.child(
+                                            h_flex()
+                                                .id("history-error-banner")
+                                                .role(Role::Alert)
+                                                .aria_label(format!(
+                                                    "{}: {}",
+                                                    error.title, error.message
+                                                ))
+                                                .items_center()
+                                                .justify_between()
+                                                .gap(px(10.))
+                                                .px(px(12.))
+                                                .py(px(8.))
+                                                .border_b_1()
+                                                .border_color(cx.theme().danger.opacity(0.45))
+                                                .bg(cx.theme().danger.opacity(0.08))
+                                                .child(Icon::new(IconName::CircleX).xsmall())
+                                                .child(
+                                                    v_flex()
+                                                        .gap(px(2.))
+                                                        .child(
+                                                            div().font_medium().child(error.title),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_size(px(12.))
+                                                                .text_color(
+                                                                    cx.theme().muted_foreground,
+                                                                )
+                                                                .child(format!(
+                                                                    "{} Reference: {}",
+                                                                    error.message, error.code
+                                                                )),
+                                                        ),
+                                                )
+                                                .child(
+                                                    Button::new("retry-history-inline")
+                                                        .outline()
+                                                        .small()
+                                                        .label("Retry")
+                                                        .on_click(move |_, window, cx| {
+                                                            retry_view.update(cx, |main, cx| {
+                                                                main.load_history(window, cx);
+                                                            });
+                                                        }),
+                                                ),
+                                        )
+                                    })
+                                    .when_some(self.render_archived_banner(cx), |this, banner| {
+                                        this.child(banner)
+                                    })
+                                    .when_some(self.branch_banner(cx), |this, banner| {
+                                        this.child(banner)
+                                    })
+                                    .when_some(self.render_thread_find(cx), |this, find| {
+                                        this.child(find)
+                                    })
+                                    .child(content)
+                                    .into_any_element(),
+                                width,
+                                cx,
+                            ),
                         ),
                 ),
             )

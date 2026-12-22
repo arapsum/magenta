@@ -9,6 +9,8 @@ pub(in crate::app) enum TabAction {
     Next,
     Previous,
     TogglePin,
+    Split,
+    FocusOther,
     MoveLeft,
     MoveRight,
 }
@@ -25,6 +27,16 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
     let outside_files = Some("!AgentWorkbench");
     cx.bind_keys([
         KeyBinding::new(new, TabAction::New, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-alt-s"
+            } else {
+                "ctrl-alt-s"
+            },
+            TabAction::Split,
+            None,
+        ),
+        KeyBinding::new("f6", TabAction::FocusOther, None),
         KeyBinding::new(close, TabAction::Close, outside_files),
         KeyBinding::new(reopen, TabAction::Reopen, None),
         KeyBinding::new("ctrl-tab", TabAction::Next, outside_files),
@@ -53,6 +65,20 @@ impl MainView {
                 let step = if action == TabAction::MoveLeft { -1 } else { 1 };
                 self.move_active_tab(step, cx);
                 return;
+            }
+            TabAction::Split => {
+                if self.tabs.split.take().is_some() {
+                    self.focus_conversation_input(window, cx);
+                    cx.notify();
+                    return;
+                }
+                Navigation::Split
+            }
+            TabAction::FocusOther => {
+                let Some(other) = self.other_pane_key() else {
+                    return;
+                };
+                Navigation::SelectTab(other)
             }
             TabAction::New => Navigation::New,
             TabAction::Close => Navigation::CloseTab(self.tab.key()),

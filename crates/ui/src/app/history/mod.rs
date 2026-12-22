@@ -30,6 +30,7 @@ pub(super) enum Operation {
 pub(super) enum Navigation {
     New,
     RestoreDraft,
+    Split,
     ReusePrompt(String),
     SelectTab(u64),
     CloseTab(u64),
@@ -226,6 +227,10 @@ impl MainView {
             }
             Navigation::ReusePrompt(prompt) => {
                 self.open_prompt_in_new_tab(prompt, window, cx);
+                return;
+            }
+            Navigation::Split => {
+                self.open_split(window, cx);
                 return;
             }
             Navigation::SelectTab(key) => {

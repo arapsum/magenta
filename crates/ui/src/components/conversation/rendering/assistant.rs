@@ -15,12 +15,7 @@ impl ConversationView {
         view: &Entity<Self>,
     ) -> AnyElement {
         let message = &rendered.message;
-        let Some(markdown) = self
-            .messages
-            .iter()
-            .find(|candidate| candidate.message.id == message.id)
-            .and_then(|candidate| candidate.markdown.as_ref())
-        else {
+        let Some(markdown) = rendered.markdown.as_ref() else {
             return div().into_any_element();
         };
 
@@ -33,10 +28,13 @@ impl ConversationView {
         let code_id = message.id.0;
         let streaming = message.status == MessageStatus::Streaming;
         let superseded_failure = self.has_successful_retry(message_id);
-        let show_message_actions = !streaming
+        let show_message_actions = !self.reading_pane
+            && !streaming
             && !superseded_failure
             && (message.status != MessageStatus::Failed || message.failure.is_none());
-        let details_button = self.reply_details_button(rendered, view);
+        let details_button = self
+            .reply_details_button(rendered, view)
+            .filter(|_| !self.reading_pane);
         let action_label = if message.status == MessageStatus::Failed {
             "Retry response"
         } else {
@@ -67,24 +65,38 @@ impl ConversationView {
                 !message.assistant_trace.entries.is_empty() || streaming,
                 |this| this.child(self.render_assistant_trace(message, cx, view)),
             )
-            .when_some(
-                self.render_agent_approval(message.id, cx, view),
-                gpui_kit::ParentElement::child,
-            )
-            .when_some(
-                self.render_workspace_review(message.id, cx, view),
-                gpui_kit::ParentElement::child,
-            )
-            .when_some(
-                message
-                    .failure
-                    .as_ref()
-                    .filter(|_| !superseded_failure)
-                    .map(|failure| Self::render_generation_failure(message, failure, cx, view)),
-                gpui_kit::ParentElement::child,
+            .when(!self.reading_pane, |this| {
+                this.when_some(
+                    self.render_agent_approval(message.id, cx, view),
+                    gpui_kit::ParentElement::child,
+                )
+                .when_some(
+                    self.render_workspace_review(message.id, cx, view),
+                    gpui_kit::ParentElement::child,
+                )
+                .when_some(
+                    message
+                        .failure
+                        .as_ref()
+                        .filter(|_| !superseded_failure)
+                        .map(|failure| Self::render_generation_failure(message, failure, cx, view)),
+                    gpui_kit::ParentElement::child,
+                )
+            })
+            .when(
+                self.reading_pane && message.status == MessageStatus::Failed,
+                |this| {
+                    this.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Response failed. Focus this pane to review."),
+                    )
+                },
             )
             .when(
-                message.status == MessageStatus::Failed
+                !self.reading_pane
+                    && message.status == MessageStatus::Failed
                     && message.failure.is_none()
                     && !superseded_failure,
                 |this| {
@@ -159,7 +171,19 @@ impl ConversationView {
                         .children(details_button),
                 )
             })
-            .children(self.reply_details_panel(rendered, cx))
+            .when(
+                self.reading_pane && !streaming && !message.content.is_empty(),
+                |column| {
+                    column.child(
+                        Clipboard::new(("copy-pane-reply", message_id.0))
+                            .value(message.content.clone())
+                            .tooltip("Copy response"),
+                    )
+                },
+            )
+            .when(!self.reading_pane, |column| {
+                column.children(self.reply_details_panel(rendered, cx))
+            })
             .into_any_element()
     }
 

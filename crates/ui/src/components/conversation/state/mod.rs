@@ -377,6 +377,7 @@ impl ConversationView {
         });
 
         Self {
+            reading_pane: false,
             composer,
             conversation: None,
             messages: Vec::new(),

@@ -308,6 +308,7 @@ enum RenderedUserSegment {
 }
 
 pub struct ConversationView {
+    reading_pane: bool,
     composer: Entity<PromptComposer>,
     conversation: Option<Conversation>,
     messages: Vec<RenderedMessage>,
@@ -388,6 +389,16 @@ fn trace_generation_terminal(progress: &GenerationProgress, status: &'static str
 }
 
 impl ConversationView {
+    /// A second visible tab shares the original list and live stream. Keep
+    /// all operations that target the active composer on the focused side.
+    pub(crate) fn set_reading_pane(&mut self, reading: bool, cx: &mut Context<'_, Self>) {
+        if self.reading_pane != reading {
+            self.reading_pane = reading;
+            self.list_state.remeasure();
+            cx.notify();
+        }
+    }
+
     fn is_scrolled_up(&self) -> bool {
         self.list_state.max_offset_for_scrollbar().y > px(0.)
             && !self.list_state.is_scrolled_to_end().unwrap_or(false)
@@ -491,7 +502,7 @@ impl Render for ConversationView {
             .min_w_0()
             .bg(cx.theme().tokens.background.background)
             .text_color(cx.theme().foreground)
-            .when(self.has_older, |this| {
+            .when(self.has_older && !self.reading_pane, |this| {
                 this.child(
                     Button::new("load-earlier-messages")
                         .ghost()
@@ -520,7 +531,9 @@ impl Render for ConversationView {
                 .pt(px(24.))
                 .pb(px(26.)),
             )
-            .child(self.render_thread_footer(cx))
+            .when(!self.reading_pane, |this| {
+                this.child(self.render_thread_footer(cx))
+            })
             .when_some(self.attachment_preview_overlay(cx), |this, overlay| {
                 this.child(overlay)
             })

@@ -87,6 +87,8 @@ open conversations and actions for the selected chat.
 | New tab | Ctrl+T | Cmd+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
+| Toggle split view | Ctrl+Alt+S | Cmd+Alt+S |
+| Focus the other pane | F6 | F6 |
 | Open the action palette | F1 | F1 |
 | Temporary chat | Ctrl+Shift+M | Cmd+Shift+M |
 | Open message bookmarks | Ctrl+Shift+B | Cmd+Shift+B |
@@ -107,6 +109,19 @@ You can also close a conversation with its **×** or a middle click. Closing
 keeps the chat in history and lets a running reply finish. Closing the last
 tab leaves an empty chat. Reopen a closed draft from the arrow menu or
 with the shortcut before you close the window.
+
+### Split view
+
+Choose **Split conversations** beside **+** to read the previously used
+tab alongside the focused chat. With one tab, Magenta opens a new draft
+on the right. Drag the divider to resize the panes. Each side keeps its
+own draft and continues to receive replies.
+
+Click the other header or press **F6** to write there. You can scroll
+and copy on the reading side. Focus that side to send, edit or review a
+tool request. Selecting a third tab replaces the focused side. Narrow
+windows and open project workbenches keep the two headers visible and
+show one chat at a time. **Exit split view** keeps both tabs open.
 
 ### Action palette
 
