@@ -313,7 +313,10 @@ list. Opening a file leaves it out of the prompt.
    select text. Choose **Attach context** to include the selected lines
    or the entire file when nothing is selected. Review the source, text
    and estimated input cost in the composer. Click the source to toggle
-   its preview or **×** to remove it.
+   its preview or **×** to remove it. In the preview, **Explain**, **Review**
+   and **Suggest tests** append an editable question about that source and
+   line range to the draft. The code stays in the removable attachment.
+   Undo removes the question. Check the text before sending.
 2. Attach up to four excerpts to a turn. Each must fit in 8 KiB including
    the encoded source label and text. Use regular, unprotected UTF-8 files
    up to 1 MiB. If a file changes, reopen it and attach the new version.

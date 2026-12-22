@@ -68,7 +68,7 @@ impl PromptComposer {
                 .when_some(
                     self.project_excerpt_preview
                         .and_then(|index| self.project_excerpts.get(index)),
-                    |this, excerpt| this.child(Self::render_excerpt_preview(excerpt, cx)),
+                    |this, excerpt| this.child(self.render_excerpt_preview(excerpt, cx)),
                 )
                 .into_any_element(),
         )
@@ -131,7 +131,11 @@ impl PromptComposer {
             .into_any_element()
     }
 
-    fn render_excerpt_preview(excerpt: &ProjectExcerpt, cx: &App) -> AnyElement {
+    fn render_excerpt_preview(
+        &self,
+        excerpt: &ProjectExcerpt,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         v_flex()
             .w_full()
@@ -149,10 +153,65 @@ impl PromptComposer {
                 .font_family(theme.mono_font_family.clone())
                 .text_size(px(11.))
                 .child(excerpt.content().to_owned()))
+            .child(self.excerpt_questions(excerpt, cx))
             .child(div()
                 .text_size(px(11.))
                 .text_color(theme.muted_foreground)
                 .child("Excerpts are sent as data for this message only. Magenta may also retrieve project data automatically."))
+            .into_any_element()
+    }
+
+    fn excerpt_questions(&self, excerpt: &ProjectExcerpt, cx: &Context<'_, Self>) -> AnyElement {
+        let source = excerpt.label().replace(['\n', '\r', '\t'], " ");
+        let actions = [
+            (
+                "excerpt-explain",
+                "Explain",
+                format!("Explain how the attached code in “{source}” works."),
+            ),
+            (
+                "excerpt-review",
+                "Review",
+                format!(
+                    "Review “{source}” for bugs and suggest fixes. Explain the impact of each issue."
+                ),
+            ),
+            (
+                "excerpt-tests",
+                "Suggest tests",
+                format!("Suggest tests for “{source}”, including edge cases and expected results."),
+            ),
+        ];
+        let enabled = self.can_change_project()
+            && !self.is_model_retry()
+            && self.project_excerpt_task.is_none();
+        h_flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .children(actions.into_iter().map(|(id, title, question)| {
+                let original = excerpt.clone();
+                Button::new(id)
+                    .debug_selector(move || id.into())
+                    .xsmall()
+                    .outline()
+                    .compact()
+                    .label(title)
+                    .accessibility_label(format!("Add to draft. {question}"))
+                    .tooltip(question.clone())
+                    .disabled(!enabled)
+                    .on_click(cx.listener(move |composer, _, window, cx| {
+                        if composer.can_change_project()
+                            && !composer.is_model_retry()
+                            && composer.project_excerpt_task.is_none()
+                            && composer
+                                .project_excerpt_preview
+                                .and_then(|i| composer.project_excerpts.get(i))
+                                == Some(&original)
+                        {
+                            composer.append_follow_up(&question, window, cx);
+                        }
+                    }))
+            }))
             .into_any_element()
     }
 }

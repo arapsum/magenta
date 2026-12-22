@@ -678,6 +678,39 @@ fn attach_selected_lines_shows_a_removable_composer_preview(cx: &mut TestAppCont
     let mut composer = gpui_kit::VisualTestContext::from_window(composer_window.into(), cx);
     composer.run_until_parked();
     assert!(composer.debug_bounds("project-excerpt-preview").is_some());
+    composer_window
+        .update(cx, |state, window, cx| {
+            state.insert_prompt("Existing draft", window, cx);
+        })
+        .unwrap();
+    composer.run_until_parked();
+    for (action, prefix) in [
+        ("excerpt-explain", "Explain"),
+        ("excerpt-review", "Review"),
+        ("excerpt-tests", "Suggest tests"),
+    ] {
+        let bounds = composer.debug_bounds(action).unwrap();
+        composer.simulate_click(bounds.center(), gpui_kit::Modifiers::default());
+        composer.run_until_parked();
+        let prompt = composer_window
+            .update(cx, |state, _, cx| state.prompt_text(cx))
+            .unwrap();
+        assert!(prompt.starts_with("Existing draft\n\n"));
+        assert!(prompt.contains(prefix));
+        assert!(prompt.contains("notes.txt:2–2"));
+        assert!(!prompt.contains("share this"));
+        assert!(!prompt.contains("local line"));
+    }
+    composer.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    });
+    let prompt = composer_window
+        .update(cx, |state, _, cx| state.prompt_text(cx))
+        .unwrap();
+    assert!(prompt.contains("Review"));
+    assert!(!prompt.contains("Suggest tests"));
     let remove = composer.debug_bounds("remove-project-excerpt").unwrap();
     composer.simulate_click(remove.center(), gpui_kit::Modifiers::default());
     composer.run_until_parked();
