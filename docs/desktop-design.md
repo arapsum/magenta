@@ -27,6 +27,25 @@ which ideas fit a desktop app that also reads and edits files.
 | [NeuroNest on Behance](https://www.behance.net/gallery/230621009/NeuroNest-Startup-LLM-AI-SaaS-Tool-Dashboard-Design) | Float temporary conversations on the right when there is room to see the original workspace. Keep the provider and retention notice visible. |
 | [Pinterest’s guide to chat themes](https://guide.pinterest.com/design/messenger-theme-ai-ideas/) | Check everyday messages, code, controls and longer replies together. Reserve saturated color for identity, focus and meaningful states. |
 
+## Ten priorities for the next pass
+
+These are ranked by how often the surface appears and how much work a
+change can save. The first five cover starting, continuing and reading
+conversations. The next five cover finding things and making decisions.
+
+| Rank | Change | What to check in Magenta | Reference |
+| --- | --- | --- | --- |
+| 1 | Resume a recent chat from the start screen | Show up to three real titles on roomy windows. Respect the attached project, exclude archived chats and keep message bodies private. Hide the shortcuts while drafting. | [Craft navigation](https://www.craft.do/blog/craft-update-3-1-6) and [Notion's recent threads](https://www.notion.com/help/navigate-with-the-sidebar) |
+| 2 | Refresh the starter suggestions | Use distinct icon colors for the three suggestions. Let people cycle through another set for chat or project work, preview a prompt and fill the draft without sending. | [Warp's palette](https://docs.warp.dev/terminal/command-palette/) and [AI Productivity Assistant on Dribbble](https://dribbble.com/shots/25742603-AI-Productivity-Assistant-UI) |
+| 3 | Make long sidebar histories easier to scan | Collapse time groups independently. Keep an indication of hidden activity and leave search independent of the disclosure state. | [Slack sidebar options](https://slack.com/intl/en-gb/help/articles/212596808-Adjust-your-sidebar-preferences) and [Bear's sidebar](https://bear.app/faq/about-the-sidebar-in-bear/) |
+| 4 | Connect project controls to the draft | Keep the folder and detach action together. Align Files, Changes and instructions in a distinct part of the composer that still fits narrow panes. | [Codex project workspace](https://openai.com/index/introducing-the-codex-app/) and [Linear's interface refresh](https://linear.app/changelog/2026-03-12-ui-refresh) |
+| 5 | Identify the model behind each reply | Put saved model and effort beside the author. Keep the full details accessible and avoid guessing from the current picker. | [Raycast list accessories](https://developers.raycast.com/api-reference/user-interface/list) |
+| 6 | Give search and commands a shared layout | Make scopes fit compact windows, use recognizable action icons, show keyboard hints where they apply and explain empty results. | [Warp Command Palette](https://docs.warp.dev/terminal/command-palette/) and [Raycast lists](https://developers.raycast.com/api-reference/user-interface/list) |
+| 7 | Preview prompt requirements in the library | Distinguish ready-to-use prompts from templates with fields. Count repeated variables once and keep the actual insertion preview. | [Raycast dynamic placeholders](https://manual.raycast.com/quicklinks) and [Warp workflow arguments](https://docs.warp.dev/knowledge-and-collaboration/warp-drive/workflows/) |
+| 8 | Make working notes recognizable at a glance | Pair each title with a short excerpt and revision information. Distinguish a new library from an unsuccessful search. | [Notes on Mac](https://support.apple.com/guide/notes/view-your-notes-apd8b73d28be/mac) |
+| 9 | Prioritize the review inbox | Separate items that need a decision from ongoing work. Use icons with state labels and distinguish an empty inbox from failed discovery. | [Linear Inbox](https://linear.app/docs/inbox) |
+| 10 | Clarify first launch | Separate chat readiness from optional project tools. Remove the repeated welcome and keep setup actions visible at laptop sizes. | [Apple onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding) |
+
 ## Checking a change
 
 Use the [native preview exporter](../crates/ui/README.md#interface-previews)
