@@ -583,6 +583,7 @@ impl MainView {
         {
             return false;
         }
+        self.temporary.take();
         let active_runs = self
             .response_runs
             .runs
@@ -613,6 +614,7 @@ impl MainView {
     ) -> impl std::future::Future<Output = ()> + use<> {
         // A pending preparation must not create a new run after shutdown has begun.
         self.operation_task.take();
+        self.temporary.take();
         let history = self.history.clone();
 
         self.response_runs.stop_all_active();

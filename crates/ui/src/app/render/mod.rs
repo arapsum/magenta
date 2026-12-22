@@ -250,6 +250,11 @@ impl MainView {
             .on_action(cx.listener(|main, action: &tabs::TabAction, window, cx| {
                 main.on_tab_action(*action, window, cx);
             }))
+            .on_action(
+                cx.listener(|main, action: &temporary::TemporaryAction, window, cx| {
+                    main.on_temporary_action(*action, window, cx);
+                }),
+            )
             .on_action(cx.listener(Self::on_finder_action))
             .on_action(cx.listener(|main, _: &OpenConversationFinder, window, cx| {
                 main.open_finder(window, cx);
@@ -295,6 +300,9 @@ impl MainView {
                 this.child(library.view.clone())
             })
             .when_some(self.comparison.as_ref(), |this, dialog| {
+                this.child(dialog.render(self, width, cx))
+            })
+            .when_some(self.temporary.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, width, cx))
             })
             .when_some(self.notes.as_ref(), |this, notes| {

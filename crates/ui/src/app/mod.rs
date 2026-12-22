@@ -13,7 +13,9 @@ mod review_inbox;
 mod runs;
 mod settings_window;
 pub mod setup;
+mod shortcuts;
 mod tabs;
+mod temporary;
 #[cfg(test)]
 #[path = "../../test/app/mod.rs"]
 mod tests;
@@ -111,6 +113,7 @@ pub struct MainView {
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
     comparison: Option<compare::Comparison>,
+    temporary: Option<temporary::TemporaryChat>,
     review_inbox: Option<review_inbox::ReviewInbox>,
     account_state: AccountState,
     finder_open: PanelState,
@@ -200,59 +203,6 @@ fn configure_agent_composer(
     });
 }
 
-fn bind_main_keys(cx: &mut Context<'_, MainView>) {
-    tabs::bind_keys(cx);
-    cx.bind_keys([
-        KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
-        KeyBinding::new("f1", finder::FinderAction::Actions, None),
-        KeyBinding::new(
-            if cfg!(target_os = "macos") {
-                "cmd-shift-b"
-            } else {
-                "ctrl-shift-b"
-            },
-            finder::FinderAction::Bookmarks,
-            None,
-        ),
-        KeyBinding::new(
-            "escape",
-            finder::FinderAction::Close,
-            Some("ConversationFinder"),
-        ),
-        KeyBinding::new(
-            "down",
-            finder::FinderAction::Next,
-            Some("ConversationFinder"),
-        ),
-        KeyBinding::new(
-            "up",
-            finder::FinderAction::Previous,
-            Some("ConversationFinder"),
-        ),
-        KeyBinding::new(
-            "enter",
-            finder::FinderAction::Confirm,
-            Some("ConversationFinder"),
-        ),
-        KeyBinding::new(
-            "enter",
-            ConfirmConversationDeletion,
-            Some("DeleteConversationDialog"),
-        ),
-        KeyBinding::new(
-            "escape",
-            CancelConversationDeletion,
-            Some("DeleteConversationDialog"),
-        ),
-    ]);
-    export::bind_keys(cx);
-    prompts::bind_keys(cx);
-    notes::bind_keys(cx);
-    review_inbox::bind_keys(cx);
-    compare::bind_keys(cx);
-    thread_find::bind_keys(cx);
-}
-
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum ModelCatalogState {
     #[default]
@@ -324,6 +274,7 @@ impl MainView {
             || self.notes.is_some()
             || self.library.is_some()
             || self.comparison.is_some()
+            || self.temporary.is_some()
             || self.export.is_some()
             || self.pending_deletion.is_some()
     }
@@ -361,7 +312,7 @@ impl MainView {
         let finder_focus_handle = cx.focus_handle();
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
-        bind_main_keys(cx);
+        shortcuts::bind(cx);
         let mut subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
         subscriptions.push(thread_find.subscribe(window, cx));
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
@@ -402,6 +353,7 @@ impl MainView {
             note_store: services.note_store,
             notes: None,
             comparison: None,
+            temporary: None,
             review_inbox: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,

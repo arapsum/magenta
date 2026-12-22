@@ -9,6 +9,7 @@ pub(super) enum Command {
     Notes,
     Inbox,
     Compare,
+    Temporary,
     ChatSearch,
     Bookmarks,
     Find,
@@ -20,12 +21,13 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 14] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
         Self::Inbox,
         Self::Compare,
+        Self::Temporary,
         Self::ChatSearch,
         Self::Bookmarks,
         Self::Find,
@@ -43,6 +45,7 @@ impl Command {
             Self::Notes => "Working notes",
             Self::Inbox => "Review inbox",
             Self::Compare => "Compare models",
+            Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
@@ -62,6 +65,7 @@ impl Command {
             Self::Notes => "markdown revision document",
             Self::Inbox => "approvals running responses changes",
             Self::Compare => "answers side by side",
+            Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
@@ -77,6 +81,7 @@ impl Command {
         let mac = cfg!(target_os = "macos");
         let (linux_key, mac_key) = match self {
             Self::NewTab => ("Ctrl+T", "⌘T"),
+            Self::Temporary => ("Ctrl+Shift+M", "⇧⌘M"),
             Self::Library => ("Ctrl+Shift+P", "⇧⌘P"),
             Self::Notes => ("Ctrl+Shift+N", "⇧⌘N"),
             Self::Inbox => ("Ctrl+Shift+I", "⇧⌘I"),
@@ -140,6 +145,7 @@ impl MainView {
                 let text = self.tab.composer.read(cx).prompt_text(cx);
                 self.open_comparison(text, window, cx);
             }
+            Command::Temporary => self.open_temporary(window, cx),
             Command::ChatSearch => self.open_finder(window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
             Command::Find => {

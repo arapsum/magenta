@@ -26,6 +26,7 @@ mod prompts;
 mod reuse_prompt;
 mod review_inbox;
 mod tabs;
+mod temporary;
 mod thread_organization;
 mod workspace_review;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};

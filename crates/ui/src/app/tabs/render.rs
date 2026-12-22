@@ -332,6 +332,7 @@ impl MainView {
                         })),
                 )
                 .item(Self::notes_menu_item(&view, window))
+                .item(Self::temporary_menu_item(&view, window))
             })
             .into_any_element()
     }
@@ -371,6 +372,14 @@ impl MainView {
                 main.tab_move_destination(1).is_none(),
             ),
         ]
+    }
+
+    fn temporary_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {
+        PopupMenuItem::new("Temporary chat")
+            .action(Box::new(temporary::TemporaryAction::Open))
+            .on_click(window.listener_for(view, |_, _, window, cx| {
+                cx.defer_in(window, Self::open_temporary);
+            }))
     }
 
     fn notes_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {

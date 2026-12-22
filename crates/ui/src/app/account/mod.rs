@@ -200,6 +200,9 @@ impl MainView {
     }
 
     fn set_account_state(&mut self, state: AccountState, cx: &mut Context<'_, Self>) {
+        if let Some(chat) = &mut self.temporary {
+            chat.disconnect();
+        }
         self.account_state = state;
         self.refresh_composer_blocking_error(cx);
         self.sidebar.update(cx, |sidebar, cx| {
