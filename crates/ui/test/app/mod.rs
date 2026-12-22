@@ -36,6 +36,8 @@ use super::{
     WorkRuntimeReadiness, history::Operation,
 };
 
+type EditBranchResult = StorageFuture<(Option<ConversationPage>, String)>;
+
 #[derive(Default)]
 struct TestPorts {
     fail_initialize: AtomicBool,
@@ -63,6 +65,8 @@ struct TestPorts {
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
     branches: Mutex<Vec<(ConversationId, MessageId)>>,
     branch_result: Mutex<Option<ConversationPage>>,
+    edit_branches: Mutex<Vec<(ConversationId, MessageId)>>,
+    edit_branch_result: Mutex<Option<EditBranchResult>>,
     origins: Mutex<std::collections::HashMap<ConversationId, BranchOrigin>>,
     saves: Mutex<Vec<Message>>,
     deleted: Mutex<Vec<ConversationId>>,
@@ -251,6 +255,13 @@ impl ConversationStore for TestPorts {
             return failure();
         };
         Box::pin(async move { Ok(page) })
+    }
+    fn edit_branch(&self, id: ConversationId, question: MessageId) -> EditBranchResult {
+        self.edit_branches.lock().push((id, question));
+        self.edit_branch_result
+            .lock()
+            .take()
+            .unwrap_or_else(failure)
     }
     fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
         let origin = self.origins.lock().get(&id).cloned();

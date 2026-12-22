@@ -235,6 +235,7 @@ impl ConversationView {
             .gap(px(2.))
             .child(copy)
             .children(self.bookmark_action(rendered, view))
+            .children(Self::edit_branch_action(rendered, view))
             .when(!content.trim().is_empty(), |this| {
                 let view = view.clone();
                 let save_view = view.clone();
@@ -287,6 +288,42 @@ impl ConversationView {
                 )
             })
             .into_any_element()
+    }
+
+    fn edit_branch_action(rendered: &RenderedMessage, view: &Entity<Self>) -> Option<AnyElement> {
+        rendered.sequence?;
+        let message = &rendered.message;
+        if message.status != MessageStatus::Complete || message.content.trim().is_empty() {
+            return None;
+        }
+        let id = message.conversation_id;
+        let question = message.id;
+        let (label, tooltip) = if message.attachments.is_empty() {
+            (
+                "Edit in new branch",
+                "Edit in new branch without project access",
+            )
+        } else {
+            (
+                "Edit in new branch with text only",
+                "Edit in new branch with text only. Images on this question stay in the original.",
+            )
+        };
+        let view = view.clone();
+        let button = Button::new(("edit-branch-message", question.0))
+            .debug_selector(move || format!("edit-branch-message-{}", question.0))
+            .ghost()
+            .xsmall()
+            .icon(Icon::new(gpui_kit::assets::IconName::Pencil))
+            .tooltip(tooltip)
+            .accessibility_label(label)
+            .accessibility_id(format!("edit-branch-message-{}", question.0))
+            .on_click(move |_, _, cx| {
+                view.update(cx, |_, cx| {
+                    cx.emit(ConversationViewEvent::EditBranch(id, question));
+                });
+            });
+        Some(crate::components::tabbable_button(button, true).into_any_element())
     }
 
     fn render_user_attachments(

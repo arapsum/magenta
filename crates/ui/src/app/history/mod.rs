@@ -341,6 +341,7 @@ impl MainView {
         if self.page_task.is_some()
             || self.loading_conversation.is_some()
             || self.thread_find.is_loading_message()
+            || self.operation == Operation::Branching
         {
             return;
         }
@@ -383,6 +384,7 @@ impl MainView {
         if self.page_task.is_some()
             || self.loading_conversation.is_some()
             || self.thread_find.is_loading_message()
+            || self.operation == Operation::Branching
         {
             return;
         }

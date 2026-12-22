@@ -5,16 +5,41 @@ use gpui_kit::component::{
     notification::{Notification, NotificationType},
 };
 use gpui_kit::{AnyElement, Context, Window, div, prelude::*, px};
-use magenta_core::{ConversationId, MessageId};
+use magenta_core::{ConversationId, ConversationPage, MessageId};
 
 use super::{MainView, Navigation, Operation};
 use crate::MagentaError;
+
+enum BranchTarget {
+    Reply(MessageId),
+    Question(MessageId),
+}
 
 impl MainView {
     pub(in crate::app) fn branch(
         &mut self,
         id: ConversationId,
         through: MessageId,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.start_branch(id, BranchTarget::Reply(through), window, cx);
+    }
+
+    pub(in crate::app) fn edit_branch(
+        &mut self,
+        id: ConversationId,
+        question: MessageId,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.start_branch(id, BranchTarget::Question(question), window, cx);
+    }
+
+    fn start_branch(
+        &mut self,
+        id: ConversationId,
+        target: BranchTarget,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
@@ -27,11 +52,16 @@ impl MainView {
         if self.response_runs.blocks_deletion(id)
             || self.response_runs.has_unfinalized_for(Some(id))
         {
-            window.push_notification(Notification::new()
-                .title("Finish this conversation’s current turn first")
-                .message("Wait for the reply to save and resolve any project review before branching.")
-                .with_type(NotificationType::Warning)
-                .autohide(true),cx);
+            window.push_notification(
+                Notification::new()
+                    .title("Finish this conversation’s current turn first")
+                    .message(
+                        "Wait for the reply to save and resolve any project review before branching.",
+                    )
+                    .with_type(NotificationType::Warning)
+                    .autohide(true),
+                cx,
+            );
             return;
         }
         self.close_thread_find(false, window, cx);
@@ -45,24 +75,21 @@ impl MainView {
         self.update_composer_availability(cx);
         let history = self.history.clone();
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = history.branch(id, through).await;
+            let result = match target {
+                BranchTarget::Reply(through) => history
+                    .branch(id, through)
+                    .await
+                    .map(|page| (Some(page), None)),
+                BranchTarget::Question(question) => history
+                    .edit_branch(id, question)
+                    .await
+                    .map(|(page, prompt)| (page, Some(prompt))),
+            };
             _ = view.update_in(window, |main, window, cx| {
                 main.operation = Operation::Idle;
                 main.operation_task = None;
                 match result {
-                    Ok(page) => {
-                        // The branch is durable. Honor any newer navigation intent
-                        // without replacing the user's selected tab or its draft.
-                        if main.deferred_navigation.is_none()
-                            && !main.close_requested.is_requested()
-                        {
-                            main.activate_loaded(&page.conversation, window, cx);
-                            main.tab.conversation.update(cx, |conversation, cx| {
-                                conversation.load_page(page, cx);
-                            });
-                        }
-                        main.refresh_summaries(window, cx);
-                    }
+                    Ok((page, prompt)) => main.show_branch(page, prompt, window, cx),
                     Err(source) => Self::present_storage_error(
                         &MagentaError::StorageWrite { source },
                         window,
@@ -76,6 +103,35 @@ impl MainView {
             });
         }));
         cx.notify();
+    }
+
+    fn show_branch(
+        &mut self,
+        page: Option<ConversationPage>,
+        prompt: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if page.is_some() {
+            self.refresh_summaries(window, cx);
+        }
+        // Honor newer navigation and close requests while the store is busy.
+        if self.deferred_navigation.is_some() || self.close_requested.is_requested() {
+            return;
+        }
+        if let Some(page) = page {
+            self.activate_loaded(&page.conversation, window, cx);
+            self.tab.conversation.update(cx, |conversation, cx| {
+                conversation.load_page(page, cx);
+            });
+            if let Some(prompt) = prompt {
+                self.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt(&prompt, window, cx);
+                });
+            }
+        } else if let Some(prompt) = prompt {
+            self.open_prompt_in_new_tab(prompt, window, cx);
+        }
     }
 
     pub(in crate::app) fn load_branch_origin(&self, id: ConversationId, cx: &Context<'_, Self>) {
@@ -100,7 +156,7 @@ impl MainView {
                     .px(px(14.))
                     .py(px(6.))
                     .text_size(px(12.))
-                    .child("Copying conversation and images…")
+                    .child("Preparing new branch…")
                     .into_any_element(),
             );
         }
@@ -133,7 +189,7 @@ impl MainView {
                     row.child(
                         Button::new("branch-source")
                             .debug_selector(|| "branch-source".into())
-                            .accessibility_label("Open source response")
+                            .accessibility_label("Open source message")
                             .label("View source")
                             .small()
                             .ghost()

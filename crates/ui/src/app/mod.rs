@@ -660,6 +660,9 @@ impl MainView {
                 ConversationViewEvent::Branch(id, through) => {
                     main.branch(*id, *through, window, cx);
                 }
+                ConversationViewEvent::EditBranch(id, question) => {
+                    main.edit_branch(*id, *question, window, cx);
+                }
                 ConversationViewEvent::CreateNote(source) => {
                     main.open_notes(Some(source.clone()), window, cx);
                 }
