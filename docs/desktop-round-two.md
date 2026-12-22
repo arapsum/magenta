@@ -1,0 +1,55 @@
+# Desktop roadmap after repeatable tasks
+
+Research and implementation plan · 22 December 2026
+
+The [first nine milestones](feature-milestones.md) connect chat, project
+work and saved results. This round addresses three recurring problems.
+Where did I leave that answer? How can I try another version without losing
+work? What data am I sharing or keeping?
+
+The references below are first-party documentation. They describe useful
+interactions, with no assumption of identical storage, pricing or permissions.
+Each row is one feature. Each group gets a local verification pass before
+the next begins.
+
+## J · Find saved work
+
+Keep common actions inside the existing tab strip, finder and notes panel.
+A window pin, a saved message and an editable document have different
+lifetimes. Keeping them separate avoids duplicate chats and copied answers.
+
+| Feature | Reference | Acceptance check |
+| --- | --- | --- |
+| J1 · Pin and order open tabs | [VS Code pinned editors](https://code.visualstudio.com/docs/configure/custom-layout) | Keep selected tabs together at the front of the window. Reordering preserves drafts and running replies. Sidebar pins stay independent. |
+| J2 · Find and reuse notes | [Open WebUI notes](https://docs.openwebui.com/features/notes/) | Search saved titles and current Markdown, then open a matching note as an editable draft. Keep the source, old revisions and existing draft intact. |
+| J3 · Message bookmarks | [Msty conversation bookmarks](https://docs.msty.ai/studio/v3/conversations) | Save a link to a specific question or answer. Filter and return to it across pages and restarts. Deletion removes the link. Branches inherit no bookmarks. |
+
+## K · Reuse and revise
+
+Build on the same navigation, template and branch code. Every action below
+is local and leaves the final send to the user.
+
+| Feature | Reference | Acceptance check |
+| --- | --- | --- |
+| K1 · Action palette | [Msty keyboard commands](https://docs.msty.ai/studio/v3/settings/keyboard-shortcuts) | Find app actions by name, see shortcuts and run a choice from the keyboard. Escape restores focus. Keep commands that require confirmation behind their normal review screens. |
+| K2 · Portable prompt libraries | [Open WebUI prompt import and export](https://docs.openwebui.com/features/prompts/) | Export named templates to versioned JSON. Preview and validate an import, handle duplicates explicitly and avoid overwriting other edits. Exclude filled values, credentials and run history. |
+| K3 · Edit a question in a branch | [Msty edit as branch](https://docs.msty.ai/studio/v3/conversations/responses-and-branches) | Start with the earlier turns and the selected question as a draft. Preserve the original answer, detach the project and run no tools. Handle the first question and older pages. |
+
+## L · Control context and retention
+
+Leave the provider and defaults unchanged. Make usage inspectable before
+introducing new ways to send and discard context.
+
+| Feature | Reference | Acceptance check |
+| --- | --- | --- |
+| L1 · Reply details and usage | [Msty Nexus token split](https://docs.msty.ai/nexus/usage) | Inspect the saved model and provider-reported input and output counts. Explain missing data and avoid inferring a bill. Reopening a saved reply gives the same values. |
+| L2 · Text file context | [Open WebUI file previews](https://docs.openwebui.com/features/chat/files-import-export/) and [Jan document context](https://docs.jan.ai/desktop/file-upload) | Choose a local UTF-8 file without granting folder access. Preview, limit and remove its contents before sending. Reject binary and oversized files. |
+| L3 · Temporary chat | [ChatGPT temporary chat](https://help.openai.com/en/articles/8914046-temporary-chat-in-chatgpt) and [Open WebUI chat modes](https://docs.openwebui.com/features/chat/) | Have a text conversation in memory, cancel a reply or discard the session. Keep it out of history and recovery. Explain that the selected provider still receives messages. |
+
+## Verification
+
+Use the repository's [local checks](../CONTRIBUTING.md#validate-a-change),
+a disposable profile, and a scripted model. Cover keyboard navigation, narrow
+layouts, switching tabs, errors and restart where applicable. Keep native
+evidence separate from simulated provider tests and the
+[Ubuntu release gates](../ROADMAP.md#alpha-exit-criteria).

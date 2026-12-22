@@ -19,7 +19,8 @@ and command execution remain outside this preview.
 
 This is the product track alongside the [Alpha release roadmap](../ROADMAP.md).
 It leaves the Ubuntu qualification, review, reliability and packaging gates
-in place.
+in place. [The next nine features](desktop-round-two.md) build on this work
+in groups of three.
 
 ## What to borrow
 
