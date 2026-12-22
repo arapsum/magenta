@@ -1,6 +1,7 @@
 //! The library is local to the window, independent of provider and project state.
 mod editor;
 mod panels;
+mod portable;
 mod render;
 mod state;
 mod tasks;
@@ -196,6 +197,7 @@ pub(super) struct PromptLibrary {
     screen: Screen,
     task: Option<Task<()>>,
     error: Option<String>,
+    notice: Option<String>,
 }
 
 enum Screen {
@@ -205,6 +207,7 @@ enum Screen {
     Edit(Editor),
     Preview(Preview),
     ReviewTask(Preview, tasks::Scope),
+    ReviewImport(portable::ImportReview),
     Delete(Preview),
 }
 

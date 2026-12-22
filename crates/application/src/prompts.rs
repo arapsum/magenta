@@ -3,6 +3,12 @@ use std::ops::Range;
 use magenta_core::{PromptStoreError, PromptTemplate};
 use thiserror::Error;
 
+mod portable;
+pub use portable::{
+    PromptImportStatus, PromptLibraryFileError, prompt_import_statuses, read_prompt_library,
+    save_prompt_library,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum PromptExpansionError {
     #[error("Fill in every prompt variable.")]

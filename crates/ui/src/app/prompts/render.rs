@@ -1,5 +1,6 @@
 use super::*;
 use gpui_kit::assets::IconName as LibraryIcon;
+use gpui_kit::component::Disableable as _;
 
 const SAMPLE_NAME: &str = "Explain a topic";
 const SAMPLE_BODY: &str = "Explain {{topic}} to {{audience}}.\n\nUse one concrete example and end with a question about {{topic}}.";
@@ -47,11 +48,29 @@ impl Render for PromptLibrary {
                         .child(error.clone()),
                 )
             })
+            .when_some(
+                self.notice
+                    .as_ref()
+                    .filter(|_| matches!(self.screen, Screen::Browse)),
+                |dialog, notice| {
+                    dialog.child(
+                        div()
+                            .id("library-notice")
+                            .debug_selector(|| "library-notice".into())
+                            .role(Role::Status)
+                            .px(px(18.))
+                            .py(px(6.))
+                            .text_color(theme.muted_foreground)
+                            .child(notice.clone()),
+                    )
+                },
+            )
             .child(match &self.screen {
                 Screen::Loading => centered("Opening prompt library…"),
                 Screen::Failed => Self::failed(cx),
                 Screen::Browse => self.browser(cx),
                 Screen::ReviewTask(preview, scope) => self.review_task_panel(preview, *scope, cx),
+                Screen::ReviewImport(review) => self.import_panel(review, cx),
                 Screen::Preview(preview) => self.preview_panel(preview, compact, cx),
                 Screen::Edit(editor) => self.editor(editor, cx),
                 Screen::Delete(preview) => self.confirm_delete(preview.index, cx),
@@ -69,7 +88,9 @@ impl Render for PromptLibrary {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|library, _, _, cx| {
-                    if matches!(library.screen, Screen::Browse | Screen::Failed) {
+                    if library.task.is_none()
+                        && matches!(library.screen, Screen::Browse | Screen::Failed)
+                    {
                         cx.emit(LibraryEvent::Dismiss);
                     }
                 }),
@@ -110,6 +131,7 @@ fn icon_button(id: &'static str, label: &'static str, icon: Icon) -> Button {
 impl PromptLibrary {
     fn header(&self, compact: bool, cx: &Context<'_, Self>) -> AnyElement {
         let title = match &self.screen {
+            Screen::ReviewImport(_) => "Review import",
             Screen::Edit(editor) if editor.replacing.is_some() => "Edit prompt",
             Screen::Edit(_) => "New prompt",
             Screen::Preview(preview) => &self.prompts[preview.index].name,
@@ -118,10 +140,11 @@ impl PromptLibrary {
             _ => "Prompt library",
         };
         let preview = matches!(self.screen, Screen::Preview(_));
-        let can_close = matches!(
-            self.screen,
-            Screen::Browse | Screen::Preview(_) | Screen::Failed
-        );
+        let can_close = self.task.is_none()
+            && matches!(
+                self.screen,
+                Screen::Browse | Screen::Preview(_) | Screen::Failed
+            );
         h_flex()
             .flex_none()
             .w_full()
@@ -164,6 +187,7 @@ impl PromptLibrary {
                     button("library-new", if compact { "New" } else { "New prompt" })
                         .small()
                         .primary()
+                        .disabled(self.task.is_some())
                         .icon(IconName::Plus)
                         .on_click(cx.listener(|library, _, window, cx| {
                             library.edit(None, String::new(), String::new(), window, cx);
@@ -243,6 +267,7 @@ impl PromptLibrary {
                             ),
                     ),
             )
+            .child(self.portable_actions(cx))
             .child(if self.prompts.is_empty() {
                 Self::empty(cx)
             } else if self.results.is_empty() {
@@ -283,6 +308,7 @@ impl PromptLibrary {
                             button("library-draft", "Save current draft")
                                 .ghost()
                                 .small()
+                                .disabled(self.task.is_some())
                                 .icon(Icon::new(LibraryIcon::BookmarkPlus))
                                 .on_click(cx.listener(|library, _, window, cx| {
                                     library.edit(

@@ -61,6 +61,7 @@ impl PromptLibrary {
             screen: Screen::Loading,
             error: None,
             task: None,
+            notice: None,
         };
         library.load(window, cx);
         library
@@ -71,6 +72,7 @@ impl PromptLibrary {
             return;
         }
         self.error = None;
+        self.notice = None;
         self.screen = Screen::Loading;
         self.focus.focus(window, cx);
         let store = self.store.clone();
@@ -142,7 +144,7 @@ impl PromptLibrary {
         cx.notify();
     }
 
-    fn filter(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn filter(&mut self, cx: &mut Context<'_, Self>) {
         self.results = search_prompts(&self.prompts, &self.search.read(cx).value());
         self.selected = 0;
         self.scroll.set_offset(gpui_kit::Point::default());
@@ -163,7 +165,7 @@ impl PromptLibrary {
         }
     }
 
-    fn browse(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(super) fn browse(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.error = None;
         self.screen = Screen::Browse;
         self.search.focus_handle(cx).focus(window, cx);
@@ -182,7 +184,9 @@ impl PromptLibrary {
             })
             | Screen::ReviewTask(preview, _)
             | Screen::Delete(preview) => self.show_preview(preview, window, cx),
-            Screen::Edit(_) | Screen::Preview(_) => self.browse(window, cx),
+            Screen::Edit(_) | Screen::Preview(_) | Screen::ReviewImport(_) => {
+                self.browse(window, cx)
+            }
             _ => cx.emit(LibraryEvent::Dismiss),
         }
     }
@@ -205,6 +209,7 @@ impl PromptLibrary {
                 Screen::Edit(_) => self.save_editor(window, cx),
                 Screen::Browse => self.open_selected(window, cx),
                 Screen::Preview(_) => self.insert(false, cx),
+                Screen::ReviewImport(_) => self.confirm_import(window, cx),
                 _ => {}
             },
             PromptAction::Previous | PromptAction::Next if !self.results.is_empty() => {

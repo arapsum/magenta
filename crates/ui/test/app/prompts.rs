@@ -1,6 +1,8 @@
 use super::*;
 use gpui_kit::{Modifiers, VisualTestContext};
 
+mod portable;
+
 #[cfg(target_os = "macos")]
 const OPEN: &str = "cmd-shift-p";
 #[cfg(not(target_os = "macos"))]

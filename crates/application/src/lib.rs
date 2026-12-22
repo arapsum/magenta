@@ -40,7 +40,11 @@ pub use notes::{NoteDraft, NoteSourceError, note_source, save_note_as, verify_no
 pub use projects::{
     MAX_PROJECT_EXCERPTS, ProjectCatalog, ProjectCatalogError, ProjectExcerpt, ProjectExcerptError,
 };
-pub use prompts::{PromptExpansionError, PromptPattern, search_prompts, validate_prompt};
+pub use prompts::{
+    PromptExpansionError, PromptImportStatus, PromptLibraryFileError, PromptPattern,
+    prompt_import_statuses, read_prompt_library, save_prompt_library, search_prompts,
+    validate_prompt,
+};
 pub use regenerate_message::{
     PendingRegeneration, PendingRetry, RegenerateMessage, RegenerateMessageInput, RetryMessageInput,
 };

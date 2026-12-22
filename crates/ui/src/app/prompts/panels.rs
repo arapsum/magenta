@@ -259,7 +259,7 @@ impl PromptLibrary {
             .into_any_element()
     }
 
-    fn cancel(&self, cx: &Context<'_, Self>) -> Button {
+    pub(super) fn cancel(&self, cx: &Context<'_, Self>) -> Button {
         button("library-cancel", "Cancel")
             .ghost()
             .disabled(self.task.is_some())

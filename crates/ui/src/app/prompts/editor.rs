@@ -33,6 +33,9 @@ impl PromptLibrary {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.task.is_some() {
+            return;
+        }
         let name = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("e.g. Release notes")
@@ -170,6 +173,9 @@ impl PromptLibrary {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.task.is_some() {
+            return;
+        }
         let pattern = PromptPattern::parse(&self.prompts[index].body);
         let mut fields = Vec::new();
         let mut subscriptions = Vec::new();
