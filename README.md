@@ -49,6 +49,26 @@ to start with separate history.
 The start screen offers suggestions that fill an empty draft for you to review.
 In narrow panes, the controls move below the input.
 
+### Conversation tabs
+
+Use **+** or **New chat** to open an independent draft. Pick a saved chat in
+the sidebar or search to focus its tab. If it needs a new tab, Magenta uses
+the current one when it is still empty. The arrow beside **+** lists open
+tabs when you have several.
+
+| Action | Linux | macOS |
+| --- | --- | --- |
+| New tab | Ctrl+T | Cmd+T |
+| Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab | Ctrl+Tab or Ctrl+Shift+Tab |
+| Close tab | Ctrl+W | Cmd+W |
+| Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
+
+When the workbench has focus, next, previous and close act on file tabs.
+You can also close a conversation with its **×** or a middle click. Closing
+keeps the chat in history and lets a running reply finish. Closing the last
+tab leaves an empty chat. Reopen a closed draft from the arrow menu or
+with the shortcut before you close the window.
+
 ## Current features
 
 - Streaming chat with cancellation, Markdown, syntax-highlighted code, inline
@@ -60,11 +80,11 @@ In narrow panes, the controls move below the input.
   50 messages. The conversation view retains at most 150 rendered messages.
 - Model-aware context budgeting that selects recent whole turns independently
   of the visible page and indicates when older context was omitted.
-- One composer with optional project access and a model and effort picker.
-  Unsent drafts stay with each conversation while the window is open.
+- Conversation tabs with independent drafts, optional project access, model
+  and effort choices, and indicators for running replies, reviews and failed saves.
 - Registered projects, project conversations, and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
-  folding. Switching conversations closes and clears the workbench session.
+  folding. Each open conversation keeps its own workbench when you switch tabs.
 - File and unified-diff view modes for agent changes, change status, hunk
   navigation, and a per-tab view selection. Review diffs in the read-only
   workbench and approve changes in the conversation.
@@ -333,8 +353,9 @@ The Thinking timeline shows provider-authored reasoning summaries and observable
 execution steps only; it never renders encrypted or private reasoning content.
 The workbench does not provide direct editing/saving, branch operations or
 comparison, or side-by-side diffs. Repository operations are limited to status,
-diffs, staging/unstaging, and commits. Agent diff state is session-local, and
-tab sessions are not restored after switching conversations or restarting.
+diffs, staging/unstaging, and commits. Closing a conversation tab releases its
+file views and diff previews. Open tabs and unsent drafts last only for the
+current window. Saved conversations remain available after restart.
 
 Context selection uses conservative estimates, not an exact provider tokenizer
 or conversation summarization. Budgeting is applied when preparing a turn or

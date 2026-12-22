@@ -10,6 +10,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 - One conversation for questions, images and project tasks. Attach or detach
   a folder without leaving the thread or losing your draft.
+- Conversation tabs with separate drafts and file views, keyboard navigation,
+  background replies and a way to reopen a closed draft in the same window.
 - Streaming, cancellation, Markdown, code, math and managed image attachments.
 - Local conversation history, project registration, search, and response recovery.
 - Workspace file previews, approvals, AgentFS staging, and final Apply/Discard.

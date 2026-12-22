@@ -38,8 +38,11 @@ overlay. Installing Bubblewrap alone does not enable commands in this candidate.
 current conversation. Use **Detach project** (×) to remove file access. The
 next saved turn records the selection. Switching or detaching folders keeps
 earlier messages in context, including any project details they contain.
-Choose **New chat** for a separate history. Unsent drafts live in memory
-until you send them, delete their conversation or close the window.
+Choose **New chat** or **+** for a separate conversation tab. Each tab keeps
+its project, open files and draft when you switch. Closing a tab releases
+the file views and keeps any reply running. Use **Reopen closed tab** in
+the arrow menu to recover an unsent draft during the same window session.
+Deleting a conversation also removes its draft.
 
 Retry and Regenerate require the original response, saved conversation and
 visible selection to agree on project access. Older project responses inherit

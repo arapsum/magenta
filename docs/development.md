@@ -167,6 +167,10 @@ Exercise the states affected by the change, including:
 - Ask a question, attach a disposable project for a follow-up, then detach
   and ask about the earlier answer. Reopen the thread and verify the full
   exchange. Check that Retry cannot give the first question access to files.
+- Open several conversation tabs. Check title updates, overflow selection,
+  closing a background tab, reopening a draft and deleting a saved chat.
+  Switch during a reply and check that its text and file changes appear
+  only in the originating tab. Verify file shortcuts with the editor focused.
 - Switch conversations with an unsent image and command. Check that unrelated
   threads open without them and the original draft returns with the same
   folder, model and effort. Check long conversations with paged history.

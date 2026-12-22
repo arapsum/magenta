@@ -25,6 +25,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Area | Source and responsibility |
 | --- | --- |
 | Main application | [app/mod.rs](src/app/mod.rs), [app/render](src/app/render/mod.rs): services, view composition, layout |
+| Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
 | Search and projects | [app/finder](src/app/finder/mod.rs), [app/projects](src/app/projects/mod.rs): search/navigation and workspace selection |
@@ -68,10 +69,18 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - Attaching, changing or detaching a project keeps the conversation and draft.
   Files and Changes follow the selected folder. Project access is saved on
   the next turn. Retry and Regenerate require matching saved and visible access.
-- When navigating between conversations, [drafts](src/components/prompt_input/state/drafts.rs)
-  keep unsent text, image paths, commands, folder and generation choices in
-  memory for this window. Cancel outstanding pickers and model retry targets
-  on a switch. Drop the draft when deleting its conversation.
+- Each open conversation has its own transcript, composer and optional
+  workbench. Use the composer entity to identify a tab before and after its
+  first send. Reuse open conversations by ID. A message search can load
+  another page in the same tab without replacing its composer.
+- The window owns streams and saves. Route each response, file change and
+  review to its originating conversation. Closing a tab leaves its run in
+  progress. Selecting an open tab cancels pending page loads and restores
+  the sidebar selection, project, current settings and account state.
+- Keep [closed drafts](src/components/prompt_input/state/drafts.rs) in memory
+  until reopened, deleted with their saved conversation or the window closes.
+  Restore text, image paths, commands, folder and generation choices. Cancel
+  outstanding pickers and model retry targets on a switch.
 - Keep project review actions inline with their response, including after
   Stop or a failed review check. Serialize review actions and prevent another
   send or a project change in that thread until the review is resolved.
@@ -83,7 +92,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   submit a message or replace an existing draft.
 - Opening a file creates or focuses its tab. Each tab retains file and diff
   state; a new change for that path can update its preview. Closing the active
-  tab selects a neighbor. Changing conversations clears the workbench session.
+  tab selects a neighbor. Pause repository polling in hidden workbenches.
+  Changing the project or closing its conversation releases the file views.
 - Editors are read-only. Diff mode displays agent-provided unified diffs with
   hunk navigation, not Git history or an editable merge surface. File mode can
   show proposed content while reviewing an uncommitted agent change. Diff
@@ -94,13 +104,15 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action | Shortcut |
 | --- | --- |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
-| Next / previous workbench tab | Ctrl+Tab / Ctrl+Shift+Tab |
-| Close active workbench tab | Ctrl+W; Cmd+W on macOS |
+| New conversation tab | Ctrl+T or Cmd+T on macOS |
+| Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Close tab | Ctrl+W or Cmd+W on macOS |
+| Reopen closed conversation tab | Ctrl+Shift+T or Cmd+Shift+T on macOS |
 | Switch file/diff mode | Ctrl+Shift+D; Cmd+Shift+D on macOS |
 | Next / previous diff hunk | F7 / Shift+F7 |
 
-Workbench shortcuts are scoped to its key context. Diff actions need an active
-diff; file-only tabs cannot switch to a nonexistent change view.
+When the workbench has focus, next, previous and close target its file tabs.
+Elsewhere they target conversations. Diff actions need an active diff.
 
 Light/dark surface and syntax colors live in
 [themes/magenta.json](../../themes/magenta.json). Use theme tokens and semantic
