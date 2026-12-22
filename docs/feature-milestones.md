@@ -234,9 +234,10 @@ file picker and the same synthetic two-message conversation.
   place. Reading a single reply and returning to both sent no new
   requests. The clipboard matched both the full Markdown and a single
   C block byte for byte. At 740 × 760 the A and B controls switched
-  between full-width replies. Neither session saved a message. The
-  desktop used a loopback fixture with fixed effort. GPUI tests exercised both
-  effort menus, switching models and comparing two levels of one model.
+  between full-width replies. On Wayland the same question reached two
+  models and history stayed empty after restart. These checks used a
+  loopback fixture with fixed effort. GPUI tests exercised both effort
+  menus, switching models and comparing two levels of one model.
 - X11 opened the review inbox from a second tab and returned to the
   original reply during a delayed stream. The reply finished once and
   the second draft survived. Two-project recovery and decision-write

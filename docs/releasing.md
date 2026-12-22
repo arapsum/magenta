@@ -67,7 +67,11 @@ change the binary or its dependency minimums.
   [Ubuntu Security Notices](https://ubuntu.com/security/notices?release=noble)
 - Review the generated notices against the tagged source, including the
   ONNX Runtime mapping, the bundled Lucide and KaTeX asset notices, and
-  linked native dependencies. Review first-run downloads and provider
+  linked native dependencies. The [notice configuration](../packaging/release/about.toml)
+  identifies the abbreviated Apache notice in `cfg_block` by checksum.
+  If the checksum changes, inspect the new crate and its license text
+  before updating or removing the clarification.
+  Review first-run downloads and provider
   limits in the Alpha contract. Retain the candidate digest, audit reports
   and the approval record with the release.
 
