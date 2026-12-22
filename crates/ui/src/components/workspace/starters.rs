@@ -1,14 +1,13 @@
 use super::*;
+use crate::components::prompt_input::StarterSet;
 use gpui_kit::assets::IconName;
 
-pub(super) fn render(
+const fn suggestions(
     mode: &ConversationMode,
-    composer: &Entity<PromptComposer>,
-    cx: &Context<'_, MainView>,
-) -> AnyElement {
-    let alternate = composer.read(cx).alternate_starters;
-    let prompts = match (mode, alternate) {
-        (ConversationMode::Agent, true) => [
+    alternate: StarterSet,
+) -> [(IconName, &'static str, &'static str); 3] {
+    match (mode, alternate) {
+        (ConversationMode::Agent, StarterSet::Second) => [
             (
                 IconName::Network,
                 "Trace a feature",
@@ -25,7 +24,7 @@ pub(super) fn render(
                 "Draft a setup guide based on this project’s files. Flag any steps you cannot verify.",
             ),
         ],
-        (ConversationMode::Chat, true) => [
+        (ConversationMode::Chat, StarterSet::Second) => [
             (
                 IconName::PenLine,
                 "Improve writing",
@@ -42,7 +41,7 @@ pub(super) fn render(
                 "Ask for the text, then summarize its main point, supporting evidence and open questions.",
             ),
         ],
-        (ConversationMode::Agent, false) => [
+        (ConversationMode::Agent, StarterSet::First) => [
             (
                 IconName::FolderOpen,
                 "Explore project",
@@ -59,7 +58,7 @@ pub(super) fn render(
                 "Help me investigate an issue in this project. Ask me what is going wrong before you start.",
             ),
         ],
-        (ConversationMode::Chat, false) => [
+        (ConversationMode::Chat, StarterSet::First) => [
             (
                 IconName::Lightbulb,
                 "Explore an idea",
@@ -76,8 +75,15 @@ pub(super) fn render(
                 "Help me make a practical plan. Ask me about my goal and any constraints first.",
             ),
         ],
-    };
+    }
+}
 
+pub(super) fn render(
+    mode: &ConversationMode,
+    composer: &Entity<PromptComposer>,
+    cx: &Context<'_, MainView>,
+) -> AnyElement {
+    let prompts = suggestions(mode, composer.read(cx).starters);
     let change_view = composer.clone();
     let colors = [cx.theme().yellow, cx.theme().blue, cx.theme().magenta];
     let drafting = composer.read(cx).has_draft(cx);
@@ -138,7 +144,10 @@ pub(super) fn render(
                 .on_click(move |_, _, cx| {
                     change_view.update(cx, |composer, cx| {
                         if !composer.has_draft(cx) {
-                            composer.alternate_starters = !composer.alternate_starters;
+                            composer.starters = match composer.starters {
+                                StarterSet::First => StarterSet::Second,
+                                StarterSet::Second => StarterSet::First,
+                            };
                             cx.notify();
                         }
                     });

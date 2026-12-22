@@ -31,7 +31,7 @@ impl PromptComposer {
         )];
 
         Self {
-            alternate_starters: false,
+            starters: super::super::StarterSet::First,
             narrow_layout: false,
             input,
             preview,

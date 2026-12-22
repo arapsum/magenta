@@ -118,7 +118,7 @@ impl SidebarView {
                         sidebar.collapsed_periods.insert(period);
                     }
                     cx.notify();
-                })
+                });
             })
     }
 }

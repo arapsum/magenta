@@ -10,6 +10,12 @@ pub use state::AgentCapability;
 pub use state::Draft;
 pub use state::{PromptComposer, PromptComposerEvent, PromptRequest, PromptWorkspacePanel};
 
+#[derive(Clone, Copy)]
+pub(super) enum StarterSet {
+    First,
+    Second,
+}
+
 const MAX_ATTACHMENTS: usize = 4;
 const MAX_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
 

@@ -135,53 +135,7 @@ impl MainView {
             .when(!unavailable_projects.is_empty(), |this| {
                 this.child(self.unavailable_review_projects(cx))
             })
-            .children([true, false].into_iter().filter_map(|attention| {
-                let group = items
-                    .iter()
-                    .filter(|item| item.state.needs_attention() == attention);
-                let count = group.clone().count();
-                (count > 0).then(|| {
-                    let label = if attention {
-                        "Needs attention"
-                    } else {
-                        "In progress"
-                    };
-                    v_flex()
-                        .w_full()
-                        .gap(px(4.))
-                        .pb(px(6.))
-                        .child(
-                            h_flex()
-                                .items_center()
-                                .px(px(6.))
-                                .py(px(7.))
-                                .gap(px(7.))
-                                .id(("review-section", usize::from(attention)))
-                                .debug_selector(move || {
-                                    format!("review-section-{attention}-{count}")
-                                })
-                                .text_color(cx.theme().muted_foreground)
-                                .child(div().font_medium().text_size(px(12.)).child(label))
-                                .child(
-                                    div()
-                                        .text_size(px(11.))
-                                        .px(px(5.))
-                                        .rounded(px(4.))
-                                        .bg(cx.theme().sidebar_accent)
-                                        .child(count.to_string()),
-                                ),
-                        )
-                        .children(group.map(|item| {
-                            tabbable_button(
-                                self.review_inbox_row(item, cx),
-                                item.state != ReviewState::Waiting,
-                            )
-                            .with_focus(
-                                (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
-                            )
-                        }))
-                })
-            }));
+            .child(self.review_groups(&items, inbox, focus_target, cx));
 
         Some(
             div()
@@ -240,6 +194,64 @@ impl MainView {
                 )
                 .into_any_element(),
         )
+    }
+
+    fn review_groups(
+        &self,
+        items: &[ReviewItem<'_>],
+        inbox: &ReviewInbox,
+        focus_target: Option<ReviewTarget>,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .children([true, false].into_iter().filter_map(|attention| {
+                let group = items
+                    .iter()
+                    .filter(|item| item.state.needs_attention() == attention);
+                let count = group.clone().count();
+                (count > 0).then(|| {
+                    let label = if attention {
+                        "Needs attention"
+                    } else {
+                        "In progress"
+                    };
+                    v_flex()
+                        .w_full()
+                        .gap(px(4.))
+                        .pb(px(6.))
+                        .child(
+                            h_flex()
+                                .items_center()
+                                .px(px(6.))
+                                .py(px(7.))
+                                .gap(px(7.))
+                                .id(("review-section", usize::from(attention)))
+                                .debug_selector(move || {
+                                    format!("review-section-{attention}-{count}")
+                                })
+                                .text_color(cx.theme().muted_foreground)
+                                .child(div().font_medium().text_size(px(12.)).child(label))
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .px(px(5.))
+                                        .rounded(px(4.))
+                                        .bg(cx.theme().sidebar_accent)
+                                        .child(count.to_string()),
+                                ),
+                        )
+                        .children(group.map(|item| {
+                            tabbable_button(
+                                self.review_inbox_row(item, cx),
+                                item.state != ReviewState::Waiting,
+                            )
+                            .with_focus(
+                                (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
+                            )
+                        }))
+                })
+            }))
     }
 
     fn review_inbox_header(

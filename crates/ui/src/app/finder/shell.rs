@@ -105,7 +105,7 @@ impl MainView {
                                 }),
                         )
                         .on_click(cx.listener(move |main, _, window, cx| {
-                            main.switch_finder_scope(scope, window, cx)
+                            main.switch_finder_scope(scope, window, cx);
                         }))
                 }),
             )

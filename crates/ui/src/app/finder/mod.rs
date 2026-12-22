@@ -206,7 +206,7 @@ impl MainView {
         self.finder_files = None;
         self.finder_scope = scope;
         self.finder_input.update(cx, |input, cx| {
-            input.set_placeholder(scope.placeholder(), window, cx)
+            input.set_placeholder(scope.placeholder(), window, cx);
         });
         self.finder_selected = 0;
         self.schedule_finder_search(window, cx);

@@ -156,7 +156,7 @@ pub fn floating_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
     ]
 }
 
-pub(crate) fn empty_state(
+pub fn empty_state(
     icon: gpui_kit::assets::IconName,
     title: &'static str,
     detail: &'static str,

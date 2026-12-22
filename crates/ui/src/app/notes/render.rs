@@ -266,58 +266,7 @@ impl NotesPanel {
                     .justify_start()
                     .h(px(62.))
                     .px(px(9.))
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .items_center()
-                            .gap(px(10.))
-                            .child(Icon::new(Glyph::FileText).size(px(16.)).text_color(
-                                if selected {
-                                    theme.magenta
-                                } else {
-                                    theme.muted_foreground
-                                },
-                            ))
-                            .child(
-                                v_flex()
-                                    .min_w_0()
-                                    .flex_1()
-                                    .gap(px(4.))
-                                    .child(
-                                        h_flex()
-                                            .w_full()
-                                            .items_center()
-                                            .gap(px(8.))
-                                            .child(
-                                                div()
-                                                    .min_w_0()
-                                                    .truncate()
-                                                    .font_medium()
-                                                    .text_size(px(13.))
-                                                    .child(title.clone()),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex_none()
-                                                    .text_size(px(11.))
-                                                    .text_color(theme.muted_foreground)
-                                                    .child(versions),
-                                            ),
-                                    )
-                                    .child(
-                                        div()
-                                            .id(("note-snippet", id))
-                                            .debug_selector(move || {
-                                                format!("note-snippet-{id}-{count}")
-                                            })
-                                            .truncate()
-                                            .text_size(px(12.))
-                                            .text_color(theme.muted_foreground)
-                                            .child(excerpt(revision)),
-                                    ),
-                            ),
-                    )
+                    .child(note_preview(note, revision, versions, selected, cx))
                     .on_click(
                         cx.listener(move |panel, _, window, cx| panel.open_note(index, window, cx)),
                     ),
@@ -549,6 +498,69 @@ impl NotesPanel {
             )
             .into_any_element()
     }
+}
+
+fn note_preview(
+    note: &WorkingNote,
+    revision: &NoteRevision,
+    versions: String,
+    selected: bool,
+    cx: &App,
+) -> impl IntoElement {
+    let id = note.id;
+    let count = note.revisions.len();
+    let title = &revision.title;
+    let theme = cx.theme();
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .gap(px(10.))
+        .child(
+            Icon::new(Glyph::FileText)
+                .size(px(16.))
+                .text_color(if selected {
+                    theme.magenta
+                } else {
+                    theme.muted_foreground
+                }),
+        )
+        .child(
+            v_flex()
+                .min_w_0()
+                .flex_1()
+                .gap(px(4.))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_medium()
+                                .text_size(px(13.))
+                                .child(title.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(11.))
+                                .text_color(theme.muted_foreground)
+                                .child(versions),
+                        ),
+                )
+                .child(
+                    div()
+                        .id(("note-snippet", id))
+                        .debug_selector(move || format!("note-snippet-{id}-{count}"))
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(theme.muted_foreground)
+                        .child(excerpt(revision)),
+                ),
+        )
 }
 
 fn button(id: &'static str, label: &'static str) -> Button {
