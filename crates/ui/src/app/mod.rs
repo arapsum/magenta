@@ -45,6 +45,7 @@ use magenta_core::{
 };
 
 pub use self::account::{AccountAction, AccountState};
+pub use self::settings_window::set_diagnostic_locations;
 use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowEvent};
 use self::tabs::ConversationTab;
 use crate::components::{

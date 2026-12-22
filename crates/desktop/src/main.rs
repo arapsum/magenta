@@ -314,6 +314,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     } = backends::Ports::new(backend);
 
     let data_dir = app_directory(dirs::data_local_dir(), "local data directory unavailable")?;
+    magenta_ui::set_diagnostic_locations(data_dir.clone(), diagnostics::log_directory().ok(), cx);
     let app_store = Arc::new(magenta_storage::TursoAppStore::new(
         data_dir.join("magenta.db"),
     ));

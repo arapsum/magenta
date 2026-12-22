@@ -103,7 +103,7 @@ fn filter() -> EnvFilter {
     EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER))
 }
 
-fn log_directory() -> Result<PathBuf> {
+pub fn log_directory() -> Result<PathBuf> {
     dirs::data_local_dir()
         .map(|directory| directory.join("magenta").join("logs"))
         .ok_or_else(|| MagentaError::Diagnostics {

@@ -1,3 +1,4 @@
+mod about;
 mod appearance;
 mod configuration;
 mod models;
@@ -32,6 +33,7 @@ use crate::{
     components::{provider_icon, titlebar},
     settings,
 };
+pub use about::set_diagnostic_locations;
 
 #[derive(Clone, Copy, Debug)]
 pub enum SettingsWindowEvent {
@@ -259,6 +261,7 @@ impl SettingsWindow {
             Self::appearance_page(&view, cx),
             models_page(&view, &self.models, self.model_catalog_loaded, cx),
             self.providers_page(&view, cx),
+            self.about_page(&view, cx),
         ]
     }
 
