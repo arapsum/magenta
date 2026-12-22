@@ -115,8 +115,8 @@ fn a_late_history_load_keeps_search_focused_and_the_new_conversation_untouched(
     let (mut visual, view) = fixture(cx, &ports, 980.);
     visual.update(|window, cx| {
         view.update(cx, |main, cx| {
-            main.navigate(Some(ConversationId(9)), window, cx)
-        })
+            main.navigate(Some(ConversationId(9)), window, cx);
+        });
     });
     visual.simulate_keystrokes(OPEN);
     visual.run_until_parked();
@@ -152,7 +152,7 @@ fn a_preview_becomes_insertable_when_the_original_draft_is_ready(cx: &mut TestAp
             view.update(cx, |main, cx| {
                 main.operation = operation;
                 main.update_composer_availability(cx);
-            })
+            });
         });
         visual.run_until_parked();
     };
@@ -165,4 +165,132 @@ fn a_preview_becomes_insertable_when_the_original_draft_is_ready(cx: &mut TestAp
     click(&mut visual, "library-insert");
     assert_eq!(draft(&view, cx), "Hello World");
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[cfg(target_os = "macos")]
+const SELECT_ALL: &str = "cmd-a";
+#[cfg(not(target_os = "macos"))]
+const SELECT_ALL: &str = "ctrl-a";
+
+#[gpui_kit::test]
+fn a_draft_can_be_saved_edited_duplicated_and_deleted_without_changing_the_original(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.simulate_input("My draft");
+    visual.simulate_keystrokes(OPEN);
+    click(&mut visual, "library-draft");
+    visual.simulate_input("First");
+    click(&mut visual, "library-save");
+    assert_eq!(*ports.prompts.lock(), [template("First", "My draft")]);
+
+    click(&mut visual, "library-duplicate");
+    click(&mut visual, "library-save");
+    assert_eq!(ports.prompts.lock()[1], template("First copy", "My draft"));
+    click(&mut visual, "library-edit");
+    visual.simulate_input("FIRST");
+    click(&mut visual, "library-save");
+    assert!(visual.debug_bounds("library-error").is_some());
+    assert_eq!(ports.prompts.lock()[1].name, "First copy");
+    click(&mut visual, "library-name");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("Second");
+    visual.simulate_keystrokes("enter");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("Edited");
+    click(&mut visual, "library-save");
+    assert_eq!(ports.prompts.lock()[1], template("Second", "Edited"));
+
+    click(&mut visual, "library-delete");
+    click(&mut visual, "library-cancel");
+    assert_eq!(ports.prompts.lock().len(), 2);
+    click(&mut visual, "library-delete");
+    click(&mut visual, "library-confirm-delete");
+    assert_eq!(*ports.prompts.lock(), [template("First", "My draft")]);
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, _| main.library.is_none()));
+    assert_eq!(draft(&view, cx), "My draft");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn storage_failures_allow_retry_and_a_stale_window_keeps_its_edits(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports.fail_prompt_load.store(true, Ordering::SeqCst);
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.simulate_keystrokes(OPEN);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("library-error").is_some());
+    assert!(visual.debug_bounds("library-new").is_none());
+    ports.fail_prompt_load.store(false, Ordering::SeqCst);
+    click(&mut visual, "library-retry");
+    click(&mut visual, "library-sample");
+    ports.fail_prompt_save.store(true, Ordering::SeqCst);
+    click(&mut visual, "library-save");
+    assert!(ports.prompts.lock().is_empty());
+    assert!(visual.debug_bounds("library-error").is_some());
+    ports.fail_prompt_save.store(false, Ordering::SeqCst);
+    click(&mut visual, "library-save");
+    assert_eq!(ports.prompts.lock()[0].name, "Explain a topic");
+
+    click(&mut visual, "library-edit");
+    visual.simulate_input("Edited");
+    let other = template("Another window", "External edit");
+    ports.prompts.lock()[0] = other.clone();
+    click(&mut visual, "library-save");
+    assert!(visual.debug_bounds("library-error").is_some());
+    assert!(visual.debug_bounds("library-body").is_some());
+    assert_eq!(*ports.prompts.lock(), [other]);
+    assert_eq!(draft(&view, cx), "");
+}
+
+#[gpui_kit::test]
+fn compact_library_supports_keyboard_navigation_and_an_independent_unsent_tab(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    ports.prompts.lock().extend([
+        template("Beta", "/review {{name}}"),
+        template("Alpha", "Wrong choice"),
+    ]);
+    let (mut visual, view) = fixture(cx, &ports, 380.);
+    visual.simulate_input("Original");
+    click(&mut visual, "prompt-add-menu-trigger");
+    click(&mut visual, "prompt-open-library");
+    let dialog = visual.debug_bounds("prompt-library").unwrap();
+    assert!(dialog.size.width <= px(380.));
+    visual.simulate_keystrokes("down enter");
+    visual.simulate_input("first");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("library-search").is_some());
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("second");
+    click(&mut visual, "library-new-tab");
+    assert_eq!(draft(&view, cx), "/review second");
+    assert_eq!(view.read_with(cx, |main, _| main.open_tabs().count()), 2);
+    visual.simulate_keystrokes("ctrl-tab");
+    visual.run_until_parked();
+    assert_eq!(draft(&view, cx), "Original");
+    assert_eq!(ports.prompts.lock()[0].body, "/review {{name}}");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn preview_replaces_the_active_selection_with_one_undoable_edit(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports.prompts.lock().push(template("Greeting", "Hello"));
+    let (mut visual, view) = fixture(cx, &ports, 980.);
+    visual.simulate_input("Replace");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_keystrokes(OPEN);
+    click(&mut visual, "library-row-0");
+    visual.simulate_keystrokes(CONFIRM);
+    visual.run_until_parked();
+    assert_eq!(draft(&view, cx), "Hello");
+    visual.dispatch_action(gpui_kit::component::input::Undo);
+    visual.run_until_parked();
+    assert_eq!(draft(&view, cx), "Replace");
 }
