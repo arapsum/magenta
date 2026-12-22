@@ -13,6 +13,15 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             finder::FinderAction::Tabs,
             None,
         ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-p"
+            } else {
+                "ctrl-p"
+            },
+            finder::FinderAction::Files,
+            None,
+        ),
         KeyBinding::new("f1", finder::FinderAction::Actions, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {

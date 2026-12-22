@@ -479,6 +479,36 @@ impl AgentWorkbench {
         item
     }
 
+    pub(crate) fn quick_open(
+        &mut self,
+        root: &Path,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        if self
+            .project
+            .as_ref()
+            .is_none_or(|project| project.root != root)
+        {
+            return false;
+        }
+        self.show_section(WorkbenchSection::Files, window, cx);
+        self.prepare_to_show(window, cx);
+        self.open_entry(path, window, cx);
+        self.set_view_mode(WorkbenchViewMode::File, window, cx);
+        if let Some(index) = self
+            .active_path
+            .as_deref()
+            .and_then(|active| self.tab_index(active))
+        {
+            self.tabs[index]
+                .editor
+                .update(cx, |editor, cx| editor.focus(window, cx));
+        }
+        true
+    }
+
     pub(super) fn open_entry(
         &mut self,
         path: String,

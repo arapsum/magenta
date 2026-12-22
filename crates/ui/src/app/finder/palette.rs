@@ -12,6 +12,7 @@ pub(super) enum Command {
     Temporary,
     ChatSearch,
     TabSearch,
+    QuickOpen,
     Bookmarks,
     Find,
     PreviousQuestion,
@@ -27,7 +28,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -36,6 +37,7 @@ impl Command {
         Self::Temporary,
         Self::ChatSearch,
         Self::TabSearch,
+        Self::QuickOpen,
         Self::Bookmarks,
         Self::Find,
         Self::PreviousQuestion,
@@ -60,6 +62,7 @@ impl Command {
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
             Self::TabSearch => "Search open tabs",
+            Self::QuickOpen => "Quick open project file",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
             Self::PreviousQuestion => "Previous question",
@@ -86,6 +89,7 @@ impl Command {
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
             Self::TabSearch => "drafts open projects switch running",
+            Self::QuickOpen => "search paths files workbench",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
             Self::PreviousQuestion => "jump earlier prompt turn",
@@ -113,6 +117,7 @@ impl Command {
             Self::Notes => ("Ctrl+Shift+N", "⇧⌘N"),
             Self::Inbox => ("Ctrl+Shift+I", "⇧⌘I"),
             Self::ChatSearch => ("Ctrl+K", "⌘K"),
+            Self::QuickOpen => ("Ctrl+P", "⌘P"),
             Self::TabSearch => ("Ctrl+Shift+A", "⇧⌘A"),
             Self::Bookmarks => ("Ctrl+Shift+B", "⇧⌘B"),
             Self::PreviousQuestion => ("Alt+Page Up", "⌥Page Up"),
@@ -181,6 +186,7 @@ impl MainView {
             }
             Command::Temporary => self.open_temporary(window, cx),
             Command::ChatSearch => self.open_finder(window, cx),
+            Command::QuickOpen => self.on_finder_action(&FinderAction::Files, window, cx),
             Command::TabSearch => self.on_finder_action(&FinderAction::Tabs, window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
             Command::PreviousQuestion | Command::NextQuestion => {

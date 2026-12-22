@@ -1,14 +1,17 @@
+mod files;
 mod open_tabs;
 mod palette;
 mod rows;
 
 use super::*;
+pub(super) use files::FileSearch;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum FinderScope {
     Chats,
     Bookmarks,
     Tabs,
+    Files,
     Actions,
 }
 
@@ -21,6 +24,7 @@ pub(super) enum FinderAction {
     Confirm,
     Bookmarks,
     Tabs,
+    Files,
     Actions,
 }
 
@@ -40,6 +44,10 @@ impl MainView {
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
+        if scope == FinderScope::Files {
+            self.filter_file_paths(&query, cx);
+            return;
+        }
         if matches!(scope, FinderScope::Tabs | FinderScope::Actions)
             || (query.is_empty() && scope == FinderScope::Chats)
         {
@@ -128,6 +136,7 @@ impl MainView {
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
         let count = match self.finder_scope {
+            FinderScope::Files => self.file_matches(cx).len(),
             FinderScope::Tabs => self.tab_results(&query, cx).len(),
             FinderScope::Actions => self.palette_results(&query).len(),
             FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
@@ -154,6 +163,12 @@ impl MainView {
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
         if self.finder_search_status == FinderSearchStatus::Searching {
+            return;
+        }
+        if self.finder_scope == FinderScope::Files {
+            if let Some(path) = self.file_matches(cx).get(self.finder_selected).cloned() {
+                self.open_finder_file(path, window, cx);
+            }
             return;
         }
         if self.finder_scope == FinderScope::Tabs {
@@ -185,6 +200,7 @@ impl MainView {
         if !self.finder_open.is_open() {
             return;
         }
+        self.finder_files = None;
         self.finder_scope = scope;
         self.finder_selected = 0;
         self.schedule_finder_search(window, cx);
@@ -205,6 +221,12 @@ impl MainView {
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
+            FinderAction::Files => {
+                if !self.finder_open.is_open() {
+                    self.open_finder(window, cx);
+                }
+                self.switch_finder_scope(FinderScope::Files, window, cx);
+            }
             FinderAction::Bookmarks | FinderAction::Tabs | FinderAction::Actions => {
                 if !self.finder_open.is_open() {
                     self.open_finder(window, cx);
@@ -233,6 +255,7 @@ impl MainView {
             self.finder_return_focus = window.focused(cx);
         }
         self.finder_open = PanelState::Open;
+        self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_scroll.scroll_to_item(0);
         self.finder_selected = 0;
@@ -254,6 +277,7 @@ impl MainView {
         }
 
         self.finder_open = PanelState::Closed;
+        self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_selected = 0;
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
@@ -379,16 +403,25 @@ impl MainView {
             [
                 (FinderScope::Chats, "finder-chats", "Chats"),
                 (FinderScope::Tabs, "finder-tabs", "Tabs"),
+                (FinderScope::Files, "finder-files", "Files"),
                 (FinderScope::Bookmarks, "finder-bookmarks", "Bookmarks"),
                 (FinderScope::Actions, "finder-actions", "Actions"),
             ]
             .into_iter()
+            .filter(|(scope, _, _)| {
+                *scope != FinderScope::Files
+                    || self.finder_scope == FinderScope::Files
+                    || self.finder_project(cx).is_some()
+            })
             .map(|(scope, id, label)| {
                 Button::new(id)
                     .debug_selector(move || id.into())
                     .small()
                     .ghost()
                     .label(label)
+                    .when(scope == FinderScope::Files, |row| {
+                        row.tooltip("Open a project file by name")
+                    })
                     .when(scope == FinderScope::Tabs, |row| {
                         row.tooltip("Search open tabs and unsent drafts")
                     })
@@ -422,8 +455,12 @@ impl MainView {
             .id("conversation-finder-dialog")
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats, tabs, bookmarks and actions")
-            .w(px(385.))
+            .aria_label("Search chats, tabs, files, bookmarks and actions")
+            .w(if self.finder_scope == FinderScope::Files {
+                px(508.)
+            } else {
+                px(403.)
+            })
             .h(px(440.))
             .max_h_full()
             .max_w_full()
@@ -445,7 +482,7 @@ impl MainView {
                         .rounded(px(10.))
                         .bg(cx.theme().muted.opacity(0.55))
                         .accessibility_id("conversation-finder-input")
-                        .aria_label("Search chats, tabs, bookmarks and actions")
+                        .aria_label("Search chats, tabs, files, bookmarks and actions")
                         .prefix(
                             Icon::new(IconName::Search)
                                 .xsmall()
@@ -480,6 +517,8 @@ impl MainView {
             self.palette_rows(&query, cx)
         } else if self.finder_scope == FinderScope::Tabs {
             self.tab_rows(&query, cx)
+        } else if self.finder_scope == FinderScope::Files {
+            self.file_rows(cx)
         } else {
             self.finder_results(&query, self.finder_rows(&query, cx), view.clone(), cx)
         };

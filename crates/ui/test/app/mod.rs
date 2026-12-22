@@ -24,6 +24,7 @@ mod finder;
 mod notes;
 mod prompts;
 mod questions;
+mod quick_open;
 mod reuse_prompt;
 mod review_inbox;
 mod split;
@@ -61,6 +62,9 @@ struct TestPorts {
     thread_matches: Mutex<Vec<ConversationMatch>>,
     bookmarks: Mutex<Vec<(ConversationId, MessageId)>>,
     projects: Mutex<Vec<Project>>,
+    project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
+    opened_files: Mutex<Vec<String>>,
+    file_content: Mutex<Option<String>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
     earlier_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
@@ -478,11 +482,28 @@ impl WorkspaceBrowser for TestPorts {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    fn file_paths(&self, _: std::path::PathBuf) -> WorkspaceFuture<WorkspaceFiles> {
+        self.project_paths
+            .lock()
+            .pop_front()
+            .unwrap_or_else(|| Box::pin(async { Ok(WorkspaceFiles::default()) }))
+    }
     fn read_document(
         &self,
         _: std::path::PathBuf,
-        _: String,
+        path: String,
     ) -> WorkspaceFuture<WorkspaceDocument> {
+        self.opened_files.lock().push(path.clone());
+        let content = self.file_content.lock().clone();
+        if let Some(content) = content {
+            return Box::pin(async move {
+                Ok(WorkspaceDocument {
+                    path,
+                    content,
+                    language: "rust".into(),
+                })
+            });
+        }
         Box::pin(async {
             Err(WorkspaceError::new(std::io::Error::other(
                 "test document unavailable",

@@ -100,6 +100,7 @@ open conversations and actions for the selected chat.
 | Reopen closed tab | Ctrl+Shift+T | Cmd+Shift+T |
 | Previous or next question | Alt+Page Up / Page Down | Option+Page Up / Page Down |
 | Find in conversation | Ctrl+F | Cmd+F |
+| Quick open a project file | Ctrl+P | Cmd+P |
 | Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
 
@@ -292,6 +293,19 @@ Choose **Close** or press Escape, then confirm
 session. Temporary chats stay out of history, reopened tabs and restart
 recovery. Your provider's retention policy and any clipboard history still
 apply.
+
+### Quick open a project file
+
+With a project attached, press **Ctrl+P** (**Cmd+P** on macOS) or open
+**Search chats → Files**. Type a name, a partial path or an abbreviation
+such as `srclib` for `src/lib.rs`. Use the arrow keys and Enter to open
+the file in the project workbench. Escape returns to your previous input.
+
+The picker lists local names on demand. It skips hidden and ignored files,
+common build folders, credential paths and symlinks. It shows up to 60
+matches and reports incomplete listings. The scan stops at 8,192 files,
+32,768 visited entries or 2 MiB of paths. Closing the picker drops its
+list. Opening a file leaves it out of the prompt.
 
 ### Project context
 
