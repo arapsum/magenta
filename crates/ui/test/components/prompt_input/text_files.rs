@@ -100,7 +100,7 @@ fn text_file_cancel_and_stale_draft_leave_the_composer_untouched(cx: &mut TestAp
     window
         .update(cx, |composer, window, cx| {
             composer.input.update(cx, |input, cx| {
-                input.set_value("Existing draft", window, cx)
+                input.set_value("Existing draft", window, cx);
             });
         })
         .unwrap();
