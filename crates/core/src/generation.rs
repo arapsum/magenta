@@ -105,6 +105,16 @@ pub struct GenerationLimits {
     pub max_output_tokens: u64,
 }
 
+impl GenerationLimits {
+    /// Input allowance after reserving output and tokenizer estimation margin.
+    #[must_use]
+    pub const fn input_budget_tokens(self) -> u64 {
+        self.context_window_tokens
+            .saturating_sub(self.max_output_tokens)
+            .saturating_sub(self.context_window_tokens / 20)
+    }
+}
+
 impl Default for GenerationLimits {
     fn default() -> Self {
         Self {

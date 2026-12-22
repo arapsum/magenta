@@ -58,6 +58,12 @@ impl WorkspaceBrowser for LocalWorkspace {
             browse_document(&root, &relative).map_err(WorkspaceError::new)
         }))
     }
+
+    fn read_context_document(&self, root: PathBuf, relative: String) -> WorkspaceFuture<String> {
+        Box::pin(smol::unblock(move || {
+            crate::context::read_document(&root, &relative).map_err(WorkspaceError::new)
+        }))
+    }
 }
 
 fn browse_directory(root: &Path, relative: &str) -> io::Result<Vec<WorkspaceEntry>> {

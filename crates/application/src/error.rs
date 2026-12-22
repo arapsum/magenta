@@ -14,6 +14,10 @@ pub enum SendMessageError {
     WorkspaceUnavailable,
     #[error("the workspace review session is unavailable")]
     WorkspaceSession(#[source] WorkspaceError),
+    #[error(transparent)]
+    ProjectContext(#[from] crate::ProjectExcerptError),
+    #[error("project instructions are too large")]
+    ProjectInstructionsTooLarge,
 }
 
 #[derive(Debug, thiserror::Error)]

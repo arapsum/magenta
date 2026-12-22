@@ -42,10 +42,7 @@ pub fn select_context(
     limits: GenerationLimits,
     extra_overhead_tokens: u64,
 ) -> Result<(Vec<Message>, ContextBudgetReport), ContextTooLarge> {
-    let input_budget_tokens = limits
-        .context_window_tokens
-        .saturating_sub(limits.max_output_tokens)
-        .saturating_sub(limits.context_window_tokens / 20);
+    let input_budget_tokens = limits.input_budget_tokens();
     let fixed = REQUEST_FRAMING_TOKENS.saturating_add(extra_overhead_tokens);
 
     let groups = turn_groups(messages);

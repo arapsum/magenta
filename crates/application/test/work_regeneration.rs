@@ -5,7 +5,11 @@ use std::{
 };
 
 use futures_util::StreamExt as _;
-use magenta_application::{RegenerateMessageInput, RunWorkspaceAgent};
+use magenta_application::{
+    ProjectCatalog, ProjectExcerptError, ProjectTurnContext, RegenerateMessageInput,
+    RetryMessageError, RetryWorkspaceAgentInput, RunWorkspaceAgent, SendMessageError,
+    SendMessageInput, SendTarget,
+};
 use magenta_core::{
     AgentProvider, AgentProviderEvent, AgentProviderStream, AgentRequest, AgentResumeRequest,
     BeginTurn, ConversationMode, ConversationStore, EffortLevel, FinishReason, GenerationConfig,
@@ -123,7 +127,6 @@ fn work_regeneration_uses_agent_tools_and_can_finalize() {
 
 #[test]
 fn project_turns_accept_an_image_without_text_and_keep_the_managed_copy() {
-    use magenta_application::{SendMessageInput, SendTarget};
     use magenta_core::AttachmentDraft;
     const PNG: &[u8] = &[
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
@@ -191,8 +194,134 @@ impl magenta_core::CodeIndexMaintainer for UnexpectedIndex {
 }
 
 #[test]
+fn changed_or_out_of_scope_excerpts_block_submission_before_persistence() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let other_root = root.join("other-project");
+        std::fs::create_dir(&other_root).unwrap();
+        let store = Arc::new(SqliteConversationStore::new(root.join("history.db")));
+        store.initialize().await.unwrap();
+        let workspace = Arc::new(magenta_workspace::LocalWorkspace);
+        let catalog = ProjectCatalog::new(store.clone(), workspace.clone());
+        let provider = Arc::new(RecordingAgent::default());
+        let agent = RunWorkspaceAgent::new(provider.clone(), store.clone(), workspace, None);
+        let source = "keep local\r\nsend this line\r\nkeep local too\r\n";
+        std::fs::write(root.join("notes.txt"), source).unwrap();
+        let excerpt = catalog
+            .preview_excerpt(root.clone(), "notes.txt".into(), Some(2..=2), source)
+            .await
+            .unwrap();
+        assert_eq!(excerpt.content(), "send this line\r\n");
+        assert_eq!(excerpt.label(), "notes.txt:2–2");
+        let excerpts = [excerpt];
+        let context = || ProjectTurnContext {
+            excerpts: &excerpts,
+            catalog: Some(&catalog),
+            instructions: Some("Use short sentences."),
+        };
+        assert!(matches!(
+            agent
+                .execute_with_context(project_input(), other_root, context())
+                .await,
+            Err(SendMessageError::ProjectContext(
+                ProjectExcerptError::WrongProject
+            ))
+        ));
+        std::fs::write(root.join("notes.txt"), format!("{source}modified\n")).unwrap();
+        assert!(matches!(
+            agent
+                .execute_with_context(project_input(), root.clone(), context())
+                .await,
+            Err(SendMessageError::ProjectContext(
+                ProjectExcerptError::Changed
+            ))
+        ));
+        assert!(store.summaries().await.unwrap().is_empty());
+        assert!(provider.0.lock().unwrap().is_empty());
+
+        std::fs::write(root.join("notes.txt"), source).unwrap();
+        let mut pending = agent
+            .execute_with_context(project_input(), root, context())
+            .await
+            .unwrap();
+        while let Some(event) = pending.stream.next().await {
+            event.unwrap();
+        }
+        let request = &provider.0.lock().unwrap()[0];
+        assert!(request.instructions.contains("Use short sentences."));
+        assert!(!request.instructions.contains("send this line"));
+        assert!(
+            request.messages[0]
+                .content
+                .contains("Attached project data for this turn")
+        );
+        assert!(request.messages[0].content.contains("send this line\\r\\n"));
+        assert!(!request.messages[0].content.contains("keep local"));
+        assert_eq!(pending.user_message.content, "Explain this excerpt");
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn retry_rejects_a_project_replaced_by_a_link_to_a_different_folder() {
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap().join("original");
+        let other_root = root.with_file_name("elsewhere");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(&other_root).unwrap();
+        let store = Arc::new(SqliteConversationStore::new(
+            directory.path().join("history.db"),
+        ));
+        store.initialize().await.unwrap();
+        let provider = Arc::new(RecordingAgent::default());
+        let agent = RunWorkspaceAgent::new(
+            provider.clone(),
+            store.clone(),
+            Arc::new(UnusedWorkspace),
+            None,
+        );
+        let pending = agent.execute(project_input(), root.clone()).await.unwrap();
+        let conversation_id = pending.conversation.id;
+        let mut assistant = pending.assistant_message;
+        assistant.status = MessageStatus::Failed;
+        let target_message_id = assistant.id;
+        store.finalize(assistant).await.unwrap();
+        std::fs::remove_dir(&root).unwrap();
+        std::os::unix::fs::symlink(&other_root, root).unwrap();
+
+        let agent = agent.with_code_indexer(Arc::new(UnexpectedIndex));
+        assert!(matches!(
+            agent
+                .retry(RetryWorkspaceAgentInput {
+                    conversation_id,
+                    target_message_id,
+                    generation: project_input().generation,
+                })
+                .await,
+            Err(RetryMessageError::WorkspaceUnavailable)
+        ));
+        assert!(provider.0.lock().unwrap().is_empty());
+    });
+}
+
+fn project_input() -> SendMessageInput {
+    SendMessageInput {
+        target: SendTarget::New,
+        prompt: "Explain this excerpt".to_owned(),
+        command_id: None,
+        attachments: Vec::new(),
+        generation: GenerationConfig::new(
+            ProviderId::new("test"),
+            ModelId::new("model"),
+            EffortLevel::Medium,
+        ),
+    }
+}
+
+#[test]
 fn replaying_an_earlier_question_cannot_gain_tools_when_a_project_is_attached() {
-    use magenta_application::{RetryMessageError, RetryWorkspaceAgentInput};
     use magenta_core::StorageErrorKind;
 
     smol::block_on(async {

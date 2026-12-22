@@ -42,4 +42,15 @@ pub trait WorkspaceBrowser: Send + Sync {
     fn canonicalize_root(&self, root: PathBuf) -> WorkspaceFuture<PathBuf>;
     fn list_directory(&self, root: PathBuf, path: String) -> WorkspaceFuture<Vec<WorkspaceEntry>>;
     fn read_document(&self, root: PathBuf, path: String) -> WorkspaceFuture<WorkspaceDocument>;
+
+    /// Reads a document for disclosure to a provider. Implementations must
+    /// reject protected paths and keep the read within the original project.
+    fn read_context_document(&self, _root: PathBuf, _path: String) -> WorkspaceFuture<String> {
+        Box::pin(async {
+            Err(crate::WorkspaceError::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "project context attachment is unavailable",
+            )))
+        })
+    }
 }

@@ -4,14 +4,15 @@ use super::{
     AgentSessionStore, AgentStreamContext, AgentToolDefinition, Arc, AssistantTraceRecorder,
     CodeIndex, CodeIndexMaintainer, CommandCatalog, ConversationMode, ConversationStore,
     EmbeddingProvider, MemoryKind, MemoryState, NewAgentMemory, PendingAgentGeneration,
-    PreparedTurn, RepositoryAccess, RetrievedContextBlock, RetrievedContextKind, RetryMessageError,
-    RetryWorkspaceAgentInput, RunWorkspaceAgent, SendMessageError, WorkspaceAccess,
-    WorkspaceCommandRunner, WorkspaceSessionAccess, agent_instructions, estimate_agent_overhead,
-    instructions_with_context, stream, tool,
+    PreparedTurn, ProjectTurnContext, RepositoryAccess, RetrievedContextBlock,
+    RetrievedContextKind, RetryMessageError, RetryWorkspaceAgentInput, RunWorkspaceAgent,
+    SendMessageError, WorkspaceAccess, WorkspaceCommandRunner, WorkspaceSessionAccess,
+    agent_instructions, estimate_agent_overhead, instructions_with_context, stream, tool,
 };
 use crate::{
-    CommandResolution, CommandResolutionError, RegenerateMessageInput, SendMessageInput,
-    apply_provider_prompt, resolve_normal, resolve_persisted,
+    CommandResolution, CommandResolutionError, ProjectExcerpt, ProjectExcerptError,
+    RegenerateMessageInput, SendMessageInput, apply_provider_prompt, resolve_normal,
+    resolve_persisted,
 };
 
 static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -97,23 +98,51 @@ impl RunWorkspaceAgent {
         input: SendMessageInput,
         workspace_root: std::path::PathBuf,
     ) -> Result<PendingAgentGeneration, SendMessageError> {
+        self.execute_with_context(input, workspace_root, ProjectTurnContext::default())
+            .await
+    }
+
+    /// Starts a project turn with user-selected excerpts and instructions.
+    ///
+    /// # Errors
+    /// Returns an error if the project, context, or turn cannot be prepared.
+    #[allow(clippy::too_many_lines)]
+    pub async fn execute_with_context(
+        &self,
+        input: SendMessageInput,
+        workspace_root: std::path::PathBuf,
+        context: ProjectTurnContext<'_>,
+    ) -> Result<PendingAgentGeneration, SendMessageError> {
         let (mut turn, command) = input.into_turn(
             self.command_catalog.as_deref(),
             Some(workspace_root.clone()),
         )?;
-        if !workspace_root.is_dir() {
+        if !is_original_workspace(&workspace_root) {
             return Err(SendMessageError::WorkspaceUnavailable);
+        }
+        let attached_data =
+            prepare_excerpts(context.catalog, &workspace_root, context.excerpts).await?;
+        if context.instructions.is_some_and(|instructions| {
+            instructions.len() > magenta_core::MAX_PROJECT_INSTRUCTION_BYTES
+        }) {
+            return Err(SendMessageError::ProjectInstructionsTooLarge);
         }
         self.ensure_review_available(&workspace_root)
             .await
             .map_err(SendMessageError::WorkspaceSession)?;
 
         let (instructions, tools, retrieved_context) = self
-            .prepare_initial_request(&workspace_root, &command.prompt, &command)
+            .prepare_initial_request(
+                &workspace_root,
+                &command.prompt,
+                &command,
+                context.instructions,
+            )
             .await;
 
         turn.request_overhead_tokens = estimate_agent_overhead(&instructions, &tools)
-            .saturating_add(command_extra_overhead(&command));
+            .saturating_add(command_extra_overhead(&command))
+            .saturating_add(magenta_core::estimate_text_tokens(&attached_data));
         let prepared = self.store.begin_turn(turn).await?;
 
         let review = match self.start_review(&workspace_root, &prepared).await {
@@ -129,9 +158,17 @@ impl RunWorkspaceAgent {
 
         let controller = AgentApprovalController::live(sender, review.clone());
 
+        let mut messages = apply_provider_prompt(prepared.context, Some(&command));
+        if !attached_data.is_empty()
+            && let Some(message) = messages
+                .iter_mut()
+                .rfind(|message| message.role == magenta_core::MessageRole::User)
+        {
+            message.content.push_str(&attached_data);
+        }
         let request = AgentRequest {
             generation: prepared.conversation.generation.clone(),
-            messages: apply_provider_prompt(prepared.context, Some(&command)),
+            messages,
             instructions,
             tools,
             retrieved_context,
@@ -197,12 +234,20 @@ impl RunWorkspaceAgent {
         root: &std::path::Path,
         prompt: &str,
         command: &CommandResolution,
+        project_instructions: Option<&str>,
     ) -> (String, Vec<AgentToolDefinition>, Vec<RetrievedContextBlock>) {
         self.prepare_agent_context(root, prompt).await;
 
         let retrieved_context = self.retrieve_context(root, prompt, None).await;
+        let mut instructions = agent_instructions(root);
+        if let Some(project_instructions) =
+            project_instructions.filter(|text| !text.trim().is_empty())
+        {
+            instructions.push_str("\n\nUser-authored project instructions for this turn:\n");
+            instructions.push_str(project_instructions);
+        }
         let instructions = instructions_with_context(
-            append_command_instructions(agent_instructions(root), command),
+            append_command_instructions(instructions, command),
             &retrieved_context,
         );
         let tools = tool::tool_definitions_with_policy(
@@ -326,7 +371,7 @@ impl RunWorkspaceAgent {
             .unwrap_or_else(|| resolve_normal(""));
         let root = conversation
             .workspace_root
-            .filter(|root| root.is_dir())
+            .filter(|root| is_original_workspace(root))
             .ok_or(RetryMessageError::WorkspaceUnavailable)?;
         self.ensure_review_available(&root)
             .await
@@ -347,7 +392,12 @@ impl RunWorkspaceAgent {
         prepared: PreparedTurn,
         command: CommandResolution,
     ) -> Result<PendingAgentGeneration, RetryMessageError> {
-        let Some(workspace_root) = prepared.conversation.workspace_root.clone() else {
+        let Some(workspace_root) = prepared
+            .conversation
+            .workspace_root
+            .clone()
+            .filter(|root| is_original_workspace(root))
+        else {
             let mut assistant = prepared.assistant_message;
             assistant.status = magenta_core::MessageStatus::Failed;
             let _ = self.store.finalize(assistant).await;
@@ -582,4 +632,27 @@ fn command_extra_overhead(command: &CommandResolution) -> u64 {
     command
         .request_overhead_tokens
         .saturating_sub(instruction_tokens)
+}
+
+fn is_original_workspace(root: &std::path::Path) -> bool {
+    root.is_dir() && root.canonicalize().is_ok_and(|canonical| canonical == root)
+}
+
+async fn prepare_excerpts(
+    catalog: Option<&crate::ProjectCatalog>,
+    root: &std::path::Path,
+    excerpts: &[ProjectExcerpt],
+) -> Result<String, ProjectExcerptError> {
+    if excerpts.is_empty() {
+        return Ok(String::new());
+    }
+    catalog
+        .ok_or(ProjectExcerptError::WrongProject)?
+        .validate_excerpts(root, excerpts)
+        .await?;
+    let excerpts =
+        serde_json::Value::Array(excerpts.iter().map(ProjectExcerpt::provider_data).collect());
+    Ok(format!(
+        "\n\nAttached project data for this turn (JSON):\n{excerpts}"
+    ))
 }

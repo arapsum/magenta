@@ -20,7 +20,7 @@ mod send_message;
 pub mod trace;
 
 pub use agent::{
-    AgentApprovalController, PendingAgentGeneration, RecoveredWorkspaceReview,
+    AgentApprovalController, PendingAgentGeneration, ProjectTurnContext, RecoveredWorkspaceReview,
     RetryWorkspaceAgentInput, RunWorkspaceAgent, WorkspaceReviewRecovery,
 };
 pub use commands::{
@@ -35,7 +35,9 @@ pub use generation_defaults::{
     GenerationFallbackReason, GenerationResolution, resolve_generation_defaults,
 };
 pub use history::ConversationHistory;
-pub use projects::{ProjectCatalog, ProjectCatalogError};
+pub use projects::{
+    MAX_PROJECT_EXCERPTS, ProjectCatalog, ProjectCatalogError, ProjectExcerpt, ProjectExcerptError,
+};
 pub use prompts::{PromptExpansionError, PromptPattern, search_prompts, validate_prompt};
 pub use regenerate_message::{
     PendingRegeneration, PendingRetry, RegenerateMessage, RegenerateMessageInput, RetryMessageInput,

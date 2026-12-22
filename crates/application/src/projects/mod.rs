@@ -1,5 +1,9 @@
 //! Project registration and read-only workspace browsing workflows.
 
+mod excerpts;
+
+pub use excerpts::{MAX_PROJECT_EXCERPTS, ProjectExcerpt, ProjectExcerptError};
+
 use std::{
     path::{Path, PathBuf},
     sync::Arc,

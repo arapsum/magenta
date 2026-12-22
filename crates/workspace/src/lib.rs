@@ -7,6 +7,7 @@
 
 mod agentfs;
 mod command;
+mod context;
 mod indexing;
 mod operations;
 mod patch;
