@@ -216,6 +216,19 @@ fn export_design_previews() {
         }
         populate_conversation(&mut cx, &view);
         save(&mut cx, handle, &format!("{name}-conversation"));
+        // The single fixture model offers Medium and High. A comparison
+        // should start with different efforts and remain ready for review.
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.open_comparison(
+                    "What does the #[repr(C)] attribute do in Rust?".into(),
+                    window,
+                    cx,
+                );
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-compare-efforts"));
     }
     let (mut cx, handle, _) = preview(AppearanceMode::Dark, (680., 640.), true);
     save(&mut cx, handle, "dark-compact-setup");

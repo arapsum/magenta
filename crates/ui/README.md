@@ -182,8 +182,9 @@ cargo test --locked -p magenta-ui export_activity_previews -- --ignored --nocapt
 ```
 
 The opt-in exporter writes light and dark start screens with and without a
-project (`*-new-project.png` and `*-new-chat.png`), conversations, compact
-setup and a split workbench to `target/design-preview/`.
+project (`*-new-project.png` and `*-new-chat.png`), conversations, comparisons
+of two effort levels (`*-compare-efforts.png`), compact setup and a split
+workbench to `target/design-preview/`.
 The activity exporter adds loading and all four detail views in dark, light,
 and compact layouts. Its visual reference is [Beautiful UI](https://www.beautifului.dev/).
 Set `MAGENTA_PREVIEW_DIR` to choose another output directory. It uses example
