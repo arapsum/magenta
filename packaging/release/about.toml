@@ -20,3 +20,13 @@ accepted = [
   "Unicode-3.0",
   "Unlicense",
 ]
+
+# cfg_block 0.1.1 ships the Apache notice in LICENSE and sets license-file.
+# Pin those exact bytes because automatic detection misses the short notice.
+[cfg_block.clarify]
+license = "Apache-2.0"
+
+[[cfg_block.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "408bbc4d10bdf74d8c9b74b64ea4910603257e24133da18edc4d16198e3b4010"
