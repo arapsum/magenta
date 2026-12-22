@@ -65,6 +65,7 @@ pub struct PromptRequest {
 pub enum PromptComposerEvent {
     Submit(PromptRequest),
     Cancel,
+    OpenPromptLibrary,
     WorkspaceChanged(Option<PathBuf>),
     OpenWorkspacePanel(PromptWorkspacePanel),
 }
@@ -161,6 +162,13 @@ impl AgentCapability {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum SlashMode {
+    #[default]
+    Commands,
+    Literal,
+}
+
 pub struct PromptComposer {
     pub(super) narrow_layout: bool,
     pub(super) input: Entity<TextareaState>,
@@ -194,6 +202,7 @@ pub struct PromptComposer {
     pub(super) command_palette: Entity<CommandState>,
     pub(super) command_palette_state: CommandPaletteState,
     pub(super) selected_command: Option<CommandId>,
+    pub(super) slash_mode: SlashMode,
 }
 
 impl EventEmitter<PromptComposerEvent> for PromptComposer {}

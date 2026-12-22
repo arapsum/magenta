@@ -5,6 +5,7 @@ mod finder;
 mod generation;
 mod history;
 mod projects;
+mod prompts;
 mod render;
 mod runs;
 mod settings_window;
@@ -115,6 +116,8 @@ pub struct MainView {
     close_requested: CloseState,
     pending_deletion: Option<PendingDeletion>,
     export: Option<export::ExportDialog>,
+    prompt_store: Arc<dyn magenta_core::PromptStore>,
+    library: Option<prompts::OpenLibrary>,
     account_state: AccountState,
     finder_open: PanelState,
     finder_input: Entity<InputState>,
@@ -149,6 +152,7 @@ pub struct MainServices {
     pub model_catalog: Arc<dyn ModelCatalog>,
     pub command_catalog: Arc<dyn CommandCatalog>,
     pub settings_store: Arc<dyn SettingsStore>,
+    pub prompt_store: Arc<dyn magenta_core::PromptStore>,
     pub agent: Option<RunWorkspaceAgent>,
     pub projects: Option<ProjectCatalog>,
     pub repository: Option<Arc<dyn RepositoryAccess>>,
@@ -219,6 +223,7 @@ fn bind_main_keys(cx: &mut Context<'_, MainView>) {
         ),
     ]);
     export::bind_keys(cx);
+    prompts::bind_keys(cx);
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -341,6 +346,8 @@ impl MainView {
             close_requested: CloseState::Open,
             pending_deletion: None,
             export: None,
+            prompt_store: services.prompt_store,
+            library: None,
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
             finder_input,
@@ -483,6 +490,11 @@ impl MainView {
                         } else {
                             main.submit(request, window, cx);
                         }
+                    }
+                    PromptComposerEvent::OpenPromptLibrary => {
+                        cx.defer_in(window, |main, window, cx| {
+                            main.open_prompt_library(None, window, cx);
+                        });
                     }
                     PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
                     PromptComposerEvent::WorkspaceChanged(root) => {

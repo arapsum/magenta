@@ -72,6 +72,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if self.export.is_some()
+            || self.library.is_some()
             || self.pending_deletion.is_some()
             || self.finder_open.is_open()
             || !self.can_edit_history()

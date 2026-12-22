@@ -1,0 +1,196 @@
+//! The library is local to the window, independent of provider and project state.
+mod editor;
+mod panels;
+mod render;
+mod state;
+
+use super::*;
+use gpui_kit::{
+    App, EventEmitter, ScrollHandle,
+    component::input::{Textarea, TextareaState},
+};
+use magenta_application::{PromptExpansionError, PromptPattern, search_prompts, validate_prompt};
+use magenta_core::{PromptStore, PromptStoreError, PromptTemplate};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, gpui_kit::Action)]
+#[action(namespace = magenta, no_json)]
+pub(super) enum PromptAction {
+    Open,
+    Back,
+    Confirm,
+    Previous,
+    Next,
+}
+
+pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
+    #[cfg(target_os = "macos")]
+    let (open, confirm) = ("cmd-shift-p", "cmd-enter");
+    #[cfg(not(target_os = "macos"))]
+    let (open, confirm) = ("ctrl-shift-p", "ctrl-enter");
+    // Bind at the focused control too. Textarea's normal Ctrl+Enter
+    // otherwise consumes the shortcut and inserts a newline.
+    let dialog = Some("PromptLibrary || (PromptLibrary > Input) || (PromptSearch > Input)");
+    let search = Some("PromptSearch > Input");
+    cx.bind_keys([
+        KeyBinding::new(open, PromptAction::Open, None),
+        KeyBinding::new("escape", PromptAction::Back, dialog),
+        KeyBinding::new(confirm, PromptAction::Confirm, dialog),
+        KeyBinding::new("up", PromptAction::Previous, search),
+        KeyBinding::new("down", PromptAction::Next, search),
+    ]);
+}
+
+pub(super) struct OpenLibrary {
+    pub(super) view: Entity<PromptLibrary>,
+    return_focus: Option<FocusHandle>,
+    target: u64,
+    _subscription: Subscription,
+}
+
+impl OpenLibrary {
+    pub(super) fn saving(&self, cx: &App) -> bool {
+        let library = self.view.read(cx);
+        library.task.is_some() && !matches!(library.screen, Screen::Loading)
+    }
+}
+
+enum LibraryEvent {
+    Dismiss,
+    Insert(String),
+    NewTab(String),
+}
+
+impl EventEmitter<LibraryEvent> for PromptLibrary {}
+
+impl MainView {
+    pub(super) fn open_prompt_library(
+        &mut self,
+        from_message: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.library.is_some()
+            || self.export.is_some()
+            || self.pending_deletion.is_some()
+            || self.finder_open.is_open()
+            || self.close_requested.is_requested()
+        {
+            return;
+        }
+        let return_focus = window.focused(cx);
+        let composer = self.tab.composer.read(cx);
+        let initial = Source {
+            draft: composer.prompt_text(cx),
+            has_selection: composer.has_selection(cx),
+            can_insert: self.can_write(cx),
+            from_message,
+        };
+        let store = self.prompt_store.clone();
+        let view = cx.new(|cx| PromptLibrary::new(store, initial, window, cx));
+        let subscription = cx.subscribe_in(&view, window, |main, _, event, window, cx| {
+            main.finish_library(event, window, cx);
+        });
+        self.library = Some(OpenLibrary {
+            view,
+            return_focus,
+            target: self.tab.key(),
+            _subscription: subscription,
+        });
+        cx.notify();
+    }
+
+    fn finish_library(
+        &mut self,
+        event: &LibraryEvent,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(dialog) = self.library.as_ref() else {
+            return;
+        };
+        // A history load or a background turn can finish while the library
+        // is open. Never insert a preview into a different or replaced draft.
+        if let LibraryEvent::Insert(_) = event {
+            let composer = self.tab.composer.read(cx);
+            if self.tab.key() != dialog.target
+                || !self.can_write(cx)
+                || composer.prompt_text(cx) != dialog.view.read(cx).source.draft
+                || composer.has_selection(cx) != dialog.view.read(cx).source.has_selection
+            {
+                dialog.view.update(cx, |library, cx| {
+                    library.source.can_insert = false;
+                    library.error =
+                        Some("The original draft changed. Open the prompt in a new tab.".into());
+                    cx.notify();
+                });
+                return;
+            }
+        }
+        let Some(dialog) = self.library.take() else {
+            return;
+        };
+        match event {
+            LibraryEvent::Dismiss => {
+                dialog
+                    .return_focus
+                    .as_ref()
+                    .unwrap_or(&self.focus_handle)
+                    .focus(window, cx);
+            }
+            LibraryEvent::Insert(text) => {
+                self.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt(text, window, cx);
+                });
+            }
+            LibraryEvent::NewTab(text) => {
+                self.start_navigation(history::Navigation::ReusePrompt(text.clone()), window, cx);
+            }
+        }
+        cx.notify();
+    }
+}
+
+struct Source {
+    draft: String,
+    has_selection: bool,
+    can_insert: bool,
+    from_message: Option<String>,
+}
+
+pub(super) struct PromptLibrary {
+    store: Arc<dyn PromptStore>,
+    source: Source,
+    focus: FocusHandle,
+    search: Entity<InputState>,
+    _search_subscription: Subscription,
+    scroll: ScrollHandle,
+    prompts: Arc<Vec<PromptTemplate>>,
+    results: Vec<usize>,
+    selected: usize,
+    screen: Screen,
+    task: Option<Task<()>>,
+    error: Option<String>,
+}
+
+enum Screen {
+    Loading,
+    Failed,
+    Browse,
+    Edit(Editor),
+    Preview(Preview),
+    Delete(Preview),
+}
+
+struct Editor {
+    replacing: Option<usize>,
+    name: Entity<InputState>,
+    body: Entity<TextareaState>,
+    _subscriptions: Vec<Subscription>,
+}
+
+struct Preview {
+    index: usize,
+    pattern: PromptPattern,
+    fields: Vec<Entity<TextareaState>>,
+    _subscriptions: Vec<Subscription>,
+}

@@ -94,6 +94,7 @@ fn preview(
                         model_catalog: ports.clone(),
                         command_catalog: Arc::new(StaticCommandCatalog::default()),
                         settings_store: ports.clone(),
+                        prompt_store: ports.clone(),
                         agent: None,
                         projects: Some(project_catalog),
                         repository: Some(ports),

@@ -14,7 +14,10 @@ pub mod theme;
 // Keep the extra interface icons explicit so the full Lucide catalog is not embedded.
 gpui_kit::assets::icon_assets!(
     pub UiIcons,
-    [FileDown, GitBranch, Lightbulb, ListTodo, MessageCircle, MessageSquarePlus, Sparkles]
+    [
+        BookmarkPlus, CopyPlus, FileDown, GitBranch, Lightbulb, ListTodo, MessageCircle,
+        MessageSquarePlus, Pencil, Sparkles, Trash
+    ]
 );
 
 pub use self::app::{BubblewrapCapability, MainServices, MainView, WorkRuntimeReadiness};

@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use gpui_kit::{App, Context, SharedString, Window};
 use magenta_core::CommandId;
 
-use super::{GenerationSelection, PromptComposer, ReferenceImage};
+use super::{GenerationSelection, PromptComposer, ReferenceImage, SlashMode};
 
 /// Only the unsent input survives closing a tab. Never restore a retry
 /// target or the live view and its background tasks.
 pub struct Draft {
     prompt: SharedString,
+    slash_mode: SlashMode,
     attachments: Vec<ReferenceImage>,
     command: Option<CommandId>,
     workspace_root: Option<PathBuf>,
@@ -19,6 +20,7 @@ impl Draft {
     pub(crate) fn from_prompt(prompt: impl Into<SharedString>) -> Self {
         Self {
             prompt: prompt.into(),
+            slash_mode: SlashMode::Literal,
             attachments: Vec::new(),
             command: None,
             workspace_root: None,
@@ -67,6 +69,7 @@ impl PromptComposer {
     pub(crate) fn snapshot_draft(&self, cx: &App) -> Draft {
         Draft {
             prompt: self.input.read(cx).value(),
+            slash_mode: self.slash_mode,
             attachments: self.attachments.clone(),
             command: self.selected_command.clone(),
             workspace_root: self.workspace_root.clone(),
@@ -85,6 +88,11 @@ impl PromptComposer {
         self.refresh_generation();
         self.attachments = draft.attachments;
         self.selected_command = draft.command;
+        self.slash_mode = if draft.prompt.starts_with('/') {
+            draft.slash_mode
+        } else {
+            SlashMode::Commands
+        };
         self.input
             .update(cx, |input, cx| input.set_value(draft.prompt, window, cx));
         self.schedule_code_preview(window, cx);

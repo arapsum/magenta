@@ -62,11 +62,39 @@ impl PromptComposer {
             command_palette,
             command_palette_state: CommandPaletteState::Closed,
             selected_command: None,
+            slash_mode: SlashMode::default(),
         }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.input.focus_handle(cx).focus(window, cx);
+    }
+
+    pub(crate) fn prompt_text(&self, cx: &App) -> String {
+        self.input.read(cx).text().to_string()
+    }
+
+    pub(crate) fn has_selection(&self, cx: &App) -> bool {
+        !self.input.read(cx).selected_range().is_empty()
+    }
+
+    pub(crate) fn insert_prompt(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !text.is_empty() {
+            self.input
+                .update(cx, |input, cx| input.replace(text, window, cx));
+            // Keep a slash-prefixed template literal through edits, including undo and redo.
+            if self.input.read(cx).text().bytes().next() == Some(b'/') {
+                self.slash_mode = SlashMode::Literal;
+            }
+            self.retry_target = None;
+            self.dismiss_command_palette(window, cx);
+        }
+        self.focus(window, cx);
     }
 
     pub fn set_configuration(
@@ -226,6 +254,7 @@ impl PromptComposer {
         cx: &mut Context<'_, Self>,
     ) {
         self.retry_target = None;
+        self.slash_mode = SlashMode::Commands;
         self.input.update(cx, |input, cx| {
             input.set_value(prompt, window, cx);
         });
@@ -241,6 +270,7 @@ impl PromptComposer {
         self.clear_code_preview(cx);
         self.attachments.clear();
         self.selected_command = None;
+        self.slash_mode = SlashMode::Commands;
         self.inline_error = None;
         cx.notify();
     }

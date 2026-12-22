@@ -7,7 +7,7 @@
 
 mod diagnostics;
 
-use std::{borrow::Cow, cell::Cell, process::ExitCode, rc::Rc, sync::Arc};
+use std::{borrow::Cow, cell::Cell, path::PathBuf, process::ExitCode, rc::Rc, sync::Arc};
 
 use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::{
@@ -289,6 +289,16 @@ const fn exit_code(launch_failed: bool) -> ExitCode {
     }
 }
 
+fn app_directory(base: Option<PathBuf>, message: &'static str) -> Result<PathBuf> {
+    base.map(|root| root.join("magenta"))
+        .ok_or_else(|| MagentaError::StorageInitialize {
+            source: magenta_core::StorageError::new(
+                magenta_core::StorageErrorKind::Unavailable,
+                std::io::Error::other(message),
+            ),
+        })
+}
+
 fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let window_options = main_window_options(cx);
 
@@ -299,21 +309,16 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let command_catalog: Arc<dyn CommandCatalog> = provider.clone();
     let model_catalog: Arc<dyn ModelCatalog> = provider;
 
-    let data_dir = dirs::data_local_dir().ok_or_else(|| MagentaError::StorageInitialize {
-        source: magenta_core::StorageError::new(
-            magenta_core::StorageErrorKind::Unavailable,
-            std::io::Error::other("local data directory unavailable"),
-        ),
-    })?;
+    let data_dir = app_directory(dirs::data_local_dir(), "local data directory unavailable")?;
     let app_store = Arc::new(magenta_storage::TursoAppStore::new(
-        data_dir.join("magenta/magenta.db"),
+        data_dir.join("magenta.db"),
     ));
 
     let store: Arc<dyn ConversationStore> = app_store.clone();
     let project_store: Arc<dyn magenta_core::ProjectStore> = app_store;
 
     let agent_data = Arc::new(magenta_storage::TursoAgentDatabase::new(
-        data_dir.join("magenta/projects"),
+        data_dir.join("projects"),
     ));
 
     let memory_store: Arc<dyn magenta_core::AgentMemoryStore> = agent_data.clone();
@@ -322,21 +327,16 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let content_cache: Arc<dyn magenta_core::AgentContentCache> = agent_data;
 
     let embeddings: Arc<dyn magenta_core::EmbeddingProvider> = Arc::new(
-        magenta_storage::LocalEmbeddingProvider::new(data_dir.join("magenta/models")),
+        magenta_storage::LocalEmbeddingProvider::new(data_dir.join("models")),
     );
 
     let code_indexer: Arc<dyn magenta_core::CodeIndexMaintainer> = Arc::new(
         magenta_workspace::WorkspaceCodeIndexer::new(code_index.clone(), embeddings.clone()),
     );
 
-    let config_dir = dirs::config_dir().ok_or_else(|| MagentaError::StorageInitialize {
-        source: magenta_core::StorageError::new(
-            magenta_core::StorageErrorKind::Unavailable,
-            std::io::Error::other("configuration directory unavailable"),
-        ),
-    })?;
+    let config_dir = app_directory(dirs::config_dir(), "configuration directory unavailable")?;
     let settings_store: Arc<dyn SettingsStore> = Arc::new(magenta_storage::TomlSettingsStore::new(
-        config_dir.join("magenta/settings.toml"),
+        config_dir.join("settings.toml"),
     ));
 
     let send_message = SendMessage::new(Arc::clone(&chat_provider), Arc::clone(&store))
@@ -348,16 +348,14 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
 
     let local_workspace = Arc::new(LocalWorkspace);
 
-    let reviewed_workspace = Arc::new(
-        AgentFsWorkspace::new(data_dir.join("magenta/agentfs")).map_err(|error| {
-            MagentaError::StorageInitialize {
-                source: magenta_core::StorageError::new(
-                    magenta_core::StorageErrorKind::Unavailable,
-                    error,
-                ),
-            }
-        })?,
-    );
+    let reviewed_workspace = Arc::new(AgentFsWorkspace::new(data_dir.join("agentfs")).map_err(
+        |error| MagentaError::StorageInitialize {
+            source: magenta_core::StorageError::new(
+                magenta_core::StorageErrorKind::Unavailable,
+                error,
+            ),
+        },
+    )?);
 
     let workspace: Arc<dyn WorkspaceAccess> = reviewed_workspace.clone();
     let workspace_sessions: Arc<dyn WorkspaceSessionAccess> = reviewed_workspace;
@@ -396,6 +394,9 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
                     model_catalog: Arc::clone(&model_catalog),
                     command_catalog: Arc::clone(&command_catalog),
                     settings_store: Arc::clone(&settings_store),
+                    prompt_store: Arc::new(magenta_storage::JsonPromptStore::new(
+                        data_dir.join("prompts.json"),
+                    )),
                     agent: Some(agent),
                     projects: Some(projects),
                     repository: Some(repository),

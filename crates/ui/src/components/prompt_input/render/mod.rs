@@ -18,7 +18,7 @@ use magenta_core::{EffortLevel, ModelDescriptor, ProviderId};
 
 use crate::components::provider_icon;
 
-use super::{MAX_ATTACHMENTS, PromptComposer, PromptWorkspacePanel};
+use super::{MAX_ATTACHMENTS, PromptComposer, PromptComposerEvent, PromptWorkspacePanel};
 
 mod composer;
 mod picker;

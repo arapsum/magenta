@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use magenta_core::{CommandDescriptor, CommandPromptRequirement, ConversationMode, ProviderId};
 
-use super::state::{CommandPaletteState, PromptComposer};
+use super::state::{CommandPaletteState, PromptComposer, SlashMode};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ParsedSlashInput {
@@ -144,7 +144,7 @@ impl PromptComposer {
     }
 
     pub(crate) fn sync_command_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.selected_command.is_some() {
+        if self.selected_command.is_some() || self.slash_mode == SlashMode::Literal {
             self.dismiss_command_palette(window, cx);
             return;
         }
@@ -166,9 +166,10 @@ impl PromptComposer {
 
     pub(crate) fn command_submission_ready(&self, cx: &App) -> bool {
         let Some(command_id) = self.selected_command.as_ref() else {
-            return parse_slash_input(&self.input.read(cx).value()).is_none_or(|parsed| {
-                matching_command(&self.command_descriptors(), &parsed.token).is_none()
-            });
+            return self.slash_mode == SlashMode::Literal
+                || parse_slash_input(&self.input.read(cx).value()).is_none_or(|parsed| {
+                    matching_command(&self.command_descriptors(), &parsed.token).is_none()
+                });
         };
         let commands = self.command_descriptors();
         let Some(command) = matching_command(&commands, command_id.as_str()) else {

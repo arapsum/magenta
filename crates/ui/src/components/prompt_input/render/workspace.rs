@@ -151,7 +151,7 @@ impl PromptComposer {
             .min_h(px(36.))
             .items_center()
             .gap(px(7.))
-            .child(self.add_menu_button(view.clone(), can_add_attachment, cx))
+            .child(self.utility_controls(view.clone(), can_add_attachment, cx))
             .child(
                 div()
                     .flex_1()
@@ -179,9 +179,37 @@ impl PromptComposer {
             .items_center()
             .justify_between()
             .gap(px(10.))
-            .child(self.add_menu_button(submit_view, can_add_attachment, cx))
+            .child(self.utility_controls(submit_view, can_add_attachment, cx))
             .child(generation_controls)
             .into_any_element()
+    }
+
+    fn utility_controls(
+        &self,
+        view: Entity<Self>,
+        can_add_attachment: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        h_flex()
+            .flex_none()
+            .gap(px(6.))
+            .child(self.add_menu_button(view, can_add_attachment, cx))
+            .when(!self.narrow_layout, |this| {
+                this.child(
+                    Button::new("prompt-library-trigger")
+                        .debug_selector(|| "prompt-library-trigger".into())
+                        .accessibility_label("Open prompt library")
+                        .tooltip("Prompt library")
+                        .ghost()
+                        .size(px(32.))
+                        .p_0()
+                        .rounded(px(9.))
+                        .icon(IconName::BookOpen)
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            cx.emit(PromptComposerEvent::OpenPromptLibrary);
+                        })),
+                )
+            })
     }
 
     fn add_menu_button(
@@ -191,6 +219,7 @@ impl PromptComposer {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let can_choose_project = self.agent_capability.available() && self.can_change_project();
+        let show_prompt_library = self.narrow_layout;
         let commands = self
             .command_descriptors()
             .into_iter()
@@ -207,7 +236,11 @@ impl PromptComposer {
             .ghost()
             .accessibility_id("prompt-add-menu")
             .debug_selector(|| "prompt-add-menu-trigger".into())
-            .tooltip("Add context or choose a command")
+            .tooltip(if show_prompt_library {
+                "Add context, browse prompts or choose a command"
+            } else {
+                "Add context or choose a command"
+            })
             .size(px(32.))
             .p_0()
             .rounded(px(9.))
@@ -225,6 +258,7 @@ impl PromptComposer {
                     &view,
                     can_choose_project,
                     can_add_attachment,
+                    show_prompt_library,
                     &commands,
                     window,
                     popover_cx,
@@ -237,6 +271,7 @@ impl PromptComposer {
         view: &Entity<Self>,
         can_choose_project: bool,
         can_add_attachment: bool,
+        show_prompt_library: bool,
         commands: &[(String, String, String)],
         window: &Window,
         cx: &Context<'_, PopoverState>,
@@ -258,6 +293,15 @@ impl PromptComposer {
             ))
             .shadow(super::super::super::visual::floating_shadow(cx))
             .child(picker_heading("Add", cx));
+
+        if show_prompt_library {
+            content = content.child(Self::add_menu_library_row(
+                view,
+                popover.clone(),
+                window,
+                cx,
+            ));
+        }
 
         if can_add_attachment {
             let dismiss = popover.clone();
@@ -329,6 +373,27 @@ impl PromptComposer {
             );
         }
         content.into_any_element()
+    }
+
+    fn add_menu_library_row(
+        view: &Entity<Self>,
+        popover: Entity<PopoverState>,
+        window: &Window,
+        cx: &App,
+    ) -> Button {
+        Self::add_menu_row(
+            "prompt-open-library",
+            IconName::BookOpen,
+            "Prompt library",
+            "Browse saved prompts",
+            cx,
+        )
+        .debug_selector(|| "prompt-open-library".into())
+        .accessibility_label("Open prompt library")
+        .on_click(window.listener_for(view, move |_, _, window, cx| {
+            popover.update(cx, |state, cx| state.dismiss(window, cx));
+            cx.emit(PromptComposerEvent::OpenPromptLibrary);
+        }))
     }
 
     fn add_menu_row(

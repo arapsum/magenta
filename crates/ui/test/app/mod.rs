@@ -18,6 +18,7 @@ mod behavior;
 mod design_preview;
 mod export;
 mod finder;
+mod prompts;
 mod reuse_prompt;
 mod tabs;
 mod workspace_review;
@@ -38,6 +39,9 @@ struct TestPorts {
     keyring_locked: AtomicBool,
     login_requests: AtomicUsize,
     fail_settings_save: AtomicBool,
+    prompts: Mutex<Vec<PromptTemplate>>,
+    fail_prompt_load: AtomicBool,
+    fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
     projects: Mutex<Vec<Project>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
@@ -62,6 +66,32 @@ fn failure<T: Send + 'static>() -> StorageFuture<T> {
             std::io::Error::other("test failure"),
         ))
     })
+}
+
+impl PromptStore for TestPorts {
+    fn load(&self) -> Result<Vec<PromptTemplate>, PromptStoreError> {
+        if self.fail_prompt_load.load(Ordering::SeqCst) {
+            return Err(PromptStoreError::Read);
+        }
+        Ok(self.prompts.lock().clone())
+    }
+
+    fn save(
+        &self,
+        expected: &[PromptTemplate],
+        templates: &[PromptTemplate],
+    ) -> Result<(), PromptStoreError> {
+        if self.fail_prompt_save.load(Ordering::SeqCst) {
+            return Err(PromptStoreError::Write);
+        }
+        let mut current = self.prompts.lock();
+        if current.as_slice() != expected {
+            return Err(PromptStoreError::Conflict);
+        }
+        *current = templates.to_vec();
+        drop(current);
+        Ok(())
+    }
 }
 
 impl ConversationStore for TestPorts {
@@ -467,6 +497,7 @@ fn setup_with_project_agent(
                     model_catalog: ports.clone(),
                     command_catalog: Arc::new(StaticCommandCatalog::default()),
                     settings_store: ports.clone(),
+                    prompt_store: ports.clone(),
                     agent,
                     projects: Some(project_catalog),
                     repository: Some(ports.clone()),
@@ -505,6 +536,7 @@ fn setup_at(
                     model_catalog: ports.clone(),
                     command_catalog: Arc::new(StaticCommandCatalog::default()),
                     settings_store: ports.clone(),
+                    prompt_store: ports.clone(),
                     agent: None,
                     projects: None,
                     repository: None,

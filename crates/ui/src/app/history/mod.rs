@@ -440,6 +440,13 @@ impl MainView {
     }
 
     pub(super) fn request_close(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
+        if self
+            .library
+            .as_ref()
+            .is_some_and(|dialog| dialog.saving(cx))
+        {
+            return false;
+        }
         let active_runs = self
             .response_runs
             .runs

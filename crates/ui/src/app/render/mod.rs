@@ -206,6 +206,13 @@ impl MainView {
     ) -> impl IntoElement {
         div()
             .track_focus(&self.focus_handle)
+            .on_action(
+                cx.listener(|main, action: &prompts::PromptAction, window, cx| {
+                    if *action == prompts::PromptAction::Open {
+                        main.open_prompt_library(None, window, cx);
+                    }
+                }),
+            )
             .on_action(cx.listener(|main, _: &export::OpenExport, window, cx| {
                 if let Some(id) = main.tab.id {
                     main.open_export(id, window, cx);
@@ -267,6 +274,9 @@ impl MainView {
             )
             .when_some(self.export.as_ref(), |this, dialog| {
                 this.child(dialog.render(cx))
+            })
+            .when_some(self.library.as_ref(), |this, library| {
+                this.child(library.view.clone())
             })
     }
 }
