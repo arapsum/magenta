@@ -3,15 +3,11 @@
 use std::{
     fmt::Write as _,
     io::{self, Write as _},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
-use magenta_core::{
-    ConversationId, ConversationTranscript, MessageRole, MessageStatus, StorageError,
-};
+use magenta_core::{ConversationTranscript, MessageRole, MessageStatus, StorageError};
 use serde::Serialize;
-
-use crate::ConversationHistory;
 
 /// The same text projection is used for both file formats and the clipboard.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -20,17 +16,7 @@ pub enum TranscriptFormat {
     Json,
 }
 
-impl TranscriptFormat {
-    #[must_use]
-    pub const fn extension(self) -> &'static str {
-        match self {
-            Self::Markdown => "md",
-            Self::Json => "json",
-        }
-    }
-}
-
-/// An incomplete reply cannot be reconstructed from durable history.
+/// Errors preparing a snapshot or writing it to a new file.
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
     #[error("could not read the saved conversation")]
@@ -45,32 +31,40 @@ pub enum ExportError {
     Write(#[from] io::Error),
 }
 
-impl ConversationHistory {
-    /// Format all saved messages on a worker. No provider request is made.
-    ///
-    /// # Errors
-    /// Returns an error on storage or encoding failure or a streaming response.
-    pub async fn export_transcript(
-        &self,
-        id: ConversationId,
-        format: TranscriptFormat,
-    ) -> Result<String, ExportError> {
-        let transcript = self.transcript(id).await?;
-        smol::unblock(move || render(&transcript, format)).await
+impl TranscriptFormat {
+    #[must_use]
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Markdown => "md",
+            Self::Json => "json",
+        }
     }
 
-    /// Publish a transcript at a user-selected path without overwriting files.
+    /// Format a complete snapshot on the caller's background worker.
     ///
     /// # Errors
-    /// Returns an error if export fails or the new file cannot be created.
-    pub async fn save_transcript(
-        &self,
-        id: ConversationId,
-        format: TranscriptFormat,
-        path: PathBuf,
-    ) -> Result<(), ExportError> {
-        let text = self.export_transcript(id, format).await?;
-        smol::unblock(move || write_new(&path, &text)).await
+    /// Returns an error on encoding failure or a streaming response.
+    pub fn render(self, transcript: &ConversationTranscript) -> Result<String, ExportError> {
+        if transcript
+            .messages
+            .iter()
+            .any(|m| m.status == MessageStatus::Streaming)
+        {
+            return Err(ExportError::Pending);
+        }
+        match self {
+            Self::Markdown => Ok(markdown(transcript)),
+            Self::Json => json(transcript),
+        }
+    }
+
+    /// Write a new transcript on a background worker without replacing files.
+    ///
+    /// # Errors
+    /// Returns an error if rendering fails or the new file cannot be created.
+    pub fn save(self, transcript: &ConversationTranscript, path: &Path) -> Result<(), ExportError> {
+        let text = self.render(transcript)?;
+        write_new(path, &text)
     }
 }
 
@@ -94,23 +88,6 @@ fn write_new(path: &Path, contents: &str) -> Result<(), ExportError> {
     Ok(())
 }
 
-fn render(
-    transcript: &ConversationTranscript,
-    format: TranscriptFormat,
-) -> Result<String, ExportError> {
-    if transcript
-        .messages
-        .iter()
-        .any(|m| m.status == MessageStatus::Streaming)
-    {
-        return Err(ExportError::Pending);
-    }
-    match format {
-        TranscriptFormat::Markdown => Ok(markdown(transcript)),
-        TranscriptFormat::Json => json(transcript),
-    }
-}
-
 fn markdown(transcript: &ConversationTranscript) -> String {
     let mut text = format!("# {}\n", transcript.title.replace(['\r', '\n'], " "));
     for message in &transcript.messages {
@@ -128,16 +105,63 @@ fn markdown(transcript: &ConversationTranscript) -> String {
             0 => {}
             1 => text.push_str("\n*1 image omitted.*\n"),
             n => {
-                writeln!(text, "\n*{n} images omitted.*").expect("writing to a String cannot fail")
+                writeln!(text, "\n*{n} images omitted.*").expect("writing to a String cannot fail");
             }
         }
         if !message.content.is_empty() {
             text.push('\n');
-            text.push_str(&message.content);
-            text.push('\n');
+            markdown_body(&mut text, &message.content);
         }
     }
     text
+}
+
+// Stopped replies may end inside a block. Keep the next speaker's heading
+// visible without modifying the source text in the JSON transcript.
+fn markdown_body(text: &mut String, content: &str) {
+    let mut open: Option<&str> = None;
+    for line in content.split('\n') {
+        let trimmed = line.trim_start_matches(' ');
+        let indent = line.len() - trimmed.len();
+        if indent <= 3 {
+            let trimmed = trimmed.trim_end_matches('\r');
+            if let Some(marker @ ('`' | '~')) = trimmed.chars().next() {
+                let rest = trimmed.trim_start_matches(marker);
+                let run = &trimmed[..trimmed.len() - rest.len()];
+                if let Some(start) = open {
+                    if run.starts_with(start) && rest.trim_matches([' ', '\t']).is_empty() {
+                        open = None;
+                    }
+                } else if run.len() >= 3 && (marker != '`' || !rest.contains('`')) {
+                    open = Some(run);
+                }
+            } else if open.is_none() && starts_raw_block(trimmed) {
+                // A blank line alone won't terminate these HTML blocks.
+                text.push_str(&line[..indent]);
+                text.push('\\');
+                text.push_str(&line[indent..]);
+                text.push('\n');
+                continue;
+            }
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    if let Some(marker) = open {
+        text.push_str(marker);
+        text.push('\n');
+    }
+}
+
+fn starts_raw_block(line: &str) -> bool {
+    let Some(tag) = line.strip_prefix('<') else {
+        return false;
+    };
+    let name = tag.split([' ', '\t', '>']).next().unwrap_or_default();
+    tag.starts_with(['!', '?'])
+        || ["pre", "script", "style", "textarea"]
+            .iter()
+            .any(|candidate| name.eq_ignore_ascii_case(candidate))
 }
 
 fn json(transcript: &ConversationTranscript) -> Result<String, ExportError> {

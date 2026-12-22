@@ -33,7 +33,8 @@ impl ConversationHistory {
         self.store.search(query, limit)
     }
 
-    pub(super) fn transcript(
+    /// Load the shareable fields from all saved pages in one snapshot.
+    pub fn transcript(
         &self,
         id: ConversationId,
     ) -> StorageFuture<magenta_core::ConversationTranscript> {
