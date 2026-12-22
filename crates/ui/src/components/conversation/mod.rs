@@ -173,6 +173,7 @@ pub enum ConversationViewEvent {
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
     ReusePrompt(String),
+    SavePrompt(String),
     LoadEarlier,
     LoadNewer,
     ReturnToLatest,

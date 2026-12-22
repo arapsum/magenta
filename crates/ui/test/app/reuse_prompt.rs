@@ -193,3 +193,43 @@ fn reuse_prompt_waits_for_pending_navigation_and_excludes_empty_or_assistant_tex
         assert_eq!(main.tab.composer.read(cx).draft_title(cx), "Reuse this");
     });
 }
+
+#[gpui_kit::test]
+fn save_to_library_copies_only_the_question_and_keeps_the_page_and_draft(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let mut loaded = page(7);
+    let question = "  Explain {{topic}}.\n\nInclude examples.  ";
+    let mut message = stored_message(&loaded, 19, MessageRole::User, question);
+    message.message.command_id = Some(CommandId::new("review"));
+    loaded.page.messages = vec![
+        message,
+        stored_message(&loaded, 20, MessageRole::Assistant, "Private response"),
+        stored_message(&loaded, 21, MessageRole::User, "  "),
+    ];
+    let (window, view) = load_page(cx, ports.clone(), loaded);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Preserve this draft");
+    assert!(visual.debug_bounds("save-prompt-20").is_none());
+    assert!(visual.debug_bounds("save-prompt-21").is_none());
+    click(&mut visual, "save-prompt-19");
+    visual.simulate_input("Teaching");
+    click(&mut visual, "library-save");
+    assert_eq!(
+        *ports.prompts.lock(),
+        [PromptTemplate {
+            name: "Teaching".into(),
+            body: question.into(),
+        }]
+    );
+    click(&mut visual, "library-close");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "Preserve this draft"
+        );
+        assert_eq!(main.open_tabs().count(), 1);
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(ports.saves.lock().is_empty());
+}

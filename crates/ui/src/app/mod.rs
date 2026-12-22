@@ -566,6 +566,9 @@ impl MainView {
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
                 }
+                ConversationViewEvent::SavePrompt(prompt) => {
+                    main.open_prompt_library(Some(prompt.clone()), window, cx);
+                }
                 ConversationViewEvent::ReusePrompt(prompt) => {
                     main.start_navigation(
                         history::Navigation::ReusePrompt(prompt.clone()),

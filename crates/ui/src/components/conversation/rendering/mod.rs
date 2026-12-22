@@ -164,7 +164,7 @@ impl ConversationView {
 
     fn user_message_actions(message: &Message, view: &Entity<Self>) -> AnyElement {
         let message_id = message.id.0;
-        let content = &message.content;
+        let content = gpui_kit::SharedString::from(message.content.clone());
         let copy = Clipboard::new(("copy-message", message_id))
             .value(content.clone())
             .tooltip("Copy message");
@@ -174,9 +174,25 @@ impl ConversationView {
             .gap(px(2.))
             .child(copy)
             .when(!content.trim().is_empty(), |this| {
-                let content = content.clone();
                 let view = view.clone();
+                let save_view = view.clone();
+                let saved_text = content.clone();
                 this.child(
+                    Button::new(("save-prompt", message_id))
+                        .debug_selector(move || format!("save-prompt-{message_id}"))
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(gpui_kit::assets::IconName::BookmarkPlus))
+                        .tooltip("Save to prompt library")
+                        .accessibility_label("Save to prompt library")
+                        .accessibility_id(format!("save-prompt-{message_id}"))
+                        .on_click(move |_, _, cx| {
+                            save_view.update(cx, |_, cx| {
+                                cx.emit(ConversationViewEvent::SavePrompt(saved_text.to_string()));
+                            });
+                        }),
+                )
+                .child(
                     Button::new(("reuse-prompt", message_id))
                         .debug_selector(move || format!("reuse-prompt-{message_id}"))
                         .ghost()
@@ -187,7 +203,7 @@ impl ConversationView {
                         .accessibility_id(format!("reuse-prompt-{message_id}"))
                         .on_click(move |_, _, cx| {
                             view.update(cx, |_, cx| {
-                                cx.emit(ConversationViewEvent::ReusePrompt(content.clone()));
+                                cx.emit(ConversationViewEvent::ReusePrompt(content.to_string()));
                             });
                         }),
                 )
