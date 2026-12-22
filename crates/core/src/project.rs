@@ -32,6 +32,14 @@ pub struct WorkspaceDocument {
     pub language: String,
 }
 
+/// Project-relative paths for quick navigation. The index lives only while
+/// the picker is open. An incomplete scan must be identified in the UI.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkspaceFiles {
+    pub paths: Vec<String>,
+    pub incomplete: bool,
+}
+
 pub trait ProjectStore: Send + Sync {
     fn projects(&self) -> StorageFuture<Vec<Project>>;
     fn upsert_project(&self, project: Project) -> StorageFuture<()>;
@@ -41,6 +49,16 @@ pub trait ProjectStore: Send + Sync {
 pub trait WorkspaceBrowser: Send + Sync {
     fn canonicalize_root(&self, root: PathBuf) -> WorkspaceFuture<PathBuf>;
     fn list_directory(&self, root: PathBuf, path: String) -> WorkspaceFuture<Vec<WorkspaceEntry>>;
+    /// List file names without loading document contents.
+    fn file_paths(&self, _root: PathBuf) -> WorkspaceFuture<WorkspaceFiles> {
+        Box::pin(async {
+            Err(crate::WorkspaceError::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "project file search is unavailable",
+            )))
+        })
+    }
+
     fn read_document(&self, root: PathBuf, path: String) -> WorkspaceFuture<WorkspaceDocument>;
 
     /// Reads a document for disclosure to a provider. Implementations must

@@ -105,6 +105,18 @@ impl ProjectCatalog {
         self.browser.list_directory(root, path).await
     }
 
+    /// List project paths for a local quick-open picker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a workspace error if the folder is unavailable.
+    pub async fn file_paths(
+        &self,
+        root: PathBuf,
+    ) -> Result<magenta_core::WorkspaceFiles, WorkspaceError> {
+        self.browser.file_paths(root).await
+    }
+
     /// Reads one bounded, supported document from a project.
     ///
     /// # Errors

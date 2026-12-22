@@ -53,6 +53,12 @@ impl WorkspaceBrowser for LocalWorkspace {
         }))
     }
 
+    fn file_paths(&self, root: PathBuf) -> WorkspaceFuture<magenta_core::WorkspaceFiles> {
+        Box::pin(smol::unblock(move || {
+            crate::quick_open::file_paths(&root).map_err(WorkspaceError::new)
+        }))
+    }
+
     fn read_document(&self, root: PathBuf, relative: String) -> WorkspaceFuture<WorkspaceDocument> {
         Box::pin(smol::unblock(move || {
             browse_document(&root, &relative).map_err(WorkspaceError::new)

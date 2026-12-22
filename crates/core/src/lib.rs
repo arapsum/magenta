@@ -65,6 +65,7 @@ pub use models::{ModelCatalog, ModelCatalogFuture, ModelDescriptor};
 pub use notes::{NoteRevision, NoteSource, NoteStore, NoteStoreError, WorkingNote};
 pub use project::{
     Project, ProjectStore, WorkspaceBrowser, WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind,
+    WorkspaceFiles,
 };
 pub use prompts::{PromptStore, PromptStoreError, PromptTemplate};
 pub use provider_commands::{
