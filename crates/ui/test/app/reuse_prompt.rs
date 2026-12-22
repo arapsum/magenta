@@ -10,7 +10,7 @@ const COPY: &str = "cmd-c";
 #[cfg(not(target_os = "macos"))]
 const COPY: &str = "ctrl-c";
 
-fn stored_message(
+pub(super) fn stored_message(
     page: &ConversationPage,
     id: u64,
     role: MessageRole,
@@ -36,7 +36,7 @@ fn stored_message(
     }
 }
 
-fn load_page(
+pub(super) fn load_page(
     cx: &mut TestAppContext,
     ports: Arc<TestPorts>,
     loaded: ConversationPage,
@@ -62,7 +62,7 @@ fn load_page(
     (window, view)
 }
 
-fn click(visual: &mut VisualTestContext, id: &'static str) {
+pub(super) fn click(visual: &mut VisualTestContext, id: &'static str) {
     let bounds = visual
         .debug_bounds(id)
         .unwrap_or_else(|| panic!("missing {id}"));

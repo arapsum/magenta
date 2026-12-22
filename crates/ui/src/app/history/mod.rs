@@ -1,4 +1,5 @@
 mod archive;
+mod branch;
 mod conversation_operations;
 mod operations;
 
@@ -20,6 +21,7 @@ pub(super) enum Operation {
     Renaming,
     Deleting,
     Archiving,
+    Branching,
 }
 
 #[derive(Clone)]
@@ -31,6 +33,7 @@ pub(super) enum Navigation {
     CloseTab(u64),
     Conversation(ConversationId),
     Latest(ConversationId),
+    Origin(magenta_core::BranchOrigin),
     SearchResult(ConversationSearchResult),
 }
 
@@ -192,6 +195,10 @@ impl MainView {
         let (id, target) = match id {
             Navigation::Conversation(id) => (id, self.response_runs.recovered_review_target(id)),
             Navigation::Latest(id) => (id, None),
+            Navigation::Origin(origin) => (
+                origin.conversation_id,
+                Some((origin.message_sequence, origin.message_id)),
+            ),
             Navigation::SearchResult(result) => (
                 result.conversation_id,
                 result.message_sequence.zip(result.message_id),

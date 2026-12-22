@@ -16,6 +16,7 @@ pub(super) struct ConversationTab {
     pub(super) conversation: Entity<ConversationView>,
     pub(super) workbench: Option<Entity<AgentWorkbench>>,
     pub(super) workbench_open: bool,
+    pub(super) origin: Option<magenta_core::BranchOrigin>,
 }
 
 impl ConversationTab {
@@ -84,6 +85,7 @@ impl Tabs {
             conversation,
             workbench,
             workbench_open: false,
+            origin: None,
         }
     }
 
@@ -237,6 +239,7 @@ impl MainView {
             self.append_tab(window, cx);
         }
         self.tab.id = Some(id);
+        self.load_branch_origin(id, cx);
         let draft = self.tabs.take_draft(Some(id));
         self.tab.composer.update(cx, |composer, cx| {
             if let Some(draft) = draft {

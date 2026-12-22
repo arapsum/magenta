@@ -14,6 +14,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, px, size};
 
 mod account;
 mod behavior;
+mod branch;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
 mod export;
@@ -54,6 +55,9 @@ struct TestPorts {
     prepared_turn: Mutex<Option<PreparedTurn>>,
     review_target: Mutex<Option<(Conversation, StoredMessage)>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
+    branches: Mutex<Vec<(ConversationId, MessageId)>>,
+    branch_result: Mutex<Option<ConversationPage>>,
+    origins: Mutex<std::collections::HashMap<ConversationId, BranchOrigin>>,
     saves: Mutex<Vec<Message>>,
     deleted: Mutex<Vec<ConversationId>>,
     requests: AtomicUsize,
@@ -177,6 +181,17 @@ impl ConversationStore for TestPorts {
             })
             .collect();
         Box::pin(async move { Ok(results) })
+    }
+    fn branch(&self, id: ConversationId, through: MessageId) -> StorageFuture<ConversationPage> {
+        self.branches.lock().push((id, through));
+        let Some(page) = self.branch_result.lock().take() else {
+            return failure();
+        };
+        Box::pin(async move { Ok(page) })
+    }
+    fn branch_origin(&self, id: ConversationId) -> StorageFuture<Option<BranchOrigin>> {
+        let origin = self.origins.lock().get(&id).cloned();
+        Box::pin(async move { Ok(origin) })
     }
     fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
         let Some(transcript) = self.transcripts.lock().get(&id).cloned() else {

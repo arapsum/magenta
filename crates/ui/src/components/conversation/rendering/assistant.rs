@@ -126,6 +126,9 @@ impl ConversationView {
                             .items_center()
                             .gap(px(2.))
                             .child(copy)
+                            .when(message.status == MessageStatus::Complete, |row| {
+                                row.child(Self::branch_action(message, view))
+                            })
                             .child(
                                 Button::new(("regenerate-message", message_id.0))
                                     .ghost()
@@ -146,6 +149,25 @@ impl ConversationView {
                 },
             )
             .into_any_element()
+    }
+
+    fn branch_action(message: &Message, view: &Entity<Self>) -> Button {
+        let view = view.clone();
+        let id = message.conversation_id;
+        let through = message.id;
+        Button::new(("branch-message", through.0))
+            .debug_selector(move || format!("branch-message-{}", through.0))
+            .ghost()
+            .xsmall()
+            .icon(Icon::new(gpui_kit::assets::IconName::GitBranch))
+            .tooltip("Branch through this response in a new chat without project access")
+            .accessibility_id(format!("branch-message-{}", through.0))
+            .accessibility_label("Branch in new chat")
+            .on_click(move |_, _, cx| {
+                view.update(cx, |_, cx| {
+                    cx.emit(ConversationViewEvent::Branch(id, through))
+                });
+            })
     }
 
     fn has_successful_retry(&self, message_id: MessageId) -> bool {

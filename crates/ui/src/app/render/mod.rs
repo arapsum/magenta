@@ -154,6 +154,9 @@ impl MainView {
                                 .when_some(self.render_archived_banner(cx), |this, banner| {
                                     this.child(banner)
                                 })
+                                .when_some(self.branch_banner(cx), |this, banner| {
+                                    this.child(banner)
+                                })
                                 .when_some(self.render_thread_find(cx), |this, find| {
                                     this.child(find)
                                 })

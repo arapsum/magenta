@@ -586,6 +586,9 @@ impl MainView {
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
                 }
+                ConversationViewEvent::Branch(id, through) => {
+                    main.branch(*id, *through, window, cx);
+                }
                 ConversationViewEvent::SavePrompt(prompt) => {
                     main.open_prompt_library(Some(prompt.clone()), window, cx);
                 }
