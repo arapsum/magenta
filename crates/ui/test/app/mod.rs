@@ -23,6 +23,7 @@ mod discuss_change;
 mod export;
 mod finder;
 mod notes;
+mod polish;
 mod prompts;
 mod questions;
 mod quick_open;

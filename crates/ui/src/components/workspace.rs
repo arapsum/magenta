@@ -332,6 +332,7 @@ fn render_setup_item(
 fn render_landing_shell(
     content: AnyElement,
     setup: bool,
+    recent: Option<AnyElement>,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
     v_flex()
@@ -354,8 +355,16 @@ fn render_landing_shell(
                         .justify_center()
                         .px(px(32.))
                         .pt(px(24.))
-                        .pb(px(if setup { 32. } else { 116. }))
-                        .child(content),
+                        .pb(px(if setup || recent.is_some() { 32. } else { 116. }))
+                        .child(
+                            v_flex()
+                                .w_full()
+                                .flex_grow(1.)
+                                .items_center()
+                                .justify_center()
+                                .child(content),
+                        )
+                        .children(recent),
                 ),
         )
         .into_any_element()
@@ -367,13 +376,14 @@ pub fn render(
     name: Option<&str>,
     setup: Option<SetupReadiness>,
     compact_setup: bool,
+    recent: Option<AnyElement>,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
     let mode = composer.read(cx).mode();
     let has_setup = setup.is_some();
     let content = render_landing_content(&mode, composer, name, setup, compact_setup, cx);
 
-    render_landing_shell(content, has_setup, cx)
+    render_landing_shell(content, has_setup, recent, cx)
 }
 
 #[cfg(test)]

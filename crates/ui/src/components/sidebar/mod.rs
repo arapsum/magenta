@@ -127,6 +127,15 @@ impl SidebarView {
         self.finder_launcher_focus.focus(window, cx);
     }
 
+    pub(crate) fn recent_chats(&self, project: Option<&Path>) -> Vec<&ConversationSummary> {
+        // History arrives newest first, before pin and date grouping.
+        self.conversations
+            .iter()
+            .filter(|chat| chat.workspace_root.as_deref() == project)
+            .take(3)
+            .collect()
+    }
+
     pub(crate) fn matching_conversations(
         &self,
         query: &str,

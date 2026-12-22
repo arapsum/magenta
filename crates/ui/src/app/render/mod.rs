@@ -1,3 +1,5 @@
+mod recent;
+
 use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
@@ -22,7 +24,7 @@ impl MainView {
     fn conversation_content(
         &self,
         narrow: bool,
-        compact_setup: bool,
+        window: &Window,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let conversation = if self.tab.id.is_some() {
@@ -35,7 +37,19 @@ impl MainView {
                 .connected()
                 .filter(|account| account.provider.0 == "openai")
                 .and_then(|account| account.name.as_deref());
-            workspace::render(&self.tab.composer, name, setup, compact_setup, cx)
+            let recent = if setup.is_none() {
+                self.recent_chats(window, cx)
+            } else {
+                None
+            };
+            workspace::render(
+                &self.tab.composer,
+                name,
+                setup,
+                window.viewport_size().height < px(800.),
+                recent,
+                cx,
+            )
         };
         let Some(workbench) = self.tab.workbench.as_ref() else {
             return conversation;
@@ -335,8 +349,7 @@ impl Render for MainView {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         let compact_workbench = self.compact_workbench(window, cx);
-        let compact_setup = window.viewport_size().height < px(800.);
-        let content = self.conversation_content(compact_workbench, compact_setup, cx);
+        let content = self.conversation_content(compact_workbench, window, cx);
         self.render_frame(content, window.viewport_size().width, cx)
     }
 }
