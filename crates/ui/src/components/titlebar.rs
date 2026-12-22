@@ -67,6 +67,20 @@ mod linux {
         fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
             let state = title_bar_state(window, cx);
             if title_bar_hidden(window) {
+                // Server decorations and fullscreen replace window controls,
+                // but the conversation tabs must remain reachable.
+                if self.show_maximize {
+                    return h_flex()
+                        .id("title-bar")
+                        .h(LINUX_TITLE_BAR_HEIGHT)
+                        .w_full()
+                        .flex_shrink_0()
+                        .bg(cx.theme().title_bar)
+                        .border_b_1()
+                        .border_color(title_bar_border(window, cx))
+                        .child(self.controls)
+                        .into_any_element();
+                }
                 return hidden_title_bar();
             }
 

@@ -28,7 +28,7 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
 impl MainView {
     pub(in crate::app) fn on_tab_action(
         &mut self,
-        action: &TabAction,
+        action: TabAction,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
@@ -47,7 +47,7 @@ impl MainView {
             }
             TabAction::Next | TabAction::Previous => {
                 let count = self.tabs.inactive.len() + 1;
-                let offset = if *action == TabAction::Next {
+                let offset = if action == TabAction::Next {
                     1
                 } else {
                     count - 1

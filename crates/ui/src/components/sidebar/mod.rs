@@ -42,7 +42,7 @@ pub(super) use profile::{ProfileDetails, profile_details};
 
 use self::model::title_matches;
 
-const EXPANDED_WIDTH: gpui_kit::Pixels = px(280.);
+pub const EXPANDED_WIDTH: gpui_kit::Pixels = px(280.);
 const ROW_HEIGHT: gpui_kit::Pixels = px(36.);
 const ROW_RADIUS: gpui_kit::Pixels = px(8.);
 const SECTION_LABEL_HEIGHT: gpui_kit::Pixels = px(30.);

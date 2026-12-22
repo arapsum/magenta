@@ -53,7 +53,7 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
     visual.simulate_keystrokes(REOPEN);
     visual.run_until_parked();
     view.read_with(cx, |main, cx| {
-        assert!(main.tab.composer.read(cx).has_draft(cx))
+        assert!(main.tab.composer.read(cx).has_draft(cx));
     });
     visual.simulate_keystrokes("ctrl-shift-tab");
     visual.simulate_keystrokes(CLOSE);
@@ -78,7 +78,7 @@ fn closing_the_last_chat_keeps_history_and_reopening_restores_its_draft(cx: &mut
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.navigate(Some(ConversationId(7)), window, cx)
+                main.navigate(Some(ConversationId(7)), window, cx);
             });
         })
         .unwrap();
@@ -149,5 +149,57 @@ fn delayed_history_and_background_file_changes_cannot_replace_the_selected_tab(
         assert_eq!(main.tab.id, Some(ConversationId(1)));
         assert_eq!(main.open_tabs().count(), 2);
         assert!(main.loading_conversation.is_none());
+    });
+}
+
+#[gpui_kit::test]
+fn pointer_controls_open_switch_and_close_without_selecting_a_background_tab(
+    cx: &mut TestAppContext,
+) {
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    cx.run_until_parked();
+    let first = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    for selector in [
+        "new-conversation-tab",
+        "new-conversation-tab",
+        "conversation-tab-0",
+        "close-conversation-tab-1",
+    ] {
+        let bounds = visual
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("missing {selector}"));
+        visual.simulate_click(bounds.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+    }
+    view.read_with(cx, |main, _| {
+        assert_eq!(main.tab.key(), first);
+        assert_eq!(main.open_tabs().count(), 2);
+    });
+}
+
+#[gpui_kit::test]
+fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    for _ in 0..5 {
+        visual.simulate_keystrokes(NEW);
+        visual.run_until_parked();
+    }
+    let tab = visual.debug_bounds("conversation-tab-5").unwrap();
+    let close = visual.debug_bounds("close-conversation-tab-5").unwrap();
+    let new = visual.debug_bounds("new-conversation-tab").unwrap();
+    let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+    assert!(tab.size.width >= px(88.));
+    assert!(close.right() <= new.left() && new.right() <= menu.left());
+    assert!(menu.right() < px(420.));
+    visual.simulate_click(menu.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert_eq!(main.open_tabs().count(), 6);
+        assert_ne!(main.tab.key(), main.open_tabs().last().unwrap().key());
     });
 }

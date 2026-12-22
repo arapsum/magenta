@@ -7,7 +7,7 @@ use super::{GenerationSelection, PromptComposer, ReferenceImage};
 
 /// Only the unsent input survives closing a tab. Never restore a retry
 /// target or the live view and its background tasks.
-pub(crate) struct Draft {
+pub struct Draft {
     prompt: SharedString,
     attachments: Vec<ReferenceImage>,
     command: Option<CommandId>,
@@ -16,6 +16,26 @@ pub(crate) struct Draft {
 }
 
 impl PromptComposer {
+    pub(crate) fn draft_title(&self, cx: &App) -> String {
+        let prompt = self.input.read(cx).value();
+        if let Some(line) = prompt.trim_start().lines().next() {
+            return line.chars().take(64).collect();
+        }
+        if let Some(command) = &self.selected_command {
+            return format!("/{}", command.0);
+        }
+        if let Some(image) = self.attachments.first() {
+            return image.name.to_string();
+        }
+        self.workspace_root
+            .as_deref()
+            .and_then(std::path::Path::file_name)
+            .map_or_else(
+                || "New chat".to_owned(),
+                |name| name.to_string_lossy().into_owned(),
+            )
+    }
+
     pub(crate) fn is_pristine(&self, cx: &App) -> bool {
         self.input.read(cx).value().is_empty()
             && !self.has_draft(cx)

@@ -1,0 +1,230 @@
+use super::super::runs::RunIndicator;
+use super::actions::TabAction;
+use super::*;
+use gpui_kit::Pixels;
+use gpui_kit::component::{
+    menu::{DropdownMenu as _, PopupMenuItem},
+    tooltip::Tooltip,
+};
+
+struct TabLabel {
+    key: u64,
+    title: String,
+    activity: Option<RunIndicator>,
+}
+
+impl TabLabel {
+    fn accessible_title(&self) -> String {
+        let status = match self.activity {
+            None => return self.title.clone(),
+            Some(RunIndicator::Running) => "responding",
+            Some(RunIndicator::AwaitingApproval) => "needs review",
+            Some(RunIndicator::Unsaved) => "unsaved response",
+        };
+        format!("{}, {status}", self.title)
+    }
+}
+
+impl MainView {
+    fn tab_label(&self, tab: &ConversationTab, cx: &gpui_kit::App) -> TabLabel {
+        let title = tab.id.map_or_else(
+            || tab.composer.read(cx).draft_title(cx),
+            |id| {
+                let title = self
+                    .sidebar
+                    .read(cx)
+                    .title_for(id)
+                    .or_else(|| {
+                        tab.conversation
+                            .read(cx)
+                            .conversation_details()
+                            .map(|chat| chat.title)
+                    })
+                    .unwrap_or_else(|| "New chat".into());
+                crate::components::conversation::polished_conversation_title(&title)
+            },
+        );
+        TabLabel {
+            key: tab.key(),
+            title,
+            activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
+        }
+    }
+
+    pub(in crate::app) fn conversation_tabs(
+        &self,
+        width: Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
+        // Leave space for the sidebar toggle, new tab and menu buttons,
+        // window controls and a draggable section of the title bar.
+        let available = (width - px(258.)).max(px(68.));
+        let count = self.tabs.inactive.len() + 1;
+        let mut slots = 1;
+        let mut remaining = available - px(116.);
+        while slots < count && remaining >= px(116.) {
+            remaining -= px(116.);
+            slots += 1;
+        }
+        let start = self.tabs.index.saturating_sub(slots / 2).min(count - slots);
+        let labels = self
+            .open_tabs()
+            .enumerate()
+            .skip(start)
+            .take(slots)
+            .map(|(i, tab)| self.render_tab(i, &self.tab_label(tab, cx), cx));
+
+        h_flex()
+            .min_w_0()
+            .items_center()
+            .h_full()
+            .gap(px(3.))
+            .child(
+                h_flex()
+                    .id("conversation-tabs")
+                    .role(Role::TabList)
+                    .aria_label("Open conversations")
+                    .min_w_0()
+                    .max_w(available)
+                    .items_center()
+                    .gap(px(2.))
+                    .h_full()
+                    .children(labels),
+            )
+            .child(
+                Button::new("new-conversation-tab")
+                    .debug_selector(|| "new-conversation-tab".into())
+                    .ghost()
+                    .xsmall()
+                    .size(px(24.))
+                    .p_0()
+                    .icon(IconName::Plus)
+                    .tooltip(if cfg!(target_os = "macos") {
+                        "New tab (⌘T)"
+                    } else {
+                        "New tab (Ctrl+T)"
+                    })
+                    .accessibility_id("new-conversation-tab")
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.on_tab_action(TabAction::New, window, cx);
+                    })),
+            )
+            .when(count > 1 || !self.tabs.closed.is_empty(), |row| {
+                row.child(Self::tab_menu(cx))
+            })
+            .into_any_element()
+    }
+
+    fn render_tab(&self, index: usize, label: &TabLabel, cx: &Context<'_, Self>) -> AnyElement {
+        let key = label.key;
+        let selected = self.tabs.index == index;
+        let theme = cx.theme();
+        let hover = theme.foreground.opacity(0.06);
+        let tooltip = label.accessible_title();
+        h_flex()
+            .id(("conversation-tab", key))
+            .debug_selector(move || format!("conversation-tab-{index}"))
+            .role(Role::Tab)
+            .aria_selected(selected)
+            .aria_label(tooltip.clone())
+            .w(px(182.))
+            .min_w_0()
+            .h(px(26.))
+            .items_center()
+            .rounded(px(6.))
+            .pl(px(9.))
+            .pr(px(3.))
+            .gap(px(5.))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .text_color(theme.muted_foreground)
+            .when(selected, |tab| {
+                tab.bg(theme.magenta.opacity(0.10))
+                    .text_color(theme.foreground)
+                    .font_medium()
+            })
+            .when(!selected, |tab| tab.hover(move |tab| tab.bg(hover)))
+            .on_click(cx.listener(move |main, _, window, cx| {
+                main.start_navigation(Navigation::SelectTab(key), window, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |main, _, window, cx| {
+                    cx.stop_propagation();
+                    main.start_navigation(Navigation::CloseTab(key), window, cx);
+                }),
+            )
+            .when_some(label.activity, |tab, activity| {
+                let color = match activity {
+                    RunIndicator::Running => theme.magenta,
+                    RunIndicator::AwaitingApproval => theme.warning,
+                    RunIndicator::Unsaved => theme.danger,
+                };
+                tab.child(div().size(px(7.)).flex_none().rounded_full().bg(color))
+            })
+            .child(
+                div()
+                    .id(("conversation-tab-label", key))
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
+                    .child(label.title.clone()),
+            )
+            .child(
+                Button::new(("close-conversation-tab", key))
+                    .debug_selector(move || format!("close-conversation-tab-{index}"))
+                    .ghost()
+                    .xsmall()
+                    .size(px(20.))
+                    .p_0()
+                    .icon(IconName::Close)
+                    .text_color(theme.muted_foreground)
+                    .tooltip("Close tab")
+                    .accessibility_id(format!("close-conversation-tab-{index}"))
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        cx.stop_propagation();
+                        main.start_navigation(Navigation::CloseTab(key), window, cx);
+                    })),
+            )
+            .into_any_element()
+    }
+
+    fn tab_menu(cx: &Context<'_, Self>) -> AnyElement {
+        let view = cx.entity();
+        Button::new("conversation-tab-menu")
+            .debug_selector(|| "conversation-tab-menu".into())
+            .ghost()
+            .xsmall()
+            .size(px(24.))
+            .p_0()
+            .icon(IconName::ChevronDown)
+            .tooltip("All tabs")
+            .accessibility_id("conversation-tab-menu")
+            .dropdown_menu(move |mut menu, window, cx| {
+                let main = view.read(cx);
+                menu = menu.scrollable(true);
+                for tab in main.open_tabs() {
+                    let key = tab.key();
+                    let label = main.tab_label(tab, cx);
+                    menu = menu.item(
+                        PopupMenuItem::new(label.accessible_title())
+                            .checked(key == main.tab.key())
+                            .on_click(window.listener_for(&view, move |main, _, window, cx| {
+                                main.start_navigation(Navigation::SelectTab(key), window, cx);
+                            })),
+                    );
+                }
+                menu.item(PopupMenuItem::separator()).item(
+                    PopupMenuItem::new("Reopen closed tab")
+                        .disabled(main.tabs.closed.is_empty())
+                        .on_click(window.listener_for(&view, |main, _, window, cx| {
+                            main.on_tab_action(TabAction::Reopen, window, cx);
+                        })),
+                )
+            })
+            .into_any_element()
+    }
+}

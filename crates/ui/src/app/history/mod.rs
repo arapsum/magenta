@@ -148,7 +148,7 @@ impl MainView {
         if self.page_task.take().is_some() {
             self.tab
                 .conversation
-                .update(cx, |view, cx| view.cancel_page_load(cx));
+                .update(cx, super::ConversationView::cancel_page_load);
         }
         self.loading_conversation = None;
         self.continue_navigation(window, cx);

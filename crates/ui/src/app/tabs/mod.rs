@@ -1,11 +1,12 @@
 mod actions;
+mod render;
 
 use super::history::Navigation;
 use super::*;
 use crate::components::prompt_input::Draft;
 use magenta_core::Conversation;
 
-pub(super) use actions::bind_keys;
+pub(super) use actions::{TabAction, bind_keys};
 
 /// View state for one conversation, including a draft before its first send.
 /// Streams and persistence belong to the window and can outlive this view.
@@ -210,7 +211,7 @@ impl MainView {
             self.select_tab(key, window, cx);
             self.tab
                 .composer
-                .update(cx, |composer, cx| composer.clear_model_retry(cx));
+                .update(cx, PromptComposer::clear_model_retry);
             return;
         }
         if !self.tab.is_empty(cx) {

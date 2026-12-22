@@ -23,7 +23,7 @@ use magenta_core::{
 use crate::{ErrorPresentation, MagentaError, components::code_fence};
 
 mod drafts;
-pub(crate) use drafts::Draft;
+pub use drafts::Draft;
 mod generation;
 mod lifecycle;
 mod submission;

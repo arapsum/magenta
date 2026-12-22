@@ -2,7 +2,7 @@ use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
 impl MainView {
-    fn titlebar_controls(&self, cx: &Context<'_, Self>) -> AnyElement {
+    fn titlebar_controls(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
         let sidebar_view = self.sidebar.clone();
         let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
         let toggle_icon = if sidebar_collapsed {
@@ -15,21 +15,12 @@ impl MainView {
         } else {
             "Hide sidebar"
         };
-        let title = self
-            .tab
-            .id
-            .and_then(|id| self.sidebar.read(cx).title_for(id))
-            .as_deref()
-            .map_or_else(
-                || "New conversation".to_owned(),
-                crate::components::conversation::polished_conversation_title,
-            );
-
         h_flex()
             .id("titlebar-controls")
             .h_full()
             .items_center()
-            .gap(px(10.))
+            .min_w_0()
+            .gap(px(6.))
             .px(px(8.))
             .child(
                 Button::new("titlebar-sidebar-toggle")
@@ -42,18 +33,7 @@ impl MainView {
                         sidebar_view.update(cx, SidebarView::toggle_collapsed);
                     }),
             )
-            .child(div().h(px(12.)).w(px(1.)).bg(cx.theme().border))
-            .child(
-                div()
-                    .min_w_0()
-                    .max_w(px(260.))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(title),
-            )
+            .child(self.conversation_tabs(width, cx))
             .into_any_element()
     }
 
@@ -95,7 +75,12 @@ impl MainView {
             .into_any_element()
     }
 
-    fn main_panel(&self, content: AnyElement, _narrow: bool, cx: &Context<'_, Self>) -> AnyElement {
+    fn main_panel(
+        &self,
+        content: AnyElement,
+        width: gpui_kit::Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let view = cx.entity();
         div()
             .flex()
@@ -103,7 +88,7 @@ impl MainView {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .child(titlebar::render(self.titlebar_controls(cx)))
+            .child(titlebar::render(self.titlebar_controls(width, cx)))
             .child(
                 div().flex().flex_1().min_h_0().min_w_0().child(
                     div()
@@ -173,13 +158,15 @@ impl MainView {
     fn render_frame(
         &self,
         content: AnyElement,
-        narrow: bool,
+        width: gpui_kit::Pixels,
         show_sidebar: bool,
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
         div()
             .track_focus(&self.focus_handle)
-            .on_action(cx.listener(Self::on_tab_action))
+            .on_action(cx.listener(|main, action: &tabs::TabAction, window, cx| {
+                main.on_tab_action(*action, window, cx);
+            }))
             .on_action(cx.listener(|main, _: &OpenConversationFinder, window, cx| {
                 main.open_finder(window, cx);
             }))
@@ -208,7 +195,7 @@ impl MainView {
             .size_full()
             .bg(cx.theme().tokens.background.background)
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
-            .child(self.main_panel(content, narrow, cx))
+            .child(self.main_panel(content, width, cx))
             .when(self.finder_open.is_open(), |this| {
                 this.child(self.finder_overlay(cx))
             })
@@ -287,6 +274,12 @@ impl Render for MainView {
         let content = self.conversation_content(compact_workbench, compact_setup, cx);
         let sidebar_collapsed = self.sidebar.read(cx).is_collapsed();
         let show_sidebar = !narrow && !sidebar_collapsed;
-        self.render_frame(content, narrow, show_sidebar, cx)
+        let width = window.viewport_size().width
+            - if show_sidebar {
+                crate::components::sidebar::EXPANDED_WIDTH
+            } else {
+                px(0.)
+            };
+        self.render_frame(content, width, show_sidebar, cx)
     }
 }
