@@ -192,10 +192,15 @@ process handles a prompt. If the local model fails, Magenta keeps the
 failure local. Preview sessions can still inspect existing conversations
 and resolve recovered project reviews, including an explicit Apply.
 
+**Settings → About** previews an allowlisted diagnostic summary. Copying
+it places that exact text on your clipboard. **Report a problem** opens
+the GitHub issue chooser without sending your summary. Follow the
+[security policy](../SECURITY.md) for sensitive reports.
+
 There is no built-in telemetry or automatic diagnostic upload. Logs are local,
 but technical error chains may include local details. Increasing `RUST_LOG`
-verbosity can expose more diagnostic context. Review logs before sharing;
-only structured response-failure details have an explicit allowlist.
+verbosity can expose more diagnostic context. Review logs before sharing.
+The [threat model](threat-model.md) covers what each component can access.
 
 ## Backups and release gates
 

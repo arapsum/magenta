@@ -8,6 +8,12 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Inspect the version, local files and a sanitized summary in Settings.
+  Copy the summary or open the issue chooser without automatically sharing it.
+- Reduce motion and navigate the file tree and review inbox with the keyboard.
+- Build a Linux desktop package with a desktop entry, checksums, component
+  inventory and third-party notices using the Alpha release workflow.
+
 - One conversation for questions, images and project tasks. Attach or detach
   a folder without leaving the thread or losing your draft.
 - Conversation tabs with separate drafts and file views, keyboard navigation,

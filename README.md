@@ -319,8 +319,9 @@ verification commands. The package names below are also the names accepted by
 | [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | application, core |
 | [magenta-desktop](crates/desktop/README.md) | `magenta` executable, adapter wiring, assets, windows and diagnostics | All six library crates |
 
-See also the [development guide](docs/development.md) and
-[error-handling guide](docs/error-handling.md). Generate the API reference with:
+See also the [development guide](docs/development.md),
+[error-handling guide](docs/error-handling.md),
+[threat model](docs/threat-model.md) and [release guide](docs/releasing.md). Generate the API reference with:
 
 ```bash
 cargo doc --workspace --locked --all-features --no-deps
@@ -531,6 +532,18 @@ It stops before executing a third consecutive identical tool batch, comparing
 tool names and normalized arguments. These are fixed guards, not user settings.
 See the [application guide](crates/application/README.md) for orchestration and
 the [workspace guide](crates/workspace/README.md) for file and command limits.
+
+## Accessibility and diagnostics
+
+In **Settings → Appearance**, turn on **Reduce motion** for a static
+progress indicator. The desktop motion preference also applies. In the
+workbench, Tab to the file tree, use the arrow keys to navigate and press
+Enter to open a file or toggle a folder.
+
+**Settings → About** shows the version and local storage locations.
+Inspect the diagnostic preview before copying it. **Report a problem**
+opens the GitHub issue chooser. You decide what to share. Follow the
+[security policy](SECURITY.md) for private reports.
 
 ## Development
 

@@ -154,7 +154,7 @@ for crashes, provider failures, agent behavior and packaging problems.
 Triage the version, checksum, Ubuntu release, display backend and
 reproducibility in a synthetic project first. Accept the sanitized
 diagnostic summary after the reporter has inspected it. Route security
-and privacy reports through [private vulnerability reporting](https://github.com/arapsum/magenta/security/advisories/new).
+and privacy reports through the [security policy](../SECURITY.md).
 Keep credentials, project files, prompt text and database backups out of
 public issues. Link duplicated reports, record affected versions and
 workarounds, and keep a release blocker open until the fix passes its

@@ -53,8 +53,13 @@ existing AI apps and sequence product work alongside these release gates.
 - **Next release priority** is an end-to-end [desktop qualification](docs/development.md#desktop-qualification)
   on Ubuntu 24.04 under both display backends. Combine live sign-in, restart,
   an approved project edit and disconnect in the same disposable profile.
-- Remaining release work includes a security review, diagnostics,
-  accessibility and performance evidence, packaging and rollback rehearsals.
+- [About and diagnostics](README.md#accessibility-and-diagnostics) previews
+  a local report. Reduced motion and keyboard navigation cover the file tree
+  and inbox. See the [security policy](SECURITY.md), [threat model](docs/threat-model.md)
+  and [package and release workflow](docs/releasing.md).
+- Remaining release work includes a security review, broader accessibility
+  and performance evidence, a full Ubuntu package rehearsal, rollback and
+  feedback from real installations.
 
 ## Milestone 1: Define the Alpha contract
 
