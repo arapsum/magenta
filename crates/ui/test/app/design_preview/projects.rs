@@ -46,6 +46,7 @@ fn folders() -> (Vec<Project>, ProjectOrganization) {
                 display_name: Some(name.to_owned()),
                 group: group.map(str::to_owned),
                 pinned: group.is_none(),
+                ..ProjectPreferences::default()
             },
         );
         projects.push(Project {

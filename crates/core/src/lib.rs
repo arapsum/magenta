@@ -70,7 +70,7 @@ pub use message::{
 pub use models::{ModelCatalog, ModelCatalogFuture, ModelDescriptor};
 pub use notes::{NoteRevision, NoteSource, NoteStore, NoteStoreError, WorkingNote};
 pub use project::{
-    Project, ProjectGroup, ProjectOrganization, ProjectOrganizationChange,
+    Project, ProjectColor, ProjectGroup, ProjectOrganization, ProjectOrganizationChange,
     ProjectOrganizationStore, ProjectPreferences, ProjectStore, WorkspaceBrowser,
     WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind, WorkspaceFiles,
 };

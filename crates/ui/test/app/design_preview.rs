@@ -12,6 +12,7 @@ mod reading;
 mod search;
 mod settings;
 mod sharing;
+mod spaces;
 mod workbench;
 mod worktrees;
 

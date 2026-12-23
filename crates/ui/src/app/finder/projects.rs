@@ -149,6 +149,11 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
         let name = self.project_for_history(root.to_owned(), cx).name;
+        let color = self
+            .sidebar
+            .read(cx)
+            .project_color(root)
+            .unwrap_or(cx.theme().magenta);
         h_flex()
             .id("project-history-scope")
             .debug_selector(|| "project-history-scope".into())
@@ -157,12 +162,8 @@ impl MainView {
             .gap(px(7.))
             .flex_none()
             .px(px(13.))
-            .bg(cx.theme().magenta.opacity(0.045))
-            .child(
-                Icon::new(Glyph::Folder)
-                    .size(px(14.))
-                    .text_color(cx.theme().magenta),
-            )
+            .bg(color.opacity(0.045))
+            .child(Icon::new(Glyph::Folder).size(px(14.)).text_color(color))
             .child(
                 div()
                     .flex_none()
@@ -253,11 +254,16 @@ impl MainView {
                             Glyph::Folder
                         })
                         .size(px(16.))
-                        .text_color(if current {
-                            cx.theme().magenta
-                        } else {
-                            cx.theme().muted_foreground
-                        }),
+                        .text_color(
+                            self.sidebar
+                                .read(cx)
+                                .project_color(&project.root)
+                                .unwrap_or(if current {
+                                    cx.theme().magenta
+                                } else {
+                                    cx.theme().muted_foreground
+                                }),
+                        ),
                     )
                     .child(
                         v_flex()

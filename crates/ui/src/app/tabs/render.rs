@@ -21,6 +21,7 @@ pub(super) struct TabLabel {
     pub(super) title: String,
     pinned: bool,
     project: bool,
+    project_color: Option<gpui_kit::Hsla>,
     model: Option<magenta_core::GenerationConfig>,
     has_draft: bool,
     activity: Option<RunIndicator>,
@@ -79,14 +80,13 @@ impl TabLabel {
                     } else {
                         Icon::new(gpui_kit::assets::IconName::MessageCircle)
                     };
-                    tab.child(
-                        icon.size(px(14.))
-                            .text_color(if selected && self.model.is_none() {
-                                theme.magenta
-                            } else {
-                                theme.muted_foreground
-                            }),
-                    )
+                    tab.child(icon.size(px(14.)).text_color(self.project_color.unwrap_or(
+                        if selected && self.model.is_none() {
+                            theme.magenta
+                        } else {
+                            theme.muted_foreground
+                        },
+                    )))
                 },
             )
             .when(self.pinned, |tab| {
@@ -153,6 +153,11 @@ impl MainView {
                 .and_then(|_| tab.conversation.read(cx).conversation_generation()),
             has_draft: tab.composer.read(cx).has_draft(cx),
             project: tab.composer.read(cx).mode() == magenta_core::ConversationMode::Agent,
+            project_color: tab
+                .composer
+                .read(cx)
+                .workspace_root()
+                .and_then(|root| self.sidebar.read(cx).project_color(&root)),
             activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
         }
     }

@@ -43,6 +43,7 @@ fn switcher_matches_alias_group_and_root_and_returns_to_a_project_draft(cx: &mut
                             display_name: Some("Studio mobile".into()),
                             group: Some("Clients".into()),
                             pinned: true,
+                            ..ProjectPreferences::default()
                         },
                     )]
                     .into(),
