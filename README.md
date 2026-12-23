@@ -538,9 +538,26 @@ To jump directly to a location, append a line or line and column, as in
 literal filename takes precedence. **Copy file location** in the file
 toolbar copies the relative path and current coordinates for Quick Open.
 
-File tabs use the same file-type icons as the explorer. When the editor
-is empty, choose **Quick Open** or select one of the three most recently
-closed files to return to its last cursor position.
+With no file open, use **Quick Open**, **Search in project**, the Git
+changes shortcut or a root README when available. Recently closed files
+reopen at their saved positions. The project header shows the current Git
+branch when available. Click it to open **Changes**.
+
+The **Files** tree marks the active file separately from keyboard focus.
+Use the arrow keys to browse and Enter to open. Click a path segment above
+the editor to reveal that folder or file. The explorer toolbar can reveal
+the active file, collapse all folders or refresh files and Git status
+without reloading the open editors.
+
+A dot beside a folder means it contains changes. File markers show added
+**A**, modified **M**, deleted **D**, renamed **R**, untracked **?** or
+conflicted **!** paths. For a partially staged file the staged marker
+comes first, followed by the working tree marker. Each path counts once.
+
+The active tab is underlined. Hover for its full path. The footer shows
+the language and current line and column. **Wrap** toggles long lines for
+just that file. On wide windows, **Expand code view** hides the chat and
+**Restore chat and code** brings back the same draft and editor.
 
 After closing a regular file, choose **Reopen file** in the workbench or
 **F1 → Reopen closed file**. Magenta remembers the last 16 paths and
@@ -573,14 +590,15 @@ files and review tabs. These pins and navigation history last for the
 current workbench. Changing projects clears them.
 
 See the [first twelve project workflows](docs/desktop-projects.md) and
-[second twelve](docs/desktop-projects-two.md) for design references and
-acceptance checks.
+[second twelve](docs/desktop-projects-two.md), plus the
+[workbench design and verification guide](docs/project-workbench.md).
 
 ### Project context
 
 1. With a project attached, open **Files**, open a file and optionally
-   select text. Choose **Attach context** to include the selected lines
-   or the entire file when nothing is selected. Review the source, text
+   select text. Check the line range on the attach button, such as
+   **Attach L4–9**. With no selection, **Attach file** includes the whole
+   file. Attaching code restores a hidden chat. Review the source, text
    and estimated input cost in the composer. Click the source to toggle
    its preview or **×** to remove it. In the preview, **Explain**, **Review**
    and **Suggest tests** append an editable question about that source and

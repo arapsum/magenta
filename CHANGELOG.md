@@ -119,6 +119,12 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Changed
 
+- Show the active project branch and Git changes in the file explorer.
+  Reveal files through clickable paths, wrap lines per tab and check the
+  selected line range before attaching it. Expand code and return to the
+  same chat draft.
+- Render JavaScript and TypeScript lettering in color, distinguish tests
+  and package manifests, and keep file icons visible on pinned tabs.
 - Keep project controls with the draft and show keyboard hints for the
   current search or command. Compact layouts reserve space for results.
 - Separate decisions and unsaved work from running replies in the inbox.

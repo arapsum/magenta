@@ -25,6 +25,22 @@ survive each layout change.
 | 11 | Make reading and attaching precise | [IntelliJ status bar](https://www.jetbrains.com/help/idea/guided-tour-around-the-user-interface.html), [VS Code wrapping](https://code.visualstudio.com/docs/editing/codebasics), [Ghostex line feedback](https://ghostex.dev/docs/views/changes) | Check language and position, wrap long lines and verify the exact line range before attaching it to the draft. |
 | 12 | Expand code and return to chat | [VS Code Zen Mode](https://code.visualstudio.com/docs/configure/custom-layout) | Expand the workbench, then restore the split with the same file, project and chat draft. |
 
+## Native previews
+
+Use the [GPU preview instructions](../crates/ui/README.md#interface-previews)
+with the `export_project_workbench_previews` suite. It runs on an in-memory
+checkout and leaves real projects and conversations untouched.
+
+| Workspace | What to look for |
+| --- | --- |
+| [Start a project](../assets/magenta-workbench-start.png) | Actions follow the files and Git status available in this checkout. |
+| [Select code](../assets/magenta-workbench-selection.png) | The attachment ends on line three even though the cursor is at the start of line four. |
+| [Switch files](../assets/magenta-code-workbench.png) | The selected row and active tab track the same file. Staged and working tree markers share one path. |
+| [Use the light theme](../assets/magenta-workbench-light.png) | The same icons and statuses stay distinct against a light background. |
+| [Hide the explorer](../assets/magenta-workbench-hidden.png) | The path still leads back to the selected file. |
+| [Expand code](../assets/magenta-workbench-expanded.png) | The restore control sits beside Close. |
+| [Read on a narrow screen](../assets/magenta-workbench-compact.png) | Lines wrap and file actions remain reachable. |
+
 ## File artwork
 
 The bundled [TypeScript](https://thesvg.org/icons/typescript/default.svg),
