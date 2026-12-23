@@ -162,7 +162,7 @@ impl NotesPanel {
             (
                 Glyph::NotebookPen,
                 "Keep a reply as a note",
-                "Choose Create note below a saved reply to edit it here and keep a link to the conversation.",
+                "Under a saved reply, choose … → Create note. Edit it here and keep a link to the conversation.",
             )
         } else {
             (
