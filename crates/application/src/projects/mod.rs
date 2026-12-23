@@ -1,6 +1,9 @@
 //! Project registration and read-only workspace browsing workflows.
 
 mod excerpts;
+#[cfg(test)]
+#[path = "../../test/project_catalog.rs"]
+mod tests;
 
 pub use excerpts::{MAX_PROJECT_EXCERPTS, ProjectExcerpt, ProjectExcerptError};
 
@@ -72,16 +75,17 @@ impl ProjectCatalog {
             }
             | ProjectOrganizationChange::CreateGroup { name, .. }
             | ProjectOrganizationChange::RenameGroup { new_name: name, .. } => {
-                if name.trim().is_empty()
-                    || name.trim().chars().count() > 80
-                    || name.trim().contains(char::is_control)
+                let trimmed = name.trim();
+                if trimmed.is_empty()
+                    || trimmed.chars().count() > 80
+                    || trimmed.contains(char::is_control)
                 {
                     return Err(invalid(io::Error::new(
                         io::ErrorKind::InvalidInput,
                         "project organization names must contain 1 to 80 printable characters",
                     )));
                 }
-                *name = name.trim().to_owned();
+                *name = trimmed.to_owned();
             }
             _ => {}
         }

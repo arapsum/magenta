@@ -85,7 +85,7 @@ fn newer_app_schema_in_wal_leaves_database_and_sidecars_untouched() {
     make_wal_fixture(
         &path,
         "CREATE TABLE _magenta_schema(component TEXT PRIMARY KEY, version INTEGER NOT NULL);
-         INSERT INTO _magenta_schema VALUES ('app', 7);
+         INSERT INTO _magenta_schema VALUES ('app', 8);
          CREATE TABLE conversations(id INTEGER PRIMARY KEY, updated_at INTEGER NOT NULL);
          CREATE INDEX conversation_recency ON conversations(updated_at);",
     );
