@@ -101,7 +101,18 @@ fn canceling_or_colliding_keeps_the_dialog_available_for_a_json_retry(cx: &mut T
     std::fs::write(&path, "original").unwrap();
     visual.simulate_keystrokes(EXPORT);
     visual.run_until_parked();
+    assert!(
+        visual
+            .debug_bounds("export-name-magenta-chat-7.md")
+            .is_some()
+    );
     visual.simulate_keystrokes("right");
+    visual.run_until_parked();
+    assert!(
+        visual
+            .debug_bounds("export-name-magenta-chat-7.json")
+            .is_some()
+    );
     click(&mut visual, "save-export");
     assert!(cx.did_prompt_for_new_path());
     cx.simulate_new_path_selection(|_| None);
@@ -270,4 +281,32 @@ fn a_live_or_unsaved_reply_only_blocks_its_own_export(cx: &mut TestAppContext) {
             .unwrap()
             .starts_with("# Release plan")
     );
+}
+
+#[gpui_kit::test]
+fn small_export_keeps_the_format_and_destination_controls_reachable(cx: &mut TestAppContext) {
+    let (window, _) = fixture(cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(344.), px(360.)));
+    visual.simulate_keystrokes(EXPORT);
+    visual.run_until_parked();
+    let popup = visual.debug_bounds("export-dialog").unwrap();
+    assert!(popup.top() >= px(0.) && popup.bottom() <= px(360.));
+    let save = visual.debug_bounds("save-export").unwrap();
+    let copy = visual.debug_bounds("copy-export").unwrap();
+    let json = visual.debug_bounds("export-json").unwrap();
+    let privacy = visual.debug_bounds("export-privacy").unwrap();
+    assert!(privacy.bottom() <= save.top());
+    assert!(json.bottom() <= privacy.top());
+    assert!(copy.right() <= save.left());
+    assert!(save.right() <= popup.right());
+    assert!(save.bottom() <= popup.bottom());
+    click(&mut visual, "export-json");
+    assert!(
+        visual
+            .debug_bounds("export-name-magenta-chat-7.json")
+            .is_some()
+    );
+    visual.simulate_keystrokes("escape");
+    assert!(!cx.did_prompt_for_new_path());
 }

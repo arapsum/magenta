@@ -52,6 +52,12 @@ pub(super) struct ExportDialog {
     error: Option<ErrorPresentation>,
 }
 
+impl ExportDialog {
+    fn suggested_filename(&self) -> String {
+        format!("magenta-chat-{}.{}", self.id.0, self.format.extension())
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Destination {
     Clipboard,
@@ -163,7 +169,7 @@ impl MainView {
         }
         let format = dialog.format;
         let picker = matches!(destination, Destination::File).then(|| {
-            let name = format!("magenta-chat-{}.{}", id.0, format.extension());
+            let name = dialog.suggested_filename();
             let folder = std::env::home_dir().unwrap_or_default();
             cx.prompt_for_new_path(&folder, Some(&name))
         });
