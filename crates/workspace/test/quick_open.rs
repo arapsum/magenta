@@ -23,7 +23,7 @@ fn lists_relative_paths_and_skips_hidden_ignored_and_protected_files() {
     let files = file_paths(&root).unwrap();
     assert!(!files.incomplete);
     assert_eq!(files.paths, ["README.md", "src/café.rs", "src/data"]);
-    let limited = collect_paths(&root, 2).unwrap();
+    let limited = collect_paths(&root, 2, |_| true, || false).unwrap();
     assert!(limited.incomplete);
     assert_eq!(limited.paths.len(), 2);
     assert!(file_paths(&root.join("missing")).is_err());

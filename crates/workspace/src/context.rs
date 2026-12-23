@@ -44,7 +44,7 @@ pub fn read_document(root: &Path, relative: &str) -> io::Result<String> {
 }
 
 #[cfg(unix)]
-fn open_document(root: &Path, relative: &Path) -> io::Result<File> {
+pub(super) fn open_document(root: &Path, relative: &Path) -> io::Result<File> {
     use std::path::Component;
 
     let dirs = root
@@ -91,7 +91,7 @@ fn open_child(directory: &File, name: &std::ffi::OsStr, flags: libc::c_int) -> i
 }
 
 #[cfg(not(unix))]
-fn open_document(root: &Path, relative: &Path) -> io::Result<File> {
+pub(super) fn open_document(root: &Path, relative: &Path) -> io::Result<File> {
     let target = root.join(relative);
     if target.canonicalize()? != target {
         return Err(io::Error::other(

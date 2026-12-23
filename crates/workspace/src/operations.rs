@@ -7,8 +7,9 @@ use std::{
 use globset::{Glob, GlobSetBuilder};
 use ignore::WalkBuilder;
 use magenta_core::{
-    WorkspaceAccess, WorkspaceBrowser, WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind,
-    WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation, WorkspacePreview,
+    ProjectSearchCancellation, ProjectSearchQuery, ProjectSearchResults, WorkspaceAccess,
+    WorkspaceBrowser, WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind, WorkspaceError,
+    WorkspaceFuture, WorkspaceMutation, WorkspaceOperation, WorkspacePreview,
 };
 use sha2::{Digest, Sha256};
 
@@ -56,6 +57,17 @@ impl WorkspaceBrowser for LocalWorkspace {
     fn file_paths(&self, root: PathBuf) -> WorkspaceFuture<magenta_core::WorkspaceFiles> {
         Box::pin(smol::unblock(move || {
             crate::quick_open::file_paths(&root).map_err(WorkspaceError::new)
+        }))
+    }
+
+    fn search_project(
+        &self,
+        root: PathBuf,
+        query: ProjectSearchQuery,
+        cancellation: ProjectSearchCancellation,
+    ) -> WorkspaceFuture<ProjectSearchResults> {
+        Box::pin(smol::unblock(move || {
+            crate::project_search::search(&root, &query, &cancellation).map_err(WorkspaceError::new)
         }))
     }
 
