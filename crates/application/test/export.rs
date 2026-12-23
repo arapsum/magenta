@@ -51,13 +51,67 @@ fn versioned_json_has_only_the_documented_fields() {
     );
 }
 
+const FORMATS: [TranscriptFormat; 3] = [
+    TranscriptFormat::Markdown,
+    TranscriptFormat::Json,
+    TranscriptFormat::Html,
+];
+
 #[test]
-fn a_pending_reply_blocks_both_formats() {
+fn a_pending_reply_blocks_each_format() {
     let mut chat = sample();
     chat.messages[1].status = MessageStatus::Streaming;
-    for format in [TranscriptFormat::Markdown, TranscriptFormat::Json] {
+    for format in FORMATS {
         assert!(matches!(format.render(&chat), Err(ExportError::Pending)));
+        assert!(matches!(
+            format.render_excerpt(&[&chat.messages[1]]),
+            Err(ExportError::Pending)
+        ));
     }
+}
+
+#[test]
+fn an_excerpt_uses_a_generic_title_and_only_the_supplied_messages() {
+    let mut chat = sample();
+    chat.title = "Private opening question".into();
+    chat.messages[0].content = "Private opening question".into();
+    chat.messages[0].image_count = 27;
+    let excerpt = [&chat.messages[1], &chat.messages[2]];
+    for format in FORMATS {
+        let text = format.render_excerpt(&excerpt).unwrap();
+        assert!(text.contains("Conversation excerpt"));
+        assert!(!text.contains("Private opening question"));
+        assert!(!text.contains("27 images omitted"));
+        assert!(text.find("let λ").unwrap() < text.find("Partial").unwrap());
+    }
+    let text = TranscriptFormat::Json.render_excerpt(&excerpt).unwrap();
+    let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(doc["messages"].as_array().unwrap().len(), 2);
+    assert_eq!(doc["messages"][0]["image_count"], 0);
+}
+
+#[test]
+fn html_is_a_self_contained_document_with_inert_message_text() {
+    let mut chat = sample();
+    chat.title = "Research & </title> λ".into();
+    chat.messages[2].content =
+        "\n<script>alert('x')</script>\r\n<img src=\"https://example.com/pixel\"> & λ\0".into();
+    let text = TranscriptFormat::Html.render(&chat).unwrap();
+    assert_eq!(TranscriptFormat::Html.extension(), "html");
+    assert!(text.starts_with("<!doctype html>\n<html lang=\"en\">"));
+    assert!(text.ends_with("</main>\n</body>\n</html>\n"));
+    assert!(text.contains("<title>Research &amp; &lt;/title&gt; λ</title>"));
+    assert!(text.contains("<h1 dir=\"auto\">Research &amp; &lt;/title&gt; λ</h1>"));
+    assert!(text.contains("\n&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;&#13;\n&lt;img src=&quot;https://example.com/pixel&quot;&gt; &amp; λ&#xfffd;</div>"));
+    for tag in ["<script", "<img", "<link", "<iframe"] {
+        assert!(!text.contains(tag));
+    }
+    assert!(text.contains("Content-Security-Policy"));
+    assert!(text.contains("default-src 'none'"));
+    assert!(text.contains("prefers-color-scheme: dark"));
+    assert!(text.contains("1 image omitted."));
+    assert!(text.contains("(stopped)</span>"));
+    assert!(text.contains("(failed)</span>"));
 }
 
 #[test]

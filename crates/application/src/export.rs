@@ -1,12 +1,16 @@
 //! Portable, local snapshots of saved conversation text.
 
+mod html;
+
 use std::{
     fmt::Write as _,
     io::{self, Write as _},
     path::Path,
 };
 
-use magenta_core::{ConversationTranscript, MessageRole, MessageStatus, StorageError};
+use magenta_core::{
+    ConversationTranscript, MessageRole, MessageStatus, StorageError, TranscriptMessage,
+};
 use serde::Serialize;
 
 /// The same text projection is used for both file formats and the clipboard.
@@ -14,6 +18,7 @@ use serde::Serialize;
 pub enum TranscriptFormat {
     Markdown,
     Json,
+    Html,
 }
 
 /// Errors preparing a snapshot or writing it to a new file.
@@ -37,6 +42,7 @@ impl TranscriptFormat {
         match self {
             Self::Markdown => "md",
             Self::Json => "json",
+            Self::Html => "html",
         }
     }
 
@@ -45,16 +51,32 @@ impl TranscriptFormat {
     /// # Errors
     /// Returns an error on encoding failure or a streaming response.
     pub fn render(self, transcript: &ConversationTranscript) -> Result<String, ExportError> {
-        if transcript
-            .messages
-            .iter()
+        self.render_messages(&transcript.title, transcript.messages.iter())
+    }
+
+    /// Format the selected messages in the order given, with a generic title.
+    ///
+    /// # Errors
+    /// Returns an error on encoding failure or a streaming response.
+    pub fn render_excerpt(self, messages: &[&TranscriptMessage]) -> Result<String, ExportError> {
+        self.render_messages("Conversation excerpt", messages.iter().copied())
+    }
+
+    fn render_messages<'a>(
+        self,
+        title: &str,
+        messages: impl Iterator<Item = &'a TranscriptMessage> + Clone,
+    ) -> Result<String, ExportError> {
+        if messages
+            .clone()
             .any(|m| m.status == MessageStatus::Streaming)
         {
             return Err(ExportError::Pending);
         }
         match self {
-            Self::Markdown => Ok(markdown(transcript)),
-            Self::Json => json(transcript),
+            Self::Markdown => Ok(markdown(title, messages)),
+            Self::Json => json(title, messages),
+            Self::Html => Ok(html::render(title, messages)),
         }
     }
 
@@ -68,6 +90,10 @@ impl TranscriptFormat {
     }
 }
 
+/// Save rendered UTF-8 text as a new file without changing its bytes.
+///
+/// # Errors
+/// Returns an error if the file exists or the write fails.
 pub fn write_new(path: &Path, contents: &str) -> Result<(), ExportError> {
     // Stage next to the destination. A dropped or failed write must not
     // publish a partial document or truncate an existing file.
@@ -88,9 +114,9 @@ pub fn write_new(path: &Path, contents: &str) -> Result<(), ExportError> {
     Ok(())
 }
 
-fn markdown(transcript: &ConversationTranscript) -> String {
-    let mut text = format!("# {}\n", transcript.title.replace(['\r', '\n'], " "));
-    for message in &transcript.messages {
+fn markdown<'a>(title: &str, messages: impl Iterator<Item = &'a TranscriptMessage>) -> String {
+    let mut text = format!("# {}\n", title.replace(['\r', '\n'], " "));
+    for message in messages {
         text.push_str(match message.role {
             MessageRole::User => "\n## You",
             MessageRole::Assistant => "\n## Magenta",
@@ -164,7 +190,10 @@ fn starts_raw_block(line: &str) -> bool {
             .any(|candidate| name.eq_ignore_ascii_case(candidate))
 }
 
-fn json(transcript: &ConversationTranscript) -> Result<String, ExportError> {
+fn json<'a>(
+    title: &str,
+    messages: impl Iterator<Item = &'a TranscriptMessage>,
+) -> Result<String, ExportError> {
     // Explicit wire fields keep new internal metadata private by default.
     #[derive(Serialize)]
     struct Document<'a> {
@@ -182,9 +211,7 @@ fn json(transcript: &ConversationTranscript) -> Result<String, ExportError> {
         image_count: u64,
     }
 
-    let messages = transcript
-        .messages
-        .iter()
+    let messages = messages
         .map(|m| Entry {
             role: match m.role {
                 MessageRole::User => "user",
@@ -205,7 +232,7 @@ fn json(transcript: &ConversationTranscript) -> Result<String, ExportError> {
     let mut text = serde_json::to_string_pretty(&Document {
         format: "magenta.transcript",
         version: 1,
-        title: &transcript.title,
+        title,
         messages,
     })?;
     text.push('\n');

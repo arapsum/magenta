@@ -32,7 +32,7 @@ pub use commands::{
 pub use error::{
     RegenerateMessageError, RetryMessageError, SendMessageError, TitleConversationError,
 };
-pub use export::{ExportError, TranscriptFormat};
+pub use export::{ExportError, TranscriptFormat, write_new as write_transcript};
 pub use generation_defaults::{
     GenerationFallbackReason, GenerationResolution, resolve_generation_defaults,
 };
