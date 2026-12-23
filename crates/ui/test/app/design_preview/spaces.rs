@@ -28,22 +28,17 @@ fn spaces() -> (Vec<Project>, ProjectOrganization) {
             },
             ProjectGroup {
                 name: "Fieldwork".into(),
-                collapsed: true,
+                collapsed: false,
             },
         ],
         ..ProjectOrganization::default()
     };
     let projects = [
         ("magenta", "Magenta", Some("Studio"), ProjectColor::Blue),
+        ("studio/web", "Web", Some("Studio"), ProjectColor::Violet),
         (
-            "atlas-ios",
-            "Atlas iOS",
-            Some("Studio"),
-            ProjectColor::Violet,
-        ),
-        (
-            "city-guide",
-            "City guide",
+            "fieldwork/web",
+            "Web",
             Some("Fieldwork"),
             ProjectColor::Teal,
         ),
@@ -76,7 +71,7 @@ fn spaces() -> (Vec<Project>, ProjectOrganization) {
             },
         );
         Project {
-            name: folder.into(),
+            name: root.file_name().unwrap().to_string_lossy().into_owned(),
             root,
             added_at: Timestamp(1),
             last_opened_at: Timestamp(1),

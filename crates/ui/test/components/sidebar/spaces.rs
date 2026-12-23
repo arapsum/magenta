@@ -114,11 +114,11 @@ fn focus_temporarily_opens_group_and_surfaces_work_elsewhere(cx: &mut TestAppCon
 }
 
 fn open_site_menu(visual: &mut VisualTestContext) {
-    let trigger = visual
-        .debug_bounds("project-more-/work/site")
+    let row = visual
+        .debug_bounds("project-row-/work/site")
         .unwrap()
         .center();
-    visual.simulate_mouse_move(trigger, None, Modifiers::default());
+    visual.simulate_mouse_move(row, None, Modifiers::default());
     visual.run_until_parked();
     click(visual, "project-more-/work/site");
 }

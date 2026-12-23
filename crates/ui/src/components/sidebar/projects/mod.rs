@@ -207,7 +207,7 @@ impl SidebarView {
             .into_any_element()
     }
 
-    pub(super) fn project_group_tree(
+    fn project_group_tree(
         &self,
         group: &ProjectGroup,
         projects: &[&Project],
