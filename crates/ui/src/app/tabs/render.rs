@@ -17,6 +17,7 @@ pub(super) struct TabLabel {
     pub(super) title: String,
     pinned: bool,
     project: bool,
+    has_draft: bool,
     activity: Option<RunIndicator>,
 }
 
@@ -25,6 +26,9 @@ impl TabLabel {
         let mut title = self.title.clone();
         if self.pinned {
             title.push_str(", pinned tab");
+        }
+        if self.has_draft {
+            title.push_str(", unsent draft");
         }
         if let Some(activity) = self.activity {
             title.push_str(", ");
@@ -37,6 +41,7 @@ impl TabLabel {
 #[derive(gpui_kit::IntoElement)]
 struct TabMenu {
     view: Entity<MainView>,
+    hidden: usize,
 }
 
 impl RenderOnce for TabMenu {
@@ -47,7 +52,7 @@ impl RenderOnce for TabMenu {
             })
             .read(cx)
             .clone();
-        MainView::tab_menu(self.view, &focus)
+        MainView::tab_menu(self.view, self.hidden, &focus)
     }
 }
 
@@ -57,6 +62,7 @@ impl MainView {
             key: tab.key(),
             title: self.tab_title(tab, cx),
             pinned: tab.pinned,
+            has_draft: tab.composer.read(cx).has_draft(cx),
             project: tab.composer.read(cx).mode() == magenta_core::ConversationMode::Agent,
             activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
         }
@@ -175,6 +181,15 @@ impl MainView {
             remaining -= TAB_MIN_WIDTH;
             slots += 1;
         }
+        // Account for the count on the menu before choosing the visible range.
+        let available = if slots < count {
+            if slots > 1 && remaining < px(26.) {
+                slots -= 1;
+            }
+            (available - px(26.)).max(px(68.))
+        } else {
+            available
+        };
         let pinned = self.pinned_tab_count();
         let leading_pins = if self.tab.pinned {
             0
@@ -231,7 +246,10 @@ impl MainView {
                         main.on_tab_action(TabAction::New, window, cx);
                     })),
             )
-            .child(TabMenu { view: cx.entity() })
+            .child(TabMenu {
+                view: cx.entity(),
+                hidden: count - slots,
+            })
             .into_any_element()
     }
 
@@ -277,18 +295,36 @@ impl MainView {
                     main.start_navigation(Navigation::CloseTab(key), window, cx);
                 }),
             )
-            .when(!label.pinned && label.activity.is_none(), |tab| {
-                let icon = if label.project {
-                    Icon::new(IconName::Folder)
-                } else {
-                    Icon::new(gpui_kit::assets::IconName::MessageCircle)
-                };
-                tab.child(icon.size(px(14.)).text_color(if selected {
-                    theme.magenta
-                } else {
-                    theme.muted_foreground
-                }))
+            .when(label.has_draft, |tab| {
+                tab.child(
+                    div()
+                        .id(("draft-marker", key))
+                        .debug_selector(move || format!("tab-draft-{index}"))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .child(
+                            Icon::new(gpui_kit::assets::IconName::PenLine)
+                                .size(px(13.))
+                                .text_color(theme.blue),
+                        ),
+                )
             })
+            .when(
+                !label.has_draft && !label.pinned && label.activity.is_none(),
+                |tab| {
+                    let icon = if label.project {
+                        Icon::new(IconName::Folder)
+                    } else {
+                        Icon::new(gpui_kit::assets::IconName::MessageCircle)
+                    };
+                    tab.child(icon.size(px(14.)).text_color(if selected {
+                        theme.magenta
+                    } else {
+                        theme.muted_foreground
+                    }))
+                },
+            )
             .when(label.pinned, |tab| {
                 tab.child(
                     Icon::empty()
@@ -405,16 +441,40 @@ impl MainView {
         menu
     }
 
-    fn tab_menu(view: Entity<Self>, focus: &FocusHandle) -> AnyElement {
+    fn tab_menu(view: Entity<Self>, hidden: usize, focus: &FocusHandle) -> AnyElement {
+        let hint = match hidden {
+            0 => "All tabs".to_owned(),
+            1 => "All tabs · 1 hidden tab".to_owned(),
+            n => format!("All tabs · {n} hidden tabs"),
+        };
         Button::new("conversation-tab-menu")
             .debug_selector(|| "conversation-tab-menu".into())
             .ghost()
             .xsmall()
-            .size(px(24.))
+            .h(px(24.))
+            .w(px(if hidden > 0 { 50. } else { 24. }))
             .p_0()
-            .icon(IconName::ChevronDown)
-            .tooltip("All tabs")
-            .accessibility_label("Tabs and conversation actions")
+            .child(
+                h_flex()
+                    .gap(px(3.))
+                    .items_center()
+                    .when(hidden > 0, |row| {
+                        row.child(
+                            div()
+                                .id("tab-overflow-count")
+                                .debug_selector(move || format!("tab-overflow-{hidden}"))
+                                .text_size(px(11.))
+                                .child(if hidden > 99 {
+                                    "99+".into()
+                                } else {
+                                    format!("+{hidden}")
+                                }),
+                        )
+                    })
+                    .child(Icon::new(IconName::ChevronDown).xsmall()),
+            )
+            .accessibility_label(format!("{hint}, conversation actions"))
+            .tooltip(hint)
             .accessibility_id("conversation-tab-menu")
             .track_focus(focus)
             .dropdown_menu(move |mut menu, window, cx| {

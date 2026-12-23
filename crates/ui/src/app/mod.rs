@@ -488,11 +488,14 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         let composer = &tab.composer;
+        let mut had_draft = composer.read(cx).has_draft(cx);
         let mut subscriptions = vec![
-            cx.observe(composer, |main, _, cx| {
-                if main.tab.id.is_none() {
+            cx.observe(composer, move |main, composer, cx| {
+                let has_draft = composer.read(cx).has_draft(cx);
+                if main.tab.id.is_none() || has_draft != had_draft {
                     cx.notify();
                 }
+                had_draft = has_draft;
             }),
             cx.subscribe_in(
                 composer,

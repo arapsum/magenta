@@ -143,7 +143,10 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
         order.push(view.read_with(cx, |main, _| main.tab.key()));
     }
     assert_ne!(order[0], order[1]);
+    assert!(visual.debug_bounds("tab-draft-3").is_none());
     visual.simulate_input("Independent draft");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("tab-draft-3").is_some());
     visual.simulate_keystrokes("ctrl-tab");
     visual.run_until_parked();
     view.read_with(cx, |main, cx| {
@@ -352,6 +355,7 @@ fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut
         visual.simulate_keystrokes(NEW);
         visual.run_until_parked();
     }
+    assert!(visual.debug_bounds("tab-overflow-5").is_some());
     let tab = visual.debug_bounds("conversation-tab-5").unwrap();
     let close = visual.debug_bounds("close-conversation-tab-5").unwrap();
     let new = visual.debug_bounds("new-conversation-tab").unwrap();
@@ -481,4 +485,21 @@ fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut Test
             });
         })
         .unwrap();
+}
+
+#[gpui_kit::test]
+fn saved_tab_marks_new_draft_and_clears_marker_after_undo(cx: &mut TestAppContext) {
+    let (window, _) = super::reuse_prompt::load_page(cx, Arc::new(TestPorts::default()), page(12));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("tab-draft-0").is_none());
+    visual.simulate_input("Unsent");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("tab-draft-0").is_some());
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("tab-draft-0").is_none());
 }
