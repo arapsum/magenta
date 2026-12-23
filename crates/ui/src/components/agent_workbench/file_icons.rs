@@ -30,9 +30,17 @@ fn file_glyph(path: &str, cx: &App) -> (FileGlyph, Hsla) {
             (Artwork("icons/language-bash.svg"), theme.green)
         }
         (_, "rs") => (Artwork("icons/language-rust.svg"), theme.yellow),
-        (_, "js" | "jsx" | "mjs" | "cjs") => {
-            (Artwork("icons/language-javascript.svg"), theme.yellow)
+        ("package.json" | "package-lock.json", _) => {
+            (Artwork("icons/language-nodejs.svg"), theme.green)
         }
+        (name, "js" | "ts" | "jsx" | "tsx" | "cjs" | "mjs" | "mts" | "cts")
+            if matches!(name.rsplit('.').nth(1), Some("test" | "spec")) =>
+        {
+            (Symbol(Glyph::FlaskConical), theme.green)
+        }
+        (_, "tsx" | "jsx") => (Artwork("icons/language-react.svg"), theme.cyan),
+        (_, "ts" | "mts" | "cts") => (Artwork("icons/language-typescript.svg"), theme.blue),
+        (_, "js" | "mjs" | "cjs") => (Artwork("icons/language-javascript.svg"), theme.yellow),
         (_, "py" | "pyi") => (Artwork("icons/language-python.svg"), theme.blue),
         (_, "c" | "h") => (Artwork("icons/language-c.svg"), theme.blue),
         (_, "cc" | "cpp" | "cxx" | "hpp") => (Artwork("icons/language-cpp.svg"), theme.blue),
@@ -41,7 +49,7 @@ fn file_glyph(path: &str, cx: &App) -> (FileGlyph, Hsla) {
         (_, "kt" | "kts") => (Artwork("icons/language-kotlin.svg"), theme.magenta),
         (_, "zig") => (Artwork("icons/language-zig.svg"), theme.yellow),
         ("cmakelists.txt" | "dockerfile" | "makefile", _)
-        | (_, "cmake" | "css" | "go" | "html" | "rb" | "sql" | "swift" | "ts" | "tsx") => {
+        | (_, "cmake" | "css" | "go" | "html" | "rb" | "sql" | "swift") => {
             (Artwork("icons/code.svg"), theme.blue)
         }
         (_, "json" | "jsonc" | "json5" | "xml" | "yaml" | "yml") => {
@@ -62,15 +70,21 @@ fn file_glyph(path: &str, cx: &App) -> (FileGlyph, Hsla) {
     }
 }
 
-pub(super) fn file_icon(path: &str, cx: &App) -> Icon {
+pub(super) fn file_icon(path: &str, cx: &App) -> AnyElement {
     let (glyph, color) = file_glyph(path, cx);
     match glyph {
-        FileGlyph::Artwork(path) => Icon::empty().path(path),
+        FileGlyph::Artwork(path) => {
+            if let Some(art) = super::super::language_art::language_art(path, cx) {
+                return art;
+            }
+            Icon::empty().path(path)
+        }
         FileGlyph::Symbol(glyph) => Icon::new(glyph),
     }
     .size(px(14.))
     .flex_none()
     .text_color(color)
+    .into_any_element()
 }
 
 #[cfg(test)]

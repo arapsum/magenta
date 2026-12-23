@@ -53,6 +53,7 @@ impl AgentWorkbench {
                 .size(px(14.))
                 .flex_none()
                 .text_color(cx.theme().muted_foreground)
+                .into_any_element()
             } else {
                 file_icon(&path, cx)
             };
@@ -132,14 +133,16 @@ impl AgentWorkbench {
         TabBar::new("workbench-tabs")
             .track_scroll(&self.tab_scroll)
             .w_full()
-            .with_size(gpui_kit::component::Size::Small)
-            .max_width(px(190.))
+            .underline()
+            .with_size(gpui_kit::component::Size::Medium)
+            .max_width(px(212.))
             .menu(true)
             .when_some(active_index, TabBar::selected_index)
-            .on_click(move |index: &usize, _, cx| {
+            .on_click(move |index: &usize, window, cx| {
                 if let Some(path) = paths.get(*index) {
                     tab_view.update(cx, |workbench, cx| {
                         workbench.activate_tab(path.clone(), cx);
+                        workbench.focus_active_file(window, cx);
                     });
                 }
             })
@@ -155,13 +158,23 @@ impl AgentWorkbench {
                 Tab::new()
                     .label(self.tab_label(&path))
                     .aria_label(accessible_label)
-                    .prefix(h_flex().pl(px(7.)).child(if tab.pinned {
-                        Icon::new(gpui_kit::assets::IconName::Pin)
-                            .size(px(13.))
-                            .text_color(cx.theme().magenta)
-                    } else {
-                        file_icon(&path, cx)
-                    }))
+                    .text_size(px(13.))
+                    .when(self.active_path.as_ref() == Some(&path), |tab| {
+                        tab.font_semibold()
+                    })
+                    .prefix(h_flex().gap(px(5.)).child(file_icon(&path, cx)).when(
+                        tab.pinned,
+                        |row| {
+                            row.child(
+                                Icon::new(gpui_kit::assets::IconName::Pin)
+                                    .size(px(12.))
+                                    .text_color(cx.theme().magenta),
+                            )
+                        },
+                    ))
+                    .tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(path.clone()).build(window, cx)
+                    })
                     .suffix(
                         h_flex()
                             .gap(px(4.))

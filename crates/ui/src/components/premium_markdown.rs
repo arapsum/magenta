@@ -419,10 +419,13 @@ fn render_code_header(
                 })
                 .text_color(cx.theme().muted_foreground)
                 .child(
-                    Icon::empty()
-                        .path(language_icon)
-                        .small()
-                        .when(!is_branded_icon, |icon| icon.text_color(cx.theme().primary)),
+                    super::language_art::language_art(language_icon, cx).unwrap_or_else(|| {
+                        Icon::empty()
+                            .path(language_icon)
+                            .small()
+                            .when(!is_branded_icon, |icon| icon.text_color(cx.theme().primary))
+                            .into_any_element()
+                    }),
                 )
                 .child(
                     div()
@@ -514,9 +517,9 @@ fn language_icon(language: &str) -> (&'static str, bool) {
         "c#" | "cs" | "csharp" | "dotnet" => ("icons/language-csharp.svg", true),
         "bash" | "sh" | "shell" | "zsh" => ("icons/language-bash.svg", true),
         "rust" | "rs" => ("icons/language-rust.svg", true),
-        "javascript" | "js" | "jsx" | "typescript" | "ts" | "tsx" => {
-            ("icons/language-javascript.svg", true)
-        }
+        "javascript" | "js" => ("icons/language-javascript.svg", true),
+        "typescript" | "ts" => ("icons/language-typescript.svg", true),
+        "tsx" | "jsx" => ("icons/language-react.svg", true),
         "kotlin" | "kt" | "kts" => ("icons/language-kotlin.svg", true),
         "c" => ("icons/language-c.svg", true),
         "c++" | "cpp" | "cxx" | "cc" | "hpp" => ("icons/language-cpp.svg", true),

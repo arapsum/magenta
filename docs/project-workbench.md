@@ -24,3 +24,12 @@ survive each layout change.
 | 10 | Turn the path into navigation | [VS Code breadcrumbs](https://code.visualstudio.com/docs/editing/editingevolved#breadcrumbs) | Reveal a parent directory from the editor. The filename stays visible in a long path. |
 | 11 | Make reading and attaching precise | [IntelliJ status bar](https://www.jetbrains.com/help/idea/guided-tour-around-the-user-interface.html), [VS Code wrapping](https://code.visualstudio.com/docs/editing/codebasics), [Ghostex line feedback](https://ghostex.dev/docs/views/changes) | Check language and position, wrap long lines and verify the exact line range before attaching it to the draft. |
 | 12 | Expand code and return to chat | [VS Code Zen Mode](https://code.visualstudio.com/docs/configure/custom-layout) | Expand the workbench, then restore the split with the same file, project and chat draft. |
+
+## File artwork
+
+The bundled [TypeScript](https://thesvg.org/icons/typescript/default.svg),
+[React](https://thesvg.org/icons/react/default.svg) and
+[Node.js](https://thesvg.org/icons/nodejs/default.svg) marks come from
+[theSVG](https://thesvg.org/) under its [MIT license](../crates/desktop/assets/icons/theSVG-license.txt).
+The respective owners retain their trademarks. Magenta renders these and the
+existing JavaScript mark locally, including when the network is unavailable.

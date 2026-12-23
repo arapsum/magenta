@@ -11,7 +11,20 @@ fn file_glyphs_distinguish_languages_documents_configuration_and_fallbacks(cx: &
                 "scripts/review.PY",
                 FileGlyph::Artwork("icons/language-python.svg"),
             ),
-            ("ui/index.tsx", FileGlyph::Artwork("icons/code.svg")),
+            (
+                "ui/index.tsx",
+                FileGlyph::Artwork("icons/language-react.svg"),
+            ),
+            (
+                "src/app.ts",
+                FileGlyph::Artwork("icons/language-typescript.svg"),
+            ),
+            ("src/app.test.js", FileGlyph::Symbol(Glyph::FlaskConical)),
+            ("src/App.SPEC.TSX", FileGlyph::Symbol(Glyph::FlaskConical)),
+            (
+                "package.json",
+                FileGlyph::Artwork("icons/language-nodejs.svg"),
+            ),
             (
                 "packages/ui/index.mjs",
                 FileGlyph::Artwork("icons/language-javascript.svg"),
@@ -33,7 +46,7 @@ fn file_glyphs_distinguish_languages_documents_configuration_and_fallbacks(cx: &
 
 #[test]
 fn extra_file_glyphs_are_in_the_application_icon_bundle() {
-    for icon in [Glyph::Braces, Glyph::Image] {
+    for icon in [Glyph::Braces, Glyph::Image, Glyph::FlaskConical] {
         assert!(crate::UiIcons.load(&icon.path()).unwrap().is_some());
     }
 }

@@ -16,7 +16,7 @@ fn language_icons_cover_supplied_aliases() {
     assert_eq!(language_icon("rust"), ("icons/language-rust.svg", true));
     assert_eq!(
         language_icon("TypeScript"),
-        ("icons/language-javascript.svg", true)
+        ("icons/language-typescript.svg", true)
     );
     assert_eq!(language_icon("kt"), ("icons/language-kotlin.svg", true));
     assert_eq!(language_icon("C"), ("icons/language-c.svg", true));

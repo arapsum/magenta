@@ -34,6 +34,30 @@ use magenta_ui::{
 
 struct MagentaAssets;
 
+macro_rules! language_icons {
+    ($($name:literal),* $(,)?) => {
+        &[$((concat!("icons/language-", $name, ".svg"),
+            include_bytes!(concat!("../assets/icons/language-", $name, ".svg")).as_slice())),*]
+    };
+}
+
+const LANGUAGE_ICONS: &[(&str, &[u8])] = language_icons!(
+    "java",
+    "csharp",
+    "bash",
+    "rust",
+    "javascript",
+    "typescript",
+    "react",
+    "nodejs",
+    "kotlin",
+    "c",
+    "cpp",
+    "zig",
+    "json",
+    "python",
+);
+
 impl AssetSource for MagentaAssets {
     fn load(&self, path: &str) -> GpuiResult<Option<Cow<'static, [u8]>>> {
         if let Some(icon) = magenta_ui::UiIcons.load(path)? {
@@ -56,39 +80,6 @@ impl AssetSource for MagentaAssets {
             "icons/code.svg" => Some(include_bytes!("../assets/icons/code.svg").as_slice()),
             "icons/surface-glow.svg" => {
                 Some(include_bytes!("../assets/icons/surface-glow.svg").as_slice())
-            }
-            "icons/language-java.svg" => {
-                Some(include_bytes!("../assets/icons/language-java.svg").as_slice())
-            }
-            "icons/language-csharp.svg" => {
-                Some(include_bytes!("../assets/icons/language-csharp.svg").as_slice())
-            }
-            "icons/language-bash.svg" => {
-                Some(include_bytes!("../assets/icons/language-bash.svg").as_slice())
-            }
-            "icons/language-rust.svg" => {
-                Some(include_bytes!("../assets/icons/language-rust.svg").as_slice())
-            }
-            "icons/language-javascript.svg" => {
-                Some(include_bytes!("../assets/icons/language-javascript.svg").as_slice())
-            }
-            "icons/language-kotlin.svg" => {
-                Some(include_bytes!("../assets/icons/language-kotlin.svg").as_slice())
-            }
-            "icons/language-c.svg" => {
-                Some(include_bytes!("../assets/icons/language-c.svg").as_slice())
-            }
-            "icons/language-cpp.svg" => {
-                Some(include_bytes!("../assets/icons/language-cpp.svg").as_slice())
-            }
-            "icons/language-zig.svg" => {
-                Some(include_bytes!("../assets/icons/language-zig.svg").as_slice())
-            }
-            "icons/language-json.svg" => {
-                Some(include_bytes!("../assets/icons/language-json.svg").as_slice())
-            }
-            "icons/language-python.svg" => {
-                Some(include_bytes!("../assets/icons/language-python.svg").as_slice())
             }
             "icons/agent-terminal.svg" => {
                 Some(include_bytes!("../assets/icons/agent-terminal.svg").as_slice())
@@ -129,7 +120,9 @@ impl AssetSource for MagentaAssets {
                 Some(include_bytes!("../../../assets/icons/opencode.svg").as_slice())
             }
             "icons/qwen.svg" => Some(include_bytes!("../../../assets/icons/qwen.svg").as_slice()),
-            _ => None,
+            _ => LANGUAGE_ICONS
+                .iter()
+                .find_map(|&(name, data)| (name == path).then_some(data)),
         };
 
         asset.map_or_else(
@@ -142,6 +135,11 @@ impl AssetSource for MagentaAssets {
         let mut assets = gpui_kit::assets::Assets.list(path)?;
         assets.extend(magenta_ui::UiIcons.list(path)?);
         if path.is_empty() || path == "icons" {
+            assets.extend(
+                LANGUAGE_ICONS
+                    .iter()
+                    .map(|&(name, _)| SharedString::from(name)),
+            );
             assets.extend([
                 "icons/magenta.svg".into(),
                 "icons/conversation-pin.svg".into(),
@@ -150,17 +148,6 @@ impl AssetSource for MagentaAssets {
                 "icons/generation-stop.svg".into(),
                 "icons/code.svg".into(),
                 "icons/surface-glow.svg".into(),
-                "icons/language-java.svg".into(),
-                "icons/language-csharp.svg".into(),
-                "icons/language-bash.svg".into(),
-                "icons/language-rust.svg".into(),
-                "icons/language-javascript.svg".into(),
-                "icons/language-kotlin.svg".into(),
-                "icons/language-c.svg".into(),
-                "icons/language-cpp.svg".into(),
-                "icons/language-zig.svg".into(),
-                "icons/language-json.svg".into(),
-                "icons/language-python.svg".into(),
                 "icons/agent-terminal.svg".into(),
                 "icons/agent-list-check.svg".into(),
                 "icons/agent-file-search.svg".into(),
