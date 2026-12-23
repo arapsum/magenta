@@ -59,6 +59,7 @@ impl PatchPreview {
         match self {
             Self::Unified(state) => Diff::new(state)
                 .header_visible(false)
+                .soft_wrap(true)
                 .syntax_highlight(false)
                 .size_full()
                 .into_any_element(),

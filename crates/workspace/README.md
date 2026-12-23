@@ -17,7 +17,7 @@ enforce their own authorization before committing mutations or running commands.
   reader. See the [path inventory tests](test/quick_open.rs).
 - [Project search](src/project_search.rs) applies include and exclude patterns
   to the same traversal, then opens candidate files through the checked
-  document reader. A scan reads up to 64 MiB. Results carry zero-based Unicode
+  document reader. A scan processes up to 64 MiB. Results carry zero-based Unicode
   positions and UTF-8 byte ranges for highlights. The [tests](test/project_search.rs)
   cover traversal, limits, filters and cancellation.
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation

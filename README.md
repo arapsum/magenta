@@ -514,7 +514,7 @@ Turn on **Match case** to omit `Dispatch`. Search text is literal. Only
 the file filters accept patterns.
 
 Search runs locally over Quick Open’s eligible files. The query can use
-up to 4 KiB. Each scan reads up to 64 MiB in total, skips files over
+up to 4 KiB. Each scan processes up to 64 MiB in total, skips files over
 1 MiB and returns at most 100 matches or 128 KiB of paths and previews.
 If the results are partial, narrow the search with file filters. Opening
 a match reads the current file. Close a review tab for that path first

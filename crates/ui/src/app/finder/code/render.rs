@@ -222,10 +222,15 @@ impl MainView {
         let line = hit.line.saturating_add(1);
         let column = hit.column.saturating_add(1);
         let path = hit.path.clone();
-        let snippet = highlighted_text(
-            hit.snippet.clone(),
-            std::iter::once(hit.highlight.clone()).collect(),
-        );
+        let snippet = StyledText::new(SharedString::from(hit.snippet.clone())).with_highlights([(
+            hit.highlight.clone(),
+            HighlightStyle {
+                color: Some(cx.theme().foreground),
+                background_color: Some(cx.theme().magenta.opacity(0.22)),
+                font_weight: Some(FontWeight::BOLD),
+                ..Default::default()
+            },
+        )]);
         Button::new(("finder-code-result", index))
             .debug_selector(move || format!("finder-code-result-{index}"))
             .ghost()
