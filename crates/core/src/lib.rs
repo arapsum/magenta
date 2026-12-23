@@ -74,9 +74,14 @@ pub use provider_commands::{
     AgentToolPolicy, CommandCatalog, CommandDescriptor, CommandId, CommandPromptRequirement,
     StaticCommandCatalog,
 };
+pub use repository::branches::{
+    RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff, RepositoryBranchFile,
+};
 pub use repository::{
     RepositoryAccess, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
     RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
+    RepositoryWorktree, WorktreeAvailability, WorktreeCreateRequest, WorktreeCreation,
+    WorktreeHead,
 };
 pub use saved_searches::{
     MAX_SAVED_SEARCHES, MAX_SEARCH_CHARS, SavedSearchError, SavedSearchStore,

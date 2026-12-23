@@ -5,9 +5,14 @@ use std::{
 };
 
 use magenta_core::{
-    RepositoryAccess, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
+    RepositoryAccess, RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff,
+    RepositoryBranchFile, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
     RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
+    RepositoryWorktree, WorktreeCreateRequest, WorktreeCreation,
 };
+
+mod branches;
+mod worktrees;
 
 const MAX_DIFF_FILE_BYTES: u64 = 1024 * 1024;
 
@@ -38,6 +43,55 @@ impl RepositoryAccess for LocalRepository {
 
     fn commit(&self, root: PathBuf, message: String) -> RepositoryFuture<RepositoryCommit> {
         Box::pin(smol::unblock(move || commit(&root, &message)))
+    }
+
+    fn local_branches(&self, root: PathBuf) -> RepositoryFuture<Vec<String>> {
+        Box::pin(smol::unblock(move || branches::local_branches(&root)))
+    }
+
+    fn branch_changes(
+        &self,
+        root: PathBuf,
+        base: String,
+    ) -> RepositoryFuture<RepositoryBranchChanges> {
+        Box::pin(smol::unblock(move || {
+            branches::branch_changes(&root, &base)
+        }))
+    }
+
+    fn branch_diff(
+        &self,
+        root: PathBuf,
+        comparison: RepositoryBranchComparison,
+        file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        Box::pin(smol::unblock(move || {
+            branches::branch_diff(&root, &comparison, &file)
+        }))
+    }
+
+    fn worktrees(&self, root: PathBuf) -> RepositoryFuture<Vec<RepositoryWorktree>> {
+        Box::pin(smol::unblock(move || worktrees::list(&root)))
+    }
+
+    fn resolve_worktree(
+        &self,
+        root: PathBuf,
+        worktree: RepositoryWorktree,
+    ) -> RepositoryFuture<PathBuf> {
+        Box::pin(smol::unblock(move || worktrees::resolve(&root, &worktree)))
+    }
+
+    fn prepare_worktree(
+        &self,
+        root: PathBuf,
+        request: WorktreeCreateRequest,
+    ) -> RepositoryFuture<WorktreeCreation> {
+        Box::pin(smol::unblock(move || worktrees::prepare(&root, request)))
+    }
+
+    fn create_worktree(&self, creation: WorktreeCreation) -> RepositoryFuture<PathBuf> {
+        Box::pin(smol::unblock(move || worktrees::create(&creation)))
     }
 }
 
@@ -76,6 +130,9 @@ fn parse_status(bytes: &[u8]) -> Result<RepositoryStatus, RepositoryError> {
             detached = header.starts_with("HEAD ") || header == "HEAD (no branch)";
             branch = (!detached).then(|| {
                 header
+                    .strip_prefix("No commits yet on ")
+                    .or_else(|| header.strip_prefix("Initial commit on "))
+                    .unwrap_or(header)
                     .split("...")
                     .next()
                     .unwrap_or(header)
@@ -147,7 +204,7 @@ const fn status_kind(code: char, untracked: bool) -> Option<RepositoryChangeKind
     }
     match code {
         'A' => Some(RepositoryChangeKind::Added),
-        'M' => Some(RepositoryChangeKind::Modified),
+        'M' | 'T' => Some(RepositoryChangeKind::Modified),
         'D' => Some(RepositoryChangeKind::Deleted),
         'R' | 'C' => Some(RepositoryChangeKind::Renamed),
         'U' => Some(RepositoryChangeKind::Conflicted),
@@ -161,7 +218,7 @@ fn diff(
     area: RepositoryDiffArea,
 ) -> Result<RepositoryDiff, RepositoryError> {
     repository_root(root)?;
-    validate_path(path)?;
+    validate_path(Path::new(path))?;
 
     let state = status(root)?
         .changes
@@ -312,9 +369,7 @@ fn repository_root(root: &Path) -> Result<PathBuf, RepositoryError> {
         ));
     }
 
-    let discovered = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim().to_string())
-        .canonicalize()
-        .map_err(other)?;
+    let discovered = git_path(&output.stdout)?.canonicalize().map_err(other)?;
 
     if discovered != selected {
         return Err(error(
@@ -327,20 +382,21 @@ fn repository_root(root: &Path) -> Result<PathBuf, RepositoryError> {
 }
 
 fn validate_paths(paths: &[String]) -> Result<(), RepositoryError> {
-    paths.iter().try_for_each(|path| validate_path(path))
+    paths
+        .iter()
+        .try_for_each(|path| validate_path(Path::new(path)))
 }
 
-fn validate_path(path: &str) -> Result<(), RepositoryError> {
-    let candidate = Path::new(path);
-    if path.is_empty()
-        || candidate.is_absolute()
-        || candidate.components().any(|component| {
+fn validate_path(path: &Path) -> Result<(), RepositoryError> {
+    if path.as_os_str().is_empty()
+        || path.is_absolute()
+        || path.components().any(|component| {
             matches!(
                 component,
                 Component::ParentDir | Component::RootDir | Component::Prefix(_)
             )
         })
-        || candidate
+        || path
             .components()
             .any(|component| component.as_os_str() == ".git")
     {
@@ -353,24 +409,54 @@ fn validate_path(path: &str) -> Result<(), RepositoryError> {
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<Output, RepositoryError> {
-    Command::new("git")
+    git_output(git_command(root).args(args))
+}
+
+fn git_command(root: &Path) -> Command {
+    let mut command = Command::new("git");
+    command
         .arg("--no-pager")
         .arg("-C")
         .arg(root)
-        .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_EDITOR", "true")
-        .output()
-        .map_err(|source| {
-            RepositoryError::new(
-                if source.kind() == io::ErrorKind::NotFound {
-                    RepositoryErrorKind::GitUnavailable
-                } else {
-                    RepositoryErrorKind::Other
-                },
-                source,
-            )
-        })
+        .env("GIT_OPTIONAL_LOCKS", "0");
+    command
+}
+
+fn git_output(command: &mut Command) -> Result<Output, RepositoryError> {
+    command.output().map_err(|source| {
+        RepositoryError::new(
+            if source.kind() == io::ErrorKind::NotFound {
+                RepositoryErrorKind::GitUnavailable
+            } else {
+                RepositoryErrorKind::Other
+            },
+            source,
+        )
+    })
+}
+
+fn git_path(bytes: &[u8]) -> Result<PathBuf, RepositoryError> {
+    path_from_git_bytes(bytes.strip_suffix(b"\n").unwrap_or(bytes))
+}
+
+fn path_from_git_bytes(bytes: &[u8]) -> Result<PathBuf, RepositoryError> {
+    if bytes.is_empty() || bytes.contains(&0) {
+        return Err(error(
+            RepositoryErrorKind::InvalidPath,
+            "Git returned an invalid path",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt as _};
+        Ok(PathBuf::from(OsStr::from_bytes(bytes)))
+    }
+    #[cfg(not(unix))]
+    {
+        std::str::from_utf8(bytes).map(PathBuf::from).map_err(other)
+    }
 }
 
 fn success(output: Output) -> Result<Output, RepositoryError> {

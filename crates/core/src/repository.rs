@@ -2,6 +2,16 @@
 
 use std::{error::Error, future::Future, path::PathBuf, pin::Pin};
 
+pub mod branches;
+mod worktrees;
+
+use branches::{
+    RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff, RepositoryBranchFile,
+};
+pub use worktrees::{
+    RepositoryWorktree, WorktreeAvailability, WorktreeCreateRequest, WorktreeCreation, WorktreeHead,
+};
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RepositoryChangeKind {
     Added,
@@ -55,6 +65,12 @@ pub enum RepositoryErrorKind {
     WorkspaceIsNotRepositoryRoot,
     InvalidPath,
     Conflict,
+    InvalidBranch,
+    BranchExists,
+    DestinationExists,
+    HeadUnavailable,
+    HeadChanged,
+    Unsupported,
     Other,
 }
 
@@ -90,4 +106,65 @@ pub trait RepositoryAccess: Send + Sync {
     fn stage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()>;
     fn unstage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()>;
     fn commit(&self, root: PathBuf, message: String) -> RepositoryFuture<RepositoryCommit>;
+
+    fn local_branches(&self, _root: PathBuf) -> RepositoryFuture<Vec<String>> {
+        unsupported()
+    }
+
+    fn branch_changes(
+        &self,
+        _root: PathBuf,
+        _base: String,
+    ) -> RepositoryFuture<RepositoryBranchChanges> {
+        unsupported()
+    }
+
+    fn branch_diff(
+        &self,
+        _root: PathBuf,
+        _comparison: RepositoryBranchComparison,
+        _file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        unsupported()
+    }
+
+    /// Discover the working trees returned by Git without modifying the repository.
+    fn worktrees(&self, _root: PathBuf) -> RepositoryFuture<Vec<RepositoryWorktree>> {
+        unsupported()
+    }
+
+    /// Revalidate a selected worktree before it becomes a project workspace.
+    fn resolve_worktree(
+        &self,
+        _root: PathBuf,
+        _worktree: RepositoryWorktree,
+    ) -> RepositoryFuture<PathBuf> {
+        unsupported()
+    }
+
+    /// Validate the new branch and destination and pin the current commit for review.
+    fn prepare_worktree(
+        &self,
+        _root: PathBuf,
+        _request: WorktreeCreateRequest,
+    ) -> RepositoryFuture<WorktreeCreation> {
+        unsupported()
+    }
+
+    /// Create the reviewed local worktree and revalidate the resulting checkout.
+    fn create_worktree(&self, _creation: WorktreeCreation) -> RepositoryFuture<PathBuf> {
+        unsupported()
+    }
+}
+
+fn unsupported<T>() -> RepositoryFuture<T> {
+    Box::pin(async {
+        Err(RepositoryError::new(
+            RepositoryErrorKind::Unsupported,
+            std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "this Git operation is unavailable",
+            ),
+        ))
+    })
 }
