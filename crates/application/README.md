@@ -18,7 +18,7 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete transcript or excerpt in Markdown, versioned JSON or HTML and publish new files without overwriting a destination | [export.rs](src/export.rs) |
 | `note_source`, `verify_note_source`, `save_note_as` | Load a saved reply, expose Markdown block ranges, verify source identity and export the saved text to a new file | [notes.rs](src/notes.rs) |
 | `search_prompts`, `validate_prompt`, `PromptPattern` | Rank templates, check names and bodies, preview and expand variables | [prompts.rs](src/prompts.rs) |
-| `ProjectCatalog` | Canonicalize/register projects, update recency, forget registrations, browse files | [projects/mod.rs](src/projects/mod.rs) |
+| `ProjectCatalog` | Register and verify project folders, organize shortcuts, update recency, forget registrations and browse files | [projects/mod.rs](src/projects/mod.rs) |
 | `RunWorkspaceAgent` | Prepare a persisted agent turn or retry, then orchestrate provider steps, tools, and approvals | [agent/mod.rs](src/agent/mod.rs) |
 
 Construct workflows with `Arc<dyn ...>` implementations of core ports. Await
@@ -55,6 +55,12 @@ question and answer pairs from the caller. They select recent whole
 turns and append the current message exactly once. The caller owns
 the stream, cancellation and session lifetime. See the
 [temporary chat tests](test/send_message/temporary.rs).
+
+[`ProjectCatalog::touch`](src/projects/mod.rs) checks a sidebar registration
+and its original timestamp before attaching it. `open_registered` requires
+a registered canonical path. `add_canonical` accepts a selected worktree
+only if its path still resolves to that folder. Display names, pins and groups
+are local preferences. File access always uses the registered root.
 
 [`ProjectCatalog::file_paths`](src/projects/mod.rs) asks the workspace
 adapter for relative names. Callers keep the listing local and indicate

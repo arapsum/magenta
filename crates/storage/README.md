@@ -17,7 +17,7 @@ decline an incomplete export.
 ## Public API and initialization
 
 - `TursoAppStore::new(path)` is the primary `ConversationStore` and
-  `ProjectStore`; desktop opens it as `magenta.db`.
+  `ProjectStore` and `ProjectOrganizationStore`. Desktop opens it as `magenta.db`.
 - `TursoAgentDatabase::new(projects_directory)` implements project-scoped
   memory, code-index, content-cache, and AgentFS-session ports. Root bytes are
   SHA-256 keyed so data is isolated by project.
@@ -51,9 +51,17 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **6**. Immediate
-transactions retain the existing atomic turn lifecycle. Search currently uses
-portable `LIKE` queries; FTS is not enabled in the application adapter.
+persistence with local Turso and `_magenta_schema` version **7**. Immediate
+transactions retain the existing atomic turn lifecycle. Search uses portable
+`LIKE` queries. [Project history](test/attachments.rs) binds the saved root
+as bytes before applying the result limit. Both conversation adapters use
+the same filter for active and archived searches.
+
+Version 7 adds [project preferences and groups](src/turso_app/organization.rs).
+The folder registration owns its display name, pin and group membership.
+Groups store their own collapsed state. Forgetting a registration drops its
+preferences and keeps its conversations. Removing a group leaves its folders
+registered. See the [restart and migration tests](test/turso/organization.rs).
 
 The desktop store takes an exclusive OS lock on a sibling `magenta.db.lock`
 before migration or interrupted-response recovery. Its clones and in-flight
