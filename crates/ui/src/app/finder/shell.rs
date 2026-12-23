@@ -5,7 +5,7 @@ impl FinderScope {
     pub(super) const fn placeholder(self) -> &'static str {
         match self {
             Self::Chats => "Search titles and messages…",
-            Self::Projects => "Search project names, groups and paths…",
+            Self::Projects => "Find by name, group or path…",
             Self::Bookmarks => "Search bookmarked messages…",
             Self::Files => "Search paths or jump to file:line…",
             Self::Actions => "Search actions and shortcuts…",

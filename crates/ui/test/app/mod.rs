@@ -25,6 +25,7 @@ mod finder;
 mod history_search;
 mod notes;
 mod polish;
+mod projects;
 mod prompts;
 mod questions;
 mod quick_open;
@@ -36,6 +37,7 @@ mod temporary;
 mod thread_organization;
 mod unread;
 mod workspace_review;
+mod worktrees;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};
 use magenta_core::*;
 
@@ -65,6 +67,7 @@ struct TestPorts {
     thread_matches: Mutex<Vec<ConversationMatch>>,
     bookmarks: Mutex<Vec<(ConversationId, MessageId)>>,
     projects: Mutex<Vec<Project>>,
+    project_roots: Mutex<VecDeque<WorkspaceFuture<std::path::PathBuf>>>,
     project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
     opened_files: Mutex<Vec<String>>,
     file_content: Mutex<Option<String>>,
@@ -486,7 +489,10 @@ impl ProjectStore for TestPorts {
 
 impl WorkspaceBrowser for TestPorts {
     fn canonicalize_root(&self, root: std::path::PathBuf) -> WorkspaceFuture<std::path::PathBuf> {
-        Box::pin(async move { Ok(root) })
+        self.project_roots
+            .lock()
+            .pop_front()
+            .unwrap_or_else(|| Box::pin(async move { Ok(root) }))
     }
 
     fn list_directory(

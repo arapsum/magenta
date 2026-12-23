@@ -539,7 +539,10 @@ impl MainView {
             FinderScope::Projects => {
                 let projects = self.project_results(&query, cx);
                 let count = projects.len();
-                (self.project_rows(projects, &query, cx), count)
+                (
+                    self.project_rows(projects, &query, width < px(480.), cx),
+                    count,
+                )
             }
             FinderScope::Chats if self.finder_saved.open => {
                 (self.saved_search_rows(cx), self.finder_saved.queries.len())

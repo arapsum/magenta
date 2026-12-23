@@ -10,6 +10,36 @@ pub(super) struct ProjectResult {
     tab: Option<u64>,
 }
 
+impl ProjectResult {
+    // The last components often distinguish otherwise identical folder names.
+    // Keep the complete path in the tooltip and accessibility label.
+    fn subtitle(&self, path: &str, compact: bool) -> String {
+        let group = self
+            .group
+            .as_deref()
+            .filter(|name| !compact && name.chars().count() <= 24)
+            .unwrap_or_default();
+        let budget: usize = if compact { 21 } else { 55 };
+        let space = budget.saturating_sub(group.chars().count()).max(20);
+        let short = path.char_indices().rev().nth(space).map_or_else(
+            || path.to_owned(),
+            |(start, _)| {
+                let suffix = &path[start..];
+                let suffix = suffix
+                    .find(std::path::MAIN_SEPARATOR)
+                    .filter(|index| *index < suffix.len() / 2)
+                    .map_or(suffix, |index| &suffix[index..]);
+                format!("…{suffix}")
+            },
+        );
+        if group.is_empty() {
+            short
+        } else {
+            format!("{group}  ·  {short}")
+        }
+    }
+}
+
 impl MainView {
     pub(super) fn project_results(&self, query: &str, cx: &App) -> Vec<ProjectResult> {
         let sidebar = self.sidebar.read(cx);
@@ -170,7 +200,13 @@ impl MainView {
             )
     }
 
-    fn project_row(&self, index: usize, row: ProjectResult, cx: &Context<'_, Self>) -> AnyElement {
+    fn project_row(
+        &self,
+        index: usize,
+        row: ProjectResult,
+        compact: bool,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let selected = self.finder_selected == index;
         let project = row.project.clone();
         let path = project.root.display().to_string();
@@ -185,14 +221,12 @@ impl MainView {
             "History"
         };
         let name = project.name.clone();
-        let subtitle = row
-            .group
-            .as_ref()
-            .map_or_else(|| path.clone(), |group| format!("{group}  ·  {path}"));
+        let subtitle = row.subtitle(&path, compact);
+        let group = row.group.as_deref().unwrap_or_default();
         let button = Button::new(("finder-project", index))
             .debug_selector(move || format!("finder-project-{index}"))
             .role(Role::ListBoxOption)
-            .accessibility_label(format!("{name}, {subtitle}, {hint}"))
+            .accessibility_label(format!("{name} {group}, {path}, {hint}"))
             .tooltip(path)
             .flex_1()
             .min_w_0()
@@ -314,6 +348,7 @@ impl MainView {
         &self,
         rows: Vec<ProjectResult>,
         query: &str,
+        compact: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let empty = rows.is_empty();
@@ -321,7 +356,7 @@ impl MainView {
             .children(
                 rows.into_iter()
                     .enumerate()
-                    .map(|(index, row)| self.project_row(index, row, cx)),
+                    .map(|(index, row)| self.project_row(index, row, compact, cx)),
             )
             .when(empty, |list| {
                 let (title, hint) = if query.is_empty() {
