@@ -239,6 +239,16 @@ impl MainView {
         self.panel_width(window.viewport_size().width, cx) < Self::WORKBENCH_SPLIT_WIDTH
     }
 
+    fn loading_banner(cx: &Context<'_, Self>) -> gpui_kit::Div {
+        div()
+            .absolute()
+            .top(px(36.))
+            .right(px(24.))
+            .p(px(8.))
+            .bg(cx.theme().background)
+            .child("Loading conversation…")
+    }
+
     fn render_frame(
         &self,
         content: AnyElement,
@@ -310,15 +320,7 @@ impl MainView {
                 this.child(self.delete_confirmation_overlay(cx))
             })
             .when(self.loading_conversation.is_some(), |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .top(px(36.))
-                        .right(px(24.))
-                        .p(px(8.))
-                        .bg(cx.theme().background)
-                        .child("Loading conversation…"),
-                )
+                this.child(Self::loading_banner(cx))
             })
             .when(
                 self.response_runs.has_unsaved_for(self.tab.id)
@@ -327,6 +329,9 @@ impl MainView {
             )
             .when_some(self.export.as_ref(), |this, dialog| {
                 this.child(dialog.render(viewport.height, cx))
+            })
+            .when_some(self.render_worktrees(viewport, cx), |this, panel| {
+                this.child(panel)
             })
             .when_some(self.library.as_ref(), |this, library| {
                 this.child(library.view.clone())

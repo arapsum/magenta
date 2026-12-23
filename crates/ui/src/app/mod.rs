@@ -14,6 +14,7 @@ mod runs;
 mod settings_window;
 pub mod setup;
 mod shortcuts;
+mod sidebar;
 mod tabs;
 mod temporary;
 #[cfg(test)]
@@ -21,6 +22,7 @@ mod temporary;
 mod tests;
 mod thread_find;
 mod transient;
+mod worktrees;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -111,6 +113,7 @@ pub struct MainView {
     export: Option<export::ExportDialog>,
     prompt_store: Arc<dyn magenta_core::PromptStore>,
     library: Option<prompts::OpenLibrary>,
+    worktrees: Option<worktrees::WorktreePanel>,
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
     comparison: Option<compare::Comparison>,
@@ -280,6 +283,7 @@ impl MainView {
         self.review_inbox.is_some()
             || self.notes.is_some()
             || self.library.is_some()
+            || self.worktrees.is_some()
             || self.comparison.is_some()
             || self.temporary.is_some()
             || self.export.is_some()
@@ -302,7 +306,11 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        let sidebar = cx.new(|cx| SidebarView::new(window, cx));
+        let sidebar = cx.new(|cx| {
+            let mut sidebar = SidebarView::new(window, cx);
+            sidebar.set_project_catalog(services.projects.clone(), cx);
+            sidebar
+        });
         let tabs = tabs::Tabs::new(
             services.command_catalog,
             services.repository,
@@ -357,6 +365,7 @@ impl MainView {
             export: None,
             prompt_store: services.prompt_store,
             library: None,
+            worktrees: None,
             note_store: services.note_store,
             notes: None,
             comparison: None,
@@ -391,17 +400,21 @@ impl MainView {
             settings_subscription: None,
             subscriptions,
         };
-        main.load_history(window, cx);
+        main.initialize_window(window, cx);
+        main
+    }
+
+    fn initialize_window(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.load_history(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             weak.update(cx, |main, cx| main.request_close(window, cx))
                 .unwrap_or(true)
         });
-        main.subscriptions
+        self.subscriptions
             .push(cx.on_app_quit(Self::prepare_shutdown));
-        main.restore_account(window, cx);
-        main.load_settings(window, cx);
-        main
+        self.restore_account(window, cx);
+        self.load_settings(window, cx);
     }
 
     fn subscribe_to_window(
@@ -411,70 +424,13 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         vec![
-            cx.observe(sidebar, |_, _, cx| cx.notify()),
-            cx.subscribe_in(
-                sidebar,
-                window,
-                |main, _, event: &SidebarEvent, window, cx| match event {
-                    SidebarEvent::NewChat => {
-                        tracing::info!(operation = "sidebar.new_chat", "started a new chat");
-                        main.navigate(None, window, cx);
-                        main.tab
-                            .composer
-                            .update(cx, |composer, cx| composer.focus(window, cx));
-                    }
-                    SidebarEvent::OpenConversation(id) => {
-                        tracing::info!(
-                            conversation_id = id.0,
-                            operation = "sidebar.open_conversation",
-                            "selected a conversation"
-                        );
-                        main.navigate(Some(*id), window, cx);
-                    }
-                    SidebarEvent::RenameConversation(id, title) => {
-                        main.rename_conversation(*id, title.clone(), window, cx);
-                    }
-                    SidebarEvent::SetPinned(id, pinned) => {
-                        main.set_pinned(*id, *pinned, window, cx);
-                    }
-                    SidebarEvent::SetArchived(id, archived) => {
-                        main.set_conversation_archived(*id, *archived, window, cx);
-                    }
-                    SidebarEvent::ExportConversation(id) => {
-                        let id = *id;
-                        cx.defer_in(window, move |main, window, cx| {
-                            main.open_export(id, window, cx);
-                        });
-                    }
-                    SidebarEvent::DeleteConversation(id) => {
-                        main.confirm_delete_conversation(*id, window, cx);
-                    }
-                    SidebarEvent::RetryHistory => main.load_history(window, cx),
-                    SidebarEvent::OpenReviewInbox => main.open_review_inbox(window, cx),
-                    SidebarEvent::AddProject => main.choose_project(window, cx),
-                    SidebarEvent::ActivateProject(project) => {
-                        main.activate_project(project.clone(), window, cx);
-                    }
-                    SidebarEvent::ForgetProject(root) => {
-                        main.forget_project(root.clone(), window, cx);
-                    }
-                    SidebarEvent::OpenSettings => {
-                        tracing::info!(operation = "sidebar.open_settings", "settings requested");
-                        main.open_settings(window, cx);
-                    }
-                    SidebarEvent::OpenSetup => {
-                        tracing::info!(operation = "sidebar.open_setup", "setup requested");
-                        main.open_setup(window, cx);
-                    }
-                    SidebarEvent::Account(action) => main.run_account_action(*action, window, cx),
-                    SidebarEvent::ToggleTheme => {
-                        if let Err(error) = crate::theme::toggle(cx) {
-                            tracing::error!(?error, "could not toggle the application theme");
-                        }
-                        cx.notify();
-                    }
-                },
-            ),
+            cx.observe(sidebar, |main, _, cx| {
+                main.sync_project_name(cx);
+                cx.notify();
+            }),
+            cx.subscribe_in(sidebar, window, |main, _, event, window, cx| {
+                main.on_sidebar_event(event, window, cx);
+            }),
             cx.subscribe_in(
                 finder_input,
                 window,
@@ -543,14 +499,7 @@ impl MainView {
                             PromptWorkspacePanel::Changes => WorkbenchSection::Changes,
                         };
 
-                        if let Some(workbench) = &main.tab.workbench {
-                            main.tab.workbench_open = true;
-                            workbench.update(cx, |workbench, cx| {
-                                workbench.show_section(section, window, cx);
-                                workbench.prepare_to_show(window, cx);
-                            });
-                            cx.notify();
-                        }
+                        main.open_workspace_section(section, window, cx);
                     }
                 },
             ),
@@ -558,6 +507,9 @@ impl MainView {
         ];
         if let Some(workbench) = &tab.workbench {
             subscriptions.push(Self::subscribe_to_workbench(workbench, window, cx));
+            subscriptions.push(cx.observe(workbench, |main, bench, cx| {
+                main.sync_project_git(&bench, cx);
+            }));
         }
         subscriptions
     }
