@@ -7,6 +7,7 @@ mod empty_editor;
 mod excerpts;
 mod file_actions;
 mod file_icons;
+mod landmarks;
 mod locations;
 mod navigation;
 mod state;
@@ -272,6 +273,7 @@ pub struct AgentWorkbench {
     tabs: Vec<WorkbenchTab>,
     closed_files: Vec<(String, Position)>,
     locations: FileLocations,
+    bookmarks: Option<landmarks::FileBookmarks>,
     active_path: Option<String>,
     tree_error: Option<(String, String)>,
     explorer_open: bool,

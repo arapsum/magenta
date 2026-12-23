@@ -75,18 +75,22 @@ impl AgentWorkbench {
         };
         let current = self.file_location(cx);
         loop {
-            let (source, destination) = match direction {
-                VisitFile::Back => (&mut self.locations.back, &mut self.locations.forward),
-                VisitFile::Forward => (&mut self.locations.forward, &mut self.locations.back),
+            let target = match direction {
+                VisitFile::Back => self.locations.back.pop(),
+                VisitFile::Forward => self.locations.forward.pop(),
             };
-            let Some(target) = source.pop() else {
+            let Some(target) = target else {
                 cx.notify();
                 return;
             };
-            if Some(&target) == current.as_ref() {
+            if Some(&target) == current.as_ref() || self.has_file_proposal(&target.0) {
                 continue;
             }
             if let Some(location) = current {
+                let destination = match direction {
+                    VisitFile::Back => &mut self.locations.forward,
+                    VisitFile::Forward => &mut self.locations.back,
+                };
                 remember(destination, location);
             }
             // Opening through the standard path checks the root, re-reads closed

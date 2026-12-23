@@ -45,6 +45,7 @@ impl AgentWorkbench {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.bookmarks = None;
         self.section = section;
         self.explorer_open = true;
 

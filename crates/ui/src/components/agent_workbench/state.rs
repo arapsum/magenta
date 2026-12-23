@@ -59,6 +59,7 @@ impl AgentWorkbench {
             tabs: Vec::new(),
             closed_files: Vec::new(),
             locations: FileLocations::default(),
+            bookmarks: None,
             active_path: None,
             tree_error: None,
             explorer_open: window.viewport_size().width >= COMPACT_WIDTH,
@@ -357,6 +358,7 @@ impl AgentWorkbench {
         self.tabs.clear();
         self.closed_files.clear();
         self.locations = FileLocations::default();
+        self.bookmarks = None;
         self.active_path = None;
         self.tree_error = None;
         self.refresh_pending = false;
@@ -666,6 +668,11 @@ fn bind_keys(cx: &mut Context<'_, AgentWorkbench>) {
     if !cx.has_global::<WorkbenchKeysBound>() {
         cx.set_global(WorkbenchKeysBound);
         cx.bind_keys([
+            gpui_kit::KeyBinding::new(
+                "escape",
+                landmarks::CloseFileBookmarks,
+                Some("FileBookmarks"),
+            ),
             gpui_kit::KeyBinding::new("ctrl-tab", SelectNextWorkbenchTab, Some("AgentWorkbench")),
             gpui_kit::KeyBinding::new(
                 "ctrl-shift-tab",

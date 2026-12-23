@@ -231,7 +231,7 @@ impl AgentWorkbench {
                 bar.child(self.navigation_buttons(cx))
             })
             .when(self.project.is_some(), |bar| {
-                bar.child(Self::project_actions(cx))
+                bar.child(self.project_actions(cx))
             })
             .when(explorer_only && self.project.is_some(), |bar| {
                 bar.child(
@@ -329,6 +329,9 @@ impl AgentWorkbench {
 
 impl Render for AgentWorkbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        if let Some(panel) = &self.bookmarks {
+            return panel.render(self, cx);
+        }
         let view = cx.entity();
         let project_name = self
             .project
@@ -388,5 +391,6 @@ impl Render for AgentWorkbench {
             ))
             .child(header)
             .child(content)
+            .into_any_element()
     }
 }

@@ -4,10 +4,31 @@ use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 
 impl AgentWorkbench {
-    pub(super) fn project_actions(cx: &Context<'_, Self>) -> impl IntoElement {
+    pub(crate) fn has_file_proposal(&self, path: &str) -> bool {
+        self.tab_index(path)
+            .and_then(|index| self.tabs[index].diff.as_ref())
+            .is_some_and(|diff| diff.repository_area.is_none())
+    }
+
+    pub(super) fn project_actions(&self, cx: &Context<'_, Self>) -> impl IntoElement {
         h_flex()
             .flex_none()
             .gap(px(2.))
+            .when(self.catalog.supports_landmarks(), |row| {
+                row.child(
+                    Button::new("workbench-file-bookmarks")
+                        .debug_selector(|| "workbench-file-bookmarks".into())
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(Glyph::BookMarked))
+                        .accessibility_label("File bookmarks")
+                        .tooltip("Bookmark this line or open saved locations")
+                        .on_click(cx.listener(|workbench, _, window, cx| {
+                            workbench.open_file_bookmarks(window, cx)
+                        }))
+                        .map(|button| tabbable_button(button, true)),
+                )
+            })
             .child(
                 Button::new("workbench-project-search")
                     .debug_selector(|| "workbench-project-search".into())

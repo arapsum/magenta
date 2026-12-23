@@ -32,6 +32,7 @@ impl AgentWorkbench {
         if self.tabs[index].diff.is_none() && self.active_path.as_deref() != Some(&path) {
             self.record_jump(&path, None, cx);
         }
+        self.bookmarks = None;
         self.branch_review.close_preview();
         self.closed_files.retain(|(closed, _)| closed != &path);
         self.active_path = Some(path);
