@@ -392,6 +392,7 @@ fn selected_html_uses_older_messages_and_saves_exactly_what_was_reviewed(cx: &mu
             ..chat.messages[0].clone()
         };
         chat.messages.splice(2..2, std::iter::repeat_n(hidden, 60));
+        drop(transcripts);
     }
 
     let mut visual = VisualTestContext::from_window(window.into(), cx);

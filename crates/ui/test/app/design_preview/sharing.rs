@@ -51,7 +51,7 @@ fn export_sharing_previews() {
         load_turns(&mut cx, &view, &TURNS);
         cx.update_window(handle.into(), |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.open_export(ConversationId(1), window, cx)
+                main.open_export(ConversationId(1), window, cx);
             });
         })
         .unwrap();

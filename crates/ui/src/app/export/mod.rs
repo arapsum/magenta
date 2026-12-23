@@ -255,7 +255,7 @@ impl MainView {
         }
     }
 
-    fn preview_export(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    fn preview_export(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         let Some(dialog) = &mut self.export else {
             return;
         };
@@ -277,16 +277,17 @@ impl MainView {
             let result = window
                 .background_executor()
                 .spawn(async move {
-                    if let Some(selected) = selected {
-                        // Positions refer to this same, immutable transcript.
-                        let messages = selected
-                            .iter()
-                            .map(|&index| &chat.messages[index])
-                            .collect::<Vec<_>>();
-                        format.render_excerpt(&messages)
-                    } else {
-                        format.render(&chat)
-                    }
+                    selected.map_or_else(
+                        || format.render(&chat),
+                        |selected| {
+                            // Positions refer to this same, immutable transcript.
+                            let messages = selected
+                                .iter()
+                                .map(|&index| &chat.messages[index])
+                                .collect::<Vec<_>>();
+                            format.render_excerpt(&messages)
+                        },
+                    )
                 })
                 .await;
             _ = view.update_in(window, |main, window, cx| {
@@ -401,7 +402,7 @@ impl MainView {
     }
 }
 
-fn pending_error() -> ErrorPresentation {
+const fn pending_error() -> ErrorPresentation {
     MagentaError::Export {
         source: ExportError::Pending,
     }

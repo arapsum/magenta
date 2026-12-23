@@ -167,23 +167,8 @@ impl ExportDialog {
 
     fn options(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let theme = cx.theme();
-        let busy = self.task.is_some();
-        let ready = self.transcript.is_some();
         let filename = self.suggested_filename();
         let name_selector = format!("export-name-{filename}");
-        let selected = self.selected.is_some();
-        let scope = if ready {
-            let count = self.scope_label();
-            if selected {
-                format!("{count} · Generic title")
-            } else {
-                format!("{count} · Includes title")
-            }
-        } else if busy {
-            "Loading saved messages…".to_owned()
-        } else {
-            "Saved messages unavailable".to_owned()
-        };
         v_flex()
             .id("export-options")
             .min_h_0()
@@ -209,52 +194,7 @@ impl ExportDialog {
                         .map(|format| self.format_button(format, cx)),
                     ),
             )
-            .child(
-                h_flex()
-                    .id("export-scope")
-                    .debug_selector(|| "export-scope".into())
-                    .flex_none()
-                    .justify_between()
-                    .gap(px(7.))
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(theme.border)
-                    .px(px(10.))
-                    .py(px(8.))
-                    .child(
-                        v_flex()
-                            .min_w_0()
-                            .gap(px(3.))
-                            .child(div().text_size(px(13.)).font_medium().child(if selected {
-                                "Selected messages"
-                            } else {
-                                "Entire conversation"
-                            }))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .line_height(px(16.))
-                                    .text_color(theme.muted_foreground)
-                                    .child(scope),
-                            ),
-                    )
-                    .child(tabbable_button(
-                        action_button(
-                            "choose-export-messages",
-                            if selected {
-                                "Edit selection"
-                            } else {
-                                "Choose messages"
-                            },
-                        )
-                        .outline()
-                        .disabled(busy || self.message_count() == 0)
-                        .on_click(cx.listener(|main, _, window, cx| {
-                            main.choose_export_messages(window, cx)
-                        })),
-                        !busy && self.message_count() > 0,
-                    )),
-            )
+            .child(self.scope_options(cx))
             .child(
                 v_flex()
                     .flex_none()
@@ -272,6 +212,59 @@ impl ExportDialog {
                     )
                     .child("Exports saved message text and image counts."),
             )
+            .into_any_element()
+    }
+
+    fn scope_options(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let theme = cx.theme();
+        let busy = self.task.is_some();
+        let selectable = !busy && self.message_count() > 0;
+        let selected = self.selected.is_some();
+        let (heading, action, title) = if selected {
+            ("Selected messages", "Edit selection", "Generic title")
+        } else {
+            ("Entire conversation", "Choose messages", "Includes title")
+        };
+        let detail = if self.transcript.is_some() {
+            format!("{} · {title}", self.scope_label())
+        } else if busy {
+            "Loading saved messages…".to_owned()
+        } else {
+            "Saved messages unavailable".to_owned()
+        };
+        h_flex()
+            .id("export-scope")
+            .debug_selector(|| "export-scope".into())
+            .flex_none()
+            .justify_between()
+            .gap(px(7.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(theme.border)
+            .px(px(10.))
+            .py(px(8.))
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .gap(px(3.))
+                    .child(div().text_size(px(13.)).font_medium().child(heading))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .text_color(theme.muted_foreground)
+                            .child(detail),
+                    ),
+            )
+            .child(tabbable_button(
+                action_button("choose-export-messages", action)
+                    .outline()
+                    .disabled(!selectable)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.choose_export_messages(window, cx);
+                    })),
+                selectable,
+            ))
             .into_any_element()
     }
 
@@ -396,7 +389,7 @@ impl ExportDialog {
                             "Use all saved messages and include the conversation title",
                         )
                         .on_click(cx.listener(|main, _, window, cx| {
-                            main.apply_export_selection(true, window, cx)
+                            main.apply_export_selection(true, window, cx);
                         })),
                     true,
                 ))
@@ -405,7 +398,7 @@ impl ExportDialog {
                         .primary()
                         .disabled(!has_selected)
                         .on_click(cx.listener(|main, _, window, cx| {
-                            main.apply_export_selection(false, window, cx)
+                            main.apply_export_selection(false, window, cx);
                         })),
                     has_selected,
                 ))
