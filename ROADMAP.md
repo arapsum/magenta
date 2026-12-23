@@ -17,6 +17,8 @@ The [third round](docs/desktop-round-three.md) covers five groups of
 three features for working across chats, drafts and files.
 The [fourth round](docs/desktop-round-four.md) covers twelve additions to
 model comparisons, notes, transcript sharing and local search.
+The [Projects round](docs/desktop-projects.md) covers organizing folders,
+finding project chats and reviewing work across Git branches.
 
 ## Implementation status — December 22, 2026
 
