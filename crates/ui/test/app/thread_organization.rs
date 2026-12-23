@@ -95,7 +95,11 @@ fn thread_find_shortcut_pages_through_hits_without_resetting_the_draft_or_editor
         (200, true, false),
         (3, false, true),
     ] {
-        queue_page(&ports, match_page(id, has_older, has_newer));
+        let mut loaded = match_page(id, has_older, has_newer);
+        if id == 200 {
+            loaded.page.messages[0].message.role = MessageRole::Assistant;
+        }
+        queue_page(&ports, loaded);
     }
     let (window, view) = open_thread(cx, ports.clone(), 1480.);
     window
@@ -135,12 +139,14 @@ fn thread_find_shortcut_pages_through_hits_without_resetting_the_draft_or_editor
         Some(MessageId(3))
     );
     assert!(visual.debug_bounds("thread-find-current-message").is_some());
+    assert!(visual.debug_bounds("thread-find-You").is_some());
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert_eq!(
         view.read_with(cx, |main, _| main.thread_find.current_hit()),
         Some(MessageId(200))
     );
+    assert!(visual.debug_bounds("thread-find-Magenta").is_some());
     visual.simulate_keystrokes("shift-enter");
     visual.run_until_parked();
     assert_eq!(

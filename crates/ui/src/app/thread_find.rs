@@ -1,6 +1,6 @@
 use super::*;
 use gpui_kit::component::Disableable as _;
-use magenta_core::{ConversationMatch, MessageId};
+use magenta_core::{ConversationMatch, MessageId, MessageRole};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
@@ -101,8 +101,8 @@ impl ThreadFind {
         match self.status {
             FindStatus::Idle => String::new(),
             FindStatus::Searching => "Searching…".into(),
-            FindStatus::LoadingMessage => "Loading message…".into(),
-            FindStatus::Failed => "Find unavailable".into(),
+            FindStatus::LoadingMessage => "Loading…".into(),
+            FindStatus::Failed => "Unavailable".into(),
             FindStatus::Ready if self.hits.is_empty() => "No matches".into(),
             FindStatus::Ready => format!("{} of {}", self.selected + 1, self.hits.len()),
         }
@@ -317,11 +317,6 @@ impl MainView {
         self.thread_find.conversation?;
         let count = self.thread_find.hits.len();
         let status = self.thread_find.status_label();
-        let snippet = self
-            .thread_find
-            .hits
-            .get(self.thread_find.selected)
-            .filter(|_| self.thread_find.status == FindStatus::Ready);
         Some(
             v_flex()
                 .id("thread-find")
@@ -329,26 +324,29 @@ impl MainView {
                 .role(Role::Search)
                 .aria_label("Find in conversation")
                 .flex_none()
-                .gap(px(4.))
-                .px(px(12.))
-                .py(px(6.))
-                .bg(cx.theme().popover)
+                .gap(px(7.))
+                .px(px(14.))
+                .py(px(9.))
+                .items_center()
+                .bg(cx.theme().background)
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .child(
                     h_flex()
+                        .w_full()
+                        .max_w(px(736.))
                         .min_w_0()
                         .gap(px(4.))
                         .child(
                             Input::new(&self.thread_find.input)
+                                .cleanable(true)
                                 .accessibility_id("thread-find-input")
                                 .aria_label("Find in conversation")
                                 .role(Role::SearchInput)
                                 .prefix(Icon::new(IconName::Search).xsmall())
                                 .small()
                                 .flex_1()
-                                .min_w_0()
-                                .max_w(px(360.)),
+                                .min_w_0(),
                         )
                         .child(
                             div()
@@ -357,9 +355,16 @@ impl MainView {
                                 .role(Role::Status)
                                 .aria_label(status.clone())
                                 .flex_none()
-                                .px(px(4.))
+                                .rounded(px(5.))
+                                .when(!status.is_empty(), |pill| {
+                                    pill.px(px(7.)).py(px(3.)).bg(cx.theme().secondary)
+                                })
                                 .text_size(px(12.))
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(if self.thread_find.status == FindStatus::Failed {
+                                    cx.theme().danger
+                                } else {
+                                    cx.theme().secondary_foreground
+                                })
                                 .child(status),
                         )
                         .child(Self::thread_find_button(
@@ -387,21 +392,60 @@ impl MainView {
                             cx,
                         )),
                 )
-                .when_some(snippet, |bar, hit| {
-                    bar.child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(12.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(super::finder::highlighted_text(
-                                hit.snippet.clone(),
-                                hit.snippet_highlights.clone(),
-                            )),
-                    )
-                })
+                .child(self.thread_find_preview(cx))
                 .into_any_element(),
         )
+    }
+
+    fn thread_find_preview(&self, cx: &Context<'_, Self>) -> impl IntoElement {
+        let state = &self.thread_find;
+        let row = h_flex()
+            .w_full()
+            .max_w(px(736.))
+            .min_w_0()
+            .h(px(19.))
+            .gap(px(8.))
+            .text_size(px(12.))
+            .text_color(cx.theme().muted_foreground);
+        if state.status == FindStatus::Ready
+            && let Some(hit) = state.hits.get(state.selected)
+        {
+            let author = self.tab.conversation.read(cx).match_author(hit.message_id);
+            return row
+                .when_some(author, |row, author| {
+                    let label = match author {
+                        MessageRole::User => "You",
+                        MessageRole::Assistant => "Magenta",
+                    };
+                    row.child(
+                        div()
+                            .id("thread-find-author")
+                            .debug_selector(move || format!("thread-find-{label}"))
+                            .flex_none()
+                            .font_medium()
+                            .text_color(cx.theme().secondary_foreground)
+                            .child(label),
+                    )
+                    .child(div().w(px(1.)).h(px(12.)).bg(cx.theme().input))
+                })
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(super::finder::highlighted_text(
+                            hit.snippet.clone(),
+                            hit.snippet_highlights.clone(),
+                        )),
+                );
+        }
+        let hint = match state.status {
+            FindStatus::Searching => "Searching all messages in this chat…",
+            FindStatus::LoadingMessage => "Opening the matching message…",
+            FindStatus::Ready => "Try a shorter phrase or another spelling.",
+            FindStatus::Failed => "Change the search text to try again.",
+            FindStatus::Idle => "Enter for next match  ·  Shift+Enter for previous",
+        };
+        row.child(div().min_w_0().truncate().child(hint))
     }
 
     fn thread_find_button(
@@ -413,7 +457,10 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> Button {
         Button::new(id)
+            .debug_selector(move || id.into())
             .ghost()
+            .size(px(26.))
+            .p_0()
             .small()
             .icon(icon)
             .tooltip(label)

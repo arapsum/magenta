@@ -1,6 +1,13 @@
 use super::*;
 
 impl ConversationView {
+    pub(crate) fn match_author(&self, id: MessageId) -> Option<MessageRole> {
+        self.messages
+            .iter()
+            .find(|item| item.message.id == id)
+            .map(|item| item.message.role)
+    }
+
     pub(crate) fn page_questions(&self) -> impl Iterator<Item = (&Message, bool)> {
         self.messages
             .iter()
