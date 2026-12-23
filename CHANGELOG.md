@@ -8,6 +8,19 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Jump to a question by its opening words, see who wrote a Find match
+  and fold long code blocks while keeping the complete code available to copy.
+- Identify saved chats by model logo and spot drafts and hidden tabs.
+  New chat returns to the existing blank tab in the window.
+- Open **…** under a message to branch a chat or save a prompt.
+- Search models by name or ID, read the selected model’s limits and
+  choose an effort level even in a narrow composer.
+- Preview theme choices and see changes to interface and code fonts live.
+- Recognize files by type in the explorer and tabs. Use Quick Open or
+  reopen a recent file directly from the empty editor.
+- Preview the suggested transcript filename and check the sharing reminder
+  beside the export actions in small windows.
+
 - Resume up to three chats from the start screen, scoped to the current
   project. Cycle through starter prompts and review one before sending.
 - Fold sidebar date groups while keeping active work and reviews visible.

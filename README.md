@@ -62,6 +62,11 @@ As you type, the model and send controls stay below the text. For a longer
 message, the editor grows above them. In a narrow pane the folder icon
 attaches a project and the **+** menu includes the prompt library.
 
+Open the model picker below the draft and search by name or model ID.
+Use ↑ and ↓ to highlight a result. Press Enter to choose it or Escape to
+go back. The selected model shows its context window, maximum output and
+description when available. Pick a supported effort level below the details.
+
 On larger windows, the start screen shows up to three recent chats below
 an empty draft. Attach a project to see chats from that folder. With no
 project attached, only chats without a project appear. Choose **Search all
@@ -90,10 +95,17 @@ before using previews with sensitive data.
 
 ### Conversation tabs
 
-Use **+** or **New chat** to open an independent draft. Pick a saved chat in
-the sidebar or search to focus its tab. If it needs a new tab, Magenta uses
-the current one when it is still empty. The arrow beside **+** lists
-open conversations and actions for the selected chat.
+Use **+**, **New chat** or **Ctrl+T** (**Cmd+T** on macOS) to focus the
+blank chat in this window. If there isn’t one, Magenta opens one. A tab
+with a draft, attachment, command or project keeps its own place.
+
+Pick a saved chat in the sidebar or search to focus its tab. If it needs
+a new tab, Magenta uses the current one when it is still empty.
+The arrow beside **+** lists
+open conversations and actions for the selected chat. Saved tabs show the
+model family’s logo or the provider’s icon. Hover over a tab title for the
+saved model ID. A blue pen marks unsent drafts. A count beside the arrow
+tells you how many tabs are hidden.
 
 Click a date heading in the sidebar to fold that group for this window.
 Its count shows how many chats are hidden. Ongoing work and pending reviews
@@ -159,10 +171,11 @@ most recently closed saved chat.
 
 ### Split view
 
-Choose **Split conversations** beside **+** to read the previously used
-tab alongside the focused chat. With one tab, Magenta opens a new draft
-on the right. Drag the divider to resize the panes. Each side keeps its
-own draft and continues to receive replies.
+Choose **Split conversations** in the title bar to read the previous tab
+alongside the focused chat. With only a blank chat open, start a draft
+or open a saved conversation to enable Split. With a single conversation,
+Split opens a blank chat on the right. Drag the divider to resize the
+panes. Each side keeps its own draft and continues to receive replies.
 
 To choose the other pane, search open tabs with **Ctrl+Shift+A** and
 select **Open beside current chat** or press **Alt+Enter**. On macOS
@@ -199,6 +212,11 @@ files still require a separate choice in the screen they open.
 
 ### Find and archive
 
+When a page has multiple questions, open **Questions on this page** in
+the tab menu to jump to one by its opening words. Wide title bars also
+show a speech bubble for this list. For questions on other pages, use
+the keyboard shortcuts or Find.
+
 Use **Alt+Page Up** to jump to the latest question on the current page.
 Repeat to move backward, or use **Alt+Page Down** to move forward.
 On macOS use **Option**. The same actions appear under **F1**.
@@ -208,7 +226,8 @@ pages as needed. Moving past the last question returns to the bottom.
 With a saved conversation focused, press **Ctrl+F** (**Cmd+F** on macOS).
 Find searches the whole thread, ignoring case and counting each matching
 message once. Use **Enter** or **Shift+Enter** to move forward or back.
-The bar shows a matching snippet and the conversation marks the message.
+The bar shows your position, the author and a matching snippet.
+The conversation highlights the message.
 Press **Escape** to close Find. Choose **Return to latest** to continue
 writing if you're viewing an older page. Your draft and file views stay open.
 
@@ -293,6 +312,10 @@ sending it in the main chat.
 
 ### Reply details
 
+In saved replies, the header on a multiline code block shows its line
+count. Use the chevron to fold blocks of eight lines or more. **Copy**
+still copies the whole block when folded.
+
 The reply header shows the original model and effort when recorded. Changing
 the picker for your next question leaves earlier replies unchanged. Choose
 the **ⓘ** button below a saved reply for the provider, model and stop reason.
@@ -348,6 +371,10 @@ To jump directly to a location, append a line or line and column, as in
 `src/main.rs:42` or `src/main.rs:42:8`. Both start at one. A matching
 literal filename takes precedence. **Copy file location** in the file
 toolbar copies the relative path and current coordinates for Quick Open.
+
+File tabs use the same file-type icons as the explorer. When the editor
+is empty, choose **Quick Open** or select one of the three most recently
+closed files to return to its last cursor position.
 
 After closing a regular file, choose **Reopen file** in the workbench or
 **F1 → Reopen closed file**. Magenta remembers the last 16 paths and
@@ -507,8 +534,9 @@ including after an interruption. See [task permissions and scheduling](docs/repe
 Open **…** beside a saved chat in the sidebar, or use the arrow beside **+**
 for the current chat. Choose **Export conversation…** and select **Markdown**
 for reading or [**JSON**](crates/application/README.md#transcript-format)
-for structured data. Choose **Copy** for the clipboard or **Save as…** for a
-new file. Magenta leaves existing files untouched.
+for structured data. The suggested filename updates with your choice.
+Choose **Copy** for the clipboard or **Save as…** for a new file.
+Magenta leaves existing files untouched.
 
 The export includes the title and every saved message, even those outside
 the current page. It labels stopped and failed replies and counts omitted
@@ -579,7 +607,7 @@ then give way to tabs. Both commands stay in the tab menu.
 ![Magenta conversation beside the code workbench](assets/magenta-code-workbench.png)
 
 These interface previews use in-memory example conversations and account data.
-See the [ten design decisions](docs/desktop-design.md#ten-desktop-improvements),
+See the [twelve latest improvements](docs/desktop-design.md#twelve-more-desktop-improvements),
 [full gallery](docs/desktop-design.md#native-previews) and
 [preview instructions](crates/ui/README.md#interface-previews) to regenerate them.
 
@@ -815,10 +843,14 @@ the [workspace guide](crates/workspace/README.md) for file and command limits.
 
 ## Accessibility and diagnostics
 
-In **Settings → Appearance**, turn on **Reduce motion** for a static
-progress indicator. The desktop motion preference also applies. In the
-workbench, Tab to the file tree, use the arrow keys to navigate and press
-Enter to open a file or toggle a folder.
+In **Settings → Appearance**, choose **System**, **Light** or **Dark**
+from the theme previews. Use the live samples to compare interface text
+and code as you adjust each font family and size.
+
+Turn on **Reduce motion** for a static progress indicator. The desktop
+motion preference also applies. In the workbench, press Tab to reach the
+file tree. Use the arrow keys to navigate and press Enter to open a file
+or toggle a folder.
 
 **Settings → About** shows the version and local storage locations.
 Inspect the diagnostic preview before copying it. **Report a problem**

@@ -6,8 +6,9 @@ The same three places should stay recognizable throughout that sequence.
 - **Left edge** — Search, start a chat, review work and return to a project.
   The account and sidebar toggle stay visible as history scrolls.
 - **Top edge** — Switch conversations on the left. Open a temporary chat,
-  check notes or split the workspace on the right. On a crowded title bar,
-  the first two shortcuts shrink to icons and then move into the tabs menu.
+  jump to a question, check notes or split the workspace on the right.
+  On a crowded title bar, the question list moves into the tabs menu.
+  Notes and temporary chat shrink to icons before moving into that menu.
 - **Reading column** — Type above the tools. The model, effort and send
   action keep their positions when typing begins. A starter fills a draft
   for review. Attaching a folder reveals its name, files and changes.
@@ -49,19 +50,19 @@ cover finding things and making decisions.
 
 ## Twelve more desktop improvements
 
-This pass follows a conversation from the first reply to the point where
-someone returns to it, reads code or shares a transcript. The ranking puts
-frequent reading and navigation tasks first.
+All twelve changes are implemented. The ranking puts frequent reading and
+navigation tasks first. The [native previews](#native-previews) show these
+changes with sample data in the desktop app.
 
 | Rank | Improvement | How to check it |
 | --- | --- | --- |
-| 1 | Simplify message controls | Keep common actions and saved state visible. Group secondary actions behind a labeled disclosure that works in a narrow split. |
+| 1 | Simplify message controls | Keep common actions and saved state visible. Put less frequent actions in the **…** menu. Check it in a narrow split. |
 | 2 | Jump directly to a question | List short previews of the user’s questions on the current page. Jump to one without typing a search or changing the draft. |
 | 3 | Fold long code blocks | Show line counts and let readers fold an individual long block. Copy must still return the full code. |
-| 4 | Make crowded tab strips legible | Mark unsent drafts and indicate how many tabs sit outside the visible strip. Keep running and unread indicators clear. |
+| 4 | Make crowded tab strips legible | Show the saved model’s logo, mark unsent drafts and count hidden tabs. Keep running and unread indicators clear. |
 | 5 | Search the composer’s model picker | Filter long catalogs by display name or identifier. Preserve the current choice until a model is selected. |
-| 6 | Explain the selected model | Show catalog information and context and output limits near the choice. Make available effort levels usable in narrow windows. |
-| 7 | Orient readers within in-chat Find | Distinguish the author and position of a match. Give searching, no results and keyboard navigation clear, compact states. |
+| 6 | Explain the selected model | Show the description, context window and maximum output. Keep effort choices usable in narrow windows. |
+| 7 | Orient readers within in-chat Find | Identify the author and position of a match. Check keyboard hints, progress and empty results in a narrow window. |
 | 8 | Preview theme choices | Make System, Light and Dark visually distinct and selectable from Appearance settings. |
 | 9 | Preview typography | Show a live example of interface and code typography next to the font controls. |
 | 10 | Distinguish file types | Carry recognizable, restrained file icons from the explorer into open file tabs. |
@@ -78,6 +79,10 @@ cover both themes and compact layouts.
 | --- | --- |
 | Starting a chat | [Setup](../assets/magenta-setup.png) · [Dark](../assets/magenta-start-dark.png) · [Light](../assets/magenta-start-light.png) · [Project attached](../assets/magenta-start-project.png) |
 | Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
+| Moving between chats | [Model logos](../assets/magenta-tabs.png) · [Draft and overflow](../assets/magenta-compact-tabs.png) · [Question list](../assets/magenta-questions.png) |
+| Reading and sharing | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Export](../assets/magenta-export.png) · [Compact export](../assets/magenta-compact-export.png) |
+| Choosing a model | [Search and limits](../assets/magenta-model-picker.png) · [Compact picker](../assets/magenta-compact-picker.png) |
+| Personalizing the workspace | [Theme and live samples](../assets/magenta-appearance.png) · [Quick Open and recent files](../assets/magenta-workbench-empty.png) |
 | Finding and reusing work | [Action palette](../assets/magenta-actions.png) · [Prompt library](../assets/magenta-prompts.png) · [Working notes](../assets/magenta-notes.png) |
 | Reviewing and following up | [Review inbox](../assets/magenta-inbox.png) · [Temporary chat in dark](../assets/magenta-temporary.png) or [light](../assets/magenta-temporary-light.png) |
 
@@ -101,3 +106,17 @@ model name. With an empty draft, type a single character and then paste a
 multiline example. Check that the picker remains reachable, that focus
 returns after closing an overlay and that no draft is submitted by a
 starter or lost during a resize.
+
+Use a saved chat with more than one question. Open a question by its
+first few words, then use Find to locate a reply. Fold one of two long
+blocks and copy it. The other block should stay open and the clipboard
+should contain all the folded code. In a short window, switch between
+Markdown and JSON and check that the filename changes while the warning
+and both destinations stay visible.
+
+Open a new chat next to a saved one. Check the bubble and model logo.
+Repeat **New chat** from the sidebar, the tab strip and the keyboard.
+Each action should focus the same blank tab. Type in the saved chat. The draft pen should appear alongside the
+logo. Try a model search and press Escape. The draft and saved logo
+should remain in place. A model without a bundled logo uses its provider
+icon, with a generic assistant icon as the final fallback.
