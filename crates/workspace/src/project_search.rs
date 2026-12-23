@@ -20,7 +20,7 @@ const SCAN_BUDGET: u64 = 64 * 1024 * 1024;
 const PREVIEW_BEFORE: usize = 36;
 const PREVIEW_AFTER: usize = 176;
 
-pub(super) fn search(
+pub fn search(
     root: &Path,
     query: &ProjectSearchQuery,
     cancellation: &ProjectSearchCancellation,

@@ -209,6 +209,51 @@ impl MainView {
             )
     }
 
+    fn finder_header(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> gpui_kit::Div {
+        let input = if self.finder_scope == FinderScope::Code {
+            self.code_query(cx)
+        } else {
+            Input::new(&self.finder_input)
+                .appearance(false)
+                .bordered(false)
+                .cleanable(true)
+                .h(px(40.))
+                .w_full()
+                .px(px(6.))
+                .accessibility_id("conversation-finder-input")
+                .aria_label(self.finder_scope.placeholder().trim_end_matches('…'))
+                .prefix(
+                    Icon::new(IconName::Search)
+                        .size(px(17.))
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .into_any_element()
+        };
+        h_flex()
+            .flex_none()
+            .w_full()
+            .items_center()
+            .min_h(px(56.))
+            .px(px(11.))
+            .gap(px(4.))
+            .child(div().flex_1().min_w_0().child(input))
+            .when(self.finder_scope == FinderScope::Chats, |row| {
+                row.child(self.saved_search_controls(width, cx))
+            })
+            .child(
+                Button::new("close-finder")
+                    .debug_selector(|| "close-finder".into())
+                    .accessibility_label("Close search")
+                    .ghost()
+                    .small()
+                    .p_0()
+                    .child(keycap("Esc", cx))
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.on_finder_action(&FinderAction::Close, window, cx);
+                    })),
+            )
+    }
+
     pub(super) fn finder_popover(
         &self,
         result_rows: AnyElement,
@@ -238,51 +283,7 @@ impl MainView {
             .bg(cx.theme().popover)
             .shadow(crate::components::visual::floating_shadow(cx))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                h_flex()
-                    .flex_none()
-                    .w_full()
-                    .items_center()
-                    .min_h(px(56.))
-                    .px(px(11.))
-                    .gap(px(4.))
-                    .child(div().flex_1().min_w_0().child(
-                        if self.finder_scope == FinderScope::Code {
-                            self.code_query(cx)
-                        } else {
-                            Input::new(&self.finder_input)
-                                .appearance(false)
-                                .bordered(false)
-                                .cleanable(true)
-                                .h(px(40.))
-                                .w_full()
-                                .px(px(6.))
-                                .accessibility_id("conversation-finder-input")
-                                .aria_label(self.finder_scope.placeholder().trim_end_matches('…'))
-                                .prefix(
-                                    Icon::new(IconName::Search)
-                                        .size(px(17.))
-                                        .text_color(cx.theme().muted_foreground),
-                                )
-                                .into_any_element()
-                        },
-                    ))
-                    .when(self.finder_scope == FinderScope::Chats, |row| {
-                        row.child(self.saved_search_controls(width, cx))
-                    })
-                    .child(
-                        Button::new("close-finder")
-                            .debug_selector(|| "close-finder".into())
-                            .accessibility_label("Close search")
-                            .ghost()
-                            .small()
-                            .p_0()
-                            .child(keycap("Esc", cx))
-                            .on_click(cx.listener(|main, _, window, cx| {
-                                main.on_finder_action(&FinderAction::Close, window, cx);
-                            })),
-                    ),
-            )
+            .child(self.finder_header(width, cx))
             .child(self.finder_scopes(width, cx))
             .when(self.finder_scope == FinderScope::Chats, |dialog| {
                 dialog

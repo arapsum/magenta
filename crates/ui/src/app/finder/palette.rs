@@ -220,7 +220,7 @@ impl Command {
 impl MainView {
     pub(super) fn palette_results(&self, query: &str, cx: &gpui_kit::App) -> Vec<Command> {
         let query = query.to_lowercase();
-        Command::ALL
+        let mut matches: Vec<_> = Command::ALL
             .into_iter()
             .filter(|command| {
                 if !command.available(self, cx) {
@@ -234,7 +234,14 @@ impl MainView {
                         || shortcut.contains(word)
                 })
             })
-            .collect()
+            .collect();
+        if let Some(index) = matches
+            .iter()
+            .position(|command| command.title(self.tab.pinned).eq_ignore_ascii_case(&query))
+        {
+            matches[..=index].rotate_right(1);
+        }
+        matches
     }
 
     pub(super) fn run_palette_command(

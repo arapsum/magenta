@@ -127,7 +127,6 @@ impl MainView {
             return Some("Close the file’s review tab to open this search match.");
         }
         match self.finder_search_status {
-            FinderSearchStatus::Idle => None,
             FinderSearchStatus::Searching => Some("Searching project files…"),
             FinderSearchStatus::Invalid(message) => Some(message),
             FinderSearchStatus::Failed => {
@@ -139,7 +138,7 @@ impl MainView {
             FinderSearchStatus::Ready if search.results.matches.is_empty() => {
                 Some("No matches in this project.")
             }
-            FinderSearchStatus::Ready => None,
+            FinderSearchStatus::Idle | FinderSearchStatus::Ready => None,
         }
     }
 

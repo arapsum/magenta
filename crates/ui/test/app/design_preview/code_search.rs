@@ -5,33 +5,30 @@ fn matches() -> WorkspaceFuture<ProjectSearchResults> {
         (
             "src/layout.rs",
             41,
-            7,
             "pub fn layout(viewport: Bounds) -> Frame {",
         ),
-        ("src/layout.rs", 67, 20, "    let frame = layout(viewport);"),
+        ("src/layout.rs", 67, "    let frame = layout(viewport);"),
         (
             "src/sidebar.rs",
             18,
-            25,
             "    let frame = sidebar.layout(bounds);",
         ),
         (
             "src/workspace.rs",
             93,
-            14,
-            "    let layout = workspace.layout();",
+            "    let settings = workspace.layout();",
         ),
     ];
     Box::pin(async move {
         Ok(ProjectSearchResults {
             matches: rows
                 .into_iter()
-                .map(|(path, line, column, snippet)| {
+                .map(|(path, line, snippet)| {
                     let start = snippet.find("layout").unwrap();
                     ProjectSearchResult {
                         path: path.to_owned(),
                         line,
-                        column,
+                        column: u32::try_from(snippet[..start].chars().count()).unwrap(),
                         snippet: snippet.to_owned(),
                         highlight: start..start + "layout".len(),
                     }
@@ -70,9 +67,13 @@ fn export_code_search_previews() {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             window.click("finder-code-whole-word", cx);
-            window.click("finder-code-include", cx);
+            window
+                .within("finder-code-include")
+                .click("input-state", cx);
             window.input("*.rs", cx);
-            window.click("finder-code-exclude", cx);
+            window
+                .within("finder-code-exclude")
+                .click("input-state", cx);
             window.input("tests/**", cx);
         })
         .unwrap();
