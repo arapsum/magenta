@@ -24,6 +24,7 @@ mod composer;
 mod excerpts;
 mod instructions;
 mod picker;
+mod quotes;
 mod text_files;
 mod workspace;
 
@@ -31,8 +32,12 @@ impl Render for PromptComposer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let _ = &self.subscriptions;
 
+        let index = self.quote_card.as_ref().map_or(0, |card| card.index);
+        self.show_quote(index, cx);
         let palette_open = self.command_palette_state.is_open();
-        let focused = self.input.read(cx).focus_handle(cx).is_focused(window) || palette_open;
+        let focused = self.editing_quote()
+            || self.input.read(cx).focus_handle(cx).is_focused(window)
+            || palette_open;
         let ready = self.is_ready(cx) && !self.is_generating();
         let submit_view = cx.entity();
         let generating = self.is_generating();

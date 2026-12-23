@@ -88,22 +88,8 @@ impl PromptComposer {
                 self.text_file_picker.is_none() && !self.preview_source.is_empty(),
                 |this| this.child(self.code_preview(cx)),
             )
-            .child(
-                Textarea::new(&self.input)
-                    .appearance(false)
-                    .bordered(false)
-                    .aria_label("Chat message composer")
-                    .w_full()
-                    .flex_1()
-                    .min_h(px(if self.thread_is_active() || self.narrow_layout {
-                        34.
-                    } else {
-                        66.
-                    }))
-                    .p_0()
-                    .text_size(px(15.))
-                    .line_height(px(22.)),
-            )
+            .children(self.render_quote(cx))
+            .child(self.message_input(cx))
             .into_any_element()
     }
 

@@ -3,6 +3,7 @@ use std::ops::Range;
 use magenta_application::{TextFile, read_text_file};
 
 use super::*;
+use gpui_kit::component::input::InputContent;
 
 pub(in crate::components::prompt_input) enum TextFilePicker {
     Choosing { _task: Task<()> },
@@ -16,20 +17,21 @@ pub(in crate::components::prompt_input) struct TextFilePreview {
 }
 
 struct InsertionPoint {
-    draft: SharedString,
+    draft: InputContent,
     range: Range<usize>,
 }
 
 impl InsertionPoint {
     fn capture(composer: &PromptComposer, cx: &App) -> Self {
         Self {
-            draft: composer.input.read(cx).value(),
+            draft: composer.input.read(cx).content(),
             range: composer.prompt_selection(cx),
         }
     }
 
     fn matches(&self, composer: &PromptComposer, cx: &App) -> bool {
-        self.draft == composer.input.read(cx).value() && self.range == composer.prompt_selection(cx)
+        self.draft == composer.input.read(cx).content()
+            && self.range == composer.prompt_selection(cx)
     }
 }
 
@@ -119,6 +121,7 @@ impl PromptComposer {
         };
         if preview.selection.matches(self, cx) {
             let InsertionPoint { draft, range } = preview.selection;
+            let draft = draft.text();
             let insertion = preview
                 .file
                 .insertion(&draft[..range.start], &draft[range.end..]);

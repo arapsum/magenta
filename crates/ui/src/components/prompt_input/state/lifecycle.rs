@@ -45,6 +45,7 @@ impl PromptComposer {
             starters: super::super::StarterSet::First,
             narrow_layout: false,
             input,
+            quote_card: None,
             preview,
             preview_source: String::new(),
             preview_line_count: 0,
@@ -89,10 +90,6 @@ impl PromptComposer {
         self.input.focus_handle(cx).focus(window, cx);
     }
 
-    pub(crate) fn prompt_text(&self, cx: &App) -> String {
-        self.input.read(cx).text().to_string()
-    }
-
     pub(crate) fn prompt_selection(&self, cx: &App) -> std::ops::Range<usize> {
         self.input.read(cx).selected_range()
     }
@@ -108,26 +105,11 @@ impl PromptComposer {
             return;
         }
         let draft = self.input.read(cx).value();
-        let separator = if draft.is_empty() || draft.ends_with("\n\n") {
-            ""
-        } else if draft.ends_with('\n') {
-            "\n"
-        } else {
-            "\n\n"
-        };
+        let separator = quotes::separator(&self.prompt_text(cx));
         let end = draft.len();
         self.input
             .update(cx, |input, cx| input.set_selected_range(end..end, cx));
         self.insert_prompt(&format!("{separator}{text}"), window, cx);
-    }
-
-    pub(crate) fn append_quote(
-        &mut self,
-        text: &str,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        self.append_follow_up(&Self::quoted_text(text), window, cx);
     }
 
     pub(crate) fn quoted_text(text: &str) -> String {
@@ -150,16 +132,22 @@ impl PromptComposer {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !text.is_empty() {
-            self.input
-                .update(cx, |input, cx| input.replace(text, window, cx));
-            // Keep a slash-prefixed template literal through edits, including undo and redo.
-            if self.input.read(cx).text().bytes().next() == Some(b'/') {
-                self.slash_mode = SlashMode::Literal(self.input.read(cx).value());
-            }
-            self.retry_target = None;
-            self.dismiss_command_palette(window, cx);
+        if text.is_empty() {
+            self.focus(window, cx);
+            return;
         }
+        self.input
+            .update(cx, |input, cx| input.replace(text, window, cx));
+        self.after_insertion(window, cx);
+    }
+
+    pub(super) fn after_insertion(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        // Keep a slash-prefixed template literal through edits, including undo and redo.
+        if self.input.read(cx).text().bytes().next() == Some(b'/') {
+            self.slash_mode = SlashMode::Literal(self.input.read(cx).value());
+        }
+        self.retry_target = None;
+        self.dismiss_command_palette(window, cx);
         self.focus(window, cx);
     }
 
@@ -332,6 +320,7 @@ impl PromptComposer {
     }
 
     pub fn clear_after_submit(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.quote_card = None;
         self.clear_text_file_picker();
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
@@ -354,7 +343,7 @@ impl PromptComposer {
         cx: &mut Context<'_, Self>,
     ) {
         self.instructions.turn = None;
-        let same_prompt = self.input.read(cx).value().trim() == submitted.prompt.as_ref();
+        let same_prompt = self.prompt_text(cx).trim() == submitted.prompt.as_ref();
         let same_attachments = self
             .attachments
             .iter()

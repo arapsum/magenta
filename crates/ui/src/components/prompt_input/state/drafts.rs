@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use gpui_kit::component::input::InputContent;
 use gpui_kit::{App, Context, SharedString, Window};
 use magenta_application::ProjectExcerpt;
 use magenta_core::CommandId;
@@ -9,7 +10,7 @@ use super::{GenerationSelection, PromptComposer, ReferenceImage, SlashMode};
 /// Only the unsent input survives closing a tab. Never restore a retry
 /// target or the live view and its background tasks.
 pub struct Draft {
-    prompt: SharedString,
+    prompt: InputContent,
     slash_mode: SlashMode,
     attachments: Vec<ReferenceImage>,
     project_excerpts: Vec<ProjectExcerpt>,
@@ -24,7 +25,7 @@ impl Draft {
         let prompt = prompt.into();
         Self {
             slash_mode: SlashMode::for_prompt(&prompt),
-            prompt,
+            prompt: prompt.into(),
             attachments: Vec::new(),
             project_excerpts: Vec::new(),
             command: None,
@@ -37,7 +38,7 @@ impl Draft {
 
 impl PromptComposer {
     pub(crate) fn draft_title(&self, cx: &App) -> String {
-        let prompt = self.input.read(cx).value();
+        let prompt = self.prompt_text(cx);
         if let Some(line) = prompt.trim_start().lines().next() {
             return line.chars().take(64).collect();
         }
@@ -78,7 +79,7 @@ impl PromptComposer {
 
     pub(crate) fn snapshot_draft(&self, cx: &App) -> Draft {
         Draft {
-            prompt: self.input.read(cx).value(),
+            prompt: self.input.read(cx).content(),
             slash_mode: match &self.slash_mode {
                 SlashMode::Literal(text) => SlashMode::Literal(text.clone()),
                 SlashMode::Restorable(_) | SlashMode::Commands => SlashMode::Commands,
@@ -99,6 +100,7 @@ impl PromptComposer {
         cx: &mut Context<'_, Self>,
     ) {
         self.clear_text_file_picker();
+        self.quote_card = None;
         self.clear_project_excerpts();
         self.workspace_root = draft.workspace_root;
         self.reset_instructions(draft.instruction_override, cx);

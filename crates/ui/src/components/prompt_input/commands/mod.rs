@@ -233,7 +233,19 @@ impl PromptComposer {
 
         self.selected_command = Some(command.id);
         self.input.update(cx, |input, cx| {
-            input.set_value(subject, window, cx);
+            if input.tokens().is_empty() {
+                input.set_value(subject, window, cx);
+            } else {
+                // Keep quote tokens when selecting a command for an existing
+                // draft. A typed slash command consumes only its prefix.
+                let value = input.value();
+                if let Some(prefix) = value.strip_suffix(&subject)
+                    && !prefix.is_empty()
+                {
+                    input.set_selected_range(0..prefix.len(), cx);
+                    input.replace("", window, cx);
+                }
+            }
         });
         self.dismiss_command_palette(window, cx);
         cx.notify();

@@ -31,6 +31,7 @@ impl PromptComposer {
             && self.workspace_task.is_none()
             && self.project_excerpt_task.is_none()
             && self.text_file_picker.is_none()
+            && !self.editing_quote()
             && (self.is_model_retry() || self.instructions.ready())
             && (self.attachments.is_empty() || crate::settings::active_backend(cx).accepts_images())
             && content_ready
@@ -115,7 +116,7 @@ impl PromptComposer {
         let generation = self.selected_generation()?;
         Some(PromptRequest {
             retry_target: self.retry_target,
-            prompt: self.input.read(cx).value().trim().to_owned().into(),
+            prompt: self.prompt_text(cx).trim().to_owned().into(),
             command_id: self.selected_command.clone(),
             generation,
             attachments: self

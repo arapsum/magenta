@@ -30,6 +30,7 @@ pub(super) mod instructions;
 mod lifecycle;
 pub(super) mod model_picker;
 mod project_excerpts;
+mod quotes;
 mod submission;
 pub(super) mod text_files;
 
@@ -214,6 +215,7 @@ pub struct PromptComposer {
     pub(in crate::components) starters: super::StarterSet,
     pub(super) narrow_layout: bool,
     pub(super) input: Entity<TextareaState>,
+    pub(super) quote_card: Option<quotes::QuoteCard>,
     pub(super) preview: Entity<TextViewState>,
     pub(super) preview_source: String,
     pub(super) preview_line_count: usize,
