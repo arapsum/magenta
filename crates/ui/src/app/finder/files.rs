@@ -219,7 +219,7 @@ impl MainView {
         }
     }
 
-    pub(super) fn file_rows(&self, cx: &Context<'_, Self>) -> AnyElement {
+    pub(super) fn file_rows(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
         let status = self.active_file_search(cx).map_or(
             Some("Attach a project to search its files."),
             FileSearch::status,
@@ -230,6 +230,9 @@ impl MainView {
         v_flex()
             .flex_1()
             .min_h_0()
+            .when(self.finder_project(cx).is_some(), |column| {
+                column.child(Self::code_search_entry(width, cx))
+            })
             .when_some(status, |column, text| {
                 column.child(
                     div()

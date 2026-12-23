@@ -1,3 +1,4 @@
+mod code;
 mod files;
 mod filters;
 mod idle;
@@ -9,6 +10,7 @@ mod saved;
 mod shell;
 
 use super::*;
+pub(super) use code::{CODE_SEARCH_KEY, CodeSearch};
 pub(super) use files::FileSearch;
 pub(super) use saved::SavedSearches;
 
@@ -19,6 +21,7 @@ pub(super) enum FinderScope {
     Bookmarks,
     Tabs,
     Files,
+    Code,
     Actions,
 }
 
@@ -34,6 +37,7 @@ pub enum FinderAction {
     Bookmarks,
     Tabs,
     Files,
+    Code,
     Actions,
 }
 
@@ -65,6 +69,10 @@ impl MainView {
         };
         if scope == FinderScope::Files {
             self.filter_file_paths(&query, cx);
+            return;
+        }
+        if scope == FinderScope::Code {
+            self.search_project_contents(generation, window, cx);
             return;
         }
         if matches!(
@@ -187,6 +195,7 @@ impl MainView {
         let query = self.finder_input.read(cx).value().trim().to_owned();
         let count = match self.finder_scope {
             FinderScope::Files => self.file_matches(cx).len(),
+            FinderScope::Code => self.code_matches(cx).len(),
             FinderScope::Projects => self.project_results(&query, cx).len(),
             FinderScope::Tabs => self.tab_results(&query, cx).len(),
             FinderScope::Actions => self.palette_results(&query, cx).len(),
@@ -238,6 +247,15 @@ impl MainView {
             }
             return;
         }
+        if self.finder_scope == FinderScope::Code {
+            self.open_code_result(
+                self.finder_selected,
+                self.finder_search_generation,
+                window,
+                cx,
+            );
+            return;
+        }
         if self.finder_scope == FinderScope::Tabs {
             if let Some(tab) = self.tab_results(&query, cx).get(self.finder_selected) {
                 self.select_finder_tab(tab.key, window, cx);
@@ -268,6 +286,7 @@ impl MainView {
             return;
         }
         self.finder_files = None;
+        self.finder_code = None;
         self.finder_scope = scope;
         self.finder_input.update(cx, |input, cx| {
             input.set_placeholder(scope.placeholder(), window, cx);
@@ -296,6 +315,10 @@ impl MainView {
             }
             FinderAction::OpenBeside => self.open_selected_beside(window, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
+            FinderAction::Code => {
+                let initial = self.active_code_selection(window, cx);
+                self.open_project_search(initial, window, cx);
+            }
             FinderAction::Files
             | FinderAction::Projects
             | FinderAction::Bookmarks
@@ -334,6 +357,7 @@ impl MainView {
         self.finder_saved.open = false;
         self.update_saved_searches(None, window, cx);
         self.finder_files = None;
+        self.finder_code = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_scroll.scroll_to_item(0);
         self.finder_selected = 0;
@@ -359,6 +383,7 @@ impl MainView {
         self.finder_filter = magenta_core::HistoryFilter::default();
         self.finder_saved.open = false;
         self.finder_files = None;
+        self.finder_code = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_selected = 0;
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
@@ -535,7 +560,8 @@ impl MainView {
                 let count = tabs.len();
                 (self.tab_rows(tabs, &query, cx), count)
             }
-            FinderScope::Files => (self.file_rows(cx), self.file_matches(cx).len()),
+            FinderScope::Files => (self.file_rows(width, cx), self.file_matches(cx).len()),
+            FinderScope::Code => (self.code_rows(cx), self.code_matches(cx).len()),
             FinderScope::Projects => {
                 let projects = self.project_results(&query, cx);
                 let count = projects.len();

@@ -15,7 +15,9 @@ pub(super) enum Command {
     ProjectSearch,
     IdleTabs,
     QuickOpen,
+    CodeSearch,
     ReopenFile,
+    CommitHistory,
     Bookmarks,
     Find,
     PreviousQuestion,
@@ -34,7 +36,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 27] = [
+    const ALL: [Self; 29] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -46,7 +48,9 @@ impl Command {
         Self::ProjectSearch,
         Self::IdleTabs,
         Self::QuickOpen,
+        Self::CodeSearch,
         Self::ReopenFile,
+        Self::CommitHistory,
         Self::Bookmarks,
         Self::Find,
         Self::PreviousQuestion,
@@ -77,7 +81,9 @@ impl Command {
             Self::ProjectSearch => "Switch projects",
             Self::IdleTabs => "Review idle tabs",
             Self::QuickOpen => "Quick open project file",
+            Self::CodeSearch => "Search in project",
             Self::ReopenFile => "Reopen closed file",
+            Self::CommitHistory => "View commit history",
             Self::Bookmarks => "Message bookmarks",
             Self::Find => "Find in conversation",
             Self::PreviousQuestion => "Previous question",
@@ -106,12 +112,13 @@ impl Command {
             Self::Inbox => Glyph::Inbox,
             Self::Compare => Glyph::GitCompare,
             Self::Temporary => Glyph::Clock,
-            Self::ChatSearch | Self::Find => Glyph::Search,
+            Self::ChatSearch | Self::CodeSearch | Self::Find => Glyph::Search,
             Self::TabSearch => Glyph::AppWindow,
             Self::ProjectSearch => Glyph::Folder,
             Self::IdleTabs => Glyph::Layers,
             Self::QuickOpen => Glyph::Files,
             Self::ReopenFile => Glyph::FolderOpen,
+            Self::CommitHistory => Glyph::GitCommitHorizontal,
             Self::Bookmarks => Glyph::Star,
             Self::PreviousQuestion => Glyph::ArrowUp,
             Self::NextQuestion => Glyph::ArrowDown,
@@ -139,7 +146,9 @@ impl Command {
             Self::ProjectSearch => "search folders group paths workspace",
             Self::IdleTabs => "clean up close inactive tabs",
             Self::QuickOpen => "search paths files workbench",
+            Self::CodeSearch => "find in files contents code text grep workbench",
             Self::ReopenFile => "last restore editor project workbench",
+            Self::CommitHistory => "git log commits repository changes project",
             Self::Bookmarks => "star saved search",
             Self::Find => "thread search text",
             Self::PreviousQuestion => "jump earlier prompt turn",
@@ -159,6 +168,9 @@ impl Command {
     }
 
     const fn shortcut(self) -> &'static str {
+        if matches!(self, Self::CodeSearch) {
+            return super::code::CODE_SEARCH_SHORTCUT;
+        }
         let mac = cfg!(target_os = "macos");
         let (linux_key, mac_key) = match self {
             Self::Split => ("Ctrl+Alt+S", "⌥⌘S"),
@@ -193,6 +205,7 @@ impl Command {
                     && main.finder_project(cx).is_some()
             }
             Self::ProjectSearch => main.projects.is_some(),
+            Self::CodeSearch | Self::CommitHistory => main.finder_project(cx).is_some(),
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
             Self::Split => main.can_split_tabs(cx),
             Self::FocusOther => main.other_pane_key().is_some(),
@@ -258,6 +271,8 @@ impl MainView {
                 }
             }
             Command::QuickOpen => self.on_finder_action(&FinderAction::Files, window, cx),
+            Command::CodeSearch => self.open_project_search(None, window, cx),
+            Command::CommitHistory => self.open_project_commits(None, window, cx),
             Command::IdleTabs => {
                 self.on_finder_action(&FinderAction::Tabs, window, cx);
                 self.finder_input.update(cx, |input, cx| {

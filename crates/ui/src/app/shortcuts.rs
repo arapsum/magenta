@@ -3,6 +3,8 @@ use super::*;
 pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     tabs::bind_keys(cx);
     worktrees::bind_keys(cx);
+    commits::bind_keys(cx);
+    let code_query = Some("ProjectCodeQuery > Input");
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
         KeyBinding::new(
@@ -23,6 +25,7 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             finder::FinderAction::Files,
             None,
         ),
+        KeyBinding::new(finder::CODE_SEARCH_KEY, finder::FinderAction::Code, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-shift-o"
@@ -67,6 +70,10 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             finder::FinderAction::Confirm,
             Some("ConversationFinder"),
         ),
+        KeyBinding::new("escape", finder::FinderAction::Close, code_query),
+        KeyBinding::new("down", finder::FinderAction::Next, code_query),
+        KeyBinding::new("up", finder::FinderAction::Previous, code_query),
+        KeyBinding::new("enter", finder::FinderAction::Confirm, code_query),
         KeyBinding::new(
             "enter",
             ConfirmConversationDeletion,

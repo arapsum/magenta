@@ -8,6 +8,7 @@ impl FinderScope {
             Self::Projects => "Find by name, group or path…",
             Self::Bookmarks => "Search bookmarked messages…",
             Self::Files => "Search paths or jump to file:line…",
+            Self::Code => "Search file contents…",
             Self::Actions => "Search actions and shortcuts…",
             Self::Tabs => "Search titles, projects and drafts…",
         }
@@ -74,7 +75,8 @@ impl MainView {
                 .into_iter()
                 .filter(|(scope, ..)| match scope {
                     FinderScope::Files => {
-                        self.finder_scope == FinderScope::Files || self.finder_project(cx).is_some()
+                        matches!(self.finder_scope, FinderScope::Files | FinderScope::Code)
+                            || self.finder_project(cx).is_some()
                     }
                     FinderScope::Projects => {
                         self.projects.is_some() || self.finder_scope == FinderScope::Projects
@@ -82,7 +84,8 @@ impl MainView {
                     _ => true,
                 })
                 .map(|(scope, id, label, icon)| {
-                    let active = scope == self.finder_scope;
+                    let active = scope == self.finder_scope
+                        || (scope == FinderScope::Files && self.finder_scope == FinderScope::Code);
                     let labeled = !compact || (active && width >= px(322.));
                     Button::new(id)
                         .debug_selector(move || id.into())
@@ -219,7 +222,11 @@ impl MainView {
             .debug_selector(|| "finder-dialog".into())
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats, tabs, projects, files, bookmarks and actions")
+            .aria_label(if self.finder_scope == FinderScope::Code {
+                "Search in project"
+            } else {
+                "Search chats, tabs, projects, files, bookmarks and actions"
+            })
             .w_full()
             .max_w(px(560.))
             .h(px(452.))
@@ -236,11 +243,13 @@ impl MainView {
                     .flex_none()
                     .w_full()
                     .items_center()
-                    .h(px(56.))
+                    .min_h(px(56.))
                     .px(px(11.))
                     .gap(px(4.))
-                    .child(
-                        div().flex_1().min_w_0().child(
+                    .child(div().flex_1().min_w_0().child(
+                        if self.finder_scope == FinderScope::Code {
+                            self.code_query(cx)
+                        } else {
                             Input::new(&self.finder_input)
                                 .appearance(false)
                                 .bordered(false)
@@ -254,9 +263,10 @@ impl MainView {
                                     Icon::new(IconName::Search)
                                         .size(px(17.))
                                         .text_color(cx.theme().muted_foreground),
-                                ),
-                        ),
-                    )
+                                )
+                                .into_any_element()
+                        },
+                    ))
                     .when(self.finder_scope == FinderScope::Chats, |row| {
                         row.child(self.saved_search_controls(width, cx))
                     })
