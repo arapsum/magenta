@@ -154,7 +154,7 @@ impl NotesPanel {
                 self.error =
                     Some("Save the revision or discard your changes before leaving.".into());
             }
-            Screen::Compare { note, .. } => self.open_note(*note, window, cx),
+            Screen::Compare(comparison) => self.open_note(comparison.note, window, cx),
             Screen::Edit(editor) => {
                 let note = editor.note;
                 self.promotion = None;
@@ -196,35 +196,6 @@ impl NotesPanel {
             return;
         }
         self.write(editor.note, editor.value(cx), false, window, cx);
-    }
-
-    pub(super) fn compare(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        if self.task.is_some() || self.notes[index].revisions.len() < 2 {
-            return;
-        }
-        self.clear_feedback();
-        self.screen = Screen::Compare {
-            note: index,
-            earlier: self.notes[index].revisions.len() - 2,
-        };
-        self.focus.focus(window, cx);
-        cx.notify();
-    }
-
-    pub(super) fn step_revision(&mut self, offset: isize, cx: &mut Context<'_, Self>) {
-        if let Screen::Compare { note, earlier } = &mut self.screen
-            && self.task.is_none()
-        {
-            *earlier = earlier
-                .saturating_add_signed(offset)
-                .min(self.notes[*note].revisions.len() - 2);
-            cx.notify();
-        }
     }
 
     pub(super) fn restore(
@@ -381,7 +352,7 @@ impl NotesPanel {
         cx.notify();
     }
 
-    fn clear_feedback(&mut self) {
+    pub(super) fn clear_feedback(&mut self) {
         self.error = None;
         self.status = None;
     }

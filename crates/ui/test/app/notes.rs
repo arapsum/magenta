@@ -334,3 +334,45 @@ fn notes_preview_preserves_unsaved_title_markdown_and_editor_focus(cx: &mut Test
     );
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
+
+#[gpui_kit::test]
+fn notes_compare_older_revisions_against_current_and_restore_the_selected_version(
+    cx: &mut TestAppContext,
+) {
+    let ports = Arc::new(TestPorts::default());
+    let current = "## Verify\n\n- Check a narrow window\n- Run the smoke test\n";
+    let saved = note(
+        1,
+        &[
+            (
+                "Draft plan",
+                "## Verify\n\n- Check a narrow window\n- Run manually\n",
+            ),
+            ("Review plan", current),
+            ("Release plan", current),
+        ],
+    );
+    ports.notes.lock().push(saved.clone());
+    let (window, _) = load_page(cx, ports.clone(), page(7));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+    click(&mut visual, "open-note-1");
+    click(&mut visual, "note-compare");
+    assert!(visual.debug_bounds("note-diff-unchanged").is_some());
+    click(&mut visual, "note-older-revision");
+    assert!(visual.debug_bounds("note-revision-diff").is_some());
+    assert!(visual.debug_bounds("note-diff-unchanged").is_none());
+    assert!(visual.debug_bounds("note-diff-unavailable").is_none());
+    click(&mut visual, "note-newer-revision");
+    assert!(visual.debug_bounds("note-diff-unchanged").is_some());
+    click(&mut visual, "note-older-revision");
+    click(&mut visual, "note-restore");
+    assert!(visual.debug_bounds("note-body").is_some());
+
+    let notes = ports.notes.lock();
+    assert_eq!(&notes[0].revisions[..3], &saved.revisions);
+    assert_eq!(notes[0].revisions[3], saved.revisions[0]);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

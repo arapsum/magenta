@@ -1,3 +1,4 @@
+mod compare;
 mod panel;
 mod preview;
 mod render;
@@ -141,7 +142,7 @@ enum Screen {
     Failed,
     Browse,
     Edit(Editor),
-    Compare { note: usize, earlier: usize },
+    Compare(compare::Comparison),
 }
 
 struct Editor {

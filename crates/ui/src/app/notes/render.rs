@@ -22,12 +22,12 @@ impl Render for NotesPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let theme = cx.theme();
         let busy = self.task.is_some();
-        let compact = window.viewport_size().width < px(680.);
-        let go_back = matches!(self.screen, Screen::Edit(_) | Screen::Compare { .. });
+        let compact = window.viewport_size().width < px(480.);
+        let go_back = matches!(self.screen, Screen::Edit(_) | Screen::Compare(_));
         let label = match &self.screen {
             Screen::Edit(editor) if editor.note.is_none() => "Create note",
             Screen::Edit(_) => "Edit note",
-            Screen::Compare { .. } => "Compare revisions",
+            Screen::Compare(_) => "Compare revisions",
             _ => "Working notes",
         };
         div()
@@ -99,11 +99,11 @@ impl Render for NotesPanel {
                                 cx.listener(|panel, _, window, cx| panel.load(window, cx)),
                             ))
                             .into_any_element(),
-                        Screen::Browse => self.browser(window.viewport_size().width < px(480.), cx),
+                        Screen::Browse => self.browser(compact, cx),
                         Screen::Edit(editor) => self.editor(editor, busy, cx),
-                        Screen::Compare { note, earlier } => {
-                            self.comparison(*note, *earlier, compact, busy, cx)
-                        }
+                        Screen::Compare(comparison) => self
+                            .comparison(comparison, compact, busy, cx)
+                            .into_any_element(),
                     }),
             )
     }
@@ -459,69 +459,6 @@ impl NotesPanel {
                     }))
             }))
     }
-
-    fn comparison(
-        &self,
-        note: usize,
-        earlier: usize,
-        compact: bool,
-        busy: bool,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        let revisions = &self.notes[note].revisions;
-        let current = revisions.len() - 1;
-        v_flex()
-            .flex_1()
-            .min_h_0()
-            .child(
-                div()
-                    .id("note-revisions")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(
-                        div()
-                            .flex()
-                            .when(compact, gpui_kit::Styled::flex_col)
-                            .gap(px(12.))
-                            .p(px(16.))
-                            .child(revision(
-                                &revisions[earlier],
-                                format!("Revision {}", earlier + 1),
-                                cx,
-                            ))
-                            .child(revision(
-                                &revisions[current],
-                                format!("Current · revision {}", current + 1),
-                                cx,
-                            )),
-                    ),
-            )
-            .child(
-                footer(cx)
-                    .child(
-                        button("note-older-revision", "Older")
-                            .outline()
-                            .disabled(busy || earlier == 0)
-                            .on_click(cx.listener(|panel, _, _, cx| panel.step_revision(-1, cx))),
-                    )
-                    .child(
-                        button("note-newer-revision", "Newer")
-                            .outline()
-                            .disabled(busy || earlier + 1 >= current)
-                            .on_click(cx.listener(|panel, _, _, cx| panel.step_revision(1, cx))),
-                    )
-                    .child(
-                        button("note-restore", "Restore earlier revision")
-                            .primary()
-                            .disabled(busy)
-                            .on_click(cx.listener(move |panel, _, window, cx| {
-                                panel.restore(note, earlier, window, cx);
-                            })),
-                    ),
-            )
-            .into_any_element()
-    }
 }
 
 fn note_preview(
@@ -595,7 +532,7 @@ pub(super) fn button(id: &'static str, label: &'static str) -> Button {
         .accessibility_id(id)
 }
 
-fn footer(cx: &Context<'_, NotesPanel>) -> gpui_kit::Div {
+pub(super) fn footer(cx: &Context<'_, NotesPanel>) -> gpui_kit::Div {
     h_flex()
         .flex_none()
         .flex_wrap()
@@ -605,26 +542,6 @@ fn footer(cx: &Context<'_, NotesPanel>) -> gpui_kit::Div {
         .py(px(10.))
         .border_t_1()
         .border_color(cx.theme().border)
-}
-
-fn revision(value: &NoteRevision, label: String, cx: &Context<'_, NotesPanel>) -> impl IntoElement {
-    let theme = cx.theme();
-    v_flex()
-        .flex_1()
-        .min_w_0()
-        .gap(px(6.))
-        .p(px(10.))
-        .rounded(px(8.))
-        .border_1()
-        .border_color(theme.border)
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(theme.muted_foreground)
-                .child(label),
-        )
-        .child(div().font_medium().child(value.title.clone()))
-        .child(div().text_size(px(13.)).child(value.markdown.clone()))
 }
 
 #[cfg(test)]
