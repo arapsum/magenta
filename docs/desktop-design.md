@@ -118,8 +118,10 @@ Use a saved chat with more than one question. Open a question by its
 first few words, then use Find to locate a reply. Fold one of two long
 blocks and copy it. The other block should stay open and the clipboard
 should contain all the folded code. In a short window, switch between
-Markdown and JSON and check that the filename changes while the warning
-and both destinations stay visible.
+Markdown, JSON and HTML. Check the filename, select a few messages and
+review the exact output. Both destinations should remain reachable in
+the preview. See the [fourth desktop round](desktop-round-four.md) for the
+comparison, notes, sharing and history checks.
 
 Open a new chat next to a saved one. Check the bubble and model logo.
 Repeat **New chat** from the sidebar, the tab strip and the keyboard.

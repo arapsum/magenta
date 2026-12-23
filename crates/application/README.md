@@ -15,7 +15,7 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `RegenerateMessage::execute` | Prepare replacement output for an addressed assistant message | [regenerate_message.rs](src/regenerate_message.rs) |
 | `RegenerateMessage::retry` | Append an assistant attempt while retaining failed output; optionally use a different generation configuration | [regenerate_message.rs](src/regenerate_message.rs) |
 | `ConversationHistory` | Initialize, page, search globally or in a thread, branch, archive, restore, finalize, rename, pin and delete through the store port | [history.rs](src/history.rs) |
-| `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete Markdown or versioned JSON transcript and publish new files without overwriting a destination | [export.rs](src/export.rs) |
+| `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete transcript or excerpt in Markdown, versioned JSON or HTML and publish new files without overwriting a destination | [export.rs](src/export.rs) |
 | `note_source`, `verify_note_source`, `save_note_as` | Load a saved reply, expose Markdown block ranges, verify source identity and export the saved text to a new file | [notes.rs](src/notes.rs) |
 | `search_prompts`, `validate_prompt`, `PromptPattern` | Rank templates, check names and bodies, preview and expand variables | [prompts.rs](src/prompts.rs) |
 | `ProjectCatalog` | Canonicalize/register projects, update recency, forget registrations, browse files | [projects/mod.rs](src/projects/mod.rs) |
@@ -100,7 +100,12 @@ the agent for the launch and replay checks. See [task isolation](../../docs/repe
 ## Transcript format
 
 Read `ConversationHistory::transcript` and call `TranscriptFormat::render`
-or `save` on a background worker. Both formats reject pending messages.
+or `save` on a background worker. All formats reject pending messages.
+Use `render_excerpt` with the selected message references in chronological
+order to replace the original title with “Conversation excerpt”.
+The UI keeps the reviewed string for the clipboard and file writer.
+Standalone HTML escapes title and message text and includes a local
+stylesheet. It embeds no image files or external scripts.
 The worker holds the transcript and rendered output in memory. Saving stages
 a private temporary file in the destination directory and publishes it only
 if the destination is new. Copying uses the same renderer.

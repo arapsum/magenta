@@ -49,6 +49,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
+| Saved searches | [Finder](src/app/finder/saved.rs) reads the private query library off the UI thread and reruns a selected query against current history |
 | Search and projects | [app/finder](src/app/finder/mod.rs), [app/projects](src/app/projects/mod.rs): search/navigation and workspace selection |
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
 | Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, inline errors |
@@ -126,7 +127,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   selection and write availability. Use one undoable edit and treat a
   leading slash as literal text. A new tab follows the reuse path.
 - Capture the target conversation when opening export. Read its complete
-  saved transcript on a background worker after the user picks a destination.
+  saved transcript once on a background worker. Use that snapshot for
+  selection and preview. Copy or write the exact reviewed source.
   Check for pending replies on that thread, skip clipboard writes if focus
   has moved to another app and restore focus when the dialog closes.
 - Keep project review actions inline with their response, including after
@@ -198,7 +200,7 @@ between the start screen, conversation, and workbench.
 ## Interface previews
 
 Render the real views with isolated in-memory fixtures, native text shaping
-and GPUI's offscreen GPU renderer. Run all nine suites in sequence or
+and GPUI's offscreen GPU renderer. Run all thirteen suites in sequence or
 choose a single suite by name.
 
 ```bash
@@ -218,7 +220,11 @@ the prompt library, working notes, a mixed review inbox and an empty inbox.
 Use `export_reading_previews` for message menus, code, question navigation,
 tabs, Find and transcript export. Run `export_quote_previews` to compare the
 same passage in a side chat, a draft, the Markdown editor and a saved
-message. The other suites are `export_design_previews`,
+message. Run `export_comparison_previews` for blind and revealed comparisons,
+`export_note_previews` for Markdown, revisions and quoting,
+`export_sharing_previews` for selection and exact export review, and
+`export_history_previews` for combined filters and saved searches.
+The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and
 `export_workbench_previews`.

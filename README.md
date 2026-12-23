@@ -232,10 +232,31 @@ Press **Escape** to close Find. Choose **Return to latest** to continue
 writing if you're viewing an older page. Your draft and file views stay open.
 
 Choose **Archive** in the sidebar **…** or tab menu to hide a conversation
-from recents and global search. Select **Archived** in the sidebar to browse
+from recents and ordinary chat searches. Select **Archived** in the sidebar to browse
 it and **Restore** to resume sending. Archiving keeps messages, images and
 open tabs. Finish pending replies, saves and reviews before archiving.
 A recovered review in an archived chat also appears under **Needs attention**.
+
+### Filter and save searches
+
+Open **Search chats** with **Ctrl+K** (**Cmd+K** on macOS). Choose a filter
+or type it alongside a phrase. For example, `from:assistant has:code layout`
+finds replies containing both “layout” and a fenced code block. The finder
+shows the newest matching message in each chat. Press **Enter** to jump to it.
+
+| Filter | Searches |
+| --- | --- |
+| `from:me` or `from:assistant` | Your messages or the model’s replies |
+| `has:code` or `has:image` | Fenced code blocks or attached images |
+| `since:week` | Today and the preceding six local calendar days |
+| `since:2026-12-01 before:2027-01-01` | December 2026, by local message date |
+| `is:archived` | Archived chats only. Opening a result keeps it archived. |
+
+Use the bookmark next to the search field to save a query locally.
+Open **Saved**, select a query with ↑ or ↓ and press **Enter** to run it
+again. A second **Enter** opens the selected result. Use **×** beside a
+saved query to remove it. Magenta keeps up to 24 queries of 512 characters
+each. Only queries you save are written to this library.
 
 ### Message bookmarks
 
@@ -306,16 +327,26 @@ sending it in the main chat.
    effort. Switching models keeps the selected effort when supported.
    Otherwise, check the new level before sending. **Fixed by model** means
    there is only one choice.
-2. Check each input estimate before choosing **Send to both**. The provider
+2. To hide model details, enable **Blind comparison**. Check each input
+   estimate before choosing **Send to both**. The provider
    receives only the displayed question in two separate requests. Both
    can consume quota or incur charges. Chat history, images, commands,
    project tools and saved instructions stay out of the requests.
-3. Scroll either reply independently. Each header keeps the model, effort
-   and available token counts visible. Expand the question, copy Markdown
+3. In blind mode, Magenta shuffles A and B and hides their details. After both
+   finish, choose **A**, **B** or **Tie** under **Prefer** to reveal them.
+   **Reveal models** skips the vote. The choice lasts for this comparison
+   and stays on your device.
+4. Scroll either reply independently. Expand the question, copy Markdown
    or a code block, or stop either response. Choose **A** or **B** to read
    one reply at full width. **Both** shows them side by side when there is
    enough room.
-4. **Edit comparison** keeps your question and selections for another run.
+5. Use **Retry** or **Rerun** on one side to request a replacement from
+   the same model at the same effort. This uses one additional request
+   and keeps the other reply.
+6. After both answers finish, **Draft synthesis** opens a separate draft
+   with the original question and both replies. Review the text and the
+   receiving model before sending. The original draft stays in its tab.
+7. **Edit comparison** keeps your question and selections for another run.
    Copy any results you need first. Editing clears both replies. Closing
    cancels pending requests and discards the results. Signing out stops
    both streams. Your chat draft and model settings stay unchanged.
@@ -464,9 +495,16 @@ Press ↑ or ↓ to select a note, Enter to edit, or **Ctrl+Enter** to open
 the saved body as a fresh draft. The draft starts without project access
 or attachments. In the editor, save changes before choosing **Open as draft**.
 
-Use **Compare revisions** to see a previous version alongside the current
-one. **Restore earlier revision** makes a new saved copy and keeps both
-versions. **View source** opens the saved reply if it still exists.
+Choose **Preview** to read unsaved Markdown with formatting. Switch back
+to **Edit** to keep writing. **Quote in draft** appends the saved body to
+the draft in the tab where you opened Notes. You can edit or remove that
+copy before sending it. Later note revisions leave it unchanged.
+
+Use **Compare revisions** to see added and removed lines from an earlier
+version. Large comparisons may omit the line view while keeping the
+earlier revision available for restore. **Restore earlier revision**
+makes a new saved copy and keeps both versions.
+**View source** opens the saved reply if it still exists.
 **Save Markdown as…** exports the saved body to a new file. Use **Cmd**
 in place of **Ctrl** on macOS.
 
@@ -542,16 +580,24 @@ including after an interruption. See [task permissions and scheduling](docs/repe
 ### Export a conversation
 
 Open **…** beside a saved chat in the sidebar, or use the arrow beside **+**
-for the current chat. Choose **Export conversation…** and select **Markdown**
-for reading or [**JSON**](crates/application/README.md#transcript-format)
-for structured data. The suggested filename updates with your choice.
-Choose **Copy** for the clipboard or **Save as…** for a new file.
-Magenta leaves existing files untouched.
+for the current chat. Choose **Export conversation…**. The initial selection
+includes the title and all saved messages across pages.
 
-The export includes the title and every saved message, even those outside
-the current page. It labels stopped and failed replies and counts omitted
-images. Finish or stop any active reply and retry a failed save first.
-You can still export another saved chat while that reply is running.
+1. Choose **Markdown**, [**JSON**](crates/application/README.md#transcript-format)
+   or **HTML**. The HTML file opens offline in a browser. Code and markup
+   in messages appear as text.
+2. To share an excerpt, use **Choose messages**. Check the messages you
+   want to share or move with ↑ and ↓ and press **Space** to toggle one.
+   The excerpt keeps the original message order and uses a generic title
+   and filename.
+3. Use **Preview export** to inspect the exact output, including HTML source
+   for a web page. **Back** lets you adjust the format or selection.
+   **Copy** puts the reviewed text on the clipboard. **Save as…** writes
+   it to a new file and leaves existing files untouched.
+
+The export labels stopped and failed replies and counts omitted images.
+Finish or stop any active reply and retry a failed save first. You can still
+export another saved chat while that reply is running.
 
 Drafts, image files, project settings and tool activity stay out of the
 export. **Review the title and messages before sharing.** They can still
@@ -574,6 +620,7 @@ for preserving images and other app data.
   and effort choices, and indicators for running replies, reviews and failed saves.
 - A [searchable prompt library](#prompt-library) with named templates,
   reusable variables and live insertion previews.
+- [Filtered history and saved searches](#filter-and-save-searches) across active or archived chats.
 - [Message bookmarks](#message-bookmarks) for questions and answers across chats.
 - [Conversation branches and temporary model comparisons](#branch-and-compare).
 - [Explicit file excerpts and project instructions](#project-context).
@@ -682,6 +729,7 @@ original response. After changing projects, send a new message instead.
 | AgentFS review overlays | `<platform-local-data>/magenta/agentfs/` |
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
 | Prompt templates | `<platform-local-data>/magenta/prompts.json` |
+| Saved searches and writer lock | `<platform-local-data>/magenta/saved-searches.json` and `<platform-local-data>/magenta/saved-searches.json.lock` |
 | Working notes and writer lock | `<platform-local-data>/magenta/notes.json` and `<platform-local-data>/magenta/notes.json.lock` |
 | Daily rotating logs | `<platform-local-data>/magenta/logs/` |
 | User preferences | `<platform-config>/magenta/settings.toml` |

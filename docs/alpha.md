@@ -146,6 +146,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | History ownership lock | Local data: `magenta/magenta.db.lock` |
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
+| Explicitly saved search queries and writer lock | `magenta/saved-searches.json` and `magenta/saved-searches.json.lock` in local data |
 | Working notes, revisions and writer lock | Local data: `magenta/notes.json` and `magenta/notes.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
@@ -167,6 +168,10 @@ to keep templates. Filling in variables only changes the preview. Inserting
 puts the expanded text into a draft. Sending it saves a normal message.
 Removing a template leaves copies in chats intact. Deleting a chat also
 leaves any templates you saved from it intact.
+
+[Saved searches](../README.md#filter-and-save-searches) contain the exact
+queries you choose to keep, in plain text. Removing a chat leaves those
+queries in place. Remove a saved query from **Search chats → Saved**.
 
 [Working notes](../README.md#working-notes) store the text of every saved
 revision, including any copied code and a link to the original message.
@@ -195,8 +200,10 @@ Its database, instructions, memories, overlays and workspace remain on disk. Mag
 has no general local-data clearing workflow yet.
 
 [Conversation export](../README.md#export-a-conversation) copies or saves
-one saved conversation as Markdown or JSON. The title and message text may
-include private material. The export omits image files, tool traces, project
+a saved conversation or selected messages as Markdown, JSON or offline HTML.
+Excerpts use a generic title. Review the exact output before sharing it.
+The title and message text may include private material. The export
+omits image files, tool traces, project
 metadata, draft state and account details. A saved export is unencrypted.
 Deleting the conversation or signing out leaves these copies and any
 clipboard history outside Magenta's control. Import is unavailable.

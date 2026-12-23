@@ -8,6 +8,15 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Compare replies blind, vote locally or reveal the models, retry one side
+  and bring both answers into a separate synthesis draft.
+- Preview note Markdown, compare changed lines across saved revisions
+  and quote a saved note into the current draft.
+- Select messages across conversation pages, preview the exact export
+  and save a self-contained HTML transcript for offline reading.
+- Filter chat history by author, date, fenced code or images. Search
+  archived chats explicitly and save queries for reuse on this device.
+
 - Read formatted quotes in side chats and drafts. Edit a quote’s Markdown
   before sending, or expand a long passage in the conversation.
 - Jump to a question by its opening words, see who wrote a Find match

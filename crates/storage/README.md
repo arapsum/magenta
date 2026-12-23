@@ -1,7 +1,7 @@
 # magenta-storage
 
 Local persistence adapters for Magenta: Turso application and agent databases,
-managed image attachments, prompt templates, local embeddings, and TOML
+managed image attachments, notes, saved searches, prompts, local embeddings and TOML
 settings. Core traits remain the public boundary.
 [Workspace overview](../../README.md).
 
@@ -28,6 +28,10 @@ decline an incomplete export.
   and comparison. The desktop does not import the old `conversations.sqlite3`.
 - `TomlSettingsStore::new(path)` implements `SettingsStore`. It needs no separate
   initialization; loading a missing file returns `AppSettings::default()`.
+- [`JsonSavedSearchStore::new(path)`](src/saved_searches.rs) stores an
+  explicit list of queries in `saved-searches.json`. Additions and removals
+  use the [same writer lock and atomic replacement](src/library.rs) as
+  notes and prompts. The library contains no search results.
 - [`JsonNoteStore::new(path)`](src/notes.rs) stores Markdown revisions
   and source identities in a versioned JSON file. The separate writer
   lock survives atomic replacement. A save with an outdated revision count
@@ -113,12 +117,20 @@ prevents a generated title from replacing a concurrent manual rename.
 
 [Thread history](src/history/mod.rs) shares SQL and literal match semantics
 between stores. The [archive and branch tables](src/history/schema.sql)
-keep archived chats out of ordinary summaries and global search and keep
+keep archived chats out of ordinary summaries and searches and retain
 source identities even after deletion. Branches copy the saved prefix,
 including independently owned managed files. Older unmanaged references
 retain their paths. Commands, traces, project access and review records
 stay with the source. SQLite rolls back schema changes in one transaction.
 Turso stages and checks the upgrade before replacing the original.
+
+[Filtered search](src/search/filtered.rs) restricts the archive scope,
+message role, attachment type and timestamp range in the database. It
+checks fenced code and literal Unicode text on each candidate in recency
+order before applying the result cap. Title-only matches are eligible
+when the archive is the only filter. The default search path stays
+unchanged. The [shared adapter tests](test/filtered_search.rs) run against
+both database implementations.
 
 For a question edit, `edit_branch` copies only earlier turns and returns
 the question as a text draft. Editing the first question creates no rows.
