@@ -252,18 +252,28 @@ bookmarks. A branch starts with its own bookmarks.
 ### Quote a reply
 
 Select a passage in a completed answer, then choose **Quote in draft**
-under it. With no selection, Magenta uses the whole reply. The quote
-appears below your existing text with a blank line for your question.
-Even when part of your draft was selected, it stays intact. Use Undo
-to remove the quote, or edit it before sending.
+under it. With no selection, Magenta uses the whole reply. The formatted
+passage appears above the input. A small **Quote** marker at the end of
+your draft shows where it will go. You can type on either side of the
+marker. Existing text stays intact even if you had selected it.
+
+Choose **Edit source** (the pencil in a narrow window) to change the
+Markdown in your copy, then **Apply** or **Cancel**. Click a marker or use
+the arrows to review multiple quotes. The **×** removes the displayed
+quote. Undo works for adding, editing and removing quotes.
+
+After sending, use **Show more** to expand a long passage and **Show less**
+to collapse it. Copying a quote gives you its Markdown. Copying the full
+message includes the blockquote markers and your question.
 
 ### Ask on the side
 
 Select text in a completed answer and choose **Ask on the side**. Without
-a selection, the side chat quotes the full reply. Check the preview and
-model, type your question and choose **Send** or **Ctrl+Enter** (**Cmd+Enter**
-on macOS). Only the displayed passage and your question go into the first
-request. The original conversation can keep running.
+a selection, the side chat quotes the full reply. Check the formatted
+passage and model, type your question and choose **Send** or press
+**Ctrl+Enter** (**Cmd+Enter** on macOS). Only the displayed passage and
+your question go into the first request. The original conversation can
+keep running.
 
 Follow-ups use the same [context and retention rules](#temporary-chat) as a
 temporary chat. If the first exchange was stopped or failed, Magenta

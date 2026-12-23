@@ -81,6 +81,7 @@ cover both themes and compact layouts.
 | Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
 | Moving between chats | [Model logos](../assets/magenta-tabs.png) · [Draft and overflow](../assets/magenta-compact-tabs.png) · [Question list](../assets/magenta-questions.png) |
 | Reading and sharing | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Export](../assets/magenta-export.png) · [Compact export](../assets/magenta-compact-export.png) |
+| Quoting a reply | [Side chat](../assets/magenta-quote-side.png) · [Multiple quotes](../assets/magenta-quote-draft.png) · [Expanded passage](../assets/magenta-quote-expanded.png) |
 | Choosing a model | [Search and limits](../assets/magenta-model-picker.png) · [Compact picker](../assets/magenta-compact-picker.png) |
 | Personalizing the workspace | [Theme and live samples](../assets/magenta-appearance.png) · [Quick Open and recent files](../assets/magenta-workbench-empty.png) |
 | Finding and reusing work | [Action palette](../assets/magenta-actions.png) · [Prompt library](../assets/magenta-prompts.png) · [Working notes](../assets/magenta-notes.png) |
@@ -106,6 +107,12 @@ model name. With an empty draft, type a single character and then paste a
 multiline example. Check that the picker remains reachable, that focus
 returns after closing an overlay and that no draft is submitted by a
 starter or lost during a resize.
+
+Quote a reply with a heading, a list and a fenced code block. Check that
+the side chat shows the formatted passage and keeps the composer visible.
+In the main draft, add a second quote and switch between both markers.
+Edit one passage, remove the other and undo the removal. After sending,
+expand and collapse a long quote and copy the complete Markdown.
 
 Use a saved chat with more than one question. Open a question by its
 first few words, then use Find to locate a reply. Fold one of two long

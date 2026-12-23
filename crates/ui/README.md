@@ -198,7 +198,7 @@ between the start screen, conversation, and workbench.
 ## Interface previews
 
 Render the real views with isolated in-memory fixtures, native text shaping
-and GPUI's offscreen GPU renderer. Run all eight suites in sequence or
+and GPUI's offscreen GPU renderer. Run all nine suites in sequence or
 choose a single suite by name.
 
 ```bash
@@ -216,7 +216,9 @@ and compact layouts. Its visual reference is [Beautiful UI](https://www.beautifu
 Search adds the action palette down to a 344 × 456 window. Panels cover
 the prompt library, working notes, a mixed review inbox and an empty inbox.
 Use `export_reading_previews` for message menus, code, question navigation,
-tabs, Find and transcript export. The other suites are `export_design_previews`,
+tabs, Find and transcript export. Run `export_quote_previews` to compare the
+same passage in a side chat, a draft, the Markdown editor and a saved
+message. The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and
 `export_workbench_previews`.

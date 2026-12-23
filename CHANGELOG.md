@@ -8,6 +8,8 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Read formatted quotes in side chats and drafts. Edit a quote’s Markdown
+  before sending, or expand a long passage in the conversation.
 - Jump to a question by its opening words, see who wrote a Find match
   and fold long code blocks while keeping the complete code available to copy.
 - Identify saved chats by model logo and spot drafts and hidden tabs.
