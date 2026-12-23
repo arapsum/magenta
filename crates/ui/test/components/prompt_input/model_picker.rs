@@ -255,6 +255,6 @@ fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
     visual.update(|window, cx| window.press("shift-tab", cx));
     visual.run_until_parked();
-    visual.update(TestWindowExt::render_frame);
+    visual.update(gpui_kit::test::TestWindowExt::render_frame);
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
 }
