@@ -222,8 +222,12 @@ impl MainView {
                 result.conversation_id,
                 result.message_sequence.zip(result.message_id),
             ),
-            Navigation::New | Navigation::RestoreDraft => {
-                self.new_tab(matches!(id, Navigation::RestoreDraft), window, cx);
+            Navigation::New => {
+                self.open_new_chat(window, cx);
+                return;
+            }
+            Navigation::RestoreDraft => {
+                self.new_tab(true, window, cx);
                 return;
             }
             Navigation::ReusePrompt(prompt) => {

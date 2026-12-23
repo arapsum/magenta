@@ -273,6 +273,9 @@ fn tab_search_combines_filters_and_draft_text_without_opening_history(cx: &mut T
     cx.run_until_parked();
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.dispatch_action(TabAction::New);
+    visual.run_until_parked();
+    visual.simulate_input("Unrelated");
+    visual.dispatch_action(TabAction::New);
     visual.simulate_input("Agenda\nDüsseldorf meeting");
     visual.dispatch_action(TabAction::TogglePin);
     let target = view.read_with(cx, |main, _| main.tab.key());
@@ -515,6 +518,10 @@ fn activity_view_is_local_to_the_focused_conversation(cx: &mut TestAppContext) {
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert_eq!(mode(), ActivityView::Quiet);
+    visual.dispatch_action(TabAction::New);
+    visual.run_until_parked();
+    assert_eq!(mode(), ActivityView::Quiet);
+    visual.simulate_input("Keep this tab");
     visual.dispatch_action(TabAction::New);
     assert_eq!(mode(), ActivityView::Standard);
     visual.simulate_keystrokes("f1");

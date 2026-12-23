@@ -187,6 +187,7 @@ impl Command {
                     && main.finder_project(cx).is_some()
             }
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
+            Self::Split => main.can_split_tabs(cx),
             Self::FocusOther => main.other_pane_key().is_some(),
             Self::PreviousQuestion | Self::NextQuestion | Self::Find | Self::Export => {
                 main.tab.id.is_some() && main.can_edit_history()

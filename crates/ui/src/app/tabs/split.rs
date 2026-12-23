@@ -1,7 +1,10 @@
 //! A split references two existing tab entities. Only the focused tab owns
 //! send, history and workspace subscriptions, even during deferred navigation.
 use super::*;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::{
+    Disableable as _,
+    resizable::{h_resizable, resizable_panel},
+};
 use gpui_kit::{App, Pixels};
 
 const MIN_PANE: f32 = 420.;
@@ -23,6 +26,10 @@ impl Split {
 impl MainView {
     pub(in crate::app) fn other_pane_key(&self) -> Option<u64> {
         self.tabs.split.as_ref().map(|split| split.other)
+    }
+
+    pub(in crate::app) fn can_split_tabs(&self, cx: &App) -> bool {
+        !self.tabs.inactive.is_empty() || !self.tab.is_blank_chat(cx)
     }
 
     pub(in crate::app) fn open_split(
@@ -47,6 +54,10 @@ impl MainView {
                 self.focus_conversation_input(window, cx);
                 cx.notify();
             }
+            return;
+        }
+        if !self.can_split_tabs(cx) {
+            self.focus_conversation_input(window, cx);
             return;
         }
         let previous = self.tabs.previous;
@@ -92,6 +103,7 @@ impl MainView {
 
     pub(super) fn split_button(&self, cx: &Context<'_, Self>) -> Button {
         let on = self.tabs.split.is_some();
+        let available = self.can_split_tabs(cx);
         let label = if on {
             "Exit split view"
         } else {
@@ -108,11 +120,16 @@ impl MainView {
             .small()
             .size(px(30.))
             .p_0()
+            .disabled(!available)
             .selected(on)
             .toggled(on)
             .icon(Icon::new(gpui_kit::assets::IconName::Columns2))
             .accessibility_label(label)
-            .tooltip(format!("{label} ({key})"))
+            .tooltip(if available {
+                format!("{label} ({key})")
+            } else {
+                "Start a draft or open a chat to split the view".to_owned()
+            })
             .on_click(
                 cx.listener(|main, _, window, cx| main.on_tab_action(TabAction::Split, window, cx)),
             )

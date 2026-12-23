@@ -29,6 +29,16 @@ impl ConversationTab {
         self.composer.entity_id().as_u64()
     }
 
+    // Refocusing an unused composer is safe even when its model or effort
+    // was set explicitly. Replacing it with a loaded chat is more restrictive.
+    fn is_blank_chat(&self, cx: &gpui_kit::App) -> bool {
+        let composer = self.composer.read(cx);
+        self.id.is_none()
+            && !self.workbench_open
+            && composer.workspace_root().is_none()
+            && !composer.has_draft(cx)
+    }
+
     fn is_empty(&self, cx: &gpui_kit::App) -> bool {
         self.id.is_none() && !self.workbench_open && self.composer.read(cx).is_pristine(cx)
     }
@@ -270,6 +280,24 @@ impl MainView {
         } else {
             self.update_composer_availability(cx);
             cx.notify();
+        }
+    }
+
+    pub(super) fn open_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.tab.is_blank_chat(cx) {
+            self.update_composer_availability(cx);
+            self.focus_conversation_input(window, cx);
+            cx.notify();
+        } else if let Some(key) = self
+            .tabs
+            .inactive
+            .iter()
+            .find(|tab| tab.is_blank_chat(cx))
+            .map(ConversationTab::key)
+        {
+            self.select_tab(key, window, cx);
+        } else {
+            self.new_tab(false, window, cx);
         }
     }
 

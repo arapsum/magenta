@@ -76,8 +76,13 @@ fn compact_windows_keep_both_headers_and_reuse_the_last_tab(cx: &mut TestAppCont
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     let first = view.read_with(cx, |main, _| main.tab.key());
     visual.dispatch_action(TabAction::New);
-    let second = view.read_with(cx, |main, _| main.tab.key());
+    visual.run_until_parked();
+    visual.simulate_input("First");
     visual.dispatch_action(TabAction::New);
+    let second = view.read_with(cx, |main, _| main.tab.key());
+    visual.simulate_input("Second");
+    visual.dispatch_action(TabAction::New);
+    let blank = view.read_with(cx, |main, _| main.tab.key());
     visual.run_until_parked();
     click(&mut visual, "toggle-split");
     assert!(visual.debug_bounds("reading-pane").is_none());
@@ -94,6 +99,28 @@ fn compact_windows_keep_both_headers_and_reuse_the_last_tab(cx: &mut TestAppCont
     click(&mut visual, "toggle-split");
     view.read_with(cx, |main, _| {
         assert_eq!(main.other_pane_key(), None);
-        assert_eq!(main.open_tabs().count(), 4);
+        assert_eq!(main.tab.key(), blank);
+        assert_eq!(main.open_tabs().count(), 3);
+    });
+}
+
+#[gpui_kit::test]
+fn split_waits_for_content_before_creating_a_second_pane(cx: &mut TestAppContext) {
+    let (window, view) = setup(cx, Arc::new(TestPorts::default()));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(SPLIT);
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert!(!main.can_split_tabs(app));
+        assert!(main.other_pane_key().is_none());
+        assert_eq!(main.open_tabs().count(), 1);
+    });
+    visual.simulate_input("Compare this plan");
+    visual.simulate_keystrokes(SPLIT);
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        assert!(main.other_pane_key().is_some());
+        assert_eq!(main.open_tabs().count(), 2);
     });
 }

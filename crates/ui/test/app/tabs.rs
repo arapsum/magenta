@@ -70,6 +70,7 @@ fn pinned_and_unpinned_tabs_reorder_independently_and_preserve_the_active_draft(
         vec![third, first, second]
     );
 
+    visual.simulate_input("Pinned draft");
     visual.simulate_keystrokes(NEW);
     let fourth = view.read_with(cx, |main, _| main.tab.key());
     visual.dispatch_action(TabAction::TogglePin);
@@ -113,6 +114,9 @@ fn narrow_tab_menu_pins_and_unpins_without_switching_tabs(cx: &mut TestAppContex
     let first = view.read_with(cx, |main, _| main.tab.key());
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    visual.simulate_input("First draft");
+    visual.simulate_keystrokes(NEW);
     let second = view.read_with(cx, |main, _| main.tab.key());
     for pinned in [true, false] {
         let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
@@ -134,9 +138,12 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
     let (window, view) = setup(cx, Arc::new(TestPorts::default()));
     cx.run_until_parked();
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
     let mut order = Vec::new();
     for i in 0..4 {
         if i > 0 {
+            visual.simulate_input("Earlier draft");
             visual.simulate_keystrokes(NEW);
             visual.run_until_parked();
         }
@@ -152,7 +159,7 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
     visual.run_until_parked();
     view.read_with(cx, |main, cx| {
         assert_eq!(main.tab.key(), order[0]);
-        assert!(!main.tab.composer.read(cx).has_draft(cx));
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Earlier draft");
         assert_eq!(
             main.open_tabs()
                 .map(super::super::ConversationTab::key)
@@ -169,6 +176,12 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
     visual.simulate_keystrokes(CLOSE);
     visual.run_until_parked();
     assert_eq!(view.read_with(cx, |main, _| main.tab.key()), order[2]);
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a backspace"
+    } else {
+        "ctrl-a backspace"
+    });
+    visual.run_until_parked();
     visual.simulate_keystrokes(REOPEN);
     visual.run_until_parked();
     view.read_with(cx, |main, cx| {
@@ -280,12 +293,13 @@ fn pointer_controls_open_switch_and_close_without_selecting_a_background_tab(
     cx.run_until_parked();
     let first = view.read_with(cx, |main, _| main.tab.key());
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
-    for selector in [
-        "new-conversation-tab",
-        "new-conversation-tab",
-        "conversation-tab-0",
-        "close-conversation-tab-1",
-    ] {
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    for prompt in ["First draft", "Second draft"] {
+        visual.simulate_input(prompt);
+        super::reuse_prompt::click(&mut visual, "new-conversation-tab");
+    }
+    for selector in ["conversation-tab-0", "close-conversation-tab-1"] {
         let bounds = visual
             .debug_bounds(selector)
             .unwrap_or_else(|| panic!("missing {selector}"));
@@ -355,15 +369,18 @@ fn long_drafts_keep_a_short_new_chat_tab_readable(cx: &mut TestAppContext) {
         size(px(1460.), px(900.)),
     );
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
     for _ in 0..4 {
-        visual.simulate_keystrokes(NEW);
         visual.simulate_input("Check the next build and draft release notes");
+        visual.simulate_keystrokes(NEW);
         visual.run_until_parked();
     }
     let first = visual.debug_bounds("conversation-tab-0").unwrap();
     let last = visual.debug_bounds("conversation-tab-4").unwrap();
     let new = visual.debug_bounds("new-conversation-tab").unwrap();
-    assert!(first.size.width >= px(120.));
+    assert!(last.size.width >= px(120.));
+    assert!(first.right() < last.left());
     assert!(last.right() <= new.left());
 }
 
@@ -371,6 +388,8 @@ fn long_drafts_keep_a_short_new_chat_tab_readable(cx: &mut TestAppContext) {
 fn compact_tab_uses_the_space_available_when_the_sidebar_toggle_is_absent(cx: &mut TestAppContext) {
     let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(360.), px(580.)));
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
     visual.simulate_input("Plan the next release");
     visual.run_until_parked();
     assert!(visual.debug_bounds("titlebar-sidebar-toggle").is_none());
@@ -386,7 +405,10 @@ fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut
     let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
     cx.run_until_parked();
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
     for _ in 0..5 {
+        visual.simulate_input("Earlier draft");
         visual.simulate_keystrokes(NEW);
         visual.run_until_parked();
     }
@@ -422,7 +444,7 @@ fn keyboard_actions_in_an_editor_control_files_before_conversations(cx: &mut Tes
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.navigate(None, window, cx);
+                main.new_tab(false, window, cx);
                 main.tab.id = Some(ConversationId(7));
                 for path in ["first.md", "second.md"] {
                     main.show_workspace_change(
@@ -476,7 +498,7 @@ fn a_reply_finishes_in_its_background_tab_and_survives_run_cleanup(cx: &mut Test
                 let id = ConversationId(7);
                 let message_id = MessageId(77);
                 let other_tab = main.tab.key();
-                main.navigate(None, window, cx);
+                main.new_tab(false, window, cx);
                 main.tab.id = Some(id);
                 let message = Message {
                     id: message_id,
@@ -540,4 +562,65 @@ fn saved_tab_marks_new_draft_and_clears_marker_after_undo(cx: &mut TestAppContex
     });
     visual.run_until_parked();
     assert!(visual.debug_bounds("tab-draft-0").is_none());
+}
+
+#[gpui_kit::test]
+fn every_new_chat_entry_point_reuses_the_blank_tab_and_keeps_focus(cx: &mut TestAppContext) {
+    use super::reuse_prompt::click;
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    let first = view.read_with(cx, |main, _| main.tab.key());
+    for _ in 0..2 {
+        click(&mut visual, "new-conversation-tab");
+        click(&mut visual, "sidebar-new-chat");
+        visual.simulate_keystrokes(NEW);
+        visual.run_until_parked();
+    }
+    view.read_with(cx, |main, _| assert_eq!(open_tab_order(main), vec![first]));
+    visual.simulate_input("Keep my draft");
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    let blank = view.read_with(cx, |main, _| main.tab.key());
+    assert_ne!(first, blank);
+    for trigger in [
+        "new-conversation-tab",
+        "sidebar-new-chat",
+        "keyboard",
+        "palette",
+    ] {
+        click(&mut visual, "conversation-tab-0");
+        match trigger {
+            "keyboard" => visual.simulate_keystrokes(NEW),
+            "palette" => {
+                visual.simulate_keystrokes("f1");
+                visual.simulate_input("new chat tab");
+                visual.simulate_keystrokes("enter");
+            }
+            id => click(&mut visual, id),
+        }
+        visual.run_until_parked();
+        view.read_with(cx, |main, app| {
+            assert_eq!(open_tab_order(main), vec![first, blank]);
+            assert_eq!(main.tab.key(), blank);
+            assert_eq!(
+                main.open_tabs()
+                    .next()
+                    .unwrap()
+                    .composer
+                    .read(app)
+                    .prompt_text(app),
+                "Keep my draft"
+            );
+        });
+    }
+    visual.simulate_input("Ready to type");
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Ready to type"
+        );
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

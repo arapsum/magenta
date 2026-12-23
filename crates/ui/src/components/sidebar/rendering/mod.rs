@@ -75,6 +75,7 @@ impl SidebarView {
             "New chat",
             cx,
         )
+        .debug_selector(|| "sidebar-new-chat".into())
         .accessibility_id("new-chat")
         .on_click(move |_, _window, cx| {
             view.update(cx, |_, cx| Self::new_chat(cx));
