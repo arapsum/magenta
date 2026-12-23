@@ -12,6 +12,7 @@ pub(super) enum Command {
     Temporary,
     ChatSearch,
     TabSearch,
+    ProjectSearch,
     IdleTabs,
     QuickOpen,
     ReopenFile,
@@ -33,7 +34,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 26] = [
+    const ALL: [Self; 27] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -42,6 +43,7 @@ impl Command {
         Self::Temporary,
         Self::ChatSearch,
         Self::TabSearch,
+        Self::ProjectSearch,
         Self::IdleTabs,
         Self::QuickOpen,
         Self::ReopenFile,
@@ -72,6 +74,7 @@ impl Command {
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
             Self::TabSearch => "Search open tabs",
+            Self::ProjectSearch => "Switch projects",
             Self::IdleTabs => "Review idle tabs",
             Self::QuickOpen => "Quick open project file",
             Self::ReopenFile => "Reopen closed file",
@@ -105,6 +108,7 @@ impl Command {
             Self::Temporary => Glyph::Clock,
             Self::ChatSearch | Self::Find => Glyph::Search,
             Self::TabSearch => Glyph::AppWindow,
+            Self::ProjectSearch => Glyph::Folder,
             Self::IdleTabs => Glyph::Layers,
             Self::QuickOpen => Glyph::Files,
             Self::ReopenFile => Glyph::FolderOpen,
@@ -132,6 +136,7 @@ impl Command {
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
             Self::TabSearch => "drafts open projects switch running",
+            Self::ProjectSearch => "search folders group paths workspace",
             Self::IdleTabs => "clean up close inactive tabs",
             Self::QuickOpen => "search paths files workbench",
             Self::ReopenFile => "last restore editor project workbench",
@@ -167,6 +172,7 @@ impl Command {
             Self::ChatSearch => ("Ctrl+K", "⌘K"),
             Self::QuickOpen => ("Ctrl+P", "⌘P"),
             Self::TabSearch => ("Ctrl+Shift+A", "⇧⌘A"),
+            Self::ProjectSearch => ("Ctrl+Shift+O", "⇧⌘O"),
             Self::Bookmarks => ("Ctrl+Shift+B", "⇧⌘B"),
             Self::PreviousQuestion => ("Alt+Page Up", "⌥Page Up"),
             Self::NextQuestion => ("Alt+Page Down", "⌥Page Down"),
@@ -186,6 +192,7 @@ impl Command {
                     .is_some_and(|bench| bench.read(cx).last_closed_file().is_some())
                     && main.finder_project(cx).is_some()
             }
+            Self::ProjectSearch => main.projects.is_some(),
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
             Self::Split => main.can_split_tabs(cx),
             Self::FocusOther => main.other_pane_key().is_some(),
@@ -258,6 +265,7 @@ impl MainView {
                 });
             }
             Command::TabSearch => self.on_finder_action(&FinderAction::Tabs, window, cx),
+            Command::ProjectSearch => self.on_finder_action(&FinderAction::Projects, window, cx),
             Command::Bookmarks => self.on_finder_action(&FinderAction::Bookmarks, window, cx),
             Command::PreviousQuestion | Command::NextQuestion => {
                 self.jump_question(command == Command::NextQuestion, window, cx);

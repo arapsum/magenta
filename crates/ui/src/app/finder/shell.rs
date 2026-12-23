@@ -5,6 +5,7 @@ impl FinderScope {
     pub(super) const fn placeholder(self) -> &'static str {
         match self {
             Self::Chats => "Search titles and messages…",
+            Self::Projects => "Search project names, groups and paths…",
             Self::Bookmarks => "Search bookmarked messages…",
             Self::Files => "Search paths or jump to file:line…",
             Self::Actions => "Search actions and shortcuts…",
@@ -32,7 +33,7 @@ pub(super) fn keycap(label: &'static str, cx: &gpui_kit::App) -> gpui_kit::Div {
 
 impl MainView {
     fn finder_scopes(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> gpui_kit::Div {
-        let compact = width < px(534.);
+        let compact = width < px(576.);
         h_flex()
             .flex_none()
             .items_center()
@@ -50,6 +51,12 @@ impl MainView {
                         Glyph::MessageSquare,
                     ),
                     (FinderScope::Tabs, "finder-tabs", "Tabs", Glyph::AppWindow),
+                    (
+                        FinderScope::Projects,
+                        "finder-projects",
+                        "Projects",
+                        Glyph::Folder,
+                    ),
                     (FinderScope::Files, "finder-files", "Files", Glyph::Files),
                     (
                         FinderScope::Bookmarks,
@@ -65,10 +72,14 @@ impl MainView {
                     ),
                 ]
                 .into_iter()
-                .filter(|(scope, ..)| {
-                    *scope != FinderScope::Files
-                        || self.finder_scope == FinderScope::Files
-                        || self.finder_project(cx).is_some()
+                .filter(|(scope, ..)| match scope {
+                    FinderScope::Files => {
+                        self.finder_scope == FinderScope::Files || self.finder_project(cx).is_some()
+                    }
+                    FinderScope::Projects => {
+                        self.projects.is_some() || self.finder_scope == FinderScope::Projects
+                    }
+                    _ => true,
                 })
                 .map(|(scope, id, label, icon)| {
                     let active = scope == self.finder_scope;
@@ -123,7 +134,8 @@ impl MainView {
             FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
         );
         let saved = self.finder_saved.open;
-        let chats = self.finder_scope == FinderScope::Chats && !saved;
+        let projects = self.finder_scope == FinderScope::Projects && count > 0;
+        let chats = self.offers_new_chat(cx);
         let new_chat = chats && self.finder_selected == count;
         let action = if saved {
             "Run search"
@@ -163,9 +175,21 @@ impl MainView {
             })
             .child(div().flex_1())
             .when(
-                !searching && count + usize::from(chats) > 1 && (!beside || width >= px(480.)),
+                !searching
+                    && count + usize::from(chats) > 1
+                    && (!(beside || projects) || width >= px(480.)),
                 |row| row.child(hint("↑ ↓", "Navigate")),
             )
+            .when(projects && width >= px(313.), |row| {
+                row.child(hint(
+                    if cfg!(target_os = "macos") {
+                        "⌥ ↵"
+                    } else {
+                        "Alt ↵"
+                    },
+                    "Search chats",
+                ))
+            })
             .when(beside && width >= px(313.), |row| {
                 row.child(hint(
                     if cfg!(target_os = "macos") {
@@ -195,7 +219,7 @@ impl MainView {
             .debug_selector(|| "finder-dialog".into())
             .key_context("ConversationFinder")
             .role(Role::Dialog)
-            .aria_label("Search chats, tabs, files, bookmarks and actions")
+            .aria_label("Search chats, tabs, projects, files, bookmarks and actions")
             .w_full()
             .max_w(px(560.))
             .h(px(452.))
@@ -252,6 +276,9 @@ impl MainView {
             .child(self.finder_scopes(width, cx))
             .when(self.finder_scope == FinderScope::Chats, |dialog| {
                 dialog
+                    .when_some(self.finder_filter.workspace_root.as_ref(), |d, root| {
+                        d.child(self.history_project_chip(root, cx))
+                    })
                     .when(!self.finder_saved.open, |d| {
                         d.child(self.history_filters(width, cx))
                     })

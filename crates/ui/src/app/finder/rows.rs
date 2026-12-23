@@ -118,16 +118,23 @@ impl MainView {
     }
 
     pub(super) fn finder_new_chat_row(
+        scoped: bool,
         selected: bool,
         view: Entity<Self>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        let label = if scoped {
+            "New chat in this project"
+        } else {
+            "New chat"
+        };
         Button::new("finder-new-chat")
+            .debug_selector(|| "finder-new-chat".into())
             .ghost()
             .small()
             .role(Role::ListBoxOption)
             .selected(selected)
-            .accessibility_label("New chat")
+            .accessibility_label(label)
             .w_full()
             .h(px(40.))
             .px(px(10.))
@@ -154,7 +161,7 @@ impl MainView {
                             .min_w_0()
                             .font_medium()
                             .text_size(px(13.))
-                            .child("New chat"),
+                            .child(label),
                     ),
             )
             .on_click(move |_, window, cx| {

@@ -121,40 +121,44 @@ impl MainView {
             .flex_none()
             .items_center()
             .gap(px(3.))
-            .when(!query.is_empty() && !saved.open, |row| {
-                row.child(
-                    Button::new("save-history-query")
-                        .debug_selector(|| "save-history-query".into())
-                        .ghost()
-                        .small()
-                        .p_0()
-                        .size(px(27.))
-                        .selected(selected)
-                        .disabled(saved.task.is_some() || (!valid && !selected))
-                        .accessibility_label(label)
-                        .tooltip(label)
-                        .child(
-                            Icon::new(if selected {
-                                Glyph::Check
-                            } else {
-                                Glyph::Bookmark
-                            })
-                            .size(px(15.))
-                            .when(selected, |icon| icon.text_color(cx.theme().magenta)),
-                        )
-                        .on_click(cx.listener(move |main, _, window, cx| {
-                            main.update_saved_searches(
-                                Some((query.clone(), !selected)),
-                                window,
-                                cx,
-                            );
-                            main.finder_input
-                                .read(cx)
-                                .focus_handle(cx)
-                                .focus(window, cx);
-                        })),
-                )
-            })
+            // A saved search only contains text. Never silently drop an explicit folder.
+            .when(
+                !query.is_empty() && !saved.open && self.finder_filter.workspace_root.is_none(),
+                |row| {
+                    row.child(
+                        Button::new("save-history-query")
+                            .debug_selector(|| "save-history-query".into())
+                            .ghost()
+                            .small()
+                            .p_0()
+                            .size(px(27.))
+                            .selected(selected)
+                            .disabled(saved.task.is_some() || (!valid && !selected))
+                            .accessibility_label(label)
+                            .tooltip(label)
+                            .child(
+                                Icon::new(if selected {
+                                    Glyph::Check
+                                } else {
+                                    Glyph::Bookmark
+                                })
+                                .size(px(15.))
+                                .when(selected, |icon| icon.text_color(cx.theme().magenta)),
+                            )
+                            .on_click(cx.listener(move |main, _, window, cx| {
+                                main.update_saved_searches(
+                                    Some((query.clone(), !selected)),
+                                    window,
+                                    cx,
+                                );
+                                main.finder_input
+                                    .read(cx)
+                                    .focus_handle(cx)
+                                    .focus(window, cx);
+                            })),
+                    )
+                },
+            )
             .child(
                 Button::new("saved-searches")
                     .debug_selector(|| "saved-searches".into())

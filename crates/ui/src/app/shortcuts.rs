@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     tabs::bind_keys(cx);
+    worktrees::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
         KeyBinding::new(
@@ -20,6 +21,15 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
                 "ctrl-p"
             },
             finder::FinderAction::Files,
+            None,
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-o"
+            } else {
+                "ctrl-shift-o"
+            },
+            finder::FinderAction::Projects,
             None,
         ),
         KeyBinding::new("f1", finder::FinderAction::Actions, None),

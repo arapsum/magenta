@@ -3,6 +3,7 @@ mod filters;
 mod idle;
 mod open_tabs;
 mod palette;
+mod projects;
 mod rows;
 mod saved;
 mod shell;
@@ -14,6 +15,7 @@ pub(super) use saved::SavedSearches;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum FinderScope {
     Chats,
+    Projects,
     Bookmarks,
     Tabs,
     Files,
@@ -28,6 +30,7 @@ pub enum FinderAction {
     Previous,
     Confirm,
     OpenBeside,
+    Projects,
     Bookmarks,
     Tabs,
     Files,
@@ -51,20 +54,32 @@ impl MainView {
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
-        self.finder_filter = magenta_core::HistoryFilter::default();
+        let project = self
+            .finder_filter
+            .workspace_root
+            .take()
+            .filter(|_| scope == FinderScope::Chats);
+        self.finder_filter = magenta_core::HistoryFilter {
+            workspace_root: project,
+            ..Default::default()
+        };
         if scope == FinderScope::Files {
             self.filter_file_paths(&query, cx);
             return;
         }
-        if matches!(scope, FinderScope::Tabs | FinderScope::Actions)
-            || (query.is_empty() && scope == FinderScope::Chats)
+        if matches!(
+            scope,
+            FinderScope::Tabs | FinderScope::Actions | FinderScope::Projects
+        ) || (query.is_empty()
+            && scope == FinderScope::Chats
+            && self.finder_filter.workspace_root.is_none())
         {
             self.finder_search_status = FinderSearchStatus::Idle;
             cx.notify();
             return;
         }
 
-        let (query, filter) = if scope == FinderScope::Chats {
+        let (query, mut filter) = if scope == FinderScope::Chats {
             match filters::parse(&query) {
                 Ok(parsed) => parsed,
                 Err(hint) => {
@@ -76,6 +91,7 @@ impl MainView {
         } else {
             (query, magenta_core::HistoryFilter::default())
         };
+        filter.workspace_root = self.finder_filter.workspace_root.take();
         self.finder_filter = filter.clone();
         self.finder_search_status = FinderSearchStatus::Searching;
         let history = self.history.clone();
@@ -117,7 +133,10 @@ impl MainView {
     }
 
     fn finder_rows(&self, query: &str, cx: &Context<'_, Self>) -> Vec<FinderRow> {
-        if query.is_empty() && self.finder_scope == FinderScope::Chats {
+        if query.is_empty()
+            && self.finder_scope == FinderScope::Chats
+            && self.finder_filter.workspace_root.is_none()
+        {
             return self
                 .sidebar
                 .read(cx)
@@ -153,6 +172,13 @@ impl MainView {
             .collect()
     }
 
+    fn offers_new_chat(&self, cx: &gpui_kit::App) -> bool {
+        self.finder_scope == FinderScope::Chats
+            && !self.finder_saved.open
+            && (self.finder_filter.workspace_root.is_none()
+                || crate::settings::active_backend(cx).supports_projects())
+    }
+
     pub(crate) fn move_finder_selection(&mut self, offset: isize, cx: &mut Context<'_, Self>) {
         if !self.finder_open.is_open() {
             return;
@@ -161,10 +187,13 @@ impl MainView {
         let query = self.finder_input.read(cx).value().trim().to_owned();
         let count = match self.finder_scope {
             FinderScope::Files => self.file_matches(cx).len(),
+            FinderScope::Projects => self.project_results(&query, cx).len(),
             FinderScope::Tabs => self.tab_results(&query, cx).len(),
             FinderScope::Actions => self.palette_results(&query, cx).len(),
             FinderScope::Chats if self.finder_saved.open => self.finder_saved.queries.len(),
-            FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
+            FinderScope::Chats => {
+                self.finder_rows(&query, cx).len() + usize::from(self.offers_new_chat(cx))
+            }
             FinderScope::Bookmarks => self.finder_rows(&query, cx).len(),
         };
         if count == 0 {
@@ -199,6 +228,10 @@ impl MainView {
         ) {
             return;
         }
+        if self.finder_scope == FinderScope::Projects {
+            self.confirm_project(false, window, cx);
+            return;
+        }
         if self.finder_scope == FinderScope::Files {
             if let Some(path) = self.file_matches(cx).get(self.finder_selected).cloned() {
                 self.open_finder_file(path, window, cx);
@@ -220,7 +253,7 @@ impl MainView {
         let matches = self.finder_rows(&query, cx);
         if let Some(row) = matches.get(self.finder_selected) {
             self.select_finder_result(row.result.clone(), window, cx);
-        } else if self.finder_scope == FinderScope::Chats {
+        } else if self.offers_new_chat(cx) {
             self.new_chat_from_finder(window, cx);
         }
     }
@@ -258,24 +291,25 @@ impl MainView {
             FinderAction::Close => self.close_finder(window, cx),
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
+            FinderAction::OpenBeside if self.finder_scope == FinderScope::Projects => {
+                self.confirm_project(true, window, cx);
+            }
             FinderAction::OpenBeside => self.open_selected_beside(window, cx),
             FinderAction::Confirm => self.confirm_finder_selection(window, cx),
-            FinderAction::Files => {
+            FinderAction::Files
+            | FinderAction::Projects
+            | FinderAction::Bookmarks
+            | FinderAction::Tabs
+            | FinderAction::Actions => {
                 if !self.finder_open.is_open() {
                     self.open_finder(window, cx);
                 }
-                self.switch_finder_scope(FinderScope::Files, window, cx);
-            }
-            FinderAction::Bookmarks | FinderAction::Tabs | FinderAction::Actions => {
-                if !self.finder_open.is_open() {
-                    self.open_finder(window, cx);
-                }
-                let scope = if *action == FinderAction::Bookmarks {
-                    FinderScope::Bookmarks
-                } else if *action == FinderAction::Tabs {
-                    FinderScope::Tabs
-                } else {
-                    FinderScope::Actions
+                let scope = match action {
+                    FinderAction::Files => FinderScope::Files,
+                    FinderAction::Projects => FinderScope::Projects,
+                    FinderAction::Bookmarks => FinderScope::Bookmarks,
+                    FinderAction::Tabs => FinderScope::Tabs,
+                    _ => FinderScope::Actions,
                 };
                 self.switch_finder_scope(scope, window, cx);
             }
@@ -322,6 +356,7 @@ impl MainView {
         }
 
         self.finder_open = PanelState::Closed;
+        self.finder_filter = magenta_core::HistoryFilter::default();
         self.finder_saved.open = false;
         self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
@@ -356,6 +391,12 @@ impl MainView {
     }
 
     fn new_chat_from_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(root) = self.finder_filter.workspace_root.clone() {
+            let project = self.project_for_history(root, cx);
+            self.close_finder(window, cx);
+            self.open_project_chat(project, window, cx);
+            return;
+        }
         self.close_finder(window, cx);
         self.navigate(None, window, cx);
         self.tab
@@ -442,7 +483,7 @@ impl MainView {
                 cx,
             ));
         }
-        if self.finder_scope == FinderScope::Bookmarks
+        if !self.offers_new_chat(cx)
             || matches!(
                 self.finder_search_status,
                 FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
@@ -464,6 +505,7 @@ impl MainView {
         }
         result_rows
             .child(Self::finder_new_chat_row(
+                self.finder_filter.workspace_root.is_some(),
                 self.finder_selected == action_index,
                 view,
                 cx,
@@ -494,6 +536,11 @@ impl MainView {
                 (self.tab_rows(tabs, &query, cx), count)
             }
             FinderScope::Files => (self.file_rows(cx), self.file_matches(cx).len()),
+            FinderScope::Projects => {
+                let projects = self.project_results(&query, cx);
+                let count = projects.len();
+                (self.project_rows(projects, &query, cx), count)
+            }
             FinderScope::Chats if self.finder_saved.open => {
                 (self.saved_search_rows(cx), self.finder_saved.queries.len())
             }
