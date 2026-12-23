@@ -11,7 +11,7 @@ const HEAD: &str = r#"<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>"#;
 
-const STYLE: &str = r#"<style>
+const STYLE: &str = r"<style>
 :root {
   color-scheme: light dark;
   --paper: #f9f7fa;
@@ -58,7 +58,7 @@ h2 { margin: 0; font-size: 0.875rem; color: var(--accent); }
 .images, .message { margin: 0.625rem 0 0; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; tab-size: 4; }
 </style>
-"#;
+";
 
 pub(super) fn render<'a>(
     title: &str,
