@@ -19,6 +19,7 @@ pub(super) struct TabLabel {
     pub(super) title: String,
     pinned: bool,
     project: bool,
+    model: Option<magenta_core::GenerationConfig>,
     has_draft: bool,
     activity: Option<RunIndicator>,
 }
@@ -31,6 +32,25 @@ impl TabLabel {
             .items_center()
             .gap(px(4.))
             .flex_none()
+            .when_some(self.model.as_ref(), |tab, model| {
+                tab.child(
+                    div()
+                        .id(("saved-tab-model", key))
+                        .debug_selector(move || format!("tab-model-{index}"))
+                        .flex()
+                        .items_center()
+                        .flex_none()
+                        .child(
+                            crate::components::model_icon(model)
+                                .size(px(15.))
+                                .text_color(if selected {
+                                    theme.magenta
+                                } else {
+                                    theme.secondary_foreground
+                                }),
+                        ),
+                )
+            })
             .when(self.has_draft, |tab| {
                 tab.child(
                     div()
@@ -47,18 +67,24 @@ impl TabLabel {
                 )
             })
             .when(
-                !self.has_draft && !self.pinned && self.activity.is_none(),
+                !self.has_draft
+                    && !self.pinned
+                    && self.activity.is_none()
+                    && (self.project || self.model.is_none()),
                 |tab| {
                     let icon = if self.project {
                         Icon::new(IconName::Folder)
                     } else {
                         Icon::new(gpui_kit::assets::IconName::MessageCircle)
                     };
-                    tab.child(icon.size(px(14.)).text_color(if selected {
-                        theme.magenta
-                    } else {
-                        theme.muted_foreground
-                    }))
+                    tab.child(
+                        icon.size(px(14.))
+                            .text_color(if selected && self.model.is_none() {
+                                theme.magenta
+                            } else {
+                                theme.muted_foreground
+                            }),
+                    )
                 },
             )
             .when(self.pinned, |tab| {
@@ -120,6 +146,9 @@ impl MainView {
             key: tab.key(),
             title: self.tab_title(tab, cx),
             pinned: tab.pinned,
+            model: tab
+                .id
+                .and_then(|_| tab.conversation.read(cx).conversation_generation()),
             has_draft: tab.composer.read(cx).has_draft(cx),
             project: tab.composer.read(cx).mode() == magenta_core::ConversationMode::Agent,
             activity: tab.id.and_then(|id| self.response_runs.indicator(id)),
@@ -331,7 +360,11 @@ impl MainView {
         let selected = self.tabs.index == index;
         let theme = cx.theme();
         let hover = theme.foreground.opacity(0.06);
-        let tooltip = label.accessible_title();
+        let mut tooltip = label.accessible_title();
+        if let Some(model) = &label.model {
+            tooltip.push_str(" · ");
+            tooltip.push_str(&model.model.0);
+        }
         h_flex()
             .id(("conversation-tab", key))
             .debug_selector(move || format!("conversation-tab-{index}"))

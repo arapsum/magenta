@@ -13,7 +13,7 @@ pub mod visual;
 pub mod workspace;
 
 pub use premium_markdown::TemporaryReply;
-pub use provider_icon::provider_icon;
+pub use provider_icon::{model_icon, provider_icon};
 pub use visual::tabbable_button;
 
 pub fn select_second_segment(checks: &[bool], second_selected: bool) -> bool {

@@ -144,6 +144,7 @@ fn drafts_cycle_in_visual_order_and_closing_selects_a_neighbor(cx: &mut TestAppC
     }
     assert_ne!(order[0], order[1]);
     assert!(visual.debug_bounds("tab-draft-3").is_none());
+    assert!(visual.debug_bounds("tab-model-3").is_none());
     visual.simulate_input("Independent draft");
     visual.run_until_parked();
     assert!(visual.debug_bounds("tab-draft-3").is_some());
@@ -506,9 +507,12 @@ fn saved_tab_marks_new_draft_and_clears_marker_after_undo(cx: &mut TestAppContex
     let (window, _) = super::reuse_prompt::load_page(cx, Arc::new(TestPorts::default()), page(12));
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     assert!(visual.debug_bounds("tab-draft-0").is_none());
+    assert!(visual.debug_bounds("tab-model-0").is_some());
     visual.simulate_input("Unsent");
     visual.run_until_parked();
-    assert!(visual.debug_bounds("tab-draft-0").is_some());
+    let logo = visual.debug_bounds("tab-model-0").unwrap();
+    let draft = visual.debug_bounds("tab-draft-0").unwrap();
+    assert!(logo.right() <= draft.left());
     visual.simulate_keystrokes(if cfg!(target_os = "macos") {
         "cmd-z"
     } else {
