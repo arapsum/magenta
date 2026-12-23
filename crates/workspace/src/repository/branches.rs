@@ -1,4 +1,8 @@
-use std::{path::Path, str};
+use std::{
+    path::Path,
+    process::{Command, Output},
+    str,
+};
 
 use magenta_core::{
     RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff,
@@ -6,8 +10,8 @@ use magenta_core::{
 };
 
 use super::{
-    MAX_DIFF_FILE_BYTES, error, git, git_command, git_output, other, repository_root, success,
-    validate_path,
+    MAX_DIFF_FILE_BYTES, error, git_output, isolated_git::local_git, other, path_from_git_bytes,
+    repository_root, success, validate_path,
 };
 
 pub(super) fn local_branches(root: &Path) -> Result<Vec<String>, RepositoryError> {
@@ -150,8 +154,21 @@ fn split_patch(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((&bytes[..boundary], &bytes[boundary + 2..]))
 }
 
-fn comparison_command(root: &Path) -> std::process::Command {
-    let mut command = git_command(root);
+fn comparison_git(root: &Path) -> Command {
+    let mut command = local_git(root);
+    // Honor repository trust settings while keeping object reads local.
+    command
+        .env_remove("GIT_CONFIG_NOSYSTEM")
+        .env_remove("GIT_CONFIG_GLOBAL");
+    command
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<Output, RepositoryError> {
+    git_output(comparison_git(root).args(args))
+}
+
+fn comparison_command(root: &Path) -> Command {
+    let mut command = comparison_git(root);
     command.args([
         "--literal-pathspecs",
         "diff",
@@ -236,13 +253,7 @@ fn parse_path(field: Option<&[u8]>) -> Result<std::path::PathBuf, RepositoryErro
     let bytes = field
         .filter(|bytes| !bytes.is_empty())
         .ok_or_else(invalid_change)?;
-    #[cfg(unix)]
-    let path = {
-        use std::os::unix::ffi::OsStrExt as _;
-        Path::new(std::ffi::OsStr::from_bytes(bytes)).to_owned()
-    };
-    #[cfg(not(unix))]
-    let path = std::path::PathBuf::from(str::from_utf8(bytes).map_err(other)?);
+    let path = path_from_git_bytes(bytes)?;
     validate_path(&path)?;
     Ok(path)
 }
