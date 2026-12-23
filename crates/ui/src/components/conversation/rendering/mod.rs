@@ -1,3 +1,4 @@
+mod actions;
 mod agent;
 mod agent_cards;
 mod assistant;
@@ -248,27 +249,9 @@ impl ConversationView {
             .children(self.bookmark_action(rendered, view))
             .children(Self::edit_branch_action(rendered, view))
             .when(!content.trim().is_empty(), |this| {
-                let view = view.clone();
-                let save_view = view.clone();
-                let saved_text = content.clone();
                 let compare_view = view.clone();
                 let question = content.clone();
                 this.child(
-                    Button::new(("save-prompt", message_id))
-                        .debug_selector(move || format!("save-prompt-{message_id}"))
-                        .ghost()
-                        .small()
-                        .icon(Icon::new(gpui_kit::assets::IconName::BookmarkPlus))
-                        .tooltip("Save to prompt library")
-                        .accessibility_label("Save to prompt library")
-                        .accessibility_id(format!("save-prompt-{message_id}"))
-                        .on_click(move |_, _, cx| {
-                            save_view.update(cx, |_, cx| {
-                                cx.emit(ConversationViewEvent::SavePrompt(saved_text.to_string()));
-                            });
-                        }),
-                )
-                .child(
                     Button::new(("compare-prompt", message_id))
                         .debug_selector(move || format!("compare-prompt-{message_id}"))
                         .ghost()
@@ -282,21 +265,7 @@ impl ConversationView {
                             });
                         }),
                 )
-                .child(
-                    Button::new(("reuse-prompt", message_id))
-                        .debug_selector(move || format!("reuse-prompt-{message_id}"))
-                        .ghost()
-                        .small()
-                        .icon(Icon::new(gpui_kit::assets::IconName::MessageSquarePlus))
-                        .tooltip("Reuse prompt in new tab")
-                        .accessibility_label("Reuse prompt in new tab")
-                        .accessibility_id(format!("reuse-prompt-{message_id}"))
-                        .on_click(move |_, _, cx| {
-                            view.update(cx, |_, cx| {
-                                cx.emit(ConversationViewEvent::ReusePrompt(content.to_string()));
-                            });
-                        }),
-                )
+                .child(Self::question_menu(message.id, content, view))
             })
             .into_any_element()
     }

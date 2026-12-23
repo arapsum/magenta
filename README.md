@@ -255,8 +255,8 @@ sending it in the main chat.
 
 ### Branch and compare
 
-- **Continue from an earlier answer.** Choose the branch icon under a
-  completed reply. The new tab has its own history through that reply and
+- **Continue from an earlier answer.** Choose **… → Branch in new chat**
+  under a completed reply. The new tab has its own history through that reply and
   its own copies of managed images. It starts with the project detached.
   Branching runs no commands or tools. **View source** returns to the
   original turn while it exists. Deleting either chat leaves the other intact.
@@ -414,7 +414,7 @@ same chat wait until the current decision is saved.
 
 ### Working notes
 
-Choose **Create note** on a saved reply. Keep the whole answer or use
+Choose **… → Create note** on a saved reply. Keep the whole answer or use
 **Choose code block…** to start from a fenced block. Edit the title and
 Markdown, then choose **Save revision** or press **Ctrl+Enter**. The note
 keeps a link to that reply. Editing a note leaves the transcript and
@@ -435,7 +435,7 @@ in place of **Ctrl** on macOS.
 
 ### Reuse a prompt
 
-Choose **Reuse prompt in new tab** beside Copy under one of your messages.
+Choose **… → Reuse prompt in new tab** under one of your messages.
 Magenta puts the text in a fresh, editable draft and waits for you to send it.
 The original chat and its draft stay in place. The new tab starts without
 history, images, a project, a selected command or a retry target. As with
@@ -448,7 +448,7 @@ Choose **Prompts** beside **+** in the composer or press **Ctrl+Shift+P**
 You can use the library while signed out.
 
 1. Choose **New prompt** or **Save current draft** in the library. You can
-   also choose **Save to prompt library** under a question you sent. Only
+   also choose **… → Save to prompt library** under a question you sent. Only
    the text is copied. Give the template a unique name of up to 100 characters.
 2. Write a prompt such as `Explain {{topic}} to {{audience}}. Give one example of {{topic}}.`
    Choose **Save and preview**. Fill in each field once and check the result

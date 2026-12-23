@@ -37,8 +37,10 @@ fn branching_a_saved_reply_preserves_the_source_and_can_return_to_the_exact_turn
     let (window, view) = load_page(cx, ports.clone(), original.clone());
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_input("Keep me");
-    assert!(visual.debug_bounds("branch-message-20").is_none());
-    click(&mut visual, "branch-message-21");
+    assert!(visual.debug_bounds("reply-actions-20").is_none());
+    click(&mut visual, "reply-actions-21");
+    visual.simulate_keystrokes("down down enter");
+    visual.run_until_parked();
     assert_eq!(*ports.branches.lock(), [(ConversationId(7), MessageId(21))]);
     view.read_with(cx, |main, cx| {
         assert_eq!(main.open_tabs().count(), 2);
@@ -89,7 +91,9 @@ fn failed_branch_leaves_the_page_and_draft_alone(cx: &mut TestAppContext) {
     let (window, view) = load_page(cx, ports.clone(), original);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_input("Unsent");
-    click(&mut visual, "branch-message-9");
+    click(&mut visual, "reply-actions-9");
+    visual.simulate_keystrokes("down down enter");
+    visual.run_until_parked();
     view.read_with(cx, |main, cx| {
         assert_eq!(main.operation, Operation::Idle);
         assert_eq!(main.open_tabs().count(), 1);

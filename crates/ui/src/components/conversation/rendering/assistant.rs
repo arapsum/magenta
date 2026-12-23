@@ -23,7 +23,6 @@ impl ConversationView {
         let copy = Clipboard::new(("copy-message", message.id.0))
             .value(message.content.clone())
             .tooltip("Copy response");
-        let regenerate_view = view.clone();
         let message_id = message.id;
         let code_id = message.id.0;
         let streaming = message.status == MessageStatus::Streaming;
@@ -35,12 +34,6 @@ impl ConversationView {
         let details_button = self
             .reply_details_button(rendered, view)
             .filter(|_| !self.reading_pane);
-        let action_label = if message.status == MessageStatus::Failed {
-            "Retry response"
-        } else {
-            "Regenerate response"
-        };
-
         v_flex()
             .w_full()
             .gap(px(12.))
@@ -158,33 +151,7 @@ impl ConversationView {
                                     |row| row.child(self.passage_actions(message_id, view, cx)),
                                 )
                                 .children(self.bookmark_action(rendered, view))
-                                .when(message.status == MessageStatus::Complete, |row| {
-                                    row.child(Self::branch_action(message, view))
-                                })
-                                .when_some(
-                                    rendered
-                                        .sequence
-                                        .filter(|_| !message.content.trim().is_empty()),
-                                    |row, sequence| {
-                                        row.child(Self::note_action(message, sequence, view))
-                                    },
-                                )
-                                .child(
-                                    Button::new(("regenerate-message", message_id.0))
-                                        .ghost()
-                                        .small()
-                                        .icon(IconName::Redo2)
-                                        .tooltip(action_label)
-                                        .accessibility_id(format!(
-                                            "regenerate-message-{}",
-                                            message_id.0
-                                        ))
-                                        .on_click(move |_, _, cx| {
-                                            regenerate_view.update(cx, |view, cx| {
-                                                view.request_regenerate(message_id, cx);
-                                            });
-                                        }),
-                                )
+                                .child(Self::reply_menu(rendered, view))
                         })
                         .children(details_button),
                 )
@@ -203,51 +170,6 @@ impl ConversationView {
                 column.children(self.reply_details_panel(rendered, cx))
             })
             .into_any_element()
-    }
-
-    fn branch_action(message: &Message, view: &Entity<Self>) -> Button {
-        let view = view.clone();
-        let id = message.conversation_id;
-        let through = message.id;
-        Button::new(("branch-message", through.0))
-            .debug_selector(move || format!("branch-message-{}", through.0))
-            .ghost()
-            .small()
-            .icon(Icon::new(gpui_kit::assets::IconName::GitBranch))
-            .tooltip("Branch through this response in a new chat without project access")
-            .accessibility_id(format!("branch-message-{}", through.0))
-            .accessibility_label("Branch in new chat")
-            .on_click(move |_, _, cx| {
-                view.update(cx, |_, cx| {
-                    cx.emit(ConversationViewEvent::Branch(id, through));
-                });
-            })
-    }
-
-    fn note_action(
-        message: &Message,
-        sequence: magenta_core::MessageSequence,
-        view: &Entity<Self>,
-    ) -> Button {
-        let view = view.clone();
-        let source = magenta_core::NoteSource {
-            conversation_id: message.conversation_id,
-            message_id: message.id,
-            message_sequence: sequence,
-        };
-        let id = message.id.0;
-        Button::new(("create-note", id))
-            .debug_selector(move || format!("create-note-{id}"))
-            .ghost()
-            .small()
-            .icon(IconName::FileText)
-            .tooltip("Create note from response or code block")
-            .accessibility_label("Create note")
-            .on_click(move |_, _, cx| {
-                view.update(cx, |_, cx| {
-                    cx.emit(ConversationViewEvent::CreateNote(source.clone()));
-                });
-            })
     }
 
     fn has_successful_retry(&self, message_id: MessageId) -> bool {

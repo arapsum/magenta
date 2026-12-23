@@ -82,7 +82,9 @@ fn notes_promote_a_saved_block_and_restore_without_editing_the_chat(cx: &mut Tes
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_input("Unsent chat draft");
     queue_answer(&ports, answer.clone());
-    click(&mut visual, "create-note-21");
+    click(&mut visual, "reply-actions-21");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
     click(&mut visual, "note-choose-block");
     click(&mut visual, "note-block-0");
     click(&mut visual, "note-save");

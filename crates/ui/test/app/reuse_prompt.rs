@@ -113,7 +113,9 @@ fn reuse_prompt_from_a_paged_project_opens_an_editable_text_only_draft(cx: &mut 
         })
         .unwrap();
     visual.run_until_parked();
-    click(&mut visual, "reuse-prompt-70");
+    click(&mut visual, "question-actions-70");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
 
     view.read_with(cx, |main, cx| {
         assert_eq!(main.open_tabs().count(), 2);
@@ -172,9 +174,11 @@ fn reuse_prompt_waits_for_pending_navigation_and_excludes_empty_or_assistant_tex
         .unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("reuse-prompt-71").is_none());
-    assert!(visual.debug_bounds("reuse-prompt-72").is_none());
-    click(&mut visual, "reuse-prompt-70");
+    assert!(visual.debug_bounds("question-actions-71").is_none());
+    assert!(visual.debug_bounds("question-actions-72").is_none());
+    click(&mut visual, "question-actions-70");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
     view.read_with(cx, |main, _| {
         assert_eq!(main.open_tabs().count(), 1);
         assert_eq!(main.tab.id, Some(ConversationId(7)));
@@ -209,9 +213,11 @@ fn save_to_library_copies_only_the_question_and_keeps_the_page_and_draft(cx: &mu
     let (window, view) = load_page(cx, ports.clone(), loaded);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_input("Preserve this draft");
-    assert!(visual.debug_bounds("save-prompt-20").is_none());
-    assert!(visual.debug_bounds("save-prompt-21").is_none());
-    click(&mut visual, "save-prompt-19");
+    assert!(visual.debug_bounds("question-actions-20").is_none());
+    assert!(visual.debug_bounds("question-actions-21").is_none());
+    click(&mut visual, "question-actions-19");
+    visual.simulate_keystrokes("up enter");
+    visual.run_until_parked();
     visual.simulate_input("Teaching");
     click(&mut visual, "library-save");
     assert_eq!(
