@@ -90,10 +90,10 @@ impl MainView {
 }
 
 fn preview(question: &Message) -> String {
-    let mut title = String::new();
-    if let Some(command) = &question.command_id {
-        title = format!("/{}", command.as_str());
-    }
+    let mut title = question
+        .command_id
+        .as_ref()
+        .map_or_else(String::new, |command| format!("/{}", command.as_str()));
     let mut remaining = 42_usize.saturating_sub(title.chars().count());
     for word in question.content.split_whitespace() {
         if !title.is_empty() {

@@ -22,6 +22,62 @@ pub(super) struct TabLabel {
 }
 
 impl TabLabel {
+    fn indicators(&self, index: usize, selected: bool, cx: &App) -> gpui_kit::Div {
+        let theme = cx.theme();
+        let key = self.key;
+        h_flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_none()
+            .when(self.has_draft, |tab| {
+                tab.child(
+                    div()
+                        .id(("draft-marker", key))
+                        .debug_selector(move || format!("tab-draft-{index}"))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .child(
+                            Icon::new(gpui_kit::assets::IconName::PenLine)
+                                .size(px(13.))
+                                .text_color(theme.blue),
+                        ),
+                )
+            })
+            .when(
+                !self.has_draft && !self.pinned && self.activity.is_none(),
+                |tab| {
+                    let icon = if self.project {
+                        Icon::new(IconName::Folder)
+                    } else {
+                        Icon::new(gpui_kit::assets::IconName::MessageCircle)
+                    };
+                    tab.child(icon.size(px(14.)).text_color(if selected {
+                        theme.magenta
+                    } else {
+                        theme.muted_foreground
+                    }))
+                },
+            )
+            .when(self.pinned, |tab| {
+                tab.child(
+                    Icon::empty()
+                        .path("icons/conversation-pin.svg")
+                        .xsmall()
+                        .text_color(theme.magenta),
+                )
+            })
+            .when_some(self.activity, |tab, activity| {
+                let color = match activity {
+                    RunIndicator::Running => theme.magenta,
+                    RunIndicator::AwaitingApproval => theme.warning,
+                    RunIndicator::Unsaved | RunIndicator::FailedReply => theme.danger,
+                    RunIndicator::NewReply => theme.success,
+                };
+                tab.child(div().size(px(7.)).flex_none().rounded_full().bg(color))
+            })
+    }
+
     fn accessible_title(&self) -> String {
         let mut title = self.title.clone();
         if self.pinned {
@@ -295,53 +351,7 @@ impl MainView {
                     main.start_navigation(Navigation::CloseTab(key), window, cx);
                 }),
             )
-            .when(label.has_draft, |tab| {
-                tab.child(
-                    div()
-                        .id(("draft-marker", key))
-                        .debug_selector(move || format!("tab-draft-{index}"))
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .child(
-                            Icon::new(gpui_kit::assets::IconName::PenLine)
-                                .size(px(13.))
-                                .text_color(theme.blue),
-                        ),
-                )
-            })
-            .when(
-                !label.has_draft && !label.pinned && label.activity.is_none(),
-                |tab| {
-                    let icon = if label.project {
-                        Icon::new(IconName::Folder)
-                    } else {
-                        Icon::new(gpui_kit::assets::IconName::MessageCircle)
-                    };
-                    tab.child(icon.size(px(14.)).text_color(if selected {
-                        theme.magenta
-                    } else {
-                        theme.muted_foreground
-                    }))
-                },
-            )
-            .when(label.pinned, |tab| {
-                tab.child(
-                    Icon::empty()
-                        .path("icons/conversation-pin.svg")
-                        .xsmall()
-                        .text_color(theme.magenta),
-                )
-            })
-            .when_some(label.activity, |tab, activity| {
-                let color = match activity {
-                    RunIndicator::Running => theme.magenta,
-                    RunIndicator::AwaitingApproval => theme.warning,
-                    RunIndicator::Unsaved | RunIndicator::FailedReply => theme.danger,
-                    RunIndicator::NewReply => theme.success,
-                };
-                tab.child(div().size(px(7.)).flex_none().rounded_full().bg(color))
-            })
+            .child(label.indicators(index, selected, cx))
             .child(
                 div()
                     .id(("conversation-tab-label", key))

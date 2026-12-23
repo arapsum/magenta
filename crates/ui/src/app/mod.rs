@@ -48,7 +48,7 @@ use magenta_core::{
 };
 
 pub use self::account::{AccountAction, AccountState};
-pub(crate) use self::finder::FinderAction;
+pub use self::finder::FinderAction;
 pub use self::settings_window::set_diagnostic_locations;
 use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowEvent};
 use self::tabs::ConversationTab;
@@ -488,14 +488,14 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         let composer = &tab.composer;
-        let mut had_draft = composer.read(cx).has_draft(cx);
+        let mut draft_visible = composer.read(cx).has_draft(cx);
         let mut subscriptions = vec![
             cx.observe(composer, move |main, composer, cx| {
                 let has_draft = composer.read(cx).has_draft(cx);
-                if main.tab.id.is_none() || has_draft != had_draft {
+                if main.tab.id.is_none() || has_draft != draft_visible {
                     cx.notify();
                 }
-                had_draft = has_draft;
+                draft_visible = has_draft;
             }),
             cx.subscribe_in(
                 composer,
