@@ -23,10 +23,12 @@ mod compare;
 mod design_preview;
 mod discuss_change;
 mod export;
+mod file_bookmarks;
 mod finder;
 mod history_search;
 mod notes;
 mod polish;
+mod project_ports;
 mod projects;
 mod prompts;
 mod questions;
@@ -76,6 +78,8 @@ struct TestPorts {
     code_results: Mutex<VecDeque<WorkspaceFuture<ProjectSearchResults>>>,
     opened_files: Mutex<Vec<String>>,
     file_content: Mutex<Option<String>>,
+    file_marks: Mutex<Vec<ProjectLandmark>>,
+    file_mark_reads: Mutex<VecDeque<StorageFuture<Vec<ProjectLandmark>>>>,
     saved_queries: Mutex<Vec<String>>,
     history_queries: Mutex<Vec<(String, HistoryFilter)>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
@@ -472,136 +476,6 @@ impl SettingsStore for TestPorts {
     }
 }
 
-impl ProjectStore for TestPorts {
-    fn projects(&self) -> StorageFuture<Vec<Project>> {
-        let projects = self.projects.lock().clone();
-        Box::pin(async move { Ok(projects) })
-    }
-
-    fn upsert_project(&self, project: Project) -> StorageFuture<()> {
-        let mut projects = self.projects.lock();
-        projects.retain(|saved| saved.root != project.root);
-        projects.push(project);
-        drop(projects);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn remove_project(&self, root: std::path::PathBuf) -> StorageFuture<()> {
-        self.projects.lock().retain(|project| project.root != root);
-        Box::pin(async { Ok(()) })
-    }
-}
-
-impl WorkspaceBrowser for TestPorts {
-    fn canonicalize_root(&self, root: std::path::PathBuf) -> WorkspaceFuture<std::path::PathBuf> {
-        self.project_roots
-            .lock()
-            .pop_front()
-            .unwrap_or_else(|| Box::pin(async move { Ok(root) }))
-    }
-
-    fn list_directory(
-        &self,
-        _: std::path::PathBuf,
-        _: String,
-    ) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn search_project(
-        &self,
-        root: std::path::PathBuf,
-        query: ProjectSearchQuery,
-        _: ProjectSearchCancellation,
-    ) -> WorkspaceFuture<ProjectSearchResults> {
-        self.code_searches.lock().push((root, query));
-        self.code_results
-            .lock()
-            .pop_front()
-            .unwrap_or_else(|| Box::pin(async { Ok(ProjectSearchResults::default()) }))
-    }
-
-    fn file_paths(&self, _: std::path::PathBuf) -> WorkspaceFuture<WorkspaceFiles> {
-        self.project_paths
-            .lock()
-            .pop_front()
-            .unwrap_or_else(|| Box::pin(async { Ok(WorkspaceFiles::default()) }))
-    }
-    fn read_document(
-        &self,
-        _: std::path::PathBuf,
-        path: String,
-    ) -> WorkspaceFuture<WorkspaceDocument> {
-        self.opened_files.lock().push(path.clone());
-        let content = self.file_content.lock().clone();
-        if let Some(content) = content {
-            return Box::pin(async move {
-                Ok(WorkspaceDocument {
-                    path,
-                    content,
-                    language: "rust".into(),
-                })
-            });
-        }
-        Box::pin(async {
-            Err(WorkspaceError::new(std::io::Error::other(
-                "test document unavailable",
-            )))
-        })
-    }
-}
-
-impl RepositoryAccess for TestPorts {
-    fn status(&self, _: std::path::PathBuf) -> RepositoryFuture<RepositoryStatus> {
-        let branch = self
-            .checkout_branch
-            .lock()
-            .clone()
-            .unwrap_or_else(|| "main".to_owned());
-        Box::pin(async move {
-            Ok(RepositoryStatus {
-                branch: Some(branch),
-                detached: false,
-                unborn: false,
-                changes: Vec::new(),
-            })
-        })
-    }
-
-    fn diff(
-        &self,
-        _: std::path::PathBuf,
-        path: String,
-        area: RepositoryDiffArea,
-    ) -> RepositoryFuture<RepositoryDiff> {
-        Box::pin(async move {
-            Ok(RepositoryDiff {
-                path,
-                area,
-                unified_diff: String::new(),
-                binary: false,
-            })
-        })
-    }
-
-    fn stage(&self, _: std::path::PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn unstage(&self, _: std::path::PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn commit(&self, _: std::path::PathBuf, summary: String) -> RepositoryFuture<RepositoryCommit> {
-        Box::pin(async move {
-            Ok(RepositoryCommit {
-                oid: "0123456".to_owned(),
-                summary,
-            })
-        })
-    }
-}
-
 fn page(id: u64) -> ConversationPage {
     ConversationPage {
         conversation: Conversation {
@@ -683,7 +557,8 @@ fn setup_with_project_agent(
     let slot = Rc::new(RefCell::new(None));
     let view_slot = Rc::clone(&slot);
     let window = cx.open_window(window_size, move |window, cx| {
-        let project_catalog = ProjectCatalog::new(ports.clone(), ports.clone());
+        let project_catalog =
+            ProjectCatalog::new(ports.clone(), ports.clone()).with_landmarks(ports.clone());
         let view = cx.new(|cx| {
             MainView::new(
                 SendMessage::new(ports.clone(), ports.clone()),

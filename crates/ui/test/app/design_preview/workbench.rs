@@ -109,7 +109,22 @@ fn mount_project(
     cx.update_window(handle.into(), |_, window, cx| {
         view.update(cx, |main, cx| {
             let ports = Arc::new(TestPorts::default());
-            let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles));
+            ports.file_marks.lock().extend(
+                [
+                    ("build.rs", 3, 4, "Build theme assets"),
+                    ("theme.json", 2, 2, "Default appearance"),
+                    ("scripts/preview.py", 0, 0, "Render desktop previews"),
+                    ("README.md", 2, 0, "Workspace overview"),
+                ]
+                .map(|(path, line, column, name)| ProjectLandmark {
+                    path: path.into(),
+                    line,
+                    column,
+                    name: name.into(),
+                }),
+            );
+            let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles))
+                .with_landmarks(ports.clone());
             let workbench = cx.new(|cx| AgentWorkbench::new(catalog.clone(), ports, window, cx));
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
@@ -181,5 +196,51 @@ fn export_workbench_previews() {
             assert_eq!(workbench.last_closed_file(), Some(OPEN_FILES[0]));
         });
         save(&mut cx, handle, &format!("{name}-workbench-empty"));
+    }
+}
+
+#[test]
+#[ignore = "Exports the native file bookmarks, history and pinned tabs"]
+fn export_location_previews() {
+    for (appearance, name, viewport) in [
+        (AppearanceMode::Dark, "dark", (1450., 820.)),
+        (AppearanceMode::Light, "light", (1450., 820.)),
+        (AppearanceMode::Dark, "compact", (360., 580.)),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, viewport, false);
+        populate_conversation(&mut cx, &view);
+        let workbench = mount_project(&mut cx, handle, &view);
+        for path in ["theme.json", "README.md", "build.rs"] {
+            cx.update_window(handle.into(), |_, window, cx| {
+                workbench.update(cx, |workbench, cx| {
+                    let position = (path == "build.rs")
+                        .then_some(gpui_kit::component::input::Position::new(3, 4));
+                    assert!(workbench.quick_open(
+                        Path::new(ROOT),
+                        path.into(),
+                        position,
+                        window,
+                        cx
+                    ));
+                });
+            })
+            .unwrap();
+            cx.run_until_parked();
+            if path == "README.md" {
+                cx.update_window(handle.into(), |_, window, cx| {
+                    window.click("workbench-file-actions", cx);
+                    window.within("popup-menu").click(0_usize, cx);
+                })
+                .unwrap();
+                cx.run_until_parked();
+            }
+        }
+        save(&mut cx, handle, &format!("{name}-project-navigation"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.click("workbench-file-bookmarks", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        save(&mut cx, handle, &format!("{name}-project-bookmarks"));
     }
 }
