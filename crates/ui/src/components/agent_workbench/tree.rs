@@ -130,6 +130,7 @@ impl AgentWorkbench {
             .collect::<Vec<_>>();
         let tab_view = view.clone();
         TabBar::new("workbench-tabs")
+            .track_scroll(&self.tab_scroll)
             .w_full()
             .with_size(gpui_kit::component::Size::Small)
             .max_width(px(190.))

@@ -80,6 +80,7 @@ impl AgentWorkbench {
         // Pinned files form a stable prefix, also used by keyboard traversal.
         let boundary = self.tabs.partition_point(|tab| tab.pinned);
         self.tabs.insert(boundary, tab);
+        self.reveal_active_tab();
         cx.notify();
     }
 

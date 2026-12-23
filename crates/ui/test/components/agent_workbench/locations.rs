@@ -196,3 +196,35 @@ fn pinning_and_closing_others_preserve_the_active_file_and_reviews(cx: &mut Test
         })
         .unwrap();
 }
+
+#[gpui_kit::test]
+fn a_compact_tab_strip_reveals_the_active_file_after_pinning(cx: &mut TestAppContext) {
+    let paths = [
+        "first-source-file.rs",
+        "second-source-file.rs",
+        "third-source-file.rs",
+    ];
+    let handle = setup_with_size(cx, files(&paths), size(px(360.), px(580.)));
+    for path in paths {
+        jump(handle, cx, path, 0);
+    }
+    for index in [2, 0] {
+        handle
+            .update(cx, |workbench, _, _| {
+                let scroll = &workbench.tab_scroll;
+                let tab = scroll.bounds_for_item(index).unwrap();
+                let offset = scroll.offset().x;
+                assert!(tab.left() + offset >= scroll.bounds().left() - px(1.));
+                assert!(tab.right() + offset <= scroll.bounds().right() + px(1.));
+            })
+            .unwrap();
+        if index == 2 {
+            handle
+                .update(cx, |workbench, _, cx| {
+                    workbench.toggle_file_pin(paths[2], cx)
+                })
+                .unwrap();
+            cx.run_until_parked();
+        }
+    }
+}

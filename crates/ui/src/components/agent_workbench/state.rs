@@ -58,6 +58,7 @@ impl AgentWorkbench {
             expanded: HashSet::new(),
             directory_tasks: HashMap::new(),
             tabs: Vec::new(),
+            tab_scroll: gpui_kit::ScrollHandle::new(),
             closed_files: Vec::new(),
             locations: FileLocations::default(),
             bookmarks: None,
@@ -357,6 +358,7 @@ impl AgentWorkbench {
         self.directories.clear();
         self.expanded.clear();
         self.tabs.clear();
+        self.tab_scroll = gpui_kit::ScrollHandle::new();
         self.closed_files.clear();
         self.locations = FileLocations::default();
         self.bookmarks = None;

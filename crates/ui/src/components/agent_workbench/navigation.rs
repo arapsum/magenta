@@ -40,7 +40,18 @@ impl AgentWorkbench {
         cx.notify();
     }
 
+    pub(super) fn reveal_active_tab(&self) {
+        if let Some(index) = self
+            .active_path
+            .as_deref()
+            .and_then(|path| self.tab_index(path))
+        {
+            self.tab_scroll.scroll_to_item(index);
+        }
+    }
+
     pub(super) fn sync_tree_selection(&self, cx: &mut Context<'_, Self>) {
+        self.reveal_active_tab();
         let selected: Option<SharedString> = self.active_path.clone().map(Into::into);
         self.tree_state.update(cx, |state, cx| {
             let index = selected.as_ref().and_then(|path| state.index_of(path));

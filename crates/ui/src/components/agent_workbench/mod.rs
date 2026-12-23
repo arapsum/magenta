@@ -271,6 +271,7 @@ pub struct AgentWorkbench {
     expanded: HashSet<String>,
     directory_tasks: HashMap<String, Task<()>>,
     tabs: Vec<WorkbenchTab>,
+    tab_scroll: gpui_kit::ScrollHandle,
     closed_files: Vec<(String, Position)>,
     locations: FileLocations,
     bookmarks: Option<landmarks::FileBookmarks>,
