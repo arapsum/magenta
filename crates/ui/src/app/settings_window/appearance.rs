@@ -2,7 +2,7 @@ use gpui_kit::component::setting::{NumberFieldOptions, SettingField, SettingGrou
 use gpui_kit::{App, Entity, SharedString};
 use magenta_core::{AppSettings, FontChoice};
 
-use super::{SettingsWindow, theme_picker};
+use super::{SettingsWindow, theme_picker, typography_preview};
 use crate::settings;
 
 pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
@@ -29,18 +29,24 @@ pub(super) fn typography_group(
     view: &Entity<SettingsWindow>,
     fonts: Vec<(SharedString, SharedString)>,
 ) -> SettingGroup {
-    SettingGroup::new().title("Typography").items([
-        ui_font_item(
-            view,
-            with_system_font(fonts.clone(), "system-ui", "System UI"),
-        ),
-        ui_size_item(view),
-        monospace_font_item(
-            view,
-            with_system_font(fonts, "system-monospace", "System monospace"),
-        ),
-        monospace_size_item(view),
-    ])
+    SettingGroup::new()
+        .title("Typography")
+        .item(typography_preview::item())
+        .items(
+            [
+                ui_font_item(
+                    view,
+                    with_system_font(fonts.clone(), "system-ui", "System UI"),
+                ),
+                ui_size_item(view),
+                monospace_font_item(
+                    view,
+                    with_system_font(fonts, "system-monospace", "System monospace"),
+                ),
+                monospace_size_item(view),
+            ]
+            .map(|item| item.keywords(["Typography"])),
+        )
 }
 
 fn ui_font_item(

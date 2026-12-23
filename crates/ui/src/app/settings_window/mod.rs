@@ -5,6 +5,7 @@ mod models;
 mod providers;
 mod setup;
 mod theme_picker;
+mod typography_preview;
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
