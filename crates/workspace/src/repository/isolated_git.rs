@@ -26,6 +26,13 @@ impl IsolatedGit {
         let format = std::str::from_utf8(&output.stdout)
             .map_err(other)?
             .trim_end();
+        Self::with_object_format(common_dir, format)
+    }
+
+    pub(super) fn with_object_format(
+        common_dir: &Path,
+        format: &str,
+    ) -> Result<Self, RepositoryError> {
         let directory = tempfile::tempdir().map_err(other)?;
         success(git_output(local_git(directory.path()).args([
             "init",
@@ -42,6 +49,12 @@ impl IsolatedGit {
 
     pub(super) fn path(&self) -> &Path {
         self.directory.path()
+    }
+
+    pub(super) fn object_command(&self) -> Command {
+        let mut command = local_git(self.path());
+        command.env("GIT_OBJECT_DIRECTORY", &self.objects);
+        command
     }
 
     pub(super) fn worktree_command(&self, root: &Path) -> Command {

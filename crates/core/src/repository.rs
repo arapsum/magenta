@@ -3,11 +3,13 @@
 use std::{error::Error, future::Future, path::PathBuf, pin::Pin};
 
 pub mod branches;
+pub mod history;
 mod worktrees;
 
 use branches::{
     RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff, RepositoryBranchFile,
 };
+use history::{RepositoryCommitChanges, RepositoryCommitHistory};
 pub use worktrees::{
     RepositoryWorktree, WorktreeAvailability, WorktreeCreateRequest, WorktreeCreation, WorktreeHead,
 };
@@ -123,6 +125,34 @@ pub trait RepositoryAccess: Send + Sync {
         &self,
         _root: PathBuf,
         _comparison: RepositoryBranchComparison,
+        _file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        unsupported()
+    }
+
+    /// Read recent commits on the checkout, optionally following a literal file path.
+    fn commit_history(
+        &self,
+        _root: PathBuf,
+        _path: Option<PathBuf>,
+    ) -> RepositoryFuture<RepositoryCommitHistory> {
+        unsupported()
+    }
+
+    /// List the changes introduced by the selected full commit ID.
+    fn commit_changes(
+        &self,
+        _root: PathBuf,
+        _oid: String,
+    ) -> RepositoryFuture<RepositoryCommitChanges> {
+        unsupported()
+    }
+
+    /// Review a file against the same commit's first parent.
+    fn commit_diff(
+        &self,
+        _root: PathBuf,
+        _oid: String,
         _file: RepositoryBranchFile,
     ) -> RepositoryFuture<RepositoryBranchDiff> {
         unsupported()

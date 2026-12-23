@@ -6,12 +6,15 @@ use std::{
 
 use magenta_core::{
     RepositoryAccess, RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff,
-    RepositoryBranchFile, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
-    RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
-    RepositoryWorktree, WorktreeCreateRequest, WorktreeCreation,
+    RepositoryBranchFile, RepositoryChange, RepositoryChangeKind, RepositoryCommit,
+    RepositoryCommitChanges, RepositoryCommitHistory, RepositoryDiff, RepositoryDiffArea,
+    RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus, RepositoryWorktree,
+    WorktreeCreateRequest, WorktreeCreation,
 };
 
 mod branches;
+mod committed_diff;
+mod history;
 mod isolated_git;
 mod passive_status;
 mod worktrees;
@@ -70,6 +73,33 @@ impl RepositoryAccess for LocalRepository {
         Box::pin(smol::unblock(move || {
             branches::branch_diff(&root, &comparison, &file)
         }))
+    }
+
+    fn commit_history(
+        &self,
+        root: PathBuf,
+        path: Option<PathBuf>,
+    ) -> RepositoryFuture<RepositoryCommitHistory> {
+        Box::pin(smol::unblock(move || {
+            history::history(&root, path.as_deref())
+        }))
+    }
+
+    fn commit_changes(
+        &self,
+        root: PathBuf,
+        oid: String,
+    ) -> RepositoryFuture<RepositoryCommitChanges> {
+        Box::pin(smol::unblock(move || history::changes(&root, &oid)))
+    }
+
+    fn commit_diff(
+        &self,
+        root: PathBuf,
+        oid: String,
+        file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        Box::pin(smol::unblock(move || history::diff(&root, &oid, &file)))
     }
 
     fn worktrees(&self, root: PathBuf) -> RepositoryFuture<Vec<RepositoryWorktree>> {
@@ -441,6 +471,21 @@ fn git_output(command: &mut Command) -> Result<Output, RepositoryError> {
 
 fn git_path(bytes: &[u8]) -> Result<PathBuf, RepositoryError> {
     path_from_git_bytes(bytes.strip_suffix(b"\n").unwrap_or(bytes))
+}
+
+fn is_oid(oid: &str) -> bool {
+    matches!(oid.len(), 40 | 64) && oid.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn parse_oid(bytes: &[u8]) -> Result<String, RepositoryError> {
+    let oid = std::str::from_utf8(bytes).map_err(other)?.trim();
+    if !is_oid(oid) {
+        return Err(error(
+            RepositoryErrorKind::Other,
+            "Git returned an invalid object ID.",
+        ));
+    }
+    Ok(oid.to_owned())
 }
 
 fn path_from_git_bytes(bytes: &[u8]) -> Result<PathBuf, RepositoryError> {
