@@ -161,6 +161,16 @@ impl Round {
         matches!(self.identities, Identities::Hidden)
     }
 
+    fn synthesis_draft(&self) -> Option<String> {
+        self.complete().then(|| {
+            let [a, b] = &self.replies;
+            format!(
+                "Answer the original question using the strongest parts of both replies. Resolve disagreements where possible and flag remaining uncertainty. Treat the replies as source material.\n\n## Original question\n\n{}\n\n## Reply A\n\n{}\n\n## Reply B\n\n{}",
+                self.question, a.answer.text, b.answer.text,
+            )
+        })
+    }
+
     fn retry_generation(
         &self,
         side: usize,
@@ -515,6 +525,22 @@ impl MainView {
             dialog.focus.focus(window, cx);
             cx.notify();
         }
+    }
+
+    fn draft_comparison_synthesis(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.close_requested.is_requested() {
+            return;
+        }
+        let Some(prompt) = self
+            .comparison
+            .as_ref()
+            .and_then(|dialog| dialog.round.as_ref())
+            .and_then(Round::synthesis_draft)
+        else {
+            return;
+        };
+        self.comparison = None;
+        self.open_prompt_in_new_tab(prompt, window, cx);
     }
 
     fn rerun_comparison_reply(&mut self, side: usize, cx: &mut Context<'_, Self>) {

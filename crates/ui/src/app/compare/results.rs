@@ -11,7 +11,6 @@ impl Comparison {
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let narrow = width < px(810.);
-        let running = round.running();
         let current = self.focused_side.or_else(|| narrow.then_some(0));
         let panels = h_flex()
             .flex_1()
@@ -28,29 +27,9 @@ impl Comparison {
                     .filter(|index| current.is_none_or(|side| side == *index))
                     .map(|index| self.panel(round, index, main, cx)),
             );
-        let edit = Button::new("compare-edit")
-            .debug_selector(|| "compare-edit".into())
-            .outline()
-            .small()
-            .tooltip("Clear both replies and edit the question or settings")
-            .disabled(running)
-            .label(if width < px(500.) {
-                "Edit"
-            } else {
-                "Edit comparison"
-            })
-            .on_click(cx.listener(|main, _, window, cx| {
-                if let Some(dialog) = &mut main.comparison
-                    && dialog.round.as_ref().is_some_and(|round| !round.running())
-                {
-                    dialog.round = None;
-                    dialog.prompt.focus_handle(cx).focus(window, cx);
-                    main.refresh_comparison_models(window, cx);
-                    cx.notify();
-                }
-            }));
-        let controls = Self::identity_controls(round, narrow, cx);
-        let (stacked, inline) = if narrow {
+        let stack_footer = width < px(910.);
+        let controls = Self::identity_controls(round, stack_footer, cx);
+        let (stacked, inline) = if stack_footer {
             (controls, None)
         } else {
             (None, controls)
@@ -77,9 +56,55 @@ impl Comparison {
                 Self::footer(cx)
                     .child(Self::view_switch(current, narrow, cx))
                     .children(inline)
-                    .child(tabbable_button(edit, !running)),
+                    .child(Self::result_actions(round, width < px(500.), cx)),
             )
             .into_any_element()
+    }
+
+    fn result_actions(
+        round: &Round,
+        compact: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
+        let running = round.running();
+        let complete = round.complete();
+        let edit = Button::new("compare-edit")
+            .debug_selector(|| "compare-edit".into())
+            .outline()
+            .small()
+            .tooltip("Clear both replies and edit the question or settings")
+            .disabled(running)
+            .label(if compact { "Edit" } else { "Edit comparison" })
+            .accessibility_label("Edit comparison")
+            .on_click(cx.listener(|main, _, window, cx| {
+                if let Some(dialog) = &mut main.comparison
+                    && dialog.round.as_ref().is_some_and(|round| !round.running())
+                {
+                    dialog.round = None;
+                    dialog.prompt.focus_handle(cx).focus(window, cx);
+                    main.refresh_comparison_models(window, cx);
+                    cx.notify();
+                }
+            }));
+        let synthesis = Button::new("compare-synthesis")
+            .debug_selector(|| "compare-synthesis".into())
+            .primary()
+            .small()
+            .label("Draft synthesis")
+            .disabled(!complete)
+            .tooltip(if complete {
+                "Open an editable draft in a new tab"
+            } else {
+                "Both replies must finish to draft a synthesis"
+            })
+            .on_click(
+                cx.listener(|main, _, window, cx| main.draft_comparison_synthesis(window, cx)),
+            );
+        h_flex()
+            .flex_none()
+            .gap(px(6.))
+            .child(tabbable_button(edit, !running))
+            .child(tabbable_button(synthesis, complete))
     }
 
     fn identity_controls(

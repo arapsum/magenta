@@ -306,6 +306,78 @@ fn rerunning_a_reply_reuses_its_effort_and_leaves_the_other_stream_running(
 }
 
 #[gpui_kit::test]
+fn synthesis_opens_an_editable_new_draft_only_after_both_replies_complete(cx: &mut TestAppContext) {
+    let ports = connected();
+    let question = "How should I organize the **handoff**?";
+    let first = "### Reply one\n\nName the owner.";
+    let second = "### Reply two\n\nRecord the next check-in.";
+    complete_reply(&ports, first.into());
+    let (right, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, view) = setup_at(cx, ports.clone(), size(px(368.), px(600.)));
+    cx.run_until_parked();
+    let source = view.read_with(cx, |main, _| main.tab.key());
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt("Keep this draft", window, cx);
+                });
+                main.open_comparison(question.into(), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    click(&mut visual, "compare-start");
+    click(&mut visual, "compare-synthesis");
+    assert_eq!(view.read_with(cx, |main, _| main.open_tabs().count()), 1);
+    right
+        .unbounded_send(Ok(GenerationEvent::TextDelta(second.into())))
+        .unwrap();
+    right
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    visual.run_until_parked();
+    let footer = visual.debug_bounds("compare-footer").unwrap();
+    let action = visual.debug_bounds("compare-synthesis").unwrap();
+    assert!(footer.contains(&action.origin) && action.right() <= footer.right());
+    click(&mut visual, "compare-synthesis");
+    view.read_with(cx, |main, cx| {
+        assert!(main.comparison.is_none());
+        assert_ne!(main.tab.key(), source);
+        assert!(main.tab.id.is_none());
+        assert_eq!(main.open_tabs().count(), 2);
+        let composer = main.tab.composer.read(cx);
+        let contents = composer.prompt_text(cx);
+        assert!(contents.contains(&format!("## Original question\n\n{question}")));
+        assert!(contents.contains(&format!("## Reply A\n\n{first}")));
+        assert!(contents.contains(&format!("## Reply B\n\n{second}")));
+        assert!(composer.workspace_root().is_none());
+        let original = main.open_tabs().find(|tab| tab.key() == source).unwrap();
+        assert_eq!(
+            original.composer.read(cx).prompt_text(cx),
+            "Keep this draft"
+        );
+    });
+    #[cfg(target_os = "macos")]
+    visual.simulate_keystrokes("cmd-a");
+    #[cfg(not(target_os = "macos"))]
+    visual.simulate_keystrokes("ctrl-a");
+    visual.simulate_input("A revised synthesis request");
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
+        "A revised synthesis request"
+    );
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+    assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
 fn each_side_uses_the_effort_selected_in_its_own_menu(cx: &mut TestAppContext) {
     let ports = connected();
     let (mut visual, view) = open_comparison(cx, ports.clone(), 1040., 760.);
