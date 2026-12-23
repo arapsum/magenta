@@ -66,6 +66,8 @@ impl AgentWorkbench {
             active_path: None,
             tree_error: None,
             explorer_open: window.viewport_size().width >= COMPACT_WIDTH,
+            layout: header::Layout::Compact,
+            panel_width: header::PaneWidth::Wide,
             session_generation: 0,
             next_load_generation: 0,
             refresh_pending: false,
@@ -353,6 +355,7 @@ impl AgentWorkbench {
         self.directory_tasks.clear();
         self.directories.clear();
         self.expanded.clear();
+        self.restore_split();
         self.tabs.clear();
         self.tab_scroll = gpui_kit::ScrollHandle::new();
         self.closed_files.clear();

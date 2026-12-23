@@ -8,6 +8,7 @@ mod excerpts;
 mod explorer;
 mod file_actions;
 mod file_icons;
+mod header;
 mod landmarks;
 mod locations;
 mod navigation;
@@ -94,6 +95,7 @@ const COMPACT_WIDTH: gpui_kit::Pixels = px(696.);
 #[derive(Clone, Debug)]
 pub enum AgentWorkbenchEvent {
     Closed,
+    LayoutChanged,
     AttachExcerpt(WorkbenchExcerpt),
     SearchProject {
         root: PathBuf,
@@ -279,6 +281,8 @@ pub struct AgentWorkbench {
     active_path: Option<String>,
     tree_error: Option<(String, String)>,
     explorer_open: bool,
+    layout: header::Layout,
+    panel_width: header::PaneWidth,
     session_generation: u64,
     next_load_generation: u64,
     refresh_pending: bool,

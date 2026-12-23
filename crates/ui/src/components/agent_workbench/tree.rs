@@ -243,16 +243,19 @@ impl AgentWorkbench {
                     .when(self.active_path.as_ref() == Some(&path), |tab| {
                         tab.font_semibold()
                     })
-                    .prefix(h_flex().gap(px(5.)).child(file_icon(&path, cx)).when(
-                        tab.pinned,
-                        |row| {
-                            row.child(
-                                Icon::new(gpui_kit::assets::IconName::Pin)
-                                    .size(px(12.))
-                                    .text_color(cx.theme().magenta),
-                            )
-                        },
-                    ))
+                    .prefix(
+                        h_flex()
+                            .pl(px(6.))
+                            .gap(px(5.))
+                            .child(file_icon(&path, cx))
+                            .when(tab.pinned, |row| {
+                                row.child(
+                                    Icon::new(gpui_kit::assets::IconName::Pin)
+                                        .size(px(12.))
+                                        .text_color(cx.theme().magenta),
+                                )
+                            }),
+                    )
                     .tooltip(move |window, cx| {
                         gpui_kit::component::tooltip::Tooltip::new(path.clone()).build(window, cx)
                     })

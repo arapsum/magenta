@@ -32,11 +32,11 @@ impl AgentWorkbench {
                     .child(
                         v_flex()
                             .w_full()
-                            .max_w(px(300.))
-                            .gap(px(17.))
-                            .child(Self::empty_editor_heading(has_project, cx))
+                            .max_w(px(318.))
+                            .gap(px(20.))
+                            .child(self.empty_editor_heading(cx))
                             .when(has_project, |column| {
-                                column.child(self.empty_editor_quick_open(window, cx))
+                                column.child(self.start_actions(view, window, cx))
                             })
                             .when(!self.closed_files.is_empty(), |column| {
                                 column.child(self.render_recently_closed(view, cx))
@@ -46,84 +46,167 @@ impl AgentWorkbench {
             .into_any_element()
     }
 
-    fn empty_editor_heading(has_project: bool, cx: &App) -> gpui_kit::Div {
+    fn empty_editor_heading(&self, cx: &App) -> gpui_kit::Div {
+        let name = self
+            .project
+            .as_ref()
+            .map_or_else(|| "No project".to_owned(), |project| project.name.clone());
         v_flex()
-            .gap(px(6.))
+            .gap(px(7.))
             .items_center()
             .text_center()
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(46.))
-                    .mb(px(4.))
-                    .rounded(px(13.))
-                    .border_1()
-                    .border_color(cx.theme().magenta.opacity(0.18))
-                    .bg(cx.theme().accent)
-                    .text_color(cx.theme().magenta)
-                    .child(
-                        Icon::empty()
-                            .path("icons/agent-file-search.svg")
-                            .size(px(22.)),
-                    ),
+                Icon::new(IconName::FolderOpen)
+                    .size(px(30.))
+                    .text_color(cx.theme().magenta),
             )
             .child(
                 div()
-                    .text_size(px(20.))
-                    .line_height(px(25.))
+                    .max_w_full()
+                    .truncate()
+                    .text_size(px(21.))
+                    .line_height(px(27.))
                     .font_semibold()
-                    .child("No files open"),
+                    .child(name),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(17.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(if has_project {
-                        "Search by filename or relative path."
-                    } else {
-                        "Attach a project to browse its files."
-                    }),
-            )
+            .when(self.project.is_none(), |column| {
+                column.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("Attach a project to browse its files."),
+                )
+            })
     }
 
-    fn empty_editor_quick_open(&self, window: &Window, cx: &App) -> impl IntoElement {
-        let shortcut = Kbd::global_binding_for_action(&FinderAction::Files, window).map(|key| {
-            let ink = cx.theme().primary_foreground;
-            key.outline()
-                .rounded(px(4.))
-                .border_color(ink.opacity(0.30))
-                .bg(ink.opacity(0.13))
-                .text_color(ink)
-                .text_size(px(10.))
+    fn start_actions(&self, view: &Entity<Self>, window: &Window, cx: &App) -> impl IntoElement {
+        let search = view.clone();
+        let changes = view.clone();
+        let readme = self.directories.get("").and_then(|entries| {
+            entries.iter().find(|entry| {
+                entry.kind == WorkspaceEntryKind::File
+                    && entry.name.eq_ignore_ascii_case("README.md")
+                    && !self
+                        .closed_files
+                        .iter()
+                        .rev()
+                        .take(3)
+                        .any(|(path, _)| path == &entry.path)
+            })
         });
+        let review_label = match self
+            .repository_status
+            .as_ref()
+            .map(|status| status.changes.len())
+        {
+            Some(1) => "Review 1 change".to_owned(),
+            Some(n) if n > 1 => format!("Review {n} changes"),
+            _ => "View changes".to_owned(),
+        };
+        v_flex()
+            .gap(px(2.))
+            .w_full()
+            .child(Self::start_row(
+                self.quick_open_button("workbench-quick-open"),
+                Icon::new(gpui_kit::assets::IconName::Files),
+                "Quick Open".into(),
+                Kbd::global_binding_for_action(&FinderAction::Files, window),
+                cx,
+            ))
+            .child(Self::start_row(
+                Button::new("workbench-start-search")
+                    .debug_selector(|| "workbench-start-search".into())
+                    .on_click(move |_, _, cx| {
+                        search.update(cx, |workbench, cx| workbench.search_project(cx));
+                    }),
+                Icon::new(IconName::Search),
+                "Search in project".into(),
+                Kbd::global_binding_for_action(&FinderAction::Code, window),
+                cx,
+            ))
+            .when(self.repository_status.is_some(), |column| {
+                column.child(Self::start_row(
+                    Button::new("workbench-start-changes")
+                        .debug_selector(|| "workbench-start-changes".into())
+                        .on_click(move |_, window, cx| {
+                            changes.update(cx, |workbench, cx| {
+                                workbench.show_section(WorkbenchSection::Changes, window, cx);
+                            });
+                        }),
+                    Icon::new(gpui_kit::assets::IconName::GitCompare),
+                    review_label,
+                    None,
+                    cx,
+                ))
+            })
+            .when_some(readme, |column, entry| {
+                let view = view.clone();
+                let path = entry.path.clone();
+                column.child(Self::start_row(
+                    Button::new("workbench-start-readme")
+                        .debug_selector(|| "workbench-start-readme".into())
+                        .on_click(move |_, window, cx| {
+                            view.update(cx, |workbench, cx| {
+                                if let Some(root) = workbench
+                                    .project
+                                    .as_ref()
+                                    .map(|project| project.root.clone())
+                                {
+                                    workbench.quick_open(&root, path.clone(), None, window, cx);
+                                }
+                            });
+                        }),
+                    Icon::new(gpui_kit::assets::IconName::BookOpen),
+                    "Open README".into(),
+                    None,
+                    cx,
+                ))
+            })
+    }
+
+    fn start_row(
+        button: Button,
+        icon: Icon,
+        label: String,
+        key: Option<Kbd>,
+        cx: &App,
+    ) -> impl IntoElement {
+        let row = h_flex()
+            .w_full()
+            .min_w_0()
+            .gap(px(10.))
+            .child(
+                icon.size(px(15.))
+                    .flex_none()
+                    .text_color(cx.theme().muted_foreground),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.))
+                    .child(label.clone()),
+            )
+            .when_some(key, |row, key| {
+                row.child(
+                    key.outline()
+                        .rounded(px(4.))
+                        .border_color(cx.theme().border)
+                        .bg(surface(SurfaceLevel::Raised, cx))
+                        .text_color(cx.theme().muted_foreground)
+                        .text_size(px(11.)),
+                )
+            });
         tabbable_button(
-            self.quick_open_button("workbench-quick-open")
-                .primary()
+            button
+                .ghost()
                 .w_full()
-                .h(px(38.))
+                .h(px(36.))
                 .px(px(10.))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .min_w_0()
-                        .gap(px(7.))
-                        .child(Icon::new(IconName::Search).size(px(14.)).flex_none())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_ellipsis()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_size(px(12.))
-                                .font_semibold()
-                                .child("Quick Open"),
-                        )
-                        .when_some(shortcut, gpui_kit::ParentElement::child),
-                ),
+                .rounded(px(6.))
+                .accessibility_label(label)
+                .child(row),
             true,
         )
     }

@@ -317,12 +317,7 @@ impl MainView {
                 self.set_project(Some(project), window, cx);
             }
         }
-        if self.tab.workbench_open && self.compact_workbench(window, cx) {
-            self.tab.workbench_open = false;
-            if let Some(workbench) = &self.tab.workbench {
-                workbench.update(cx, |workbench, _| workbench.suspend());
-            }
-        }
+        self.reveal_chat(window, cx);
         self.update_composer_availability(cx);
         self.focus_conversation_input(window, cx);
         cx.notify();

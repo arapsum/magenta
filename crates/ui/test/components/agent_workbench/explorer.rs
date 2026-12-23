@@ -116,3 +116,46 @@ fn empty_directory_remains_a_folder_and_has_a_disabled_hint(cx: &mut TestAppCont
         })
         .unwrap();
 }
+
+#[gpui_kit::test]
+fn welcome_actions_use_the_project_root_and_current_repository(cx: &mut TestAppContext) {
+    let projects = Arc::new(TestProjects {
+        directory_entries: Mutex::new(vec![entry("readme.md", WorkspaceEntryKind::File)]),
+        documents: Mutex::new(vec![Box::pin(async {
+            Ok(WorkspaceDocument {
+                path: "readme.md".into(),
+                content: "# Project".into(),
+                language: "markdown".into(),
+            })
+        })]),
+        ..TestProjects::default()
+    });
+    let handle = setup(cx, projects);
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.set_project(Some(project()), window, cx);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-start-search").is_some());
+    click(&mut visual, "workbench-start-changes");
+    handle
+        .update(cx, |workbench, _, _| {
+            assert_eq!(workbench.section, WorkbenchSection::Changes)
+        })
+        .unwrap();
+    click(&mut visual, "workbench-files");
+    click(&mut visual, "workbench-start-readme");
+    handle
+        .update(cx, |workbench, _, _| {
+            assert_eq!(workbench.active_path.as_deref(), Some("readme.md"))
+        })
+        .unwrap();
+    click(&mut visual, "workbench-branch");
+    handle
+        .update(cx, |workbench, _, _| {
+            assert_eq!(workbench.section, WorkbenchSection::Changes)
+        })
+        .unwrap();
+}

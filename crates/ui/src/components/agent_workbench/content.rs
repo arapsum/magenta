@@ -1,6 +1,5 @@
 use super::*;
-use crate::app::FinderAction;
-use crate::components::visual::tabbable_button;
+use gpui_kit::base::ElementExt as _;
 
 impl AgentWorkbench {
     fn render_active_content(tab: &WorkbenchTab, view: Entity<Self>, cx: &App) -> AnyElement {
@@ -162,125 +161,6 @@ impl AgentWorkbench {
             .into_any_element()
     }
 
-    fn explorer_toggle(show_explorer: bool, cx: &Context<'_, Self>) -> impl IntoElement {
-        let explorer_label = if show_explorer {
-            "Hide file explorer"
-        } else {
-            "Show file explorer"
-        };
-        Button::new("toggle-workbench-explorer")
-            .ghost()
-            .xsmall()
-            .icon(if show_explorer {
-                IconName::PanelLeftClose
-            } else {
-                IconName::PanelLeftOpen
-            })
-            .accessibility_label(explorer_label)
-            .tooltip(explorer_label)
-            .on_click(cx.listener(|workbench, _, _, cx| {
-                workbench.toggle_explorer(cx);
-            }))
-            .map(|button| tabbable_button(button, true))
-    }
-
-    fn render_header(
-        &self,
-        project_name: String,
-        show_explorer: bool,
-        narrow: bool,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
-        let explorer_only = narrow && show_explorer;
-        h_flex()
-            .flex_none()
-            .h(px(44.))
-            .items_center()
-            .gap(px(6.))
-            .px(px(10.))
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .bg(crate::components::visual::surface(
-                crate::components::visual::SurfaceLevel::Raised,
-                cx,
-            ))
-            .child(Self::explorer_toggle(show_explorer, cx))
-            .when(!narrow, |bar| {
-                bar.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(24.))
-                        .rounded(px(7.))
-                        .bg(cx.theme().accent)
-                        .text_color(cx.theme().magenta)
-                        .child(Icon::empty().path("icons/code.svg").xsmall()),
-                )
-            })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_size(px(12.))
-                    .font_medium()
-                    .child(project_name),
-            )
-            .when(self.has_locations(), |bar| {
-                bar.child(self.navigation_buttons(cx))
-            })
-            .when(self.project.is_some(), |bar| {
-                bar.child(self.project_actions(cx))
-            })
-            .when(explorer_only && self.project.is_some(), |bar| {
-                bar.child(
-                    self.quick_open_button("workbench-header-quick-open")
-                        .ghost()
-                        .xsmall()
-                        .icon(Icon::new(gpui_kit::assets::IconName::Files))
-                        .tooltip_with_action("Quick Open", &FinderAction::Files, None)
-                        .map(|button| tabbable_button(button, true)),
-                )
-            })
-            .when_some(
-                self.last_closed_file()
-                    .filter(|_| explorer_only || !self.tabs.is_empty()),
-                |bar, path| {
-                    bar.child(
-                        Button::new("reopen-file")
-                            .debug_selector(|| "reopen-file".into())
-                            .ghost()
-                            .xsmall()
-                            .compact()
-                            .accessibility_label("Reopen file")
-                            .when(narrow, |button| {
-                                button.icon(Icon::new(gpui_kit::assets::IconName::RotateCcw))
-                            })
-                            .when(!narrow, |button| button.label("Reopen file"))
-                            .tooltip(format!("Reopen {path}"))
-                            .on_click(cx.listener(|workbench, _, window, cx| {
-                                workbench.reopen_file(window, cx);
-                            }))
-                            .map(|button| tabbable_button(button, true)),
-                    )
-                },
-            )
-            .child(
-                Button::new("close-workbench")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Close)
-                    .accessibility_label("Close code view")
-                    .tooltip("Close code view")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AgentWorkbenchEvent::Closed)))
-                    .map(|button| tabbable_button(button, true)),
-            )
-            .into_any_element()
-    }
-
     fn render_content_layout(
         tree: AnyElement,
         editor: AnyElement,
@@ -343,8 +223,19 @@ impl Render for AgentWorkbench {
         let editor = self.render_editor_pane(view, window, cx);
         let header = self.render_header(project_name, show_explorer, narrow, cx);
         let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
+        let width = self.panel_width;
+        let layout_view = cx.entity();
         v_flex()
             .id("agent-workbench")
+            .on_prepaint(move |bounds, _, cx| {
+                let next = header::PaneWidth::from(bounds.size.width);
+                if next != width {
+                    layout_view.update(cx, |workbench, cx| {
+                        workbench.panel_width = next;
+                        cx.notify();
+                    });
+                }
+            })
             .debug_selector(|| "agent-workbench".into())
             .key_context("AgentWorkbench")
             .track_focus(&self.panel_focus)

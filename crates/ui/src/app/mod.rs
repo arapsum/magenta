@@ -536,10 +536,14 @@ impl MainView {
             workbench,
             window,
             |main, _, event: &AgentWorkbenchEvent, window, cx| match event {
+                AgentWorkbenchEvent::LayoutChanged => cx.notify(),
                 AgentWorkbenchEvent::Closed => {
                     main.tab.workbench_open = false;
                     if let Some(workbench) = &main.tab.workbench {
-                        workbench.update(cx, |workbench, _| workbench.suspend());
+                        workbench.update(cx, |workbench, _| {
+                            workbench.restore_split();
+                            workbench.suspend();
+                        });
                     }
                     main.focus_conversation_input(window, cx);
                     cx.notify();
@@ -574,13 +578,8 @@ impl MainView {
                         let added = main.tab.composer.update(cx, |composer, cx| {
                             composer.attach_project_excerpt(catalog, excerpt.clone(), cx)
                         });
-                        if added && main.compact_workbench(window, cx) {
-                            main.tab.workbench_open = false;
-                            if let Some(workbench) = &main.tab.workbench {
-                                workbench.update(cx, |workbench, _| workbench.suspend());
-                            }
+                        if added && main.reveal_chat(window, cx) {
                             main.focus_conversation_input(window, cx);
-                            cx.notify();
                         }
                     }
                 }

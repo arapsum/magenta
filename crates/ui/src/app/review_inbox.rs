@@ -97,12 +97,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.tab.workbench_open && self.compact_workbench(window, cx) {
-            self.tab.workbench_open = false;
-            if let Some(workbench) = &self.tab.workbench {
-                workbench.update(cx, |workbench, _| workbench.suspend());
-            }
-        }
+        self.reveal_chat(window, cx);
         self.tab.conversation.update(cx, |conversation, cx| {
             conversation.scroll_to_message(message, cx);
         });

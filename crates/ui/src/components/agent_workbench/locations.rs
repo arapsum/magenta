@@ -113,7 +113,7 @@ impl AgentWorkbench {
             Button::new(id)
                 .debug_selector(move || id.into())
                 .ghost()
-                .xsmall()
+                .with_size(self.header_button_size())
                 .icon(icon)
                 .accessibility_label(direction.label())
                 .tooltip_with_action(direction.label(), &direction, None)

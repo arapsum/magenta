@@ -58,7 +58,7 @@ impl MainView {
         if !self.tab.workbench_open {
             return conversation;
         }
-        if narrow {
+        if narrow || workbench.read(cx).expanded_view() {
             if self.thread_find.conversation.is_some() {
                 return conversation;
             }
@@ -239,6 +239,30 @@ impl MainView {
         self.panel_width(window.viewport_size().width, cx) < Self::WORKBENCH_SPLIT_WIDTH
     }
 
+    pub(super) fn reveal_chat(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
+        let Some(workbench) = self
+            .tab
+            .workbench
+            .as_ref()
+            .filter(|_| self.tab.workbench_open)
+        else {
+            return false;
+        };
+        if self.compact_workbench(window, cx) {
+            self.tab.workbench_open = false;
+            workbench.update(cx, |workbench, _| workbench.suspend());
+        } else if workbench.read(cx).expanded_view() {
+            workbench.update(cx, |workbench, cx| {
+                workbench.restore_split();
+                cx.notify();
+            });
+        } else {
+            return false;
+        }
+        cx.notify();
+        true
+    }
+
     fn loading_banner(cx: &Context<'_, Self>) -> gpui_kit::Div {
         div()
             .absolute()
@@ -359,6 +383,14 @@ impl Render for MainView {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         let compact_workbench = self.compact_workbench(window, cx);
+        if self.tab.workbench_open
+            && let Some(workbench) = &self.tab.workbench
+            && workbench.read(cx).split_available() == compact_workbench
+        {
+            workbench.update(cx, |workbench, cx| {
+                workbench.set_split_available(!compact_workbench, cx);
+            });
+        }
         let content = self.conversation_content(compact_workbench, window, cx);
         self.render_frame(content, window.viewport_size(), cx)
     }

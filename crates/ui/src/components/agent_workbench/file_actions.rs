@@ -19,7 +19,7 @@ impl AgentWorkbench {
                     Button::new("workbench-file-bookmarks")
                         .debug_selector(|| "workbench-file-bookmarks".into())
                         .ghost()
-                        .xsmall()
+                        .with_size(self.header_button_size())
                         .icon(Icon::new(Glyph::BookMarked))
                         .accessibility_label("File bookmarks")
                         .tooltip("Bookmark this line or open saved locations")
@@ -33,7 +33,7 @@ impl AgentWorkbench {
                 Button::new("workbench-project-search")
                     .debug_selector(|| "workbench-project-search".into())
                     .ghost()
-                    .xsmall()
+                    .with_size(self.header_button_size())
                     .icon(IconName::Search)
                     .accessibility_label("Search in project")
                     .tooltip("Search in project with selected text")
@@ -44,7 +44,7 @@ impl AgentWorkbench {
                 Button::new("workbench-project-history")
                     .debug_selector(|| "workbench-project-history".into())
                     .ghost()
-                    .xsmall()
+                    .with_size(self.header_button_size())
                     .icon(Icon::new(Glyph::GitCommitHorizontal))
                     .accessibility_label("View commit history")
                     .tooltip("View commit history")
@@ -53,7 +53,7 @@ impl AgentWorkbench {
             )
     }
 
-    fn search_project(&self, cx: &mut Context<'_, Self>) {
+    pub(super) fn search_project(&self, cx: &mut Context<'_, Self>) {
         if let Some(project) = &self.project {
             cx.emit(AgentWorkbenchEvent::SearchProject {
                 root: project.root.clone(),

@@ -305,3 +305,59 @@ fn compact_workbench_opens_and_restores_files_from_its_empty_editor(cx: &mut Tes
     );
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
+
+#[gpui_kit::test]
+fn expanded_code_restores_the_same_editor_and_chat_draft(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Keep this draft");
+    visual.simulate_keystrokes(QUICK);
+    visual.simulate_input("src/main.rs:2:4");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    let split = visual.debug_bounds("agent-workbench").unwrap();
+    let position = view.read_with(cx, |main, app| {
+        main.tab
+            .workbench
+            .as_ref()
+            .unwrap()
+            .read(app)
+            .current_position(app)
+    });
+    click(&mut visual, "workbench-expand");
+    assert!(visual.debug_bounds("agent-workbench").unwrap().size.width > split.size.width);
+    assert!(visual.debug_bounds("prompt-composer-surface").is_none());
+    click(&mut visual, "workbench-expand");
+    assert!(visual.debug_bounds("prompt-composer-surface").is_some());
+    view.read_with(cx, |main, app| {
+        let bench = main.tab.workbench.as_ref().unwrap().read(app);
+        assert!(!bench.expanded_view());
+        assert_eq!(bench.current_position(app), position);
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this draft"
+        );
+    });
+    assert_eq!(*ports.opened_files.lock(), ["src/main.rs"]);
+    click(&mut visual, "workbench-expand");
+    click(&mut visual, "attach-workbench-excerpt");
+    assert!(visual.debug_bounds("prompt-composer-surface").is_some());
+    view.read_with(cx, |main, app| {
+        assert!(main.tab.workbench_open);
+        assert!(
+            !main
+                .tab
+                .workbench
+                .as_ref()
+                .unwrap()
+                .read(app)
+                .expanded_view()
+        );
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this draft"
+        );
+    });
+}
