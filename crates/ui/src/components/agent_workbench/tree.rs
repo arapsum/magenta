@@ -154,7 +154,13 @@ impl AgentWorkbench {
                 Tab::new()
                     .label(self.tab_label(&path))
                     .aria_label(accessible_label)
-                    .prefix(h_flex().pl(px(7.)).child(file_icon(&path, cx)))
+                    .prefix(h_flex().pl(px(7.)).child(if tab.pinned {
+                        Icon::new(gpui_kit::assets::IconName::Pin)
+                            .size(px(13.))
+                            .text_color(cx.theme().magenta)
+                    } else {
+                        file_icon(&path, cx)
+                    }))
                     .suffix(
                         h_flex()
                             .gap(px(4.))
@@ -198,7 +204,13 @@ impl AgentWorkbench {
     }
 
     fn tab_accessibility_label(&self, path: &str) -> String {
-        let label = self.tab_label(path);
+        let mut label = self.tab_label(path);
+        if self
+            .tab_index(path)
+            .is_some_and(|index| self.tabs[index].pinned)
+        {
+            label.push_str(", pinned");
+        }
         self.tab_index(path)
             .and_then(|index| self.tabs[index].diff.as_ref())
             .map_or_else(

@@ -296,6 +296,7 @@ impl AgentWorkbench {
                         } else {
                             workbench.tabs.push(WorkbenchTab {
                                 path: path.clone(),
+                                pinned: false,
                                 editor: file_editor,
                                 diff: Some(WorkbenchDiff {
                                     editor: Some(diff_editor),

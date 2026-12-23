@@ -249,6 +249,7 @@ impl AgentWorkbench {
 
             self.tabs.push(WorkbenchTab {
                 path: path.clone(),
+                pinned: false,
                 editor,
                 diff: Some(WorkbenchDiff {
                     editor: diff_editor,
@@ -583,6 +584,7 @@ impl AgentWorkbench {
         let editor = Self::new_editor(window, cx, "text");
         self.tabs.push(WorkbenchTab {
             path: path.clone(),
+            pinned: false,
             editor,
             diff: None,
             mode: WorkbenchViewMode::File,

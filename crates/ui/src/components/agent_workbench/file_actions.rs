@@ -50,6 +50,34 @@ impl AgentWorkbench {
         }
     }
 
+    pub(super) fn toggle_file_pin(&mut self, path: &str, cx: &mut Context<'_, Self>) {
+        let Some(index) = self.tab_index(path) else {
+            return;
+        };
+        let mut tab = self.tabs.remove(index);
+        tab.pinned = !tab.pinned;
+        // Pinned files form a stable prefix, also used by keyboard traversal.
+        let boundary = self.tabs.partition_point(|tab| tab.pinned);
+        self.tabs.insert(boundary, tab);
+        cx.notify();
+    }
+
+    fn other_files(&self) -> impl Iterator<Item = &String> {
+        self.tabs
+            .iter()
+            .filter(|tab| {
+                !tab.pinned && tab.diff.is_none() && self.active_path.as_ref() != Some(&tab.path)
+            })
+            .map(|tab| &tab.path)
+    }
+
+    pub(super) fn close_other_files(&mut self, cx: &mut Context<'_, Self>) {
+        // Only ordinary files are eligible. Keep all review and proposal tabs.
+        for path in self.other_files().cloned().collect::<Vec<_>>() {
+            self.close_tab(&path, cx);
+        }
+    }
+
     pub(super) fn file_actions(&self, view: Entity<Self>) -> AnyElement {
         let Some(path) = self.active_path.clone() else {
             return div().into_any_element();
@@ -67,24 +95,47 @@ impl AgentWorkbench {
                 let history_path = path.clone();
                 let workbench = view.read(cx);
                 let has_selection = workbench.selected_code(None, cx).is_some();
-                menu.item(
-                    PopupMenuItem::new("View file history")
-                        .icon(Icon::new(Glyph::Clock))
-                        .on_click(window.listener_for(&view, move |_, _, window, cx| {
-                            let path = history_path.clone();
-                            cx.defer_in(window, move |workbench, _, cx| {
-                                workbench.show_history(Some(path), cx)
-                            });
-                        })),
-                )
-                .item(
-                    PopupMenuItem::new("Search selection in project")
-                        .disabled(!has_selection)
-                        .icon(Icon::new(IconName::Search))
-                        .on_click(window.listener_for(&view, |_, _, window, cx| {
-                            cx.defer_in(window, |workbench, _, cx| workbench.search_project(cx));
-                        })),
-                )
+                let pin_path = path.clone();
+                let pinned = workbench
+                    .tab_index(&path)
+                    .is_some_and(|index| workbench.tabs[index].pinned);
+                menu.scrollable(true)
+                    .item(
+                        PopupMenuItem::new(if pinned { "Unpin file" } else { "Pin file" })
+                            .icon(Icon::new(if pinned { Glyph::PinOff } else { Glyph::Pin }))
+                            .on_click(window.listener_for(&view, move |workbench, _, _, cx| {
+                                workbench.toggle_file_pin(&pin_path, cx);
+                            })),
+                    )
+                    .item(
+                        PopupMenuItem::new("Close other unpinned files")
+                            .icon(Icon::new(IconName::Close))
+                            .disabled(workbench.other_files().next().is_none())
+                            .on_click(window.listener_for(&view, |workbench, _, _, cx| {
+                                workbench.close_other_files(cx);
+                            })),
+                    )
+                    .separator()
+                    .item(
+                        PopupMenuItem::new("View file history")
+                            .icon(Icon::new(Glyph::Clock))
+                            .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                                let path = history_path.clone();
+                                cx.defer_in(window, move |workbench, _, cx| {
+                                    workbench.show_history(Some(path), cx)
+                                });
+                            })),
+                    )
+                    .item(
+                        PopupMenuItem::new("Search selection in project")
+                            .disabled(!has_selection)
+                            .icon(Icon::new(IconName::Search))
+                            .on_click(window.listener_for(&view, |_, _, window, cx| {
+                                cx.defer_in(window, |workbench, _, cx| {
+                                    workbench.search_project(cx)
+                                });
+                            })),
+                    )
             })
             .into_any_element()
     }

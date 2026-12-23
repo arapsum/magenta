@@ -156,3 +156,43 @@ fn a_location_reopens_a_closed_file_through_the_browser(cx: &mut TestAppContext)
     check(handle, cx, "a.rs", 2);
     assert!(projects.documents.lock().unwrap().is_empty());
 }
+
+#[gpui_kit::test]
+fn pinning_and_closing_others_preserve_the_active_file_and_reviews(cx: &mut TestAppContext) {
+    let handle = setup(cx, files(&["a.rs", "b.rs", "c.rs", "a.rs"]));
+    for path in ["a.rs", "b.rs", "c.rs"] {
+        jump(handle, cx, path, 1);
+    }
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.toggle_file_pin("b.rs", cx);
+            assert_eq!(workbench.tabs[0].path, "b.rs");
+            assert!(workbench.tabs[0].pinned);
+            assert_eq!(workbench.active_path.as_deref(), Some("c.rs"));
+            workbench.show_change(change("review.rs", "let answer = 42;"), window, cx);
+            workbench.activate_tab("c.rs".into(), cx);
+            workbench.close_other_files(cx);
+            assert_eq!(workbench.active_path.as_deref(), Some("c.rs"));
+            assert_eq!(
+                workbench
+                    .tabs
+                    .iter()
+                    .map(|tab| tab.path.as_str())
+                    .collect::<Vec<_>>(),
+                ["b.rs", "c.rs", "review.rs"]
+            );
+            assert_eq!(workbench.last_closed_file(), Some("a.rs"));
+            workbench.reopen_file(window, cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    check(handle, cx, "a.rs", 1);
+    handle
+        .update(cx, |workbench, _, cx| {
+            workbench.toggle_file_pin("b.rs", cx);
+            workbench.close_other_files(cx);
+            assert!(workbench.tab_index("b.rs").is_none());
+            assert!(workbench.tab_index("review.rs").is_some());
+        })
+        .unwrap();
+}

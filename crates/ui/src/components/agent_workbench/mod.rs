@@ -249,6 +249,7 @@ impl WorkbenchDiff {
 
 struct WorkbenchTab {
     path: String,
+    pinned: bool,
     editor: Entity<EditorState>,
     diff: Option<WorkbenchDiff>,
     mode: WorkbenchViewMode,
