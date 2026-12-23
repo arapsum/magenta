@@ -154,7 +154,7 @@ impl AgentWorkbench {
                 Tab::new()
                     .label(self.tab_label(&path))
                     .aria_label(accessible_label)
-                    .prefix(file_icon(&path, cx))
+                    .prefix(h_flex().pl(px(7.)).child(file_icon(&path, cx)))
                     .suffix(
                         h_flex()
                             .gap(px(4.))

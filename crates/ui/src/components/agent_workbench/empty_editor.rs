@@ -36,7 +36,7 @@ impl AgentWorkbench {
                             .gap(px(17.))
                             .child(Self::empty_editor_heading(has_project, cx))
                             .when(has_project, |column| {
-                                column.child(Self::empty_editor_quick_open(window, cx))
+                                column.child(self.empty_editor_quick_open(window, cx))
                             })
                             .when(!self.closed_files.is_empty(), |column| {
                                 column.child(self.render_recently_closed(view, cx))
@@ -89,7 +89,7 @@ impl AgentWorkbench {
             )
     }
 
-    fn empty_editor_quick_open(window: &Window, cx: &App) -> impl IntoElement {
+    fn empty_editor_quick_open(&self, window: &Window, cx: &App) -> impl IntoElement {
         let shortcut = Kbd::global_binding_for_action(&FinderAction::Files, window).map(|key| {
             let ink = cx.theme().primary_foreground;
             key.outline()
@@ -100,7 +100,7 @@ impl AgentWorkbench {
                 .text_size(px(10.))
         });
         tabbable_button(
-            Self::quick_open_button("workbench-quick-open")
+            self.quick_open_button("workbench-quick-open")
                 .primary()
                 .w_full()
                 .h(px(38.))
@@ -122,18 +122,20 @@ impl AgentWorkbench {
                                 .font_semibold()
                                 .child("Quick Open"),
                         )
-                        .when_some(shortcut, |row, key| row.child(key)),
+                        .when_some(shortcut, gpui_kit::ParentElement::child),
                 ),
             true,
         )
     }
 
-    pub(super) fn quick_open_button(id: &'static str) -> Button {
+    pub(super) fn quick_open_button(&self, id: &'static str) -> Button {
+        let panel_focus = self.panel_focus.clone();
         Button::new(id)
             .debug_selector(move || id.to_owned())
             .accessibility_label("Quick Open")
-            .on_click(|_, window, cx| {
-                window.dispatch_action(Box::new(FinderAction::Files), cx);
+            .on_click(move |_, window, cx| {
+                // A compact workbench can cover the focused composer.
+                panel_focus.dispatch_action(&FinderAction::Files, window, cx);
             })
     }
 

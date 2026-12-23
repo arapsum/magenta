@@ -1,5 +1,6 @@
 use super::reuse_prompt::click;
 use super::*;
+use crate::components::agent_workbench::WorkbenchSection;
 use gpui_kit::VisualTestContext;
 use std::path::PathBuf;
 
@@ -7,6 +8,11 @@ const QUICK: &str = if cfg!(target_os = "macos") {
     "cmd-p"
 } else {
     "ctrl-p"
+};
+const QUICK_HINT: &str = if cfg!(target_os = "macos") {
+    "kbd:cmd-p"
+} else {
+    "kbd:ctrl-p"
 };
 const CLOSE_FILE: &str = if cfg!(target_os = "macos") {
     "cmd-w"
@@ -251,15 +257,17 @@ fn compact_workbench_opens_and_restores_files_from_its_empty_editor(cx: &mut Tes
     visual.run_until_parked();
 
     click(&mut visual, "workbench-header-quick-open");
+    assert!(visual.debug_bounds("finder-dialog").is_some());
     visual.simulate_input("src/main.rs:2:4");
     visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-file-0").is_some());
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert!(visual.debug_bounds("copy-file-location").is_some());
     visual.simulate_keystrokes(CLOSE_FILE);
     visual.run_until_parked();
     assert!(visual.debug_bounds("workbench-empty-editor").is_some());
-    assert!(visual.debug_bounds(&format!("kbd:{QUICK}")).is_some());
+    assert!(visual.debug_bounds(QUICK_HINT).is_some());
     assert!(visual.debug_bounds("recently-closed-file-0").is_some());
     assert!(visual.debug_bounds("recently-closed-file-1").is_none());
 
@@ -268,8 +276,10 @@ fn compact_workbench_opens_and_restores_files_from_its_empty_editor(cx: &mut Tes
         .lock()
         .push_back(Box::pin(async { Ok(files()) }));
     click(&mut visual, "workbench-quick-open");
+    assert!(visual.debug_bounds("finder-dialog").is_some());
     visual.simulate_input("test/main.rs");
     visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-file-0").is_some());
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     visual.simulate_keystrokes(CLOSE_FILE);

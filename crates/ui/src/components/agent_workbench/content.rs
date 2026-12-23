@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::FinderAction;
 use crate::components::visual::tabbable_button;
 
 impl AgentWorkbench {
@@ -157,7 +158,6 @@ impl AgentWorkbench {
             ))
             .child(
                 Button::new("toggle-workbench-explorer")
-                    .debug_selector(|| "toggle-workbench-explorer".into())
                     .ghost()
                     .xsmall()
                     .icon(if show_explorer {
@@ -196,11 +196,11 @@ impl AgentWorkbench {
             )
             .when(explorer_only && self.project.is_some(), |bar| {
                 bar.child(
-                    Self::quick_open_button("workbench-header-quick-open")
+                    self.quick_open_button("workbench-header-quick-open")
                         .ghost()
                         .xsmall()
                         .icon(IconName::Search)
-                        .tooltip("Quick Open")
+                        .tooltip_with_action("Quick Open", &FinderAction::Files, None)
                         .map(|button| tabbable_button(button, true)),
                 )
             })

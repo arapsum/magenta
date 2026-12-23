@@ -2,9 +2,7 @@ use super::*;
 use gpui_kit::{AssetSource as _, TestAppContext};
 
 #[gpui_kit::test]
-fn file_glyphs_distinguish_languages_documents_configuration_and_fallbacks(
-    cx: &mut TestAppContext,
-) {
+fn file_glyphs_distinguish_languages_documents_configuration_and_fallbacks(cx: &TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {
         let cases = [
