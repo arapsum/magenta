@@ -1,4 +1,5 @@
 mod account;
+mod commits;
 mod compare;
 mod deletion;
 mod export;
@@ -113,6 +114,7 @@ pub struct MainView {
     export: Option<export::ExportDialog>,
     prompt_store: Arc<dyn magenta_core::PromptStore>,
     library: Option<prompts::OpenLibrary>,
+    commits: Option<commits::CommitPanel>,
     worktrees: Option<worktrees::WorktreePanel>,
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
@@ -124,6 +126,7 @@ pub struct MainView {
     finder_scope: finder::FinderScope,
     finder_filter: magenta_core::HistoryFilter,
     finder_saved: finder::SavedSearches,
+    finder_code: Option<finder::CodeSearch>,
     finder_files: Option<finder::FileSearch>,
     finder_scroll: gpui_kit::ScrollHandle,
     finder_input: Entity<InputState>,
@@ -284,6 +287,7 @@ impl MainView {
             || self.notes.is_some()
             || self.library.is_some()
             || self.worktrees.is_some()
+            || self.commits.is_some()
             || self.comparison.is_some()
             || self.temporary.is_some()
             || self.export.is_some()
@@ -365,6 +369,7 @@ impl MainView {
             export: None,
             prompt_store: services.prompt_store,
             library: None,
+            commits: None,
             worktrees: None,
             note_store: services.note_store,
             notes: None,
@@ -376,6 +381,7 @@ impl MainView {
             finder_scope: finder::FinderScope::Chats,
             finder_filter: magenta_core::HistoryFilter::default(),
             finder_saved: finder::SavedSearches::new(services.saved_search_store),
+            finder_code: None,
             finder_files: None,
             finder_scroll: gpui_kit::ScrollHandle::new(),
             finder_input,
@@ -545,6 +551,20 @@ impl MainView {
                         main.ask_on_side(passage, window, cx);
                     }
                 }
+                AgentWorkbenchEvent::ProjectCommits { root, path } => {
+                    if main.tab.workbench_open
+                        && main.tab.composer.read(cx).workspace_root().as_ref() == Some(root)
+                    {
+                        main.open_project_commits(path.clone(), window, cx);
+                    }
+                }
+                AgentWorkbenchEvent::SearchProject { root, selection } => {
+                    if main.tab.workbench_open
+                        && main.tab.composer.read(cx).workspace_root().as_ref() == Some(root)
+                    {
+                        main.open_project_search(selection.clone(), window, cx);
+                    }
+                }
                 AgentWorkbenchEvent::AttachExcerpt(excerpt) => {
                     if main.can_write(cx)
                         && !main.has_dialog()
@@ -566,6 +586,17 @@ impl MainView {
                 }
             },
         )
+    }
+
+    fn active_code_selection(&self, window: &Window, cx: &gpui_kit::App) -> Option<String> {
+        if !self.tab.workbench_open {
+            return None;
+        }
+        self.tab
+            .workbench
+            .as_ref()?
+            .read(cx)
+            .selected_code(Some(window), cx)
     }
 
     fn focus_conversation_input(&self, window: &mut Window, cx: &mut Context<'_, Self>) {

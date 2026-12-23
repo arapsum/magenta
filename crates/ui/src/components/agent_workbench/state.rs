@@ -1,5 +1,10 @@
 use super::*;
 
+enum FileTarget {
+    Cached(Option<Position>),
+    Current(Position),
+}
+
 impl AgentWorkbench {
     pub fn new(
         catalog: ProjectCatalog,
@@ -46,6 +51,7 @@ impl AgentWorkbench {
             project: None,
             tree_state,
             files_focus,
+            actions_focus: cx.focus_handle().tab_stop(true),
             panel_focus: cx.focus_handle(),
             directories: HashMap::new(),
             expanded: HashSet::new(),
@@ -492,6 +498,28 @@ impl AgentWorkbench {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> bool {
+        self.open_at(root, path, FileTarget::Cached(position), window, cx)
+    }
+
+    pub(crate) fn open_project_search_match(
+        &mut self,
+        root: &Path,
+        path: String,
+        position: Position,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        self.open_at(root, path, FileTarget::Current(position), window, cx)
+    }
+
+    fn open_at(
+        &mut self,
+        root: &Path,
+        path: String,
+        target: FileTarget,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
         if self
             .project
             .as_ref()
@@ -499,6 +527,10 @@ impl AgentWorkbench {
         {
             return false;
         }
+        let position = match target {
+            FileTarget::Cached(position) => position,
+            FileTarget::Current(position) => Some(position),
+        };
         self.show_section(WorkbenchSection::Files, window, cx);
         if window.viewport_size().width < COMPACT_WIDTH {
             self.explorer_open = false;
@@ -506,23 +538,22 @@ impl AgentWorkbench {
         self.prepare_to_show(window, cx);
         self.open_entry(path, window, cx);
         self.set_view_mode(WorkbenchViewMode::File, window, cx);
-        // Repository-only tabs start with a diff and a blank file editor.
-        // Quick Open needs a checked document read before locating a line.
         if let Some(path) = self.active_path.clone()
             && let Some(index) = self.tab_index(&path)
-            && self.tabs[index].load_generation == 0
-            && self.tabs[index]
+        {
+            // Repository tabs start with only a patch. Search and bookmark jumps
+            // also refresh cached files. Preserve proposal text during review.
+            let tab = &self.tabs[index];
+            let on_disk = tab
                 .diff
                 .as_ref()
-                .is_some_and(|diff| diff.repository_area.is_some())
-        {
-            self.reload_tab(path, window, cx);
-        }
-        if let Some(index) = self
-            .active_path
-            .as_deref()
-            .and_then(|active| self.tab_index(active))
-        {
+                .is_none_or(|diff| diff.repository_area.is_some());
+            if on_disk
+                && tab.state != TabLoadState::Loading
+                && (tab.load_generation == 0 || matches!(target, FileTarget::Current(_)))
+            {
+                self.reload_tab(path, window, cx);
+            }
             let tab = &mut self.tabs[index];
             tab.pending_position = position;
             tab.editor.update(cx, |editor, cx| editor.focus(window, cx));

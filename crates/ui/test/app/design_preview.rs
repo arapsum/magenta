@@ -2,6 +2,8 @@
 //! Run with `cargo test -p magenta-ui previews -- --ignored --test-threads=1`.
 mod activity;
 mod branches;
+mod code_search;
+mod commits;
 mod comparison;
 mod notes;
 mod panels;

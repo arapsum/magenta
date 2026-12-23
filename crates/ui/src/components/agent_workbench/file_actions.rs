@@ -1,0 +1,91 @@
+use super::*;
+use crate::components::visual::tabbable_button;
+use gpui_kit::assets::IconName as Glyph;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+
+impl AgentWorkbench {
+    pub(super) fn project_actions(cx: &Context<'_, Self>) -> impl IntoElement {
+        h_flex()
+            .flex_none()
+            .gap(px(2.))
+            .child(
+                Button::new("workbench-project-search")
+                    .debug_selector(|| "workbench-project-search".into())
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Search)
+                    .accessibility_label("Search in project")
+                    .tooltip("Search in project with selected text")
+                    .on_click(cx.listener(|workbench, _, _, cx| workbench.search_project(cx)))
+                    .map(|button| tabbable_button(button, true)),
+            )
+            .child(
+                Button::new("workbench-project-history")
+                    .debug_selector(|| "workbench-project-history".into())
+                    .ghost()
+                    .xsmall()
+                    .icon(Icon::new(Glyph::GitCommitHorizontal))
+                    .accessibility_label("View commit history")
+                    .tooltip("View commit history")
+                    .on_click(cx.listener(|workbench, _, _, cx| workbench.show_history(None, cx)))
+                    .map(|button| tabbable_button(button, true)),
+            )
+    }
+
+    fn search_project(&self, cx: &mut Context<'_, Self>) {
+        if let Some(project) = &self.project {
+            cx.emit(AgentWorkbenchEvent::SearchProject {
+                root: project.root.clone(),
+                selection: self.selected_code(None, cx),
+            });
+        }
+    }
+
+    fn show_history(&self, path: Option<String>, cx: &mut Context<'_, Self>) {
+        if let Some(project) = &self.project {
+            cx.emit(AgentWorkbenchEvent::ProjectCommits {
+                root: project.root.clone(),
+                path,
+            });
+        }
+    }
+
+    pub(super) fn file_actions(&self, view: Entity<Self>) -> AnyElement {
+        let Some(path) = self.active_path.clone() else {
+            return div().into_any_element();
+        };
+        Button::new("workbench-file-actions")
+            .debug_selector(|| "workbench-file-actions".into())
+            .ghost()
+            .xsmall()
+            .compact()
+            .icon(IconName::Ellipsis)
+            .accessibility_label("File actions")
+            .tooltip("File actions")
+            .track_focus(&self.actions_focus)
+            .dropdown_menu(move |menu, window, cx| {
+                let history_path = path.clone();
+                let workbench = view.read(cx);
+                let has_selection = workbench.selected_code(None, cx).is_some();
+                menu.item(
+                    PopupMenuItem::new("View file history")
+                        .icon(Icon::new(Glyph::History))
+                        .on_click(window.listener_for(&view, move |_, _, window, cx| {
+                            let path = history_path.clone();
+                            cx.defer_in(window, move |workbench, _, cx| {
+                                workbench.show_history(Some(path), cx)
+                            });
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new("Search selection in project")
+                        .disabled(!has_selection)
+                        .icon(Icon::new(IconName::Search))
+                        .on_click(window.listener_for(&view, |_, _, window, cx| {
+                            cx.defer_in(window, |workbench, _, cx| workbench.search_project(cx));
+                        })),
+                )
+            })
+            .into_any_element()
+    }
+}

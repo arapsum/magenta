@@ -3,6 +3,27 @@ use std::ops::{Range, RangeInclusive};
 use super::*;
 
 impl AgentWorkbench {
+    pub(crate) fn selected_code(&self, focused_in: Option<&Window>, cx: &App) -> Option<String> {
+        use gpui_kit::Focusable as _;
+
+        let tab = &self.tabs[self.tab_index(self.active_path.as_deref()?)?];
+        if self.branch_review.has_preview()
+            || tab.mode != WorkbenchViewMode::File
+            || tab.state != TabLoadState::Ready
+        {
+            return None;
+        }
+        let editor = tab.editor.read(cx);
+        if focused_in.is_some_and(|window| !editor.focus_handle(cx).is_focused(window)) {
+            return None;
+        }
+        let range = editor.selected_range();
+        if range.is_empty() {
+            return None;
+        }
+        editor.value().get(range).map(str::to_owned)
+    }
+
     pub(super) fn attach_excerpt(&self, cx: &mut Context<'_, Self>) {
         let Some(project) = &self.project else {
             return;

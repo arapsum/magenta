@@ -236,6 +236,9 @@ impl AgentWorkbench {
                     .child(Self::render_hunk_controls(view, diff, cx));
             }
         }
-        bar.into_any_element()
+        bar.when(mode == WorkbenchViewMode::File, |bar| {
+            bar.child(self.file_actions(view))
+        })
+        .into_any_element()
     }
 }

@@ -5,6 +5,7 @@ mod content;
 mod discussion;
 mod empty_editor;
 mod excerpts;
+mod file_actions;
 mod file_icons;
 mod navigation;
 mod state;
@@ -90,6 +91,14 @@ const COMPACT_WIDTH: gpui_kit::Pixels = px(696.);
 pub enum AgentWorkbenchEvent {
     Closed,
     AttachExcerpt(WorkbenchExcerpt),
+    SearchProject {
+        root: PathBuf,
+        selection: Option<String>,
+    },
+    ProjectCommits {
+        root: PathBuf,
+        path: Option<String>,
+    },
     DiscussChange {
         root: std::path::PathBuf,
         passage: String,
@@ -252,6 +261,7 @@ pub struct AgentWorkbench {
     project: Option<Project>,
     tree_state: Entity<TreeState>,
     files_focus: gpui_kit::FocusHandle,
+    actions_focus: gpui_kit::FocusHandle,
     panel_focus: gpui_kit::FocusHandle,
     directories: HashMap<String, Vec<WorkspaceEntry>>,
     expanded: HashSet<String>,

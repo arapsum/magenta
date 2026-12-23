@@ -330,6 +330,9 @@ impl MainView {
             .when_some(self.export.as_ref(), |this, dialog| {
                 this.child(dialog.render(viewport.height, cx))
             })
+            .when_some(self.render_project_commits(viewport, cx), |this, panel| {
+                this.child(panel)
+            })
             .when_some(self.render_worktrees(viewport, cx), |this, panel| {
                 this.child(panel)
             })

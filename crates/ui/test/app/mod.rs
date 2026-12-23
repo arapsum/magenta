@@ -16,6 +16,8 @@ mod account;
 mod behavior;
 mod bookmarks;
 mod branch;
+mod code_search;
+mod commits;
 mod compare;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod design_preview;
@@ -70,6 +72,8 @@ struct TestPorts {
     checkout_branch: Mutex<Option<String>>,
     project_roots: Mutex<VecDeque<WorkspaceFuture<std::path::PathBuf>>>,
     project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
+    code_searches: Mutex<Vec<(std::path::PathBuf, ProjectSearchQuery)>>,
+    code_results: Mutex<VecDeque<WorkspaceFuture<ProjectSearchResults>>>,
     opened_files: Mutex<Vec<String>>,
     file_content: Mutex<Option<String>>,
     saved_queries: Mutex<Vec<String>>,
@@ -502,6 +506,19 @@ impl WorkspaceBrowser for TestPorts {
         _: String,
     ) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
         Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn search_project(
+        &self,
+        root: std::path::PathBuf,
+        query: ProjectSearchQuery,
+        _: ProjectSearchCancellation,
+    ) -> WorkspaceFuture<ProjectSearchResults> {
+        self.code_searches.lock().push((root, query));
+        self.code_results
+            .lock()
+            .pop_front()
+            .unwrap_or_else(|| Box::pin(async { Ok(ProjectSearchResults::default()) }))
     }
 
     fn file_paths(&self, _: std::path::PathBuf) -> WorkspaceFuture<WorkspaceFiles> {

@@ -224,12 +224,15 @@ impl AgentWorkbench {
                     .font_medium()
                     .child(project_name),
             )
+            .when(self.project.is_some(), |bar| {
+                bar.child(Self::project_actions(cx))
+            })
             .when(explorer_only && self.project.is_some(), |bar| {
                 bar.child(
                     self.quick_open_button("workbench-header-quick-open")
                         .ghost()
                         .xsmall()
-                        .icon(IconName::Search)
+                        .icon(Icon::new(gpui_kit::assets::IconName::Files))
                         .tooltip_with_action("Quick Open", &FinderAction::Files, None)
                         .map(|button| tabbable_button(button, true)),
                 )
