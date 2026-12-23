@@ -12,6 +12,7 @@ mod indexing;
 mod operations;
 mod patch;
 mod path;
+mod project_search;
 mod quick_open;
 mod repository;
 

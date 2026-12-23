@@ -20,6 +20,7 @@ mod message;
 mod models;
 mod notes;
 mod project;
+mod project_search;
 mod prompts;
 mod provider_commands;
 mod repository;
@@ -74,6 +75,10 @@ pub use project::{
     ProjectOrganizationStore, ProjectPreferences, ProjectStore, WorkspaceBrowser,
     WorkspaceDocument, WorkspaceEntry, WorkspaceEntryKind, WorkspaceFiles,
 };
+pub use project_search::{
+    MAX_PROJECT_SEARCH_QUERY_BYTES, ProjectSearchCancellation, ProjectSearchFilter,
+    ProjectSearchQuery, ProjectSearchResult, ProjectSearchResults,
+};
 pub use prompts::{PromptStore, PromptStoreError, PromptTemplate};
 pub use provider_commands::{
     AgentToolPolicy, CommandCatalog, CommandDescriptor, CommandId, CommandPromptRequirement,
@@ -81,6 +86,9 @@ pub use provider_commands::{
 };
 pub use repository::branches::{
     RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff, RepositoryBranchFile,
+};
+pub use repository::history::{
+    RepositoryCommitChanges, RepositoryCommitHistory, RepositoryCommitSummary,
 };
 pub use repository::{
     RepositoryAccess, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,

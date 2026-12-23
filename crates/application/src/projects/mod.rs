@@ -258,6 +258,20 @@ impl ProjectCatalog {
         self.browser.file_paths(root).await
     }
 
+    /// Search local project documents without sending file contents to a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a workspace error when the project cannot be searched.
+    pub async fn search_project(
+        &self,
+        root: PathBuf,
+        query: magenta_core::ProjectSearchQuery,
+        cancellation: magenta_core::ProjectSearchCancellation,
+    ) -> Result<magenta_core::ProjectSearchResults, WorkspaceError> {
+        self.browser.search_project(root, query, cancellation).await
+    }
+
     /// Reads one bounded, supported document from a project.
     ///
     /// # Errors
