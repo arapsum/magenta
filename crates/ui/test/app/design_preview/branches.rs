@@ -160,10 +160,9 @@ fn export_branch_previews() {
                         cx,
                     )
                 });
-                main.tab_subscriptions
-                    .push(MainView::subscribe_to_workbench(&workbench, window, cx));
                 main.projects = Some(catalog);
                 main.tab.workbench = Some(workbench.clone());
+                main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
                 let project = Project {
                     name: "Magenta".into(),
                     root: "/workspace/magenta".into(),
@@ -184,7 +183,7 @@ fn export_branch_previews() {
         save(&mut cx, handle, &format!("{name}-working-tree-changes"));
 
         cx.update_window(handle.into(), |_, window, cx| {
-            window.click("changes-branch", cx)
+            window.click("changes-branch", cx);
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-branch-changes"));

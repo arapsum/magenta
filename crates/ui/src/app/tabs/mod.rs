@@ -244,6 +244,7 @@ impl MainView {
                 if self.tab.workbench_open {
                     workbench.prepare_to_show(window, cx);
                 }
+                workbench.resume_project_status(cx);
             });
             self.sync_project_git(workbench, cx);
         }

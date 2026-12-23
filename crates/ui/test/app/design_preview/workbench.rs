@@ -111,10 +111,9 @@ fn mount_project(
             let ports = Arc::new(TestPorts::default());
             let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles));
             let workbench = cx.new(|cx| AgentWorkbench::new(catalog.clone(), ports, window, cx));
-            main.tab_subscriptions
-                .push(MainView::subscribe_to_workbench(&workbench, window, cx));
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
+            main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
             main.set_project(
                 Some(Project {
                     name: "Magenta".into(),

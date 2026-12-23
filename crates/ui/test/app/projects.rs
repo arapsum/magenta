@@ -109,7 +109,7 @@ fn project_chat_reuses_only_a_matching_unused_draft(cx: &mut TestAppContext) {
         window
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
-                    main.on_sidebar_event(&SidebarEvent::NewProjectChat(project(path)), window, cx)
+                    main.on_sidebar_event(&SidebarEvent::NewProjectChat(project(path)), window, cx);
                 });
             })
             .unwrap();
@@ -130,7 +130,7 @@ fn project_chat_reuses_only_a_matching_unused_draft(cx: &mut TestAppContext) {
         assert_eq!(main.open_tabs().count(), 3);
         let original = main.open_tabs().find(|tab| tab.key() == first).unwrap();
         assert_eq!(original.composer.read(app).prompt_text(app), "Unsent work");
-        assert!(main.tab.composer.read(app).prompt_text(app).is_empty());
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "");
         assert_eq!(
             main.tab.composer.read(app).workspace_root(),
             Some("/work/studio/app".into())
@@ -233,8 +233,8 @@ fn moved_or_forgotten_folders_cannot_be_regranted_by_new_project_chat(cx: &mut T
         window
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
-                    main.open_project_chat(project(path), window, cx)
-                })
+                    main.open_project_chat(project(path), window, cx);
+                });
             })
             .unwrap();
         cx.run_until_parked();
@@ -263,18 +263,18 @@ fn a_late_project_lookup_does_not_replace_a_newer_navigation(cx: &mut TestAppCon
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.open_project_chat(first.clone(), window, cx)
+                main.open_project_chat(first.clone(), window, cx);
             });
         })
         .unwrap();
     cx.run_until_parked();
     view.read_with(cx, |main, _| {
-        assert_eq!(main.operation, Operation::Preparing)
+        assert_eq!(main.operation, Operation::Preparing);
     });
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.open_project_chat(second.clone(), window, cx)
+                main.open_project_chat(second.clone(), window, cx);
             });
         })
         .unwrap();
@@ -299,7 +299,7 @@ fn sidebar_checks_the_registration_before_attaching_and_links_to_changes(cx: &mu
         window
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
-                    main.on_sidebar_event(&SidebarEvent::ActivateProject(saved), window, cx)
+                    main.on_sidebar_event(&SidebarEvent::ActivateProject(saved), window, cx);
                 });
             })
             .unwrap();
@@ -348,4 +348,34 @@ fn providers_without_project_tools_can_search_without_granting_access(cx: &mut T
         assert!(main.tab.composer.read(app).workspace_root().is_none());
     });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn returning_to_a_project_refreshes_its_checkout_even_with_changes_closed(cx: &mut TestAppContext) {
+    let ports = registered();
+    let (window, view) = setup_with_projects(cx, ports.clone());
+    cx.run_until_parked();
+    let first = project("/work/labs/app");
+    for saved in [first.clone(), project("/work/studio/app")] {
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| main.open_project_chat(saved, window, cx));
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+    *ports.checkout_branch.lock() = Some("feature/dock".into());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(SWITCH);
+    visual.simulate_input("labs");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("project-git-changes").is_some());
+    view.read_with(cx, |main, app| {
+        let bench = main.tab.workbench.as_ref().unwrap();
+        assert!(!main.tab.workbench_open);
+        let (root, label) = bench.read(app).project_git().unwrap();
+        assert_eq!(root, first.root);
+        assert!(label.unwrap().contains("feature/dock"));
+    });
 }

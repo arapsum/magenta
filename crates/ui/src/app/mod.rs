@@ -404,7 +404,7 @@ impl MainView {
         main
     }
 
-    fn initialize_window(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    fn initialize_window(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         self.load_history(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
@@ -420,10 +420,17 @@ impl MainView {
     fn subscribe_to_window(
         sidebar: &Entity<SidebarView>,
         finder_input: &Entity<InputState>,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         vec![
+            cx.observe_window_activation(window, |main, window, cx| {
+                if window.is_window_active()
+                    && let Some(bench) = &main.tab.workbench
+                {
+                    bench.update(cx, AgentWorkbench::resume_project_status);
+                }
+            }),
             cx.observe(sidebar, |main, _, cx| {
                 main.sync_project_name(cx);
                 cx.notify();

@@ -112,6 +112,14 @@ impl AgentWorkbench {
         cx.notify();
     }
 
+    /// On return from another tab or app, update the active checkout once.
+    /// Changes already polls while visible. Never interrupt an in-flight read.
+    pub(crate) fn resume_project_status(&mut self, cx: &mut Context<'_, Self>) {
+        if self.repository_poll_task.is_none() && self.repository_task.is_none() {
+            self.refresh_repository(cx);
+        }
+    }
+
     pub(super) fn refresh_repository(&mut self, cx: &mut Context<'_, Self>) {
         let Some(project) = self.project.clone() else {
             return;
@@ -388,7 +396,7 @@ impl AgentWorkbench {
             .child(if section == WorkbenchSection::Files {
                 self.render_tree(view, window, cx)
             } else {
-                self.render_changes(view, cx)
+                self.render_changes(&view, cx)
             })
             .into_any_element()
     }

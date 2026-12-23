@@ -3,7 +3,7 @@ use super::*;
 use magenta_core::RepositoryChange;
 
 impl AgentWorkbench {
-    pub(super) fn render_changes(&self, view: Entity<Self>, cx: &App) -> AnyElement {
+    pub(super) fn render_changes(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
         let status = self.repository_status.as_ref();
         let branch = status.map_or("HEAD", branch_label).to_owned();
         let refresh = view.clone();
@@ -19,7 +19,7 @@ impl AgentWorkbench {
             (ChangesView::WorkingTree, None) => {
                 self.render_repository_unavailable(view.clone(), cx)
             }
-            (ChangesView::Branch, status) => self.render_branch_changes(status, &view, cx),
+            (ChangesView::Branch, status) => self.render_branch_changes(status, view, cx),
         };
 
         v_flex()
@@ -27,7 +27,7 @@ impl AgentWorkbench {
             .min_h_0()
             .gap(px(8.))
             .p(px(8.))
-            .child(self.render_changes_view_picker(&view, cx))
+            .child(self.render_changes_view_picker(view, cx))
             .when(
                 status.is_some() || self.changes_view == ChangesView::Branch,
                 |panel| {

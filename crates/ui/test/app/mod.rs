@@ -67,6 +67,7 @@ struct TestPorts {
     thread_matches: Mutex<Vec<ConversationMatch>>,
     bookmarks: Mutex<Vec<(ConversationId, MessageId)>>,
     projects: Mutex<Vec<Project>>,
+    checkout_branch: Mutex<Option<String>>,
     project_roots: Mutex<VecDeque<WorkspaceFuture<std::path::PathBuf>>>,
     project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
     opened_files: Mutex<Vec<String>>,
@@ -535,9 +536,14 @@ impl WorkspaceBrowser for TestPorts {
 
 impl RepositoryAccess for TestPorts {
     fn status(&self, _: std::path::PathBuf) -> RepositoryFuture<RepositoryStatus> {
-        Box::pin(async {
+        let branch = self
+            .checkout_branch
+            .lock()
+            .clone()
+            .unwrap_or_else(|| "main".to_owned());
+        Box::pin(async move {
             Ok(RepositoryStatus {
-                branch: Some("main".to_owned()),
+                branch: Some(branch),
                 detached: false,
                 unborn: false,
                 changes: Vec::new(),
