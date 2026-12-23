@@ -14,7 +14,7 @@ use gpui_kit::{
     ObjectFit, ParentElement as _, Render, SharedString, Styled as _, StyledImage as _, Window,
     div, img, prelude::FluentBuilder as _, px, rems,
 };
-use magenta_core::{EffortLevel, ModelDescriptor, ProviderId};
+use magenta_core::{EffortLevel, ProviderId};
 
 use crate::components::provider_icon;
 

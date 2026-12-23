@@ -10,25 +10,34 @@ impl PromptComposer {
         });
         let preview = cx.new(|cx| TextViewState::markdown("", cx));
         let command_palette = cx.new(|cx| CommandState::new(window, cx));
+        let model_picker = model_picker::ModelPicker::new(window, cx);
 
-        let subscriptions = vec![cx.subscribe_in(
-            &input,
-            window,
-            |composer, _, event: &InputEvent, window, cx| match event {
-                InputEvent::Change => {
-                    composer.inline_error = None;
-                    composer.retry_target = None;
-                    composer.clear_text_file_picker();
-                    composer.schedule_code_preview(window, cx);
-                    composer.sync_command_input(window, cx);
+        let subscriptions = vec![
+            cx.subscribe_in(
+                &input,
+                window,
+                |composer, _, event: &InputEvent, window, cx| match event {
+                    InputEvent::Change => {
+                        composer.inline_error = None;
+                        composer.retry_target = None;
+                        composer.clear_text_file_picker();
+                        composer.schedule_code_preview(window, cx);
+                        composer.sync_command_input(window, cx);
+                    }
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                    InputEvent::PressEnter { shift: false, .. } => composer.submit(cx),
+                    InputEvent::PressEnter { shift: true, .. } => {
+                        composer.handle_shift_enter(window, cx);
+                    }
+                },
+            ),
+            cx.subscribe(&model_picker.search, |composer, _, event, cx| {
+                if matches!(event, InputEvent::Change) {
+                    composer.model_picker.reset_results();
+                    cx.notify();
                 }
-                InputEvent::Focus | InputEvent::Blur => cx.notify(),
-                InputEvent::PressEnter { shift: false, .. } => composer.submit(cx),
-                InputEvent::PressEnter { shift: true, .. } => {
-                    composer.handle_shift_enter(window, cx);
-                }
-            },
-        )];
+            }),
+        ];
 
         Self {
             starters: super::super::StarterSet::First,
@@ -39,6 +48,7 @@ impl PromptComposer {
             preview_line_count: 0,
             models: Vec::new(),
             model_catalog_state: ModelCatalogState::NotLoaded,
+            model_picker,
             model: None,
             effort: None,
             selection: GenerationSelection::Default,

@@ -28,6 +28,7 @@ pub use drafts::Draft;
 mod generation;
 pub(super) mod instructions;
 mod lifecycle;
+pub(super) mod model_picker;
 mod project_excerpts;
 mod submission;
 pub(super) mod text_files;
@@ -218,6 +219,7 @@ pub struct PromptComposer {
     pub(super) preview_line_count: usize,
     pub(super) models: Vec<ModelDescriptor>,
     pub(super) model_catalog_state: ModelCatalogState,
+    pub(super) model_picker: model_picker::ModelPicker,
     pub(super) model: Option<ModelDescriptor>,
     pub(super) effort: Option<EffortLevel>,
     selection: GenerationSelection,

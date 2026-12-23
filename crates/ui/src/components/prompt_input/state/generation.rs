@@ -72,6 +72,7 @@ impl PromptComposer {
     pub(crate) fn set_models(&mut self, models: Vec<ModelDescriptor>, cx: &mut Context<'_, Self>) {
         self.models = models;
         self.model_catalog_state = ModelCatalogState::Loaded;
+        self.model_picker.reset_results();
         self.refresh_generation();
         cx.notify();
     }
@@ -79,6 +80,7 @@ impl PromptComposer {
     pub(crate) fn clear_models(&mut self, cx: &mut Context<'_, Self>) {
         self.models.clear();
         self.model_catalog_state = ModelCatalogState::NotLoaded;
+        self.model_picker.reset_results();
         self.refresh_generation();
         cx.notify();
     }
