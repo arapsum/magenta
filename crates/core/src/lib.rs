@@ -37,9 +37,9 @@ pub use agent::{
     AgentToolDefinition, AgentToolOutput, AgentWorkspaceChange, AssistantTextPhase, AssistantTrace,
     AssistantTraceEntry, AssistantTraceEntryKind, AssistantTraceEntryStatus, AssistantTraceKind,
     AssistantTraceStatus, CachedContent, CodeChunk, CodeIndex, CodeIndexMaintainer,
-    CodeIndexReport, CodeMatch, ConversationMode, EmbeddingProvider, MemoryKind, MemoryMatch,
-    MemoryState, NewAgentMemory, RetrievedContextBlock, RetrievedContextKind, WorkspaceChangeKind,
-    WorkspaceChangeState,
+    CodeIndexReport, CodeMatch, ConversationMode, EmbeddingProvider, IndexedFile, MemoryKind,
+    MemoryMatch, MemoryState, NewAgentMemory, RetrievedContextBlock, RetrievedContextKind,
+    WorkspaceChangeKind, WorkspaceChangeState,
 };
 pub use auth::{
     AuthenticationFuture, AuthorizationSession, ProviderAccount, ProviderAuthenticator,

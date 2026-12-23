@@ -39,10 +39,13 @@ impl CodeIndexMaintainer for WorkspaceCodeIndexer {
             let mut report = CodeIndexReport::default();
 
             for file in files {
-                if index
-                    .file_hash(project_root.clone(), file.path.clone())
+                let indexed = index
+                    .indexed_file(project_root.clone(), file.path.clone())
                     .await?
-                    == Some(file.hash.clone())
+                    .filter(|entry| entry.content_hash == file.hash);
+                if indexed
+                    .as_ref()
+                    .is_some_and(|entry| !entry.missing_embeddings)
                 {
                     report.unchanged_files += 1;
                     continue;
@@ -58,6 +61,10 @@ impl CodeIndexMaintainer for WorkspaceCodeIndexer {
                     for (chunk, vector) in chunks.iter_mut().zip(vectors) {
                         chunk.embedding = Some(vector);
                     }
+                } else if indexed.is_some() {
+                    // Keep the lexical rows intact while the model is loading.
+                    report.unchanged_files += 1;
+                    continue;
                 }
 
                 index

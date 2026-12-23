@@ -3,8 +3,8 @@ mod data;
 pub use data::{
     AgentContentCache, AgentDataFuture, AgentMemory, AgentMemoryStore, AgentSession,
     AgentSessionState, AgentSessionStore, CachedContent, CodeChunk, CodeIndex, CodeIndexMaintainer,
-    CodeIndexReport, CodeMatch, EmbeddingProvider, MemoryKind, MemoryMatch, MemoryState,
-    NewAgentMemory, RetrievedContextBlock, RetrievedContextKind,
+    CodeIndexReport, CodeMatch, EmbeddingProvider, IndexedFile, MemoryKind, MemoryMatch,
+    MemoryState, NewAgentMemory, RetrievedContextBlock, RetrievedContextKind,
 };
 
 use std::pin::Pin;

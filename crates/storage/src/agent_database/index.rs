@@ -1,4 +1,5 @@
 use super::*;
+use magenta_core::IndexedFile;
 
 impl CodeIndex for TursoAgentDatabase {
     fn has_code_embeddings(
@@ -21,24 +22,33 @@ impl CodeIndex for TursoAgentDatabase {
         })
     }
 
-    fn file_hash(&self, project_root: PathBuf, path: String) -> AgentDataFuture<Option<String>> {
+    fn indexed_file(
+        &self,
+        project_root: PathBuf,
+        path: String,
+    ) -> AgentDataFuture<Option<IndexedFile>> {
         let this = self.clone();
         Box::pin(async move {
             let connection = this.connect(&project_root).await?;
 
             let mut statement = connection
-                .prepare("SELECT content_hash FROM indexed_files WHERE path = ?1")
+                .prepare(
+                    "SELECT content_hash, EXISTS(SELECT 1 FROM code_chunks \
+                     WHERE path = ?1 AND session_id IS NULL AND embedding IS NULL) \
+                     FROM indexed_files WHERE path = ?1",
+                )
                 .await
                 .map_err(database_error)?;
 
             let mut rows = statement.query([path]).await.map_err(database_error)?;
 
-            rows.next()
-                .await
-                .map_err(database_error)?
-                .map(|row| row.get::<String>(0))
-                .transpose()
-                .map_err(database_error)
+            let Some(row) = rows.next().await.map_err(database_error)? else {
+                return Ok(None);
+            };
+            Ok(Some(IndexedFile {
+                content_hash: row.get(0).map_err(database_error)?,
+                missing_embeddings: row.get::<i64>(1).map_err(database_error)? != 0,
+            }))
         })
     }
 

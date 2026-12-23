@@ -97,6 +97,12 @@ pub struct CodeMatch {
     pub score: f64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IndexedFile {
+    pub content_hash: String,
+    pub missing_embeddings: bool,
+}
+
 pub trait CodeIndex: Send + Sync {
     /// Check the same project and optional overlay as a code search.
     fn has_code_embeddings(
@@ -105,7 +111,11 @@ pub trait CodeIndex: Send + Sync {
         session_id: Option<String>,
     ) -> AgentDataFuture<bool>;
 
-    fn file_hash(&self, project_root: PathBuf, path: String) -> AgentDataFuture<Option<String>>;
+    fn indexed_file(
+        &self,
+        project_root: PathBuf,
+        path: String,
+    ) -> AgentDataFuture<Option<IndexedFile>>;
     fn replace_file(
         &self,
         project_root: PathBuf,
