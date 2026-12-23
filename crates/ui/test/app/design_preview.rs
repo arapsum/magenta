@@ -1,11 +1,15 @@
 //! Opt-in renders of the real application with isolated, in-memory fixtures.
 //! Run with `cargo test -p magenta-ui previews -- --ignored --test-threads=1`.
 mod activity;
+mod comparison;
+mod notes;
 mod panels;
 mod picker;
 mod quotes;
 mod reading;
+mod search;
 mod settings;
+mod sharing;
 mod workbench;
 
 use super::*;
@@ -55,6 +59,8 @@ fn preview(
     let ports = Arc::new(TestPorts::default());
     panels::populate(&ports);
     reading::populate(&ports);
+    sharing::populate(&ports);
+    search::populate(&ports);
     {
         let mut settings = ports.settings.lock();
         settings.appearance = appearance;
