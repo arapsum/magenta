@@ -79,22 +79,7 @@ fn delayed_project_send_acknowledges_enter_preserves_the_draft_and_recovers(
         assert_eq!(composer.request(cx).unwrap().prompt.as_ref(), DRAFT);
     });
 
-    let mut thread = page(THREAD.0);
-    thread.conversation.workspace_root = Some(root);
-    thread.conversation.mode = ConversationMode::Agent;
-    let user = stored_message(&thread, 1, MessageRole::User, DRAFT);
-    let mut assistant = stored_message(&thread, 2, MessageRole::Assistant, "");
-    assistant.message.status = MessageStatus::Streaming;
-    *ports.prepared_turn.lock() = Some(PreparedTurn {
-        conversation: thread.conversation,
-        user_message: user.message.clone(),
-        assistant_message: assistant.message,
-        context: vec![user.message],
-        agent_run_id: None,
-        user_sequence: user.sequence,
-        assistant_sequence: assistant.sequence,
-        context_report: ContextBudgetReport::default(),
-    });
+    *ports.prepared_turn.lock() = Some(prepared_project_turn(root));
     let (release, wait) = oneshot::channel();
     *workspace.before_start.lock() = Some(wait);
     click(&mut visual, "prompt-submit");
@@ -107,4 +92,23 @@ fn delayed_project_send_acknowledges_enter_preserves_the_draft_and_recovers(
         assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "");
     });
     assert_eq!(ports.saves.lock().len(), 1);
+}
+
+fn prepared_project_turn(root: PathBuf) -> PreparedTurn {
+    let mut thread = page(THREAD.0);
+    thread.conversation.workspace_root = Some(root);
+    thread.conversation.mode = ConversationMode::Agent;
+    let user = stored_message(&thread, 1, MessageRole::User, DRAFT);
+    let mut assistant = stored_message(&thread, 2, MessageRole::Assistant, "");
+    assistant.message.status = MessageStatus::Streaming;
+    PreparedTurn {
+        conversation: thread.conversation,
+        user_message: user.message.clone(),
+        assistant_message: assistant.message,
+        context: vec![user.message],
+        agent_run_id: None,
+        user_sequence: user.sequence,
+        assistant_sequence: assistant.sequence,
+        context_report: ContextBudgetReport::default(),
+    }
 }

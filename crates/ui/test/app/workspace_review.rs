@@ -65,7 +65,8 @@ impl WorkspaceAccess for ReviewWorkspace {
 
 impl WorkspaceSessionAccess for ReviewWorkspace {
     fn ensure_session_available(&self, _: PathBuf) -> WorkspaceFuture<()> {
-        if let Some(wait) = self.before_start.lock().take() {
+        let pending = self.before_start.lock().take();
+        if let Some(wait) = pending {
             return Box::pin(async move { wait.await.unwrap() });
         }
         Box::pin(async { Ok(()) })

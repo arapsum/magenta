@@ -8,8 +8,9 @@ mod tests;
 
 pub use state::AgentCapability;
 pub use state::Draft;
-pub(crate) use state::SubmissionState;
-pub use state::{PromptComposer, PromptComposerEvent, PromptRequest, PromptWorkspacePanel};
+pub use state::{
+    PromptComposer, PromptComposerEvent, PromptRequest, PromptWorkspacePanel, SubmissionState,
+};
 
 #[derive(Clone, Copy)]
 pub(super) enum StarterSet {

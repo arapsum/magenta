@@ -18,7 +18,7 @@ fn export_project_send_previews() {
                 let project =
                     main.project_for_history(PathBuf::from("/home/alex/projects/hono-crud"), cx);
                 main.sidebar.update(cx, |sidebar, cx| {
-                    sidebar.set_projects(vec![project.clone()], cx)
+                    sidebar.set_projects(vec![project.clone()], cx);
                 });
                 main.set_project(Some(project), window, cx);
                 main.tab.workbench_open = name == "dark";

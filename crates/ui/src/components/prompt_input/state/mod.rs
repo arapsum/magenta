@@ -166,7 +166,7 @@ impl ComposerReadiness {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum SubmissionState {
+pub enum SubmissionState {
     Ready,
     Blocked,
     OpeningProject,
