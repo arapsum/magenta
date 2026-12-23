@@ -59,12 +59,16 @@ the stream, cancellation and session lifetime. See the
 [`ProjectCatalog::touch`](src/projects/mod.rs) checks a sidebar registration
 and its original timestamp before attaching it. `open_registered` requires
 a registered canonical path. `add_canonical` accepts a selected worktree
-only if its path still resolves to that folder. Display names, pins and groups
-are local preferences. File access always uses the registered root.
+only if its path still resolves to that folder. Display names, pins, groups,
+colors and visibility are local preferences. File access always uses the
+registered root. [File bookmarks](src/projects/landmarks.rs) use a separate
+optional store. Labels are trimmed before validation and saving.
 
 [`ProjectCatalog::file_paths`](src/projects/mod.rs) asks the workspace
 adapter for relative names. Callers keep the listing local and indicate
-when it is incomplete. Use `document` to read the selected file.
+when it is incomplete. `search_project` passes a literal query, file filters
+and cancellation handle to the local browser. Use `document` to read a
+selected path before moving to a search result or stored bookmark.
 
 [`read_text_file`](src/text_files.rs) reads a bounded UTF-8 snapshot.
 `protected_text_path` also screens the file name when a workbench

@@ -129,6 +129,8 @@ stay visible. Search still finds chats in folded groups.
 | Previous or next question | Alt+Page Up / Page Down | Option+Page Up / Page Down |
 | Find in conversation | Ctrl+F | Cmd+F |
 | Quick open a project file | Ctrl+P | Cmd+P |
+| Search project contents | Ctrl+Shift+F | Cmd+Shift+F |
+| Back and forward in files | Alt+Left / Right | Cmd+[ / Cmd+] |
 | Open prompt library | Ctrl+Shift+P | Cmd+Shift+P |
 | Export saved conversation | Ctrl+Shift+S | Cmd+Shift+S |
 
@@ -416,8 +418,17 @@ beside **Projects**. Collapse a group to hide its projects. Activity indicators
 still show running replies, pending reviews, failed replies, unsaved work
 and unread replies. Hover for details. Names, pins, memberships and group
 collapse state are saved locally. Removing a group keeps its projects.
-Forgetting a project removes the shortcut and its preferences. It leaves
-the folder, Git branches, worktrees and saved conversations in place.
+Choose **… → Project color** to mark a folder in the sidebar, tab strip,
+project switcher and scoped chat search. Choose **No color** to reset it.
+Use **… → Focus group** on a group to see just its projects, including
+its pins. **All projects** returns to the previous grouping. Focus lasts
+in the current window. Active work can still appear outside the group.
+
+For an inactive folder, use **… → Hide from sidebar**. Open **Hidden
+projects → Restore** to bring it back with its name, color, pins, group
+and bookmarks intact. Hidden folders remain available in the switcher.
+Forgetting a project removes its shortcut, preferences and file bookmarks.
+It leaves the folder, Git branches, worktrees and saved conversations in place.
 
 ### Switch projects and search their chats
 
@@ -477,8 +488,37 @@ For folders with tracked files that need configured external clean filters,
 working-tree status can be unavailable. Open **Changes → Branch** to review
 committed work. Check uncommitted work inside submodules separately.
 
-See the [twelve project workflows](docs/desktop-projects.md) for design
-references and acceptance checks.
+### Browse commit history
+
+With a Git project attached, use **F1 → View commit history** or the
+commit icon in the workbench header. Type words from an author, email,
+message or commit ID to filter the 100 most recent commits reachable
+from the current checkout. In a file’s **…** menu choose **View file
+history** to follow changes to that path across renames.
+
+Pick a commit, then a changed file to inspect its patch. Use the arrow
+keys and Enter to select, and Escape to go back a level. A merge is
+compared to its first parent. The review reads local Git objects and
+leaves the active branch, index and working files untouched.
+
+### Search project contents
+
+Press **Ctrl+Shift+F** (**Cmd+Shift+F** on macOS) or choose **F1 → Search
+in project**. Select code in an open file first to search for the exact
+selection. You can also use **… → Search selection in project**. Pick a
+match to open the file at its line and column.
+
+For example, search for `dispatch`, enable **Whole word**, enter
+`*.rs, *.toml` in **Include files** and `tests/**` in **Exclude files**.
+Turn on **Match case** to omit `Dispatch`. Search text is literal. Only
+the file filters accept patterns.
+
+Search runs locally over Quick Open’s eligible files. The query can use
+up to 4 KiB. Each scan reads up to 64 MiB in total, skips files over
+1 MiB and returns at most 100 matches or 128 KiB of paths and previews.
+If the results are partial, narrow the search with file filters. Opening
+a match reads the current file. Close a review tab for that path first
+if it is displaying a proposed edit.
 
 ### Quick open a project file
 
@@ -506,6 +546,29 @@ common build folders, credential paths and symlinks. It shows up to 60
 matches and reports incomplete listings. The scan stops at 8,192 files,
 32,768 visited entries or 2 MiB of paths. Closing the picker drops its
 list. Opening a file leaves it out of the prompt.
+
+### Return to a line
+
+Open **File bookmarks** in the workbench header. Give the current line
+a name of up to 80 characters and press Enter. The same button shows
+saved locations even with no file open. Select a bookmark to jump to it,
+or use its pencil and trash buttons to rename or remove it. Saving again
+at the same line updates its label and column.
+
+Up to 256 bookmarks per project survive restarts. Magenta stores the
+relative path, line, column and name locally. Coordinates stay fixed if
+a file moves or edits shift its contents.
+
+Use **Back** and **Forward** in the workbench to retrace the last 64
+jumps, including moves within one file. A new jump clears forward
+history. Open the file’s **… → Pin file** to keep it at the front of the
+tab strip. **Close other unpinned files** keeps the active file, pinned
+files and review tabs. These pins and navigation history last for the
+current workbench. Changing projects clears them.
+
+See the [first twelve project workflows](docs/desktop-projects.md) and
+[second twelve](docs/desktop-projects-two.md) for design references and
+acceptance checks.
 
 ### Project context
 

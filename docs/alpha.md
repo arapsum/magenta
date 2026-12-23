@@ -83,7 +83,15 @@ displayed. It leaves stored activity and exports intact.
 locally. Opening a result reads the file into the workbench. Copying
 a location writes the project-relative path, line and column to the
 system clipboard. Reopening a closed file reads its current contents.
-The recent-file list is held in memory and cleared on project change.
+The recent-file list, file tab pins and navigation history are held in
+memory and cleared on project change. Named bookmarks persist in the
+local app database until removed or the project is forgotten. Hiding a
+folder changes the sidebar and preserves its registration.
+
+[Content search](../README.md#search-project-contents) reads local files
+and shows matching text. [Commit history](../README.md#browse-commit-history)
+can show author details and earlier versions of tracked files. Both views
+run locally. Opening a result leaves the chat draft untouched.
 
 Retry and Regenerate require the original response, saved conversation and
 visible selection to agree on project access. Older project responses inherit
@@ -155,7 +163,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 
 | Data | Location beneath the platform directory |
 | --- | --- |
-| Conversations, projects, group names, pins, display names, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
+| Conversations, projects, group names, pins, display names, colors, visibility, file bookmark labels and locations, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
 | History ownership lock | Local data: `magenta/magenta.db.lock` |
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |

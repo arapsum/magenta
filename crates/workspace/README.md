@@ -15,6 +15,11 @@ enforce their own authorization before committing mutations or running commands.
   ignored, hidden, protected and linked files. A partial scan sets
   `WorkspaceFiles::incomplete`. Opening a result uses the normal document
   reader. See the [path inventory tests](test/quick_open.rs).
+- [Project search](src/project_search.rs) applies include and exclude patterns
+  to the same traversal, then opens candidate files through the checked
+  document reader. A scan reads up to 64 MiB. Results carry zero-based Unicode
+  positions and UTF-8 byte ranges for highlights. The [tests](test/project_search.rs)
+  cover traversal, limits, filters and cancellation.
 - `BubblewrapCommandRunner::new()` discovers `bwrap` and performs an isolation
   probe. The desktop reports availability and leaves command execution disabled
   even when the probe succeeds. Project file tools work without Bubblewrap.
@@ -44,6 +49,12 @@ unstaging and commit operations retain their existing Git configuration.
 to commit IDs. The change list starts at their merge base. A per-file diff
 uses those same revisions and literal paths, including the source of a
 rename. The UI never needs to switch branches to inspect the change.
+
+[Commit history](src/repository/history.rs) pins the current commit and
+reads local objects through an isolated Git directory. File history uses
+rename following. [Tests](test/repository_history.rs) cover shallow roots,
+merge parents, type changes and paths containing unusual bytes. Patch
+inspection reads an immutable pair of revisions and leaves HEAD alone.
 
 [Worktrees](src/repository/worktrees/mod.rs) validates the registered root,
 existing entries, branch name, source commit and unused destination.

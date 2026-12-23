@@ -51,7 +51,7 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **7**. Immediate
+persistence with local Turso and `_magenta_schema` version **8**. Immediate
 transactions retain the existing atomic turn lifecycle. Search uses portable
 `LIKE` queries. [Project history](test/attachments.rs) binds the saved root
 as bytes before applying the result limit. Both conversation adapters use
@@ -62,6 +62,14 @@ The folder registration owns its display name, pin and group membership.
 Groups store their own collapsed state. Forgetting a registration drops its
 preferences and keeps its conversations. Removing a group leaves its folders
 registered. See the [restart and migration tests](test/turso/organization.rs).
+
+Version 8 adds optional colors and visibility to those preferences. The
+upgrade explicitly fills in the visible default for older registrations.
+[File bookmarks](src/turso_app/landmarks.rs) use the registration’s
+binary root, a relative UTF-8 path and a zero-based line as the key. They
+retain a name and column, without file contents. Saving or removing a
+bookmark returns the new list in the same transaction. Forgetting the
+project cascades to its [bookmarks](test/turso/landmarks.rs).
 
 The desktop store takes an exclusive OS lock on a sibling `magenta.db.lock`
 before migration or interrupted-response recovery. Its clones and in-flight

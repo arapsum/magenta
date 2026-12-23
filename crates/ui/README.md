@@ -55,6 +55,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
 | Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, inline errors |
 | Conversation | [components/conversation](src/components/conversation/mod.rs): paged rendering, streaming, unified Thinking timeline, approvals and failures |
+| Project contents | [File search](src/app/finder/code.rs), [commit inspection](src/app/commits/mod.rs) and [named file bookmarks](src/components/agent_workbench/landmarks/mod.rs) |
 | Workbench | [components/agent_workbench](src/components/agent_workbench/mod.rs): project tree, file tabs, read-only code/diff review |
 | Rich content | [markdown.rs](src/components/markdown.rs), [inline_code.rs](src/components/inline_code.rs), [math](src/components/math/mod.rs): text and RaTeX rendering |
 | Appearance/errors | [settings.rs](src/settings.rs), [theme.rs](src/theme.rs), [error.rs](src/error.rs): globals, theme mapping and safe error copy |
@@ -166,6 +167,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | --- | --- |
 | Action palette | F1 |
 | Switch projects | Ctrl+Shift+O or Cmd+Shift+O on macOS |
+| Search project contents | Ctrl+Shift+F or Cmd+Shift+F on macOS |
+| Navigate file positions | Alt+Left / Alt+Right or Cmd+[ / Cmd+] on macOS |
 | Search the selected project’s chats | Alt+Enter or Option+Enter in the project switcher |
 | Temporary chat | Ctrl+Shift+M or Cmd+Shift+M on macOS |
 | Send a temporary message | Ctrl+Enter or Cmd+Enter on macOS |
@@ -235,6 +238,10 @@ message. Run `export_comparison_previews` for blind and revealed comparisons,
 Use `export_project_previews` for the sidebar, switcher and scoped history,
 `export_worktree_previews` for discovery, branch entry and confirmation,
 and `export_branch_previews` for local changes and committed diffs.
+Run `export_project_spaces_previews` for hidden and focused folders,
+`export_code_search_previews` for filtered results, `export_commit_previews`
+for project and file history, and `export_location_previews` for pinned
+files, navigation and the bookmark panel.
 The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and

@@ -8,6 +8,14 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Color project folders, focus a group and restore hidden projects.
+- Search project contents with file patterns, case and whole-word filters.
+  Start with a code selection and open a match at its line and column.
+- Search recent commits, follow one file’s history and inspect changes in
+  a local commit without switching branches.
+- Save named file bookmarks across restarts, navigate back and forward
+  between positions, and keep pinned files open when closing other tabs.
+
 - Pin projects, assign local display names and organize folders into
   collapsible groups with live activity indicators.
 - Switch folders with Ctrl+Shift+O, start independent project drafts
