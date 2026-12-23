@@ -473,6 +473,13 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
         .loads
         .lock()
         .push_back(Box::pin(async { Ok(page(7)) }));
+    let another = Project {
+        name: "Another".into(),
+        root: "/example/another".into(),
+        added_at: Timestamp(1),
+        last_opened_at: Timestamp(1),
+    };
+    ports.projects.lock().push(another.clone());
     let (window, view) = setup_with_projects(cx, ports);
     cx.run_until_parked();
     window
@@ -519,16 +526,14 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
                     main.tab.composer.read(cx).inline_error(),
                     Some(crate::error::PROJECT_CHANGED)
                 );
-                main.activate_project(
-                    Project {
-                        name: "Another".into(),
-                        root: "/example/another".into(),
-                        added_at: Timestamp(1),
-                        last_opened_at: Timestamp(1),
-                    },
-                    window,
-                    cx,
-                );
+                main.activate_project(another.clone(), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
                 assert_eq!(
                     main.tab.composer.read(cx).workspace_root(),
                     Some("/example/another".into())
@@ -578,13 +583,13 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
                     if index == 0 {
-                        main.activate_project(
-                            Project {
+                        main.set_project(
+                            Some(Project {
                                 name: "Project".into(),
                                 root: root.clone(),
                                 added_at: Timestamp(1),
                                 last_opened_at: Timestamp(1),
-                            },
+                            }),
                             window,
                             cx,
                         );

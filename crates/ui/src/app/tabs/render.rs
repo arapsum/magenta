@@ -159,7 +159,16 @@ impl MainView {
 
     pub(in crate::app) fn tab_title(&self, tab: &ConversationTab, cx: &App) -> String {
         tab.id.map_or_else(
-            || tab.composer.read(cx).draft_title(cx),
+            || {
+                let composer = tab.composer.read(cx);
+                if !composer.has_draft(cx)
+                    && let Some(root) = composer.workspace_root()
+                    && let Some(project) = self.sidebar.read(cx).project_for_root(&root)
+                {
+                    return project.name;
+                }
+                composer.draft_title(cx)
+            },
             |id| {
                 let title = self
                     .sidebar

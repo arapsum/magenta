@@ -115,13 +115,13 @@ fn mount_project(
                 .push(MainView::subscribe_to_workbench(&workbench, window, cx));
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
-            main.activate_project(
-                Project {
+            main.set_project(
+                Some(Project {
                     name: "Magenta".into(),
                     root: PathBuf::from(ROOT),
                     added_at: Timestamp(0),
                     last_opened_at: Timestamp(0),
-                },
+                }),
                 window,
                 cx,
             );

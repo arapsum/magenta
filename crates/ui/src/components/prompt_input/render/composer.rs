@@ -101,10 +101,12 @@ impl PromptComposer {
         let label = self.workspace_root.as_ref().map_or_else(
             || "Attach project".to_owned(),
             |root| {
-                root.file_name()
-                    .unwrap_or(root.as_os_str())
-                    .to_string_lossy()
-                    .into_owned()
+                self.workspace_display_name.clone().unwrap_or_else(|| {
+                    root.file_name()
+                        .unwrap_or(root.as_os_str())
+                        .to_string_lossy()
+                        .into_owned()
+                })
             },
         );
         let tooltip = self.workspace_root.as_ref().map_or_else(
@@ -127,7 +129,7 @@ impl PromptComposer {
             .icon(IconName::FolderOpen)
             .accessibility_label(self.workspace_root.as_ref().map_or_else(
                 || label.clone(),
-                |root| format!("Change project, {}", root.display()),
+                |root| format!("Change project, {label}, {}", root.display()),
             ))
             .when(
                 self.workspace_root.is_some() || !self.narrow_layout,

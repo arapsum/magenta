@@ -230,6 +230,7 @@ pub struct PromptComposer {
     pub(super) generation_settings: GenerationSettings,
     pub(super) thread_state: ComposerThreadState,
     pub(super) workspace_root: Option<PathBuf>,
+    pub(super) workspace_display_name: Option<String>,
     pub(super) instructions: instructions::Instructions,
     pub(super) agent_capability: AgentCapability,
     pub(super) generation_status: ComposerGenerationState,

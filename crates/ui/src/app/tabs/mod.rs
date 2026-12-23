@@ -58,7 +58,7 @@ pub(super) struct Tabs {
     split: Option<split::Split>,
     previous: Option<u64>,
     commands: Arc<dyn CommandCatalog>,
-    repository: Option<Arc<dyn RepositoryAccess>>,
+    pub(super) repository: Option<Arc<dyn RepositoryAccess>>,
     instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
 }
 
@@ -245,7 +245,9 @@ impl MainView {
                     workbench.prepare_to_show(window, cx);
                 }
             });
+            self.sync_project_git(workbench, cx);
         }
+        self.sync_project_name(cx);
         self.sync_settings_setup(cx);
         self.refresh_composer_blocking_error(cx);
         self.update_composer_availability(cx);
@@ -281,6 +283,48 @@ impl MainView {
             self.update_composer_availability(cx);
             cx.notify();
         }
+    }
+
+    /// Keep project drafts independent. A blank draft for this same folder can
+    /// be focused again, but never replace a prompt, command or attachment.
+    pub(super) fn new_project_tab(
+        &mut self,
+        project: magenta_core::Project,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let unused = |tab: &ConversationTab| {
+            let composer = tab.composer.read(cx);
+            tab.id.is_none()
+                && !composer.has_draft(cx)
+                && composer.prompt_text(cx).is_empty()
+                && composer.workspace_root().as_ref() == Some(&project.root)
+        };
+        if !unused(&self.tab) {
+            if let Some(key) = self
+                .tabs
+                .inactive
+                .iter()
+                .find(|tab| unused(tab))
+                .map(ConversationTab::key)
+            {
+                self.select_tab(key, window, cx);
+            } else {
+                if !self.tab.is_empty(cx) || self.tab.pinned {
+                    self.new_tab(false, window, cx);
+                }
+                self.set_project(Some(project), window, cx);
+            }
+        }
+        if self.tab.workbench_open && self.compact_workbench(window, cx) {
+            self.tab.workbench_open = false;
+            if let Some(workbench) = &self.tab.workbench {
+                workbench.update(cx, |workbench, _| workbench.suspend());
+            }
+        }
+        self.update_composer_availability(cx);
+        self.focus_conversation_input(window, cx);
+        cx.notify();
     }
 
     pub(super) fn open_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

@@ -55,10 +55,11 @@ impl MainView {
                 if let Some(status) = activity {
                     info.push(status.label().into());
                 }
-                if let Some(root) = composer.workspace_root()
-                    && let Some(name) = root.file_name()
-                {
-                    info.push(name.to_string_lossy().into_owned());
+                if let Some(root) = composer.workspace_root() {
+                    let name = self.project_for_history(root, cx).name;
+                    if name != title {
+                        info.push(name);
+                    }
                 }
                 if let Some(selection) = composer.selected_generation() {
                     info.push(selection.model.0);

@@ -60,6 +60,7 @@ impl PromptComposer {
             generation_settings: GenerationSettings::default(),
             thread_state: ComposerThreadState::New,
             workspace_root: None,
+            workspace_display_name: None,
             instructions: instructions::Instructions::default(),
             agent_capability: AgentCapability::Unavailable,
             generation_status: ComposerGenerationState::Idle,
@@ -221,6 +222,13 @@ impl PromptComposer {
         self.workspace_root.clone()
     }
 
+    pub(crate) fn set_workspace_display_name(&mut self, name: &str, cx: &mut Context<'_, Self>) {
+        if self.workspace_root.is_some() && self.workspace_display_name.as_deref() != Some(name) {
+            self.workspace_display_name = Some(name.to_owned());
+            cx.notify();
+        }
+    }
+
     pub(crate) fn set_workspace(&mut self, root: Option<PathBuf>, cx: &mut Context<'_, Self>) {
         self.workspace_task.take();
         self.retry_target = None;
@@ -229,6 +237,7 @@ impl PromptComposer {
             self.clear_text_file_picker();
             self.clear_project_excerpts();
             self.workspace_root = root;
+            self.workspace_display_name = None;
             self.reset_instructions(None, cx);
             self.refresh_generation();
         }

@@ -30,6 +30,7 @@ pub(super) enum Operation {
 #[derive(Clone)]
 pub(super) enum Navigation {
     New,
+    Project(magenta_core::Project),
     RestoreDraft,
     Split(Option<u64>),
     ReusePrompt(String),
@@ -224,6 +225,10 @@ impl MainView {
             ),
             Navigation::New => {
                 self.open_new_chat(window, cx);
+                return;
+            }
+            Navigation::Project(project) => {
+                self.prepare_project_chat(project, window, cx);
                 return;
             }
             Navigation::RestoreDraft => {
@@ -507,6 +512,13 @@ impl MainView {
             .library
             .as_ref()
             .is_some_and(|dialog| dialog.saving(cx))
+        {
+            return false;
+        }
+        if self
+            .worktrees
+            .as_ref()
+            .is_some_and(super::worktrees::WorktreePanel::busy)
         {
             return false;
         }
