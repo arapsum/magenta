@@ -175,6 +175,9 @@ impl MainView {
                 .unwrap_or(project)
         });
         let root = project.as_ref().map(|project| project.root.clone());
+        if self.tab.composer.read(cx).workspace_root() != root {
+            self.invalidate_code_search();
+        }
         self.tab.composer.update(cx, |composer, cx| {
             composer.set_workspace(root.clone(), cx);
             if let Some(project) = &project {

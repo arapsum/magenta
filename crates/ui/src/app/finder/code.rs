@@ -26,7 +26,7 @@ pub(super) const CODE_SEARCH_SHORTCUT: &str = if cfg!(target_os = "macos") {
 };
 
 pub(in crate::app) struct CodeSearch {
-    origin: (u64, PathBuf),
+    origin: Option<(u64, PathBuf)>,
     query: Entity<TextareaState>,
     include: Entity<InputState>,
     exclude: Entity<InputState>,
@@ -60,7 +60,7 @@ impl CodeSearch {
             })
         }));
         Self {
-            origin,
+            origin: Some(origin),
             query,
             include,
             exclude,
@@ -75,12 +75,18 @@ impl CodeSearch {
 
     fn query(&self, cx: &App) -> ProjectSearchQuery {
         ProjectSearchQuery {
-            text: self.query.read(cx).value().to_string(),
-            include: self.include.read(cx).value().to_string(),
-            exclude: self.exclude.read(cx).value().to_string(),
+            text: self.query.read(cx).text().to_string(),
+            include: self.include.read(cx).text().to_string(),
+            exclude: self.exclude.read(cx).text().to_string(),
             match_case: self.match_case,
             whole_word: self.whole_word,
         }
+    }
+
+    fn clear_results(&mut self) {
+        self.cancellation.cancel();
+        self.results = ProjectSearchResults::default();
+        self.jump_blocked = false;
     }
 }
 
@@ -111,7 +117,7 @@ impl MainView {
         let replace = self
             .finder_code
             .as_ref()
-            .is_none_or(|search| search.origin != origin);
+            .is_none_or(|search| search.origin.as_ref() != Some(&origin));
         if replace {
             self.finder_code = Some(CodeSearch::new(origin, window, cx));
         }
@@ -141,6 +147,17 @@ impl MainView {
         }
     }
 
+    pub(in crate::app) fn invalidate_code_search(&mut self) {
+        if let Some(search) = &mut self.finder_code {
+            search.origin = None;
+            search.clear_results();
+            self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
+            self.finder_search_task.take();
+            self.finder_search_status = FinderSearchStatus::Idle;
+            self.finder_selected = 0;
+        }
+    }
+
     pub(super) fn search_project_contents(
         &mut self,
         generation: u64,
@@ -155,25 +172,24 @@ impl MainView {
         let Some(search) = &mut self.finder_code else {
             return;
         };
-        search.cancellation.cancel();
-        search.results = ProjectSearchResults::default();
-        search.jump_blocked = false;
-        let Some(origin) = origin.filter(|origin| search.origin == *origin) else {
+        search.clear_results();
+        let Some(origin) = origin.filter(|origin| search.origin.as_ref() == Some(origin)) else {
             return;
         };
         let Some(catalog) = self.projects.clone() else {
             return;
         };
-        let query = search.query(cx);
-        if query.text.is_empty() {
+        let query_len = search.query.read(cx).text().len();
+        if query_len == 0 {
             return;
         }
-        if query.text.len() > MAX_PROJECT_SEARCH_QUERY_BYTES {
+        if query_len > MAX_PROJECT_SEARCH_QUERY_BYTES {
             self.finder_search_status =
                 FinderSearchStatus::Invalid("Use a query of 4 KiB or less.");
             return;
         }
 
+        let query = search.query(cx);
         self.finder_search_status = FinderSearchStatus::Searching;
         let cancellation = ProjectSearchCancellation::default();
         search.cancellation = cancellation.clone();
@@ -221,7 +237,7 @@ impl MainView {
         let origin = self.finder_project(cx)?;
         self.finder_code
             .as_ref()
-            .filter(|search| search.origin == origin)
+            .filter(|search| search.origin.as_ref() == Some(&origin))
     }
 
     pub(in crate::app) fn code_matches(&self, cx: &App) -> &[ProjectSearchResult] {

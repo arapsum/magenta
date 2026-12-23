@@ -1,6 +1,9 @@
 use super::*;
 use crate::components::visual::empty_state;
-use gpui_kit::component::{checkbox::Checkbox, input::Textarea};
+use gpui_kit::component::{
+    checkbox::Checkbox,
+    input::{RopeExt as _, Textarea},
+};
 
 impl MainView {
     pub(in crate::app::finder) fn code_search_entry(
@@ -39,7 +42,7 @@ impl MainView {
         let Some(search) = &self.finder_code else {
             return div().into_any_element();
         };
-        let rows = if search.query.read(cx).value().contains('\n') {
+        let rows = if search.query.read(cx).text().lines_len() > 1 {
             px(56.)
         } else {
             px(40.)

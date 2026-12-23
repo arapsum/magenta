@@ -196,6 +196,8 @@ fn project_search_discards_previous_queries_and_project_results(cx: &mut TestApp
             view.update(cx, |main, cx| {
                 let project = main.project_for_history(PathBuf::from("/different-project"), cx);
                 main.set_project(Some(project), window, cx);
+                let previous = main.project_for_history(PathBuf::from("/test-project"), cx);
+                main.set_project(Some(previous), window, cx);
             });
         })
         .unwrap();
