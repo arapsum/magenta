@@ -80,11 +80,13 @@ cover both themes and compact layouts.
 | Starting a chat | [Setup](../assets/magenta-setup.png) · [Dark](../assets/magenta-start-dark.png) · [Light](../assets/magenta-start-light.png) · [Project attached](../assets/magenta-start-project.png) |
 | Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
 | Moving between chats | [Model logos](../assets/magenta-tabs.png) · [Draft and overflow](../assets/magenta-compact-tabs.png) · [Question list](../assets/magenta-questions.png) |
-| Reading and sharing | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Export](../assets/magenta-export.png) · [Compact export](../assets/magenta-compact-export.png) |
+| Reviewing replies | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Blind comparison](../assets/magenta-blind-comparison.png) |
+| Sharing a conversation | [Export](../assets/magenta-export.png) · [Compact export](../assets/magenta-compact-export.png) · [Choose messages](../assets/magenta-export-selection.png) · [Review the output](../assets/magenta-export-preview.png) |
 | Quoting a reply | [Side chat](../assets/magenta-quote-side.png) · [Multiple quotes](../assets/magenta-quote-draft.png) · [Expanded passage](../assets/magenta-quote-expanded.png) |
 | Choosing a model | [Search and limits](../assets/magenta-model-picker.png) · [Compact picker](../assets/magenta-compact-picker.png) |
 | Personalizing the workspace | [Theme and live samples](../assets/magenta-appearance.png) · [Quick Open and recent files](../assets/magenta-workbench-empty.png) |
-| Finding and reusing work | [Action palette](../assets/magenta-actions.png) · [Prompt library](../assets/magenta-prompts.png) · [Working notes](../assets/magenta-notes.png) |
+| Finding and reusing work | [Action palette](../assets/magenta-actions.png) · [Prompt library](../assets/magenta-prompts.png) · [History filters](../assets/magenta-history-filters.png) · [Saved searches](../assets/magenta-saved-searches.png) |
+| Working with notes | [Note library](../assets/magenta-notes.png) · [Markdown preview](../assets/magenta-note-preview.png) · [Compare revisions](../assets/magenta-note-diff.png) |
 | Reviewing and following up | [Review inbox](../assets/magenta-inbox.png) · [Temporary chat in dark](../assets/magenta-temporary.png) or [light](../assets/magenta-temporary-light.png) |
 
 ## Checking a change
