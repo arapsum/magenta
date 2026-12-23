@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::tabbable_button;
 use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
 
 fn excerpt(revision: &NoteRevision) -> String {
@@ -73,6 +74,7 @@ impl Render for NotesPanel {
                         dialog.child(
                             div()
                                 .id("notes-error")
+                                .debug_selector(|| "notes-error".into())
                                 .role(Role::Alert)
                                 .px(px(16.))
                                 .py(px(6.))
@@ -262,6 +264,7 @@ impl NotesPanel {
             format!("{count} revisions")
         };
         let theme = cx.theme();
+        let quote_available = self.quote_available && !revision.markdown.trim().is_empty();
         h_flex()
             .id(("note-row", id))
             .w_full()
@@ -289,6 +292,20 @@ impl NotesPanel {
                         cx.listener(move |panel, _, window, cx| panel.open_note(index, window, cx)),
                     ),
             )
+            .child(tabbable_button(
+                Button::new(("quote-note", id))
+                    .debug_selector(move || format!("quote-note-{id}"))
+                    .accessibility_id(format!("quote-note-{id}"))
+                    .accessibility_label(format!("Quote {title} in current draft"))
+                    .tooltip(self.quote_tooltip(revision))
+                    .ghost()
+                    .small()
+                    .flex_none()
+                    .label(if compact { "Quote" } else { "Quote in draft" })
+                    .disabled(!quote_available)
+                    .on_click(cx.listener(move |panel, _, _, cx| panel.quote_note(index, cx))),
+                quote_available,
+            ))
             .child(
                 Button::new(("note-open-draft", id))
                     .debug_selector(move || format!("note-open-draft-{id}"))
@@ -308,70 +325,77 @@ impl NotesPanel {
     }
 
     fn editor(&self, editor: &Editor, busy: bool, cx: &Context<'_, Self>) -> AnyElement {
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(Self::editor_modes(editor, busy, cx))
+            .child(editor.preview.as_ref().map_or_else(
+                || self.editor_fields(editor, busy, cx).into_any_element(),
+                |preview| preview.render(cx).into_any_element(),
+            ))
+            .child(self.editor_footer(editor, busy, cx))
+            .into_any_element()
+    }
+
+    fn editor_fields(
+        &self,
+        editor: &Editor,
+        busy: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
         let picking = self
             .promotion
             .as_ref()
             .filter(|draft| !draft.code_blocks.is_empty());
         v_flex()
-            .flex_1()
+            .id("note-editor-scroll")
             .min_h_0()
-            .child(self.editor_modes(editor, busy, cx))
-            .child(if let Some(preview) = &editor.preview {
-                preview.render(cx).into_any_element()
-            } else {
-                v_flex()
-                    .id("note-editor-scroll")
-                    .min_h_0()
-                    .flex_1()
-                    .track_scroll(&editor.scroll)
-                    .overflow_y_scroll()
-                    .p(px(16.))
-                    .gap(px(10.))
-                    .child(div().font_medium().child("Title"))
+            .flex_1()
+            .track_scroll(&editor.scroll)
+            .overflow_y_scroll()
+            .p(px(16.))
+            .gap(px(10.))
+            .child(div().font_medium().child("Title"))
+            .child(
+                div()
+                    .id("note-title")
+                    .debug_selector(|| "note-title".into())
                     .child(
-                        div()
-                            .id("note-title")
-                            .debug_selector(|| "note-title".into())
-                            .child(
-                                Input::new(&editor.title)
-                                    .w_full()
-                                    .disabled(busy)
-                                    .aria_label("Note title"),
-                            ),
-                    )
-                    .when_some(picking, |body, draft| {
-                        body.child(
-                            button("note-choose-block", "Choose code block…")
-                                .outline()
-                                .disabled(busy)
-                                .on_click(cx.listener(|panel, _, _, cx| {
-                                    if let Screen::Edit(editor) = &mut panel.screen {
-                                        editor.show_blocks = !editor.show_blocks;
-                                        cx.notify();
-                                    }
-                                })),
-                        )
-                        .when(editor.show_blocks, |body| {
-                            body.child(Self::block_picker(draft, cx))
-                        })
-                    })
-                    .child(div().font_medium().child("Markdown"))
-                    .child(
-                        div()
-                            .id("note-body")
-                            .debug_selector(|| "note-body".into())
-                            .child(
-                                Textarea::new(&editor.body)
-                                    .w_full()
-                                    .disabled(busy)
-                                    .aria_label("Note Markdown"),
-                            ),
-                    )
-                    .vertical_scrollbar(&editor.scroll)
-                    .into_any_element()
+                        Input::new(&editor.title)
+                            .w_full()
+                            .disabled(busy)
+                            .aria_label("Note title"),
+                    ),
+            )
+            .when_some(picking, |body, draft| {
+                body.child(
+                    button("note-choose-block", "Choose code block…")
+                        .outline()
+                        .disabled(busy)
+                        .on_click(cx.listener(|panel, _, _, cx| {
+                            if let Screen::Edit(editor) = &mut panel.screen {
+                                editor.show_blocks = !editor.show_blocks;
+                                cx.notify();
+                            }
+                        })),
+                )
+                .when(editor.show_blocks, |body| {
+                    body.child(Self::block_picker(draft, cx))
+                })
             })
-            .child(self.editor_footer(editor, busy, cx))
-            .into_any_element()
+            .child(div().font_medium().child("Markdown"))
+            .child(
+                div()
+                    .id("note-body")
+                    .debug_selector(|| "note-body".into())
+                    .child(
+                        Textarea::new(&editor.body)
+                            .w_full()
+                            .disabled(busy)
+                            .aria_label("Note Markdown"),
+                    ),
+            )
+            .vertical_scrollbar(&editor.scroll)
     }
 
     fn editor_footer(
@@ -384,6 +408,10 @@ impl NotesPanel {
         let disable_saved_actions = busy || !clean;
         footer(cx)
             .when_some(editor.note, |controls, index| {
+                let revision = self.notes[index].revisions.last().unwrap();
+                let quote_available = self.quote_available
+                    && !disable_saved_actions
+                    && !revision.markdown.trim().is_empty();
                 controls
                     .child(
                         button("note-source", "View source")
@@ -420,6 +448,20 @@ impl NotesPanel {
                                 panel.open_draft(index, cx);
                             })),
                     )
+                    .child(tabbable_button(
+                        button("note-editor-quote", "Quote in draft")
+                            .outline()
+                            .tooltip(if clean {
+                                self.quote_tooltip(revision)
+                            } else {
+                                "Save this revision to quote it"
+                            })
+                            .disabled(!quote_available)
+                            .on_click(
+                                cx.listener(move |panel, _, _, cx| panel.quote_note(index, cx)),
+                            ),
+                        quote_available,
+                    ))
             })
             .child(
                 button("note-save", if busy { "Working…" } else { "Save revision" })
@@ -427,6 +469,16 @@ impl NotesPanel {
                     .disabled(busy || clean)
                     .on_click(cx.listener(|panel, _, window, cx| panel.save_editor(window, cx))),
             )
+    }
+
+    fn quote_tooltip(&self, revision: &NoteRevision) -> &'static str {
+        if revision.markdown.trim().is_empty() {
+            "This revision has no Markdown to quote"
+        } else if self.quote_available {
+            "Quote the saved Markdown in the current draft"
+        } else {
+            "The current draft is unavailable"
+        }
     }
 
     fn block_picker(draft: &NoteDraft, cx: &Context<'_, Self>) -> impl IntoElement {

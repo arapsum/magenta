@@ -67,16 +67,29 @@ impl NotesPanel {
     }
 
     pub(super) fn open_draft(&self, index: usize, cx: &mut Context<'_, Self>) {
+        if let Some(revision) = self.saved_revision(index, cx) {
+            cx.emit(NotesEvent::OpenDraft(revision.markdown.clone()));
+        }
+    }
+
+    pub(super) fn quote_note(&self, index: usize, cx: &mut Context<'_, Self>) {
+        if self.quote_available
+            && let Some(revision) = self.saved_revision(index, cx)
+            && !revision.markdown.trim().is_empty()
+        {
+            cx.emit(NotesEvent::QuoteInDraft(revision.markdown.clone()));
+        }
+    }
+
+    fn saved_revision(&self, index: usize, cx: &App) -> Option<&NoteRevision> {
         let available = match &self.screen {
             Screen::Browse => self.results.contains(&index),
             Screen::Edit(editor) => editor.note == Some(index) && !editor.dirty(cx),
             _ => false,
         };
-        if self.task.is_none()
-            && available
-            && let Some(revision) = self.notes.get(index).and_then(|note| note.revisions.last())
-        {
-            cx.emit(NotesEvent::OpenDraft(revision.markdown.clone()));
+        if self.task.is_some() || !available {
+            return None;
         }
+        self.notes.get(index)?.revisions.last()
     }
 }

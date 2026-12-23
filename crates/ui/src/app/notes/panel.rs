@@ -5,6 +5,7 @@ impl NotesPanel {
         store: Arc<dyn NoteStore>,
         history: ConversationHistory,
         requested_source: Option<NoteSource>,
+        quote_available: bool,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
@@ -41,6 +42,7 @@ impl NotesPanel {
             selected: 0,
             scroll: ScrollHandle::new(),
             screen: Screen::Loading,
+            quote_available,
             task: None,
             error: None,
             status: None,
@@ -128,16 +130,17 @@ impl NotesPanel {
             cx.subscribe(&body, |_, _, _: &InputEvent, cx| cx.notify()),
         ];
         body.read(cx).focus_handle(cx).focus(window, cx);
-        self.screen = Screen::Edit(Editor {
+        self.screen = Screen::Edit(Box::new(Editor {
             note,
             base,
             title,
             body,
             scroll: ScrollHandle::new(),
+            preview_focus: cx.focus_handle(),
             preview: None,
             show_blocks: false,
             _subscriptions: subscriptions,
-        });
+        }));
         cx.notify();
     }
 

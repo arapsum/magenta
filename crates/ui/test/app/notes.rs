@@ -1,5 +1,6 @@
 use super::reuse_prompt::{click, load_page, stored_message};
 use super::*;
+use crate::components::prompt_input::PromptComposer;
 use gpui_kit::VisualTestContext;
 
 #[cfg(target_os = "macos")]
@@ -271,6 +272,7 @@ fn opening_a_note_draft_preserves_editor_changes_until_the_revision_is_saved(
     click(&mut visual, "note-body");
     visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_input("An unsaved revision");
+    click(&mut visual, "note-editor-quote");
     click(&mut visual, "note-editor-open-draft");
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
@@ -374,5 +376,110 @@ fn notes_compare_older_revisions_against_current_and_restore_the_selected_versio
     let notes = ports.notes.lock();
     assert_eq!(&notes[0].revisions[..3], &saved.revisions);
     assert_eq!(notes[0].revisions[3], saved.revisions[0]);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn notes_quote_only_the_chosen_saved_markdown_into_the_current_draft(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let markdown = "## Review\n\n- Keep the **existing** draft\n- Check café formatting";
+    let saved = vec![
+        note(
+            1,
+            &[("Review", "Old version of the note"), ("Review", markdown)],
+        ),
+        note(2, &[("Other", "Different note")]),
+    ];
+    *ports.notes.lock() = saved.clone();
+    let (window, view) = load_page(cx, ports.clone(), page(7));
+    let tab = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    let draft = "Make a release checklist.";
+    visual.simulate_input(draft);
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+
+    search(&mut visual, "keep the");
+    let quote = visual.debug_bounds("quote-note-1").unwrap();
+    let draft_button = visual.debug_bounds("note-open-draft-1").unwrap();
+    assert!(quote.right() <= draft_button.left());
+    assert!(visual.debug_bounds("quote-note-2").is_none());
+    click(&mut visual, "quote-note-1");
+    assert!(visual.debug_bounds("working-notes").is_none());
+    assert!(visual.debug_bounds("draft-quote").is_some());
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.open_tabs().count(), 1);
+        assert_eq!(main.tab.key(), tab);
+        assert_eq!(main.tab.id, Some(ConversationId(7)));
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            format!("{draft}\n\n{}", PromptComposer::quoted_text(markdown))
+        );
+    });
+
+    click(&mut visual, "quote-edit");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("**One** review step");
+    click(&mut visual, "quote-apply");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            format!("{draft}\n\n> **One** review step\n\n")
+        );
+    });
+    click(&mut visual, "quote-remove");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), draft);
+    });
+    assert_eq!(*ports.notes.lock(), saved);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn notes_reject_a_quote_after_the_active_tab_changes(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports.notes.lock().push(note(
+        1,
+        &[(
+            "Review",
+            "Keep private workspace details out of the answer.",
+        )],
+    ));
+    let (window, view) = load_page(cx, ports.clone(), page(7));
+    let original = view.read_with(cx, |main, _| main.tab.key());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Original draft");
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+
+    window
+        .update(&mut visual, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.new_tab(false, window, cx);
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt("Other draft", window, cx);
+                });
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    click(&mut visual, "quote-note-1");
+    assert!(visual.debug_bounds("notes-error").is_some());
+    assert!(visual.debug_bounds("working-notes").is_some());
+    view.read_with(cx, |main, cx| {
+        assert_ne!(main.tab.key(), original);
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Other draft");
+        assert_eq!(
+            main.open_tabs()
+                .find(|tab| tab.key() == original)
+                .unwrap()
+                .composer
+                .read(cx)
+                .prompt_text(cx),
+            "Original draft"
+        );
+    });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

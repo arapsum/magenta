@@ -74,14 +74,15 @@ impl NotesPanel {
             return;
         }
         editor.preview = show.then(|| NotePreview::new(editor.value(cx), cx));
-        if !show {
+        if show {
+            editor.preview_focus.focus(window, cx);
+        } else {
             editor.body.focus_handle(cx).focus(window, cx);
         }
         cx.notify();
     }
 
     pub(super) fn editor_modes(
-        &self,
         editor: &Editor,
         busy: bool,
         cx: &Context<'_, Self>,
@@ -123,6 +124,7 @@ impl NotesPanel {
                                     })),
                                 !busy,
                             )
+                            .with_focus(show.then_some(&editor.preview_focus))
                         }),
                     ),
             )

@@ -43,6 +43,7 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 pub(super) struct Notes {
     pub(super) view: Entity<NotesPanel>,
     return_focus: Option<FocusHandle>,
+    target: (u64, Option<ConversationId>),
     _subscription: Subscription,
 }
 
@@ -72,40 +73,77 @@ impl MainView {
         self.close_thread_find(false, window, cx);
         let store = self.note_store.clone();
         let history = self.history.clone();
-        let view = cx.new(|cx| NotesPanel::new(store, history, source, window, cx));
+        let quote_available = self.can_quote_in_draft(cx);
+        let view =
+            cx.new(|cx| NotesPanel::new(store, history, source, quote_available, window, cx));
         let subscription = cx.subscribe_in(&view, window, |main, _, event, window, cx| {
-            let Some(notes) = main.notes.take() else {
-                return;
-            };
-            match event {
-                NotesEvent::Close => {
-                    notes
-                        .return_focus
-                        .as_ref()
-                        .unwrap_or(&main.focus_handle)
-                        .focus(window, cx);
-                }
-                NotesEvent::OpenSource(source) => main.start_navigation(
-                    Navigation::Turn(
-                        source.conversation_id,
-                        source.message_sequence,
-                        source.message_id,
-                    ),
-                    window,
-                    cx,
-                ),
-                NotesEvent::OpenDraft(markdown) => {
-                    main.start_navigation(Navigation::ReusePrompt(markdown.clone()), window, cx);
-                }
-            }
-            main.update_composer_availability(cx);
-            cx.notify();
+            main.finish_notes(event, window, cx);
         });
         self.notes = Some(Notes {
             view,
             return_focus,
+            target: (self.tab.key(), self.tab.id),
             _subscription: subscription,
         });
+        self.update_composer_availability(cx);
+        cx.notify();
+    }
+
+    fn can_quote_in_draft(&self, cx: &Context<'_, Self>) -> bool {
+        self.can_write(cx) && !self.tab.composer.read(cx).is_model_retry()
+    }
+
+    fn finish_notes(
+        &mut self,
+        event: &NotesEvent,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(notes) = self.notes.take() else {
+            return;
+        };
+        let same_tab = notes.target == (self.tab.key(), self.tab.id);
+        match event {
+            NotesEvent::Close if !same_tab => self.focus_conversation_input(window, cx),
+            NotesEvent::Close => notes
+                .return_focus
+                .as_ref()
+                .unwrap_or(&self.focus_handle)
+                .focus(window, cx),
+            NotesEvent::OpenSource(source) => self.start_navigation(
+                Navigation::Turn(
+                    source.conversation_id,
+                    source.message_sequence,
+                    source.message_id,
+                ),
+                window,
+                cx,
+            ),
+            NotesEvent::OpenDraft(markdown) => {
+                self.start_navigation(Navigation::ReusePrompt(markdown.clone()), window, cx);
+            }
+            NotesEvent::QuoteInDraft(markdown) => {
+                // Notes suspend submission while open. Recheck the original destination
+                // with the dialog removed, then keep the panel available if the draft changed.
+                if same_tab && self.can_quote_in_draft(cx) && self.can_open_dialog(cx) {
+                    self.tab.composer.update(cx, |composer, cx| {
+                        composer.append_quote(markdown, window, cx);
+                    });
+                } else {
+                    notes.view.update(cx, |panel, cx| {
+                        panel.clear_feedback();
+                        panel.quote_available = false;
+                        panel.error = Some(if same_tab {
+                            "This draft is unavailable. Reopen Working notes to try again.".into()
+                        } else {
+                            "The active tab changed. Reopen Working notes in the tab where you want to quote.".into()
+                        });
+                        cx.notify();
+                    });
+                    self.notes = Some(notes);
+                }
+            }
+        }
         self.update_composer_availability(cx);
         cx.notify();
     }
@@ -115,6 +153,7 @@ enum NotesEvent {
     Close,
     OpenSource(NoteSource),
     OpenDraft(String),
+    QuoteInDraft(String),
 }
 
 impl EventEmitter<NotesEvent> for NotesPanel {}
@@ -132,6 +171,7 @@ pub(super) struct NotesPanel {
     selected: usize,
     scroll: ScrollHandle,
     screen: Screen,
+    quote_available: bool,
     task: Option<Task<()>>,
     error: Option<String>,
     status: Option<&'static str>,
@@ -141,7 +181,7 @@ enum Screen {
     Loading,
     Failed,
     Browse,
-    Edit(Editor),
+    Edit(Box<Editor>),
     Compare(compare::Comparison),
 }
 
@@ -151,6 +191,7 @@ struct Editor {
     title: Entity<InputState>,
     body: Entity<TextareaState>,
     scroll: ScrollHandle,
+    preview_focus: FocusHandle,
     preview: Option<preview::NotePreview>,
     show_blocks: bool,
     _subscriptions: [Subscription; 2],
@@ -160,11 +201,13 @@ impl Editor {
     fn value(&self, cx: &App) -> NoteRevision {
         NoteRevision {
             title: self.title.read(cx).value().trim().to_owned(),
-            markdown: self.body.read(cx).value().to_string(),
+            markdown: self.body.read(cx).text().to_string(),
         }
     }
 
     fn dirty(&self, cx: &App) -> bool {
-        self.note.is_none() || self.value(cx) != self.base
+        self.note.is_none()
+            || self.title.read(cx).value().trim() != self.base.title
+            || *self.body.read(cx).text() != self.base.markdown.as_str()
     }
 }
