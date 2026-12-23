@@ -1,12 +1,6 @@
-use std::{
-    fs::{self, DirBuilder, File, OpenOptions},
-    io::{BufWriter, ErrorKind, Write as _},
-    path::{Path, PathBuf},
-};
+use std::{fs, io::ErrorKind, path::PathBuf};
 
-#[cfg(unix)]
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
-
+use crate::library::LibraryWriter;
 use magenta_core::{PromptStore, PromptStoreError, PromptTemplate};
 use serde::{Deserialize, Serialize};
 
@@ -35,28 +29,6 @@ impl JsonPromptStore {
     pub const fn new(path: PathBuf) -> Self {
         Self { path }
     }
-
-    fn lock_writer(&self, parent: &Path) -> Result<File, PromptStoreError> {
-        let mut directories = DirBuilder::new();
-        directories.recursive(true);
-        #[cfg(unix)]
-        directories.mode(0o700);
-        directories
-            .create(parent)
-            .map_err(|_| PromptStoreError::Write)?;
-
-        // Keep the lock on a separate file so replacing the library never
-        // changes the file other writers lock.
-        let mut path = self.path.clone();
-        path.as_mut_os_string().push(".lock");
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        options.mode(0o600);
-        let lock = options.open(path).map_err(|_| PromptStoreError::Write)?;
-        lock.lock().map_err(|_| PromptStoreError::Write)?;
-        Ok(lock)
-    }
 }
 
 impl PromptStore for JsonPromptStore {
@@ -84,41 +56,20 @@ impl PromptStore for JsonPromptStore {
         templates: &[PromptTemplate],
     ) -> Result<(), PromptStoreError> {
         PromptTemplate::validate_all(templates)?;
-        let parent = self
-            .path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let _lock = self.lock_writer(parent)?;
+        let writer = LibraryWriter::lock(&self.path).map_err(|_| PromptStoreError::Write)?;
         if self.load()? != expected {
             return Err(PromptStoreError::Conflict);
         }
 
-        let mut temporary =
-            tempfile::NamedTempFile::new_in(parent).map_err(|_| PromptStoreError::Write)?;
-        {
-            let mut writer = BufWriter::new(temporary.as_file_mut());
-            serde_json::to_writer_pretty(
-                &mut writer,
+        writer
+            .write(
                 &PromptLibrary {
                     version: VERSION,
                     templates,
                 },
+                true,
             )
-            .map_err(|_| PromptStoreError::Write)?;
-            writer
-                .write_all(b"\n")
-                .map_err(|_| PromptStoreError::Write)?;
-            writer.flush().map_err(|_| PromptStoreError::Write)?;
-        }
-        temporary
-            .as_file()
-            .sync_all()
-            .map_err(|_| PromptStoreError::Write)?;
-        temporary
-            .persist(&self.path)
-            .map_err(|_| PromptStoreError::Write)?;
-        Ok(())
+            .map_err(|_| PromptStoreError::Write)
     }
 }
 

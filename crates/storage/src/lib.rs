@@ -11,6 +11,7 @@ mod bookmarks;
 mod database;
 mod embeddings;
 mod history;
+mod library;
 mod migrations;
 mod notes;
 mod prompts;

@@ -1,12 +1,6 @@
-use std::{
-    fs::{self, DirBuilder, OpenOptions},
-    io::{BufWriter, ErrorKind, Write as _},
-    path::{Path, PathBuf},
-};
+use std::{fs, io::ErrorKind, path::PathBuf};
 
-#[cfg(unix)]
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
-
+use crate::library::LibraryWriter;
 use magenta_core::{NoteRevision, NoteSource, NoteStore, NoteStoreError, WorkingNote};
 use serde::{Deserialize, Serialize};
 
@@ -35,33 +29,19 @@ impl JsonNoteStore {
         &self,
         change: impl FnOnce(&mut Vec<WorkingNote>) -> Result<(WorkingNote, bool)>,
     ) -> Result<WorkingNote> {
-        let parent = self
-            .path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let mut directories = DirBuilder::new();
-        directories.recursive(true);
-        #[cfg(unix)]
-        directories.mode(0o700);
-        directories
-            .create(parent)
-            .map_err(|_| NoteStoreError::Write)?;
-
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        options.mode(0o600);
-        // Lock a separate inode so replacing the library does not release its writer lock.
-        let lock = options
-            .open(self.path.with_added_extension("lock"))
-            .map_err(|_| NoteStoreError::Write)?;
-        lock.lock().map_err(|_| NoteStoreError::Write)?;
-
+        let writer = LibraryWriter::lock(&self.path).map_err(|_| NoteStoreError::Write)?;
         let mut notes = self.load()?;
         let (result, changed) = change(&mut notes)?;
         if changed {
-            write_library(&self.path, parent, notes)?;
+            writer
+                .write(
+                    &NotesFile {
+                        version: VERSION,
+                        notes,
+                    },
+                    false,
+                )
+                .map_err(|_| NoteStoreError::Write)?;
         }
         Ok(result)
     }
@@ -131,27 +111,6 @@ impl NoteStore for JsonNoteStore {
             Ok((note.clone(), changed))
         })
     }
-}
-
-fn write_library(path: &Path, parent: &Path, notes: Vec<WorkingNote>) -> Result<()> {
-    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|_| NoteStoreError::Write)?;
-    {
-        let mut writer = BufWriter::new(temp.as_file_mut());
-        serde_json::to_writer(
-            &mut writer,
-            &NotesFile {
-                version: VERSION,
-                notes,
-            },
-        )
-        .map_err(|_| NoteStoreError::Write)?;
-        writer.flush().map_err(|_| NoteStoreError::Write)?;
-    }
-    temp.as_file()
-        .sync_all()
-        .map_err(|_| NoteStoreError::Write)?;
-    temp.persist(path).map_err(|_| NoteStoreError::Write)?;
-    Ok(())
 }
 
 #[cfg(test)]
