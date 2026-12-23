@@ -10,6 +10,8 @@ use turso::{Builder, params};
 
 #[path = "turso/migration.rs"]
 mod migration;
+#[path = "turso/organization.rs"]
+mod organization;
 #[path = "turso/reviews.rs"]
 mod reviews;
 

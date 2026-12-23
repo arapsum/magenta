@@ -23,13 +23,14 @@ mod conversation;
 mod filtered;
 mod history;
 mod migration;
+mod organization;
 mod project;
 mod reading;
 mod trace;
 mod turns;
 
 type Result<T> = std::result::Result<T, StorageError>;
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 const PAGE_SIZE: usize = 50;
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -57,6 +58,16 @@ CREATE TABLE IF NOT EXISTS projects (
  root BLOB PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, last_opened_at INTEGER NOT NULL
 );
 DROP INDEX IF EXISTS project_recency;
+CREATE TABLE IF NOT EXISTS project_groups (
+ name TEXT PRIMARY KEY,
+ collapsed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS project_preferences (
+ root BLOB PRIMARY KEY REFERENCES projects(root) ON DELETE CASCADE,
+ pinned INTEGER NOT NULL DEFAULT 0,
+ display_name TEXT,
+ group_name TEXT REFERENCES project_groups(name) ON UPDATE CASCADE ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS agent_runs (
  id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
  assistant_message_id INTEGER NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,

@@ -320,7 +320,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     ));
 
     let store: Arc<dyn ConversationStore> = app_store.clone();
-    let project_store: Arc<dyn magenta_core::ProjectStore> = app_store;
+    let project_store: Arc<dyn magenta_core::ProjectStore> = app_store.clone();
 
     let agent_data = Arc::new(magenta_storage::TursoAgentDatabase::new(
         data_dir.join("projects"),
@@ -366,7 +366,8 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     // bubblewrap; otherwise a command could bypass the reviewed overlay.
     let command_runner = None;
 
-    let projects = ProjectCatalog::new(project_store, workspace_browser);
+    let projects =
+        ProjectCatalog::new(project_store, workspace_browser).with_organization(app_store);
 
     let agent = RunWorkspaceAgent::new(
         agent_provider,
