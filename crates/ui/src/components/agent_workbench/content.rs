@@ -77,20 +77,29 @@ impl AgentWorkbench {
                 } else {
                     &tab.editor
                 };
-                Editor::new(editor)
-                    .readonly(true)
-                    .bordered(false)
-                    .h(relative(1.))
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_size(cx.theme().mono_font_size)
-                    .aria_label(if tab.mode == WorkbenchViewMode::Diff {
-                        "Read-only unified diff"
-                    } else {
-                        "Read-only file"
-                    })
-                    .into_any_element()
+                let label = if tab.mode == WorkbenchViewMode::Diff {
+                    "Read-only unified diff"
+                } else {
+                    "Read-only file"
+                };
+                Self::render_text_editor(editor, label, cx)
             }
         }
+    }
+
+    pub(super) fn render_text_editor(
+        editor: &Entity<EditorState>,
+        label: &'static str,
+        cx: &App,
+    ) -> AnyElement {
+        Editor::new(editor)
+            .readonly(true)
+            .bordered(false)
+            .h(relative(1.))
+            .font_family(cx.theme().mono_font_family.clone())
+            .text_size(cx.theme().mono_font_size)
+            .aria_label(label)
+            .into_any_element()
     }
 
     pub(super) fn render_loading_lines(cx: &App, count: usize) -> AnyElement {
@@ -110,11 +119,32 @@ impl AgentWorkbench {
     }
 
     fn render_editor_pane(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
+        if let Some(preview) = self.render_branch_preview(view.clone(), cx) {
+            return preview;
+        }
         let Some(index) = self
             .active_path
             .as_deref()
             .and_then(|path| self.tab_index(path))
         else {
+            if self.section == WorkbenchSection::Changes && self.changes_view == ChangesView::Branch
+            {
+                return v_flex()
+                    .size_full()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(8.))
+                    .p(px(14.))
+                    .text_center()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Icon::new(gpui_kit::assets::IconName::GitBranch).small())
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .child("Choose a changed file to review its committed diff."),
+                    )
+                    .into_any_element();
+            }
             return self.render_empty_editor(&view, window, cx);
         };
         v_flex()
@@ -317,8 +347,10 @@ impl Render for AgentWorkbench {
             )
             .on_action(
                 cx.listener(|workbench, _: &CloseActiveWorkbenchTab, window, cx| {
-                    workbench.close_active_tab(cx);
-                    workbench.focus_active_file(window, cx);
+                    if !workbench.close_branch_preview(window, cx) {
+                        workbench.close_active_tab(cx);
+                        workbench.focus_active_file(window, cx);
+                    }
                 }),
             )
             .on_action(

@@ -1,8 +1,44 @@
 use super::*;
+use crate::components::visual::tabbable_button;
 
+mod branch_render;
+mod branches;
+mod filters;
 mod render;
 
+pub(super) use branches::BranchReview;
+pub(super) use filters::ChangeFilter;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum ChangesView {
+    #[default]
+    WorkingTree,
+    Branch,
+}
+
+fn branch_label(status: &RepositoryStatus) -> &str {
+    if status.detached {
+        "Detached HEAD"
+    } else {
+        status.branch.as_deref().unwrap_or("Repository")
+    }
+}
+
 impl AgentWorkbench {
+    pub(crate) fn project_git(&self) -> Option<(PathBuf, Option<String>)> {
+        let project = self.project.as_ref()?;
+        let summary = self.repository_status.as_ref().map(|status| {
+            let branch = branch_label(status);
+            match status.changes.len() {
+                0 if status.unborn => format!("{branch} · No commits"),
+                0 => format!("{branch} · Clean"),
+                1 => format!("{branch} · 1 change"),
+                count => format!("{branch} · {count} changes"),
+            }
+        });
+        Some((project.root.clone(), summary))
+    }
+
     pub fn show_section(
         &mut self,
         section: WorkbenchSection,
@@ -17,6 +53,8 @@ impl AgentWorkbench {
             self.start_repository_poll(window, cx);
         } else {
             self.repository_poll_task.take();
+            self.branch_review.stop_refresh();
+            self.branch_review.close_preview();
         }
 
         cx.notify();
@@ -43,7 +81,9 @@ impl AgentWorkbench {
                             return false;
                         }
 
-                        workbench.refresh_repository(cx);
+                        if workbench.repository_task.is_none() {
+                            workbench.refresh_repository(cx);
+                        }
                         true
                     })
                     .unwrap_or(false);
@@ -69,16 +109,19 @@ impl AgentWorkbench {
             })
             .unwrap_or_default();
         self.refresh_repository(cx);
+        cx.notify();
     }
 
-    pub(super) fn refresh_repository(&mut self, cx: &Context<'_, Self>) {
+    pub(super) fn refresh_repository(&mut self, cx: &mut Context<'_, Self>) {
         let Some(project) = self.project.clone() else {
             return;
         };
         self.repository_generation = self.repository_generation.wrapping_add(1);
         let generation = self.repository_generation;
         self.repository_loading = true;
-        self.repository_error = None;
+        if self.repository_status.is_none() && self.repository_error.is_none() {
+            cx.notify();
+        }
         let repository = Arc::clone(&self.repository);
         self.repository_task = Some(cx.spawn(async move |view, cx| {
             let result = repository.status(project.root).await;
@@ -88,13 +131,26 @@ impl AgentWorkbench {
                 }
                 workbench.repository_task = None;
                 workbench.repository_loading = false;
-                match result {
-                    Ok(status) => workbench.repository_status = Some(status),
-                    Err(error) => {
-                        workbench.repository_error = Some(repository_error_message(&error));
+                let changed = match result {
+                    Ok(status) => {
+                        let changed = workbench.repository_status.as_ref() != Some(&status);
+                        if workbench.repository_status.replace(status).is_none() {
+                            workbench.repository_error = None;
+                        }
+                        changed
                     }
+                    Err(error) => {
+                        let message = repository_error_message(&error);
+                        let changed = workbench.repository_status.take().is_some()
+                            || workbench.repository_error.as_ref() != Some(&message);
+                        workbench.repository_error = Some(message);
+                        changed
+                    }
+                };
+                workbench.refresh_branch_review(cx);
+                if changed {
+                    cx.notify();
                 }
-                cx.notify();
             });
         }));
     }
@@ -195,7 +251,10 @@ impl AgentWorkbench {
         cx.spawn_in(window, async move |view, window| {
             let result = repository.diff(project.root, path.clone(), area).await;
             _ = view.update_in(window, |workbench, window, cx| {
-                if workbench.session_generation != session_generation {
+                if workbench.session_generation != session_generation
+                    || workbench.section != WorkbenchSection::Changes
+                    || workbench.changes_view != ChangesView::WorkingTree
+                {
                     return;
                 }
                 match result {
@@ -248,6 +307,10 @@ impl AgentWorkbench {
                             });
                         }
                         workbench.activate_tab(path, cx);
+                        if window.viewport_size().width < COMPACT_WIDTH {
+                            workbench.explorer_open = false;
+                            workbench.focus_active_file(window, cx);
+                        }
                     }
                     Err(error) => {
                         workbench.repository_error = Some(repository_error_message(&error));

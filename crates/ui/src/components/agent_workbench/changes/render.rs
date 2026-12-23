@@ -1,113 +1,233 @@
+use super::filters::{kind_label, path_matches, status_marker};
 use super::*;
+use magenta_core::RepositoryChange;
 
 impl AgentWorkbench {
     pub(super) fn render_changes(&self, view: Entity<Self>, cx: &App) -> AnyElement {
-        if self.repository_status.is_none() && self.repository_loading {
-            return Self::render_loading_lines(cx, 5);
-        }
-
-        if self.repository_status.is_none() {
-            return self.render_repository_unavailable(view, cx);
-        }
-
-        let status = self.repository_status.as_ref().unwrap();
-        let staged = status
-            .changes
-            .iter()
-            .filter(|change| change.staged.is_some())
-            .cloned()
-            .collect::<Vec<_>>();
-        let unstaged = status
-            .changes
-            .iter()
-            .filter(|change| change.unstaged.is_some())
-            .cloned()
-            .collect::<Vec<_>>();
-        let branch = if status.detached {
-            "Detached HEAD".to_owned()
-        } else {
-            status
-                .branch
-                .clone()
-                .unwrap_or_else(|| "Repository".to_owned())
+        let status = self.repository_status.as_ref();
+        let branch = status.map_or("HEAD", branch_label).to_owned();
+        let refresh = view.clone();
+        let pane = match (self.changes_view, status) {
+            (ChangesView::WorkingTree, Some(status)) => {
+                self.render_worktree_changes(status, view.clone(), cx)
+            }
+            (ChangesView::WorkingTree, None)
+                if self.repository_loading && self.repository_error.is_none() =>
+            {
+                Self::render_loading_lines(cx, 5)
+            }
+            (ChangesView::WorkingTree, None) => {
+                self.render_repository_unavailable(view.clone(), cx)
+            }
+            (ChangesView::Branch, status) => self.render_branch_changes(status, &view, cx),
         };
 
-        let refresh_button = {
-            let refresh = view.clone();
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .gap(px(8.))
+            .p(px(8.))
+            .child(self.render_changes_view_picker(&view, cx))
+            .when(
+                status.is_some() || self.changes_view == ChangesView::Branch,
+                |panel| {
+                    panel.child(
+                        h_flex()
+                            .flex_none()
+                            .gap(px(5.))
+                            .child(
+                                Icon::new(gpui_kit::assets::IconName::GitBranch)
+                                    .xsmall()
+                                    .text_color(cx.theme().muted_foreground),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(11.))
+                                    .font_semibold()
+                                    .child(branch),
+                            )
+                            .child(
+                                Button::new("refresh-repository")
+                                    .debug_selector(|| "refresh-repository".into())
+                                    .ghost()
+                                    .xsmall()
+                                    .compact()
+                                    .icon(IconName::RefreshCw)
+                                    .accessibility_label("Refresh changes")
+                                    .tooltip("Refresh changes")
+                                    .on_click(move |_, _, cx| {
+                                        refresh.update(cx, |workbench, cx| {
+                                            workbench.repository_error = None;
+                                            workbench.refresh_repository(cx);
+                                            cx.notify();
+                                        });
+                                    })
+                                    .map(|button| tabbable_button(button, true)),
+                            ),
+                    )
+                },
+            )
+            .when_some(
+                self.repository_error
+                    .clone()
+                    .filter(|_| status.is_some() && self.changes_view == ChangesView::WorkingTree),
+                |pane, error| {
+                    pane.child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(cx.theme().danger)
+                            .child(error),
+                    )
+                },
+            )
+            .child(pane)
+            .into_any_element()
+    }
 
-            Button::new("refresh-repository")
-                .ghost()
-                .xsmall()
-                .label("Refresh")
-                .on_click(move |_, _, cx| {
-                    refresh.update(cx, |workbench, cx| {
-                        workbench.refresh_repository(cx);
-                    });
-                })
-        };
+    fn render_changes_view_picker(&self, view: &Entity<Self>, cx: &App) -> impl IntoElement {
+        h_flex()
+            .flex_none()
+            .w_full()
+            .gap(px(2.))
+            .p(px(2.))
+            .rounded(px(6.))
+            .bg(crate::components::visual::surface(
+                crate::components::visual::SurfaceLevel::Recessed,
+                cx,
+            ))
+            .children(
+                [
+                    (
+                        ChangesView::WorkingTree,
+                        "changes-working-tree",
+                        "Working tree",
+                    ),
+                    (ChangesView::Branch, "changes-branch", "Branch"),
+                ]
+                .into_iter()
+                .map(|(mode, id, label)| {
+                    let view = view.clone();
+                    let active = mode == self.changes_view;
+                    Button::new(id)
+                        .debug_selector(|| id.into())
+                        .ghost()
+                        .xsmall()
+                        .compact()
+                        .flex_1()
+                        .min_w_0()
+                        .label(label)
+                        .toggled(active)
+                        .when(active, |button| {
+                            button
+                                .bg(cx.theme().secondary)
+                                .text_color(cx.theme().foreground)
+                        })
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |workbench, cx| workbench.show_changes_view(mode, cx));
+                        })
+                        .map(|button| tabbable_button(button, true))
+                }),
+            )
+    }
 
-        let mut content = v_flex()
-            .size_full()
+    fn render_worktree_changes(
+        &self,
+        status: &RepositoryStatus,
+        view: Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
+        let query = self.change_query(cx);
+        let mut staged = Vec::new();
+        let mut unstaged = Vec::new();
+        let mut staged_total = 0;
+        let mut unstaged_total = 0;
+        let mut count = 0;
+        for change in &status.changes {
+            staged_total += usize::from(change.staged.is_some());
+            unstaged_total += usize::from(change.unstaged.is_some());
+            if !path_matches(&change.path, change.original_path.as_deref(), &query) {
+                continue;
+            }
+            let includes_staged = change.staged.is_some_and(|kind| {
+                self.worktree_filter
+                    .matches(Some(RepositoryDiffArea::Staged), kind)
+            });
+            let includes_unstaged = change.unstaged.is_some_and(|kind| {
+                self.worktree_filter
+                    .matches(Some(RepositoryDiffArea::Unstaged), kind)
+            });
+            if includes_staged {
+                staged.push(change);
+            }
+            if includes_unstaged {
+                unstaged.push(change);
+            }
+            count += usize::from(includes_staged || includes_unstaged);
+        }
+
+        let mut list = v_flex()
+            .id("working-change-list")
+            .flex_1()
             .min_h_0()
             .overflow_y_scrollbar()
-            .gap(px(7.))
-            .p(px(7.))
-            .child(
-                h_flex()
-                    .items_center()
-                    .justify_between()
-                    .child(div().text_size(px(11.)).font_semibold().child(branch))
-                    .child(refresh_button),
-            );
-
-        if let Some(error) = &self.repository_error {
-            content = content.child(
-                div()
-                    .text_size(px(10.))
-                    .text_color(cx.theme().danger)
-                    .child(error.clone()),
-            );
+            .gap(px(8.));
+        if count == 0 {
+            let message = if staged_total + unstaged_total == 0 {
+                "Working tree clean"
+            } else {
+                "No changed files match your filters."
+            };
+            list = list.child(Self::changes_message(message, cx));
         }
-
-        if staged.is_empty() && unstaged.is_empty() {
-            return content
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .items_center()
-                        .justify_center()
-                        .gap(px(5.))
-                        .child(Icon::new(IconName::CircleCheck).small())
-                        .child(div().text_size(px(12.)).child("Working tree clean")),
-                )
-                .into_any_element();
-        }
-
         if !staged.is_empty() {
-            content = content.child(self.render_change_section(
-                "STAGED",
+            list = list.child(self.render_change_section(
+                "Staged",
                 &staged,
+                staged_total,
                 RepositoryDiffArea::Staged,
                 &view,
                 cx,
             ));
         }
-
         if !unstaged.is_empty() {
-            content = content.child(self.render_change_section(
-                "CHANGES",
+            list = list.child(self.render_change_section(
+                "Unstaged",
                 &unstaged,
+                unstaged_total,
                 RepositoryDiffArea::Unstaged,
                 &view,
                 cx,
             ));
         }
-
-        if !staged.is_empty() {
-            content = content.child(self.render_commit_form(staged.len(), view, cx));
+        if staged_total > 0 {
+            list = list.child(self.render_commit_form(staged_total, view.clone(), cx));
         }
 
-        content.into_any_element()
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .gap(px(8.))
+            .child(self.render_change_filters(view, count, status.changes.len(), cx))
+            .child(list)
+            .into_any_element()
+    }
+
+    pub(super) fn changes_message(message: &str, cx: &App) -> AnyElement {
+        v_flex()
+            .flex_1()
+            .min_h(px(48.))
+            .items_center()
+            .justify_center()
+            .p(px(10.))
+            .text_size(px(12.))
+            .text_center()
+            .text_color(cx.theme().muted_foreground)
+            .child(message.to_owned())
+            .into_any_element()
     }
 
     fn render_repository_unavailable(&self, view: Entity<Self>, cx: &App) -> AnyElement {
@@ -117,7 +237,8 @@ impl AgentWorkbench {
             .unwrap_or_else(|| "Repository status is unavailable.".to_owned());
 
         v_flex()
-            .size_full()
+            .flex_1()
+            .min_h_0()
             .items_center()
             .justify_center()
             .gap(px(8.))
@@ -146,7 +267,8 @@ impl AgentWorkbench {
     fn render_change_section(
         &self,
         title: &'static str,
-        changes: &[magenta_core::RepositoryChange],
+        changes: &[&RepositoryChange],
+        total: usize,
         area: RepositoryDiffArea,
         view: &Entity<Self>,
         cx: &App,
@@ -163,25 +285,29 @@ impl AgentWorkbench {
             .gap(px(3.))
             .child(
                 h_flex()
+                    .h(px(23.))
+                    .items_center()
                     .justify_between()
                     .child(
                         div()
                             .text_size(px(10.))
                             .font_semibold()
-                            .child(format!("{title} · {}", changes.len())),
+                            .child(format!("{title} · {total}")),
                     )
-                    .child(
-                        Button::new(format!("mutate-all-{title}"))
-                            .ghost()
-                            .xsmall()
-                            .label(action)
-                            .disabled(self.repository_operation.is_some())
-                            .on_click(move |_, _, cx| {
-                                mutate_all.update(cx, |workbench, cx| {
-                                    workbench.mutate_repository_paths(paths.clone(), stage, cx);
-                                });
-                            }),
-                    ),
+                    .when(changes.len() == total, |heading| {
+                        heading.child(
+                            Button::new(format!("mutate-all-{title}"))
+                                .ghost()
+                                .xsmall()
+                                .label(action)
+                                .disabled(self.repository_operation.is_some())
+                                .on_click(move |_, _, cx| {
+                                    mutate_all.update(cx, |workbench, cx| {
+                                        workbench.mutate_repository_paths(paths.clone(), stage, cx);
+                                    });
+                                }),
+                        )
+                    }),
             )
             .children(
                 changes
@@ -195,6 +321,11 @@ impl AgentWorkbench {
         let review_view = view.clone();
         let commit_view = view.clone();
         let cancel_view = view;
+        let staged_files = if staged_count == 1 {
+            "1 file".to_owned()
+        } else {
+            format!("{staged_count} files")
+        };
 
         let mut form = v_flex()
             .gap(px(5.))
@@ -225,9 +356,7 @@ impl AgentWorkbench {
                     div()
                         .text_size(px(10.))
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!(
-                            "Commit {staged_count} staged files as “{message}”?"
-                        )),
+                        .child(format!("Commit {staged_files} as “{message}”?")),
                 )
                 .child(
                     h_flex()
@@ -263,7 +392,7 @@ impl AgentWorkbench {
                 Button::new("commit-staged")
                     .primary()
                     .small()
-                    .label(format!("Review commit · {staged_count} files"))
+                    .label(format!("Review commit · {staged_files}"))
                     .disabled(self.repository_operation.is_some())
                     .on_click(move |_, _, cx| {
                         review_view.update(cx, |workbench, cx| {
@@ -278,7 +407,7 @@ impl AgentWorkbench {
 
     fn render_change_row(
         &self,
-        change: &magenta_core::RepositoryChange,
+        change: &RepositoryChange,
         area: RepositoryDiffArea,
         view: Entity<Self>,
         cx: &App,
@@ -288,78 +417,64 @@ impl AgentWorkbench {
         } else {
             change.unstaged
         };
-        let kind = match area_kind {
-            Some(magenta_core::RepositoryChangeKind::Added) => "A",
-            Some(magenta_core::RepositoryChangeKind::Modified) => "M",
-            Some(magenta_core::RepositoryChangeKind::Deleted) => "D",
-            Some(magenta_core::RepositoryChangeKind::Renamed) => "R",
-            Some(magenta_core::RepositoryChangeKind::Untracked) => "?",
-            Some(magenta_core::RepositoryChangeKind::Conflicted) => "!",
-            None => "",
-        };
         let path = change.path.clone();
         let open_path = path.clone();
         let mutate_path = path.clone();
         let open = view.clone();
         let mutate = view;
-        let origin = if self.run_changes.contains_key(&path) && self.run_baseline.contains(&path) {
-            "This run · pre-existing"
-        } else if self.run_changes.contains_key(&path) {
-            "This run"
-        } else if self.run_baseline.contains(&path) {
-            "Pre-existing"
-        } else {
-            "Unknown origin"
+        let origin = match (
+            self.run_changes.contains_key(&path),
+            self.run_baseline.contains(&path),
+        ) {
+            (true, true) => Some("This run · pre-existing"),
+            (true, false) => Some("This run"),
+            (false, true) => Some("Pre-existing"),
+            (false, false) => None,
         };
+        let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+        let detail = origin.unwrap_or(directory);
+        let tooltip = change
+            .original_path
+            .as_ref()
+            .map_or_else(|| path.clone(), |original| format!("{original} → {path}"));
         let (action_label, action_name, diff_area) = if area == RepositoryDiffArea::Staged {
             ("−", "Unstage", "staged")
         } else {
             ("+", "Stage", "working tree")
         };
+        let selector = format!("view-change-{area:?}-{open_path}");
 
         h_flex()
             .w_full()
-            .gap(px(5.))
-            .p(px(5.))
-            .rounded(px(5.))
-            .hover(|style| style.bg(cx.theme().sidebar_accent))
+            .gap(px(3.))
             .child(
-                div()
-                    .w(px(12.))
-                    .text_size(px(10.))
-                    .font_bold()
-                    .text_color(cx.theme().primary)
-                    .child(kind),
-            )
-            .child(
-                v_flex()
-                    .min_w_0()
-                    .flex_1()
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(path),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(9.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(origin),
-                    ),
-            )
-            .child(
-                Button::new(format!("view-change-{area:?}-{open_path}"))
+                Button::new(selector.clone())
+                    .debug_selector(|| selector)
                     .ghost()
-                    .xsmall()
-                    .label("View")
-                    .accessibility_label(format!("View {diff_area} change for {open_path}"))
+                    .small()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(35.))
+                    .px(px(4.))
+                    .accessibility_label(format!(
+                        "View {diff_area} change for {tooltip}, {}",
+                        area_kind.map_or("Changed", kind_label)
+                    ))
+                    .tooltip(tooltip)
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap(px(7.))
+                            .when_some(area_kind, |row, kind| row.child(status_marker(kind, cx)))
+                            .child(Self::render_change_name(&path, detail, cx)),
+                    )
                     .on_click(move |_, window, cx| {
                         open.update(cx, |workbench, cx| {
                             workbench.open_repository_diff(open_path.clone(), area, window, cx);
                         });
-                    }),
+                    })
+                    .map(|button| tabbable_button(button, true)),
             )
             .child(
                 Button::new(format!("mutate-change-{area:?}-{mutate_path}"))
@@ -376,8 +491,34 @@ impl AgentWorkbench {
                                 cx,
                             );
                         });
-                    }),
+                    })
+                    .map(|button| tabbable_button(button, self.repository_operation.is_none())),
             )
             .into_any_element()
+    }
+
+    pub(super) fn render_change_name(path: &str, detail: &str, cx: &App) -> impl IntoElement {
+        let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .font_medium()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(name),
+            )
+            .when(!detail.is_empty(), |name| {
+                name.child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(cx.theme().muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(detail.to_owned()),
+                )
+            })
     }
 }

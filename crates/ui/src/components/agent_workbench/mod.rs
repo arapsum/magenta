@@ -16,7 +16,7 @@ mod tree;
 
 use std::{
     collections::{HashMap, HashSet},
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
@@ -26,7 +26,7 @@ use gpui_kit::component::{
     breadcrumb::{Breadcrumb, BreadcrumbItem},
     button::{Button, ButtonVariants as _, Toggle, ToggleGroup},
     h_flex,
-    input::{Editor, EditorState, Input, InputState, Position, TabSize},
+    input::{Editor, EditorState, Input, InputEvent, InputState, Position, TabSize},
     list::ListItem,
     resizable::{h_resizable, resizable_panel},
     scroll::ScrollableElement as _,
@@ -45,6 +45,8 @@ use magenta_core::{
     WorkspaceChangeKind, WorkspaceChangeState, WorkspaceDocument, WorkspaceEntry,
     WorkspaceEntryKind, WorkspaceError,
 };
+
+use self::changes::{BranchReview, ChangeFilter, ChangesView};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
@@ -263,6 +265,13 @@ pub struct AgentWorkbench {
     next_load_generation: u64,
     refresh_pending: bool,
     section: WorkbenchSection,
+    changes_view: ChangesView,
+    change_path_input: Entity<InputState>,
+    change_status_focus: gpui_kit::FocusHandle,
+    branch_base_focus: gpui_kit::FocusHandle,
+    worktree_filter: ChangeFilter,
+    branch_filter: ChangeFilter,
+    branch_review: BranchReview,
     repository_status: Option<RepositoryStatus>,
     repository_error: Option<String>,
     repository_loading: bool,

@@ -7,44 +7,7 @@ impl AgentWorkbench {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        struct WorkbenchKeysBound;
-        impl gpui_kit::Global for WorkbenchKeysBound {}
-        if !cx.has_global::<WorkbenchKeysBound>() {
-            cx.set_global(WorkbenchKeysBound);
-            cx.bind_keys([
-                gpui_kit::KeyBinding::new(
-                    "ctrl-tab",
-                    SelectNextWorkbenchTab,
-                    Some("AgentWorkbench"),
-                ),
-                gpui_kit::KeyBinding::new(
-                    "ctrl-shift-tab",
-                    SelectPreviousWorkbenchTab,
-                    Some("AgentWorkbench"),
-                ),
-                gpui_kit::KeyBinding::new(
-                    CLOSE_TAB_KEY,
-                    CloseActiveWorkbenchTab,
-                    Some("AgentWorkbench"),
-                ),
-                gpui_kit::KeyBinding::new(
-                    TOGGLE_VIEW_MODE_KEY,
-                    ToggleWorkbenchViewMode,
-                    Some("AgentWorkbench"),
-                ),
-                gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),
-                gpui_kit::KeyBinding::new(
-                    "enter",
-                    ConfirmWorkbenchFile,
-                    Some("AgentWorkbench > Tree"),
-                ),
-                gpui_kit::KeyBinding::new(
-                    "shift-f7",
-                    PreviousWorkbenchHunk,
-                    Some("AgentWorkbench"),
-                ),
-            ]);
-        }
+        bind_keys(cx);
 
         let tree_state = cx.new(|cx| TreeState::new(cx));
         let files_focus = cx.focus_handle().tab_stop(true);
@@ -61,6 +24,13 @@ impl AgentWorkbench {
         let files_blur_subscription =
             cx.on_focus_out(&files_focus, window, |_, _, _, cx| cx.notify());
         let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
+        let change_path_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Filter files…"));
+        let change_path_subscription = cx.subscribe(&change_path_input, |_, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
 
         let tree_subscription = cx.subscribe(&tree_state, move |view, _, event: &TreeEvent, cx| {
             if let TreeEvent::Expanded(path) = event {
@@ -89,6 +59,13 @@ impl AgentWorkbench {
             next_load_generation: 0,
             refresh_pending: false,
             section: WorkbenchSection::Files,
+            changes_view: ChangesView::WorkingTree,
+            change_path_input,
+            change_status_focus: cx.focus_handle().tab_stop(true),
+            branch_base_focus: cx.focus_handle().tab_stop(true),
+            worktree_filter: ChangeFilter::default(),
+            branch_filter: ChangeFilter::default(),
+            branch_review: BranchReview::default(),
             repository_status: None,
             repository_error: None,
             repository_loading: false,
@@ -106,6 +83,7 @@ impl AgentWorkbench {
                 tree_subscription,
                 files_focus_subscription,
                 files_blur_subscription,
+                change_path_subscription,
             ],
         }
     }
@@ -113,7 +91,7 @@ impl AgentWorkbench {
     pub fn set_project(
         &mut self,
         project: Option<Project>,
-        _window: &Window,
+        window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
         let unchanged = self.project.as_ref().map(|project| &project.root)
@@ -127,11 +105,29 @@ impl AgentWorkbench {
         self.project = project;
         self.reset_tree(cx);
 
+        if !self.change_path_input.read(cx).value().is_empty() {
+            cx.defer_in(window, |workbench, window, cx| {
+                workbench.change_path_input.update(cx, |input, cx| {
+                    input.set_value("", window, cx);
+                });
+                cx.notify();
+            });
+        }
+
         if self.project.is_some() {
             self.load_directory(String::new(), cx);
             self.refresh_repository(cx);
         }
         cx.notify();
+    }
+
+    pub(crate) fn set_project_name(&mut self, name: String, cx: &mut Context<'_, Self>) {
+        if let Some(project) = self.project.as_mut()
+            && project.name != name
+        {
+            project.name = name;
+            cx.notify();
+        }
     }
 
     pub fn show_change(
@@ -332,6 +328,7 @@ impl AgentWorkbench {
 
     pub(crate) fn suspend(&mut self) {
         self.repository_poll_task.take();
+        self.branch_review.stop_refresh();
     }
 
     pub fn prepare_to_show(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
@@ -362,6 +359,10 @@ impl AgentWorkbench {
         self.repository_status = None;
         self.repository_error = None;
         self.repository_loading = false;
+        self.changes_view = ChangesView::WorkingTree;
+        self.worktree_filter = ChangeFilter::default();
+        self.branch_filter = ChangeFilter::default();
+        self.branch_review = BranchReview::default();
 
         self.pending_commit = None;
         self.commit_error = None;
@@ -618,5 +619,34 @@ impl AgentWorkbench {
             .map_or_else(String::new, |(path, _)| path);
         self.load_directory(path, cx);
         cx.notify();
+    }
+}
+
+fn bind_keys(cx: &mut Context<'_, AgentWorkbench>) {
+    struct WorkbenchKeysBound;
+    impl gpui_kit::Global for WorkbenchKeysBound {}
+    if !cx.has_global::<WorkbenchKeysBound>() {
+        cx.set_global(WorkbenchKeysBound);
+        cx.bind_keys([
+            gpui_kit::KeyBinding::new("ctrl-tab", SelectNextWorkbenchTab, Some("AgentWorkbench")),
+            gpui_kit::KeyBinding::new(
+                "ctrl-shift-tab",
+                SelectPreviousWorkbenchTab,
+                Some("AgentWorkbench"),
+            ),
+            gpui_kit::KeyBinding::new(
+                CLOSE_TAB_KEY,
+                CloseActiveWorkbenchTab,
+                Some("AgentWorkbench"),
+            ),
+            gpui_kit::KeyBinding::new(
+                TOGGLE_VIEW_MODE_KEY,
+                ToggleWorkbenchViewMode,
+                Some("AgentWorkbench"),
+            ),
+            gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),
+            gpui_kit::KeyBinding::new("enter", ConfirmWorkbenchFile, Some("AgentWorkbench > Tree")),
+            gpui_kit::KeyBinding::new("shift-f7", PreviousWorkbenchHunk, Some("AgentWorkbench")),
+        ]);
     }
 }

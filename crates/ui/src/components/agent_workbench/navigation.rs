@@ -29,6 +29,7 @@ impl AgentWorkbench {
         if self.tab_index(&path).is_none() {
             return;
         }
+        self.branch_review.close_preview();
         self.closed_files.retain(|(closed, _)| closed != &path);
         self.active_path = Some(path);
         self.sync_tree_selection(cx);
@@ -175,6 +176,9 @@ impl AgentWorkbench {
     }
 
     pub(super) fn toggle_view_mode(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.branch_review.has_preview() {
+            return;
+        }
         let Some(path) = self.active_path.as_deref() else {
             return;
         };
@@ -194,6 +198,9 @@ impl AgentWorkbench {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.branch_review.has_preview() {
+            return;
+        }
         let Some(path) = self.active_path.as_deref() else {
             return;
         };

@@ -1,0 +1,333 @@
+use super::*;
+use futures_channel::oneshot;
+use gpui_kit::{
+    AppContext as _, Entity, Modifiers, VisualTestContext, WindowHandle, component::Root,
+};
+use magenta_core::{
+    RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff,
+    RepositoryBranchFile, RepositoryChange, RepositoryChangeKind, RepositoryError,
+    RepositoryErrorKind,
+};
+
+#[derive(Default)]
+struct ChangesRepository {
+    delayed_diff: Mutex<Option<oneshot::Receiver<RepositoryBranchDiff>>>,
+    external_filter: bool,
+}
+
+impl RepositoryAccess for ChangesRepository {
+    fn status(&self, root: PathBuf) -> RepositoryFuture<RepositoryStatus> {
+        let external_filter = self.external_filter;
+        Box::pin(async move {
+            if root.ends_with("non-repository") {
+                return Err(RepositoryError::new(
+                    RepositoryErrorKind::NotRepository,
+                    std::io::Error::other("Not a repository"),
+                ));
+            }
+            if external_filter {
+                return Err(RepositoryError::new(
+                    RepositoryErrorKind::Unsupported,
+                    std::io::Error::other("Tracked files use external Git filters"),
+                ));
+            }
+            Ok(RepositoryStatus {
+                branch: Some("feature".into()),
+                detached: false,
+                unborn: false,
+                changes: vec![
+                    RepositoryChange {
+                        path: "src/shared.rs".into(),
+                        original_path: None,
+                        staged: Some(RepositoryChangeKind::Modified),
+                        unstaged: Some(RepositoryChangeKind::Modified),
+                    },
+                    RepositoryChange {
+                        path: "README.md".into(),
+                        original_path: None,
+                        staged: None,
+                        unstaged: Some(RepositoryChangeKind::Untracked),
+                    },
+                ],
+            })
+        })
+    }
+
+    fn diff(
+        &self,
+        root: PathBuf,
+        path: String,
+        area: RepositoryDiffArea,
+    ) -> RepositoryFuture<RepositoryDiff> {
+        TestRepository.diff(root, path, area)
+    }
+
+    fn stage(&self, _: PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
+        panic!("review must never stage files")
+    }
+
+    fn unstage(&self, _: PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
+        panic!("review must never unstage files")
+    }
+
+    fn commit(&self, _: PathBuf, _: String) -> RepositoryFuture<RepositoryCommit> {
+        panic!("review must never commit")
+    }
+
+    fn local_branches(&self, _: PathBuf) -> RepositoryFuture<Vec<String>> {
+        Box::pin(async { Ok(vec!["main".into(), "release".into()]) })
+    }
+
+    fn branch_changes(
+        &self,
+        _: PathBuf,
+        base: String,
+    ) -> RepositoryFuture<RepositoryBranchChanges> {
+        Box::pin(async move {
+            let files = if base == "main" {
+                vec![
+                    RepositoryBranchFile {
+                        path: "src/shared.rs".into(),
+                        original_path: None,
+                        kind: RepositoryChangeKind::Modified,
+                    },
+                    RepositoryBranchFile {
+                        path: "docs/review.md".into(),
+                        original_path: Some("src/notes.md".into()),
+                        kind: RepositoryChangeKind::Renamed,
+                    },
+                ]
+            } else {
+                vec![RepositoryBranchFile {
+                    path: "RELEASE.md".into(),
+                    original_path: None,
+                    kind: RepositoryChangeKind::Added,
+                }]
+            };
+            Ok(RepositoryBranchChanges {
+                comparison: RepositoryBranchComparison {
+                    base,
+                    base_oid: "a".repeat(40),
+                    merge_base_oid: "b".repeat(40),
+                    head_oid: "c".repeat(40),
+                },
+                files,
+            })
+        })
+    }
+
+    fn branch_diff(
+        &self,
+        _: PathBuf,
+        _: RepositoryBranchComparison,
+        _: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        let delayed = self.delayed_diff.lock().unwrap().take();
+        Box::pin(async move {
+            match delayed {
+                Some(gate) => gate
+                    .await
+                    .map_err(|error| RepositoryError::new(RepositoryErrorKind::Other, error)),
+                None => Ok(RepositoryBranchDiff::Text(
+                    "@@ -1 +1 @@\n-old\n+committed\n".into(),
+                )),
+            }
+        })
+    }
+}
+
+fn changes_panel(
+    cx: &mut TestAppContext,
+    width: f32,
+    repository: Arc<ChangesRepository>,
+) -> (WindowHandle<Root>, Entity<AgentWorkbench>) {
+    cx.update(gpui_kit::init);
+    let projects = Arc::new(TestProjects::default());
+    let workbench = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let slot = workbench.clone();
+    let window = cx.open_window(size(px(width), px(640.)), move |window, cx| {
+        let workbench = cx.new(|cx| {
+            let mut workbench = AgentWorkbench::new(
+                ProjectCatalog::new(projects.clone(), projects),
+                repository,
+                window,
+                cx,
+            );
+            workbench.set_project(Some(project()), window, cx);
+            workbench.show_section(WorkbenchSection::Changes, window, cx);
+            workbench
+        });
+        slot.replace(Some(workbench.clone()));
+        Root::new(workbench, window, cx)
+    });
+    cx.run_until_parked();
+    (window, workbench.take().unwrap())
+}
+
+fn click(visual: &mut VisualTestContext, selector: &'static str) {
+    let bounds = visual
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("missing {selector}"));
+    visual.simulate_click(bounds.center(), Modifiers::default());
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn filters_worktree_areas_and_committed_paths_through_the_keyboard(cx: &mut TestAppContext) {
+    let (window, workbench) = changes_panel(cx, 960., Arc::new(ChangesRepository::default()));
+    workbench.read_with(cx, |workbench, _| {
+        assert_eq!(
+            workbench.project_git(),
+            Some((project().root, Some("feature · 2 changes".into())))
+        );
+    });
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, _| window.activate_window());
+    visual.run_until_parked();
+
+    click(&mut visual, "changes-path-filter");
+    visual.simulate_input("SRC/");
+    assert!(
+        visual
+            .debug_bounds("view-change-Staged-src/shared.rs")
+            .is_some()
+    );
+    assert!(
+        visual
+            .debug_bounds("view-change-Unstaged-src/shared.rs")
+            .is_some()
+    );
+    assert!(
+        visual
+            .debug_bounds("view-change-Unstaged-README.md")
+            .is_none()
+    );
+
+    visual.simulate_keystrokes("tab");
+    visual.update(|window, cx| window.draw(cx).clear(cx));
+    window
+        .update(cx, |_, window, cx| {
+            assert!(workbench.read(cx).change_status_focus.is_focused(window));
+        })
+        .unwrap();
+    visual.simulate_keystrokes("enter down down enter");
+    visual.run_until_parked();
+    assert!(
+        visual
+            .debug_bounds("view-change-Staged-src/shared.rs")
+            .is_some()
+    );
+    assert!(
+        visual
+            .debug_bounds("view-change-Unstaged-src/shared.rs")
+            .is_none()
+    );
+
+    click(&mut visual, "changes-branch");
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+    assert!(
+        visual
+            .debug_bounds("branch-change-docs/review.md")
+            .is_some()
+    );
+    assert!(
+        visual
+            .debug_bounds("view-change-Staged-src/shared.rs")
+            .is_none()
+    );
+
+    click(&mut visual, "changes-status-filter");
+    visual.simulate_keystrokes("down down down down down enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_none());
+    assert!(
+        visual
+            .debug_bounds("branch-change-docs/review.md")
+            .is_some()
+    );
+    click(&mut visual, "branch-change-docs/review.md");
+    assert!(visual.debug_bounds("branch-diff-preview").is_some());
+    click(&mut visual, "close-branch-diff");
+    click(&mut visual, "clear-change-filters");
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+    assert!(visual.debug_bounds("clear-change-filters").is_none());
+    workbench.read_with(cx, |workbench, _| assert!(workbench.tabs.is_empty()));
+}
+
+#[gpui_kit::test]
+fn changing_base_discards_a_pending_diff_and_project_switch_clears_git(cx: &mut TestAppContext) {
+    let (reply, pending) = oneshot::channel();
+    let (window, workbench) = changes_panel(
+        cx,
+        960.,
+        Arc::new(ChangesRepository {
+            delayed_diff: Mutex::new(Some(pending)),
+            ..ChangesRepository::default()
+        }),
+    );
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "changes-branch");
+    click(&mut visual, "branch-change-src/shared.rs");
+    assert!(visual.debug_bounds("branch-diff-preview").is_some());
+
+    click(&mut visual, "branch-base");
+    visual.simulate_keystrokes("down down enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("branch-change-RELEASE.md").is_some());
+    _ = reply.send(RepositoryBranchDiff::Text("stale old base".into()));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("branch-diff-preview").is_none());
+
+    window
+        .update(cx, |_, window, cx| {
+            let other = Project {
+                root: "/workspace/non-repository".into(),
+                ..project()
+            };
+            workbench.update(cx, |workbench, cx| {
+                workbench.set_project(Some(other), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    workbench.read_with(cx, |workbench, _| {
+        assert_eq!(
+            workbench.project_git(),
+            Some(("/workspace/non-repository".into(), None))
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn compact_branch_preview_returns_to_the_comparison_list(cx: &mut TestAppContext) {
+    let (window, _) = changes_panel(cx, 360., Arc::new(ChangesRepository::default()));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "changes-branch");
+    click(&mut visual, "branch-change-src/shared.rs");
+    assert!(visual.debug_bounds("branch-diff-preview").is_some());
+    assert!(visual.debug_bounds("changes-path-filter").is_none());
+    click(&mut visual, "close-branch-diff");
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+    assert!(visual.debug_bounds("branch-diff-preview").is_none());
+}
+
+#[gpui_kit::test]
+fn committed_review_is_available_when_worktree_status_cannot_run(cx: &mut TestAppContext) {
+    let (window, workbench) = changes_panel(
+        cx,
+        960.,
+        Arc::new(ChangesRepository {
+            external_filter: true,
+            ..ChangesRepository::default()
+        }),
+    );
+    workbench.read_with(cx, |workbench, _| {
+        assert_eq!(workbench.project_git(), Some((project().root, None)));
+    });
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "changes-branch");
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+}
