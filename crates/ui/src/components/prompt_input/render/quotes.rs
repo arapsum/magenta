@@ -196,7 +196,7 @@ impl PromptComposer {
                         let selected = token.is_selected();
                         let accent = cx.theme().magenta;
                         let multiple = positions.len() > 1;
-                        h_flex()
+                        let chip = h_flex()
                             .h(token.line_height())
                             .max_w(token.available_width())
                             .px(px(5.))
@@ -222,7 +222,8 @@ impl PromptComposer {
                                 format!("Quote {}", index + 1)
                             } else {
                                 "Quote".to_owned()
-                            })
+                            });
+                        div().px(px(3.)).child(chip)
                     })
                     .on_token_click(cx.listener(
                         |composer,
