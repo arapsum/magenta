@@ -175,7 +175,12 @@ impl TemporaryChat {
                     .w_full()
                     .gap(px(10.))
                     .child(
-                        div()
+                        v_flex()
+                            .when(
+                                turn.segments.iter().any(RenderedUserSegment::is_quote),
+                                gpui_kit::Styled::w_full,
+                            )
+                            .gap(px(8.))
                             .ml_auto()
                             .max_w(gpui_kit::relative(0.88))
                             .rounded(px(10.))
@@ -185,7 +190,7 @@ impl TemporaryChat {
                             .text_size(px(14.))
                             .line_height(px(21.))
                             .whitespace_normal()
-                            .child(turn.question.clone()),
+                            .children(turn.segments.iter().map(|segment| segment.render(cx))),
                     )
                     .child(
                         h_flex()

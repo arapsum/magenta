@@ -27,14 +27,14 @@ use super::{
     math::{MarkdownMathPlugin, MathCache},
 };
 
-/// Keep parsed text and any rendered formulas on the temporary turn itself.
+/// Keep parsed text and any rendered formulas with the turn or passage.
 /// A provider-supplied image must never make a request on this user's behalf.
-pub struct TemporaryReply {
+pub struct MessageMarkdown {
     markdown: Entity<TextViewState>,
     math: Arc<MathCache>,
 }
 
-impl TemporaryReply {
+impl MessageMarkdown {
     pub(crate) fn new(text: &str, cx: &mut App) -> Self {
         let source = super::markdown::normalize_for_text_view(text);
         Self {
@@ -53,11 +53,12 @@ impl TemporaryReply {
             .update(cx, |view, cx| view.set_text(&source, cx));
     }
 
-    pub(crate) fn render(&self, cx: &App) -> AnyElement {
+    pub(crate) fn render(&self, cx: &App) -> TextView {
         let id = self.markdown.entity_id().as_u64();
         TextView::new(&self.markdown)
             .image_source(|_| "icons/image-off.svg".into())
             .selectable(true)
+            .selection_format(gpui_kit::component::text::SelectionFormat::Source)
             .plugin(MarkdownMathPlugin::new(self.math.clone()))
             .plugin(MarkdownInlineCodePlugin)
             .style(conversation_text_style(cx))
@@ -70,7 +71,6 @@ impl TemporaryReply {
                     .value(block.code())
                     .tooltip("Copy code")
             })
-            .into_any_element()
     }
 }
 

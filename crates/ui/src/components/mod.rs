@@ -9,11 +9,13 @@ pub mod prompt_input;
 mod provider_icon;
 pub mod sidebar;
 pub mod titlebar;
+mod user_message;
 pub mod visual;
 pub mod workspace;
 
-pub use premium_markdown::TemporaryReply;
+pub use premium_markdown::MessageMarkdown;
 pub use provider_icon::{model_icon, provider_icon};
+pub use user_message::RenderedUserSegment;
 pub use visual::tabbable_button;
 
 pub fn select_second_segment(checks: &[bool], second_selected: bool) -> bool {

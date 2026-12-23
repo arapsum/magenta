@@ -9,6 +9,7 @@ pub(super) struct FencedCodeBlock {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ContentSegment {
     Text(String),
+    Quote(String),
     Code(FencedCodeBlock),
 }
 
@@ -38,6 +39,34 @@ pub(super) fn parse_segments(source: &str) -> Vec<ContentSegment> {
     let mut line_index = 0;
 
     while line_index < lines.len() {
+        // Consume one layer of blockquote markers only. The fence branch below
+        // skips entire code blocks, where a leading > is always literal.
+        if quoted_line(lines[line_index].text).is_some() {
+            let start = lines[line_index].start;
+            let mut body = String::new();
+            while let Some(line) = lines.get(line_index)
+                && let Some(inner) = quoted_line(line.text)
+            {
+                if line.start != start {
+                    body.push('\n');
+                }
+                body.push_str(inner);
+                line_index += 1;
+            }
+            if !body.trim().is_empty() {
+                let before = source[plain_start..start].trim_end_matches(['\r', '\n']);
+                if !before.is_empty() {
+                    segments.push(ContentSegment::Text(before.to_owned()));
+                }
+                segments.push(ContentSegment::Quote(body));
+                plain_start = lines[line_index - 1].next_start;
+                if let Some(blank) = lines.get(line_index).filter(|line| line.text.is_empty()) {
+                    plain_start = blank.next_start;
+                    line_index += 1;
+                }
+            }
+            continue;
+        }
         let Some(opening) = opening_fence(lines[line_index].text) else {
             line_index += 1;
             continue;
@@ -79,12 +108,20 @@ pub(super) fn parse_segments(source: &str) -> Vec<ContentSegment> {
     segments
 }
 
+fn quoted_line(line: &str) -> Option<&str> {
+    if line == ">" {
+        Some("")
+    } else {
+        line.strip_prefix("> ")
+    }
+}
+
 pub(super) fn fenced_blocks(source: &str) -> Vec<FencedCodeBlock> {
     parse_segments(source)
         .into_iter()
         .filter_map(|segment| match segment {
             ContentSegment::Code(block) => Some(block),
-            ContentSegment::Text(_) => None,
+            ContentSegment::Text(_) | ContentSegment::Quote(_) => None,
         })
         .collect()
 }

@@ -118,6 +118,7 @@ impl ConversationView {
                 this.child(
                     TextView::new(markdown)
                         .selectable(true)
+                        .selection_format(gpui_kit::component::text::SelectionFormat::Source)
                         .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
                         .plugin(PremiumStepHeadingPlugin)
                         .plugin(MarkdownInlineCodePlugin)

@@ -3,6 +3,7 @@
 mod activity;
 mod panels;
 mod picker;
+mod quotes;
 mod reading;
 mod settings;
 mod workbench;

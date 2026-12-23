@@ -106,51 +106,15 @@ impl ConversationView {
         view: &Entity<Self>,
         cx: &App,
     ) -> AnyElement {
-        let message_id = message.message.id.0;
         let has_text = !message.message.content.trim().is_empty();
-        let style = TextViewStyle {
-            paragraph_gap: rems(0.45),
-            is_dark: cx.theme().is_dark(),
-            ..Default::default()
-        };
-        let segments =
-            message.user_segments.iter().enumerate().map(
-                |(segment_index, segment)| match segment {
-                    RenderedUserSegment::Text(text) => inline_code::render_plain_text(text, cx),
-                    RenderedUserSegment::Code {
-                        source_start,
-                        markdown,
-                    } => {
-                        let code_id = message_id.wrapping_add(*source_start as u64);
-                        let code_style = style.clone();
-                        TextView::new(markdown)
-                            .selectable(true)
-                            .style(code_style)
-                            .w_full()
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .code_block_actions(move |code_block, _window, app| {
-                                let code_id = code_id.wrapping_add(segment_index as u64);
-                                let language = code_block.lang().unwrap_or_else(|| "Code".into());
-                                h_flex()
-                                    .items_center()
-                                    .gap(px(5.))
-                                    .child(
-                                        div()
-                                            .text_size(px(10.))
-                                            .text_color(app.theme().muted_foreground)
-                                            .child(language),
-                                    )
-                                    .child(
-                                        Clipboard::new(("copy-user-code", code_id))
-                                            .value(code_block.code())
-                                            .tooltip("Copy code"),
-                                    )
-                            })
-                            .into_any_element()
-                    }
-                },
-            );
+        let segments = message
+            .user_segments
+            .iter()
+            .map(|segment| segment.render(cx));
+        let quoted = message
+            .user_segments
+            .iter()
+            .any(RenderedUserSegment::is_quote);
 
         let attachments = self.render_user_attachments(&message.message, view, cx);
         let command_badge = message.message.command_id.as_ref().map(|command| {
@@ -175,6 +139,7 @@ impl ConversationView {
             .when(has_message_bubble, |this| {
                 this.child(
                     div()
+                        .when(quoted, gpui_kit::Styled::w_full)
                         .max_w(USER_MESSAGE_MAX_WIDTH)
                         .px(px(16.))
                         .py(px(11.))

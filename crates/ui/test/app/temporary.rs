@@ -241,6 +241,7 @@ fn side_chat_sends_only_reviewed_text_and_returns_a_quote_once(cx: &mut TestAppC
     visual.run_until_parked();
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     send(&mut visual, "Explain");
+    assert!(visual.debug_bounds("quote-body").is_some());
     assert!(visual.debug_bounds("side-bring-back-0").is_none());
     complete_side_reply(&first, "Short reply", &visual);
     send(&mut visual, "Elaborate");
@@ -324,4 +325,26 @@ fn stopped_side_chat_retries_with_source_and_never_inserts_into_a_replaced_tab(
     click(&mut visual, "side-bring-back-1");
     assert!(!view.read_with(cx, |main, cx| main.tab.composer.read(cx).has_draft(cx)));
     assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
+fn long_quotes_expand_in_place_and_collapse_again(cx: &mut TestAppContext) {
+    let mut page = page(7);
+    page.page.messages.push(stored_message(
+        &page,
+        18,
+        MessageRole::User,
+        "> **First** paragraph\n>\n> ### Steps\n>\n> - Do this\n> - Then this\n\nElaborate",
+    ));
+    let (window, _) = load_page(cx, connected(), page);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let preview = visual.debug_bounds("quote-preview").unwrap();
+    click(&mut visual, "toggle-quote");
+    let full = visual.debug_bounds("quote-body").unwrap();
+    assert!(full.size.height > preview.size.height);
+    click(&mut visual, "toggle-quote");
+    assert_eq!(
+        visual.debug_bounds("quote-preview").unwrap().size,
+        preview.size
+    );
 }

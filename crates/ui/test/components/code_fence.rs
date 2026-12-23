@@ -86,3 +86,31 @@ fn does_not_pair_inline_or_nested_fences() {
     assert_eq!(opening_fence_after_newline(inline, inline.len()), None);
     assert_eq!(opening_fence_after_newline(nested, nested.len()), None);
 }
+
+#[test]
+fn quotes_unwrap_one_layer_and_keep_their_own_markdown() {
+    let source = "Draft\n\n> **One**\n>\n> > nested\n> ```rust\n>     x > y\n> ```\n\nNext";
+    assert_eq!(
+        parse_segments(source),
+        vec![
+            ContentSegment::Text("Draft".into()),
+            ContentSegment::Quote("**One**\n\n> nested\n```rust\n    x > y\n```".into()),
+            ContentSegment::Text("Next".into()),
+        ]
+    );
+    assert!(fenced_blocks(source).is_empty());
+    assert_eq!(
+        parse_segments("> A\r\n\r\n> B"),
+        vec![
+            ContentSegment::Quote("A".into()),
+            ContentSegment::Quote("B".into())
+        ]
+    );
+    let literal = ">12\n>\n  > indented\n";
+    assert_eq!(
+        parse_segments(literal),
+        vec![ContentSegment::Text(literal.into())]
+    );
+    let blocks = fenced_blocks("```sh\n> file\n```");
+    assert_eq!(blocks[0].code, "> file\n");
+}

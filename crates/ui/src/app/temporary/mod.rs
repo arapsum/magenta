@@ -4,6 +4,7 @@ mod side;
 
 use super::transient::{Answer, Status};
 use super::*;
+use crate::components::RenderedUserSegment;
 use futures_util::StreamExt as _;
 use gpui_kit::{App, ScrollHandle, component::input::TextareaState};
 use magenta_core::{ContextBudgetReport, GenerationConfig, GenerationStream};
@@ -43,6 +44,7 @@ pub(super) struct TemporaryChat {
 
 struct Turn {
     question: String,
+    segments: Vec<RenderedUserSegment>,
     answer: Answer,
     added_to_draft: bool,
 }
@@ -163,6 +165,7 @@ impl MainView {
         let answer = Answer::new(generation.model.0.clone(), Self::read_temporary(stream, cx));
         if let Some(chat) = &mut self.temporary {
             chat.turns.push(Turn {
+                segments: RenderedUserSegment::parse(&question, cx),
                 question,
                 answer,
                 added_to_draft: false,

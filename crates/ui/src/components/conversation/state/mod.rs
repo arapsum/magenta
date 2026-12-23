@@ -587,24 +587,24 @@ impl ConversationView {
                     Vec::new(),
                 )
             }
-            MessageRole::User => (
-                None,
-                None,
-                code_fence::parse_segments(&message.content)
-                    .into_iter()
-                    .map(|segment| match segment {
-                        ContentSegment::Text(text) => RenderedUserSegment::Text(text),
-                        ContentSegment::Code(block) => {
-                            let source_start = block.source_start;
-                            let markdown = code_fence::markdown_for_block(&block);
-                            RenderedUserSegment::Code {
-                                source_start,
-                                markdown: cx.new(|cx| TextViewState::markdown(&markdown, cx)),
+            MessageRole::User => {
+                let segments = RenderedUserSegment::parse(&message.content, cx);
+                for segment in &segments {
+                    if let RenderedUserSegment::Quote(quote) = segment {
+                        let id = message.id;
+                        cx.observe(quote, move |view, _, cx| {
+                            if let Some(index) =
+                                view.messages.iter().position(|item| item.message.id == id)
+                            {
+                                view.list_state.remeasure_items(index..index + 1);
+                                cx.notify();
                             }
-                        }
-                    })
-                    .collect(),
-            ),
+                        })
+                        .detach();
+                    }
+                }
+                (None, None, segments)
+            }
         };
         RenderedMessage {
             message,

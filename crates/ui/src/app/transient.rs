@@ -1,12 +1,12 @@
 //! A plain text reply held only by an open comparison or temporary chat.
-use crate::components::TemporaryReply;
+use crate::components::MessageMarkdown;
 use gpui_kit::{App, Task};
 use magenta_core::{FinishReason, GenerationEvent, ProviderError, TokenUsage};
 
 pub(super) struct Answer {
     pub(super) model: String,
     pub(super) text: String,
-    pub(super) formatted: Option<TemporaryReply>,
+    pub(super) formatted: Option<MessageMarkdown>,
     pub(super) usage: Option<TokenUsage>,
     pub(super) status: Status,
     pub(super) task: Option<Task<()>>,
@@ -61,7 +61,7 @@ impl Answer {
                 } else {
                     if !text.is_empty() {
                         self.formatted
-                            .get_or_insert_with(|| TemporaryReply::new("", cx))
+                            .get_or_insert_with(|| MessageMarkdown::new("", cx))
                             .append(&text, cx);
                         self.text.push_str(&text);
                     }

@@ -21,7 +21,7 @@ use gpui_kit::component::{
     clipboard::Clipboard,
     h_flex,
     scroll::ScrollableElement as _,
-    text::{TextView, TextViewState, TextViewStyle},
+    text::{TextView, TextViewState},
     v_flex,
 };
 use gpui_kit::{
@@ -41,8 +41,8 @@ use magenta_core::{
 };
 
 use crate::components::{
-    code_fence::{self, ContentSegment},
-    inline_code::{self, MarkdownInlineCodePlugin},
+    RenderedUserSegment,
+    inline_code::MarkdownInlineCodePlugin,
     markdown,
     math::{FormulaKey, MarkdownMathPlugin, MathCache},
     premium_markdown::{
@@ -319,14 +319,6 @@ struct RenderedMessage {
 struct AttachmentPreview {
     path: PathBuf,
     name: String,
-}
-
-enum RenderedUserSegment {
-    Text(String),
-    Code {
-        source_start: usize,
-        markdown: Entity<TextViewState>,
-    },
 }
 
 pub struct ConversationView {

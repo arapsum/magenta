@@ -1,12 +1,14 @@
 //! A side chat is an explicit excerpt and an in-memory exchange. Returning
 //! a reply only appends to the original tab, even if navigation was pending.
 use super::*;
-use crate::components::tabbable_button;
+use crate::components::{MessageMarkdown, tabbable_button};
 use gpui_kit::component::Disableable as _;
 
 pub(super) struct SideChat {
     origin: (u64, Option<ConversationId>),
     quote: SharedString,
+    source: SharedString,
+    passage: MessageMarkdown,
 }
 
 impl SideChat {
@@ -18,10 +20,21 @@ impl SideChat {
             .gap(px(10.))
             .p(px(18.))
             .child(
-                div()
+                h_flex()
+                    .gap(px(6.))
                     .font_medium()
                     .text_size(px(14.))
-                    .child("Included with your first question"),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .flex_1()
+                            .child("Included with your first question"),
+                    )
+                    .child(
+                        gpui_kit::component::clipboard::Clipboard::new("side-copy-quote")
+                            .value(self.source.clone())
+                            .tooltip("Copy quote as Markdown"),
+                    ),
             )
             .child(
                 div()
@@ -44,7 +57,7 @@ impl SideChat {
                     .text_size(px(14.))
                     .line_height(px(22.))
                     .whitespace_normal()
-                    .child(self.quote.clone()),
+                    .child(self.passage.render(cx)),
             )
             .into_any_element()
     }
@@ -146,6 +159,8 @@ impl MainView {
             chat.side = Some(SideChat {
                 origin: (self.tab.key(), self.tab.id),
                 quote: PromptComposer::quoted_text(text).into(),
+                source: text.to_owned().into(),
+                passage: MessageMarkdown::new(text, cx),
             });
             cx.notify();
         }
