@@ -94,3 +94,24 @@ fn next_question_from_an_older_page_recovers_from_failure_and_reactivates_input(
         assert!(main.history_error.is_none());
     });
 }
+
+#[gpui_kit::test]
+fn question_menu_jumps_over_replies_and_keeps_the_current_draft(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let mut thread = turns(1);
+    let next = stored_message(&thread, 4, MessageRole::User, "第二个问题\nWhat next?");
+    thread.page.messages.push(next);
+    let (window, view) = load_page(cx, ports.clone(), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Unsent");
+    super::reuse_prompt::click(&mut visual, "titlebar-questions");
+    visual.simulate_keystrokes("down down enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("current-question-4").is_some());
+    visual.simulate_input(" draft");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Unsent draft");
+        assert_eq!(main.tab.id, Some(ConversationId(8)));
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

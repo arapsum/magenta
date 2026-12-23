@@ -1,6 +1,14 @@
 use super::*;
 
 impl ConversationView {
+    pub(crate) fn page_questions(&self) -> impl Iterator<Item = (&Message, bool)> {
+        self.messages
+            .iter()
+            .map(|item| &item.message)
+            .filter(|message| message.role == MessageRole::User)
+            .map(|message| (message, self.question_cursor == Some(message.id)))
+    }
+
     /// Step by user turns, independent of how many assistant messages follow each one.
     /// Return false only if an adjacent history page is needed.
     pub(crate) fn step_question(&mut self, forward: bool, cx: &mut Context<'_, Self>) -> bool {

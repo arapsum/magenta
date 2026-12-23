@@ -131,6 +131,9 @@ impl MainView {
             .items_center()
             .gap(px(4.))
             .pr(px(10.))
+            .when(labels && self.has_question_list(cx), |row| {
+                row.child(Self::question_trigger(cx.entity()))
+            })
             .when(budget > px(0.), |row| {
                 row.child(
                     button(
@@ -429,6 +432,16 @@ impl MainView {
                     );
                 }
                 menu = menu.item(PopupMenuItem::separator());
+                if main.has_question_list(cx) {
+                    let target = view.clone();
+                    menu = menu.submenu(
+                        "Questions on this page",
+                        window,
+                        cx,
+                        move |menu, window, cx| Self::question_menu(&target, menu, window, cx),
+                    );
+                }
+                let main = view.read(cx);
                 menu = main.saved_chat_actions(menu, &view, window, cx);
                 for action in Self::tab_order_menu_items(main, &view, window) {
                     menu = menu.item(action);
