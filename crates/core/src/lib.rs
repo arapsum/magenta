@@ -22,6 +22,7 @@ mod project;
 mod prompts;
 mod provider_commands;
 mod repository;
+mod saved_searches;
 mod settings;
 mod storage;
 mod workspace;
@@ -75,6 +76,9 @@ pub use provider_commands::{
 pub use repository::{
     RepositoryAccess, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
     RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
+};
+pub use saved_searches::{
+    MAX_SAVED_SEARCHES, MAX_SEARCH_CHARS, SavedSearchError, SavedSearchStore,
 };
 pub use settings::{
     AppSettings, AppearanceMode, ChatBackend, FontChoice, GenerationPreference, GenerationSettings,

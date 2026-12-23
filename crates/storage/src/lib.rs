@@ -16,6 +16,7 @@ mod migrations;
 mod notes;
 mod prompts;
 mod records;
+mod saved_searches;
 mod search;
 mod settings;
 mod turns;
@@ -26,6 +27,7 @@ pub use agent_database::TursoAgentDatabase;
 pub use embeddings::LocalEmbeddingProvider;
 pub use notes::JsonNoteStore;
 pub use prompts::JsonPromptStore;
+pub use saved_searches::JsonSavedSearchStore;
 pub use settings::TomlSettingsStore;
 pub use turso_app::TursoAppStore;
 
