@@ -90,3 +90,63 @@ fn file_bookmarks_are_scoped_to_a_registration_across_restarts() {
         assert_eq!(store.project_landmarks(first).await.unwrap(), []);
     });
 }
+
+#[test]
+fn bookmark_limit_rolls_back_new_lines_but_allows_renaming() {
+    use magenta_core::MAX_PROJECT_LANDMARKS;
+
+    smol::block_on(async {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("limits.db");
+        let root = directory.path().join("source");
+        {
+            let store = TursoAppStore::new(database.clone());
+            store.initialize().await.unwrap();
+            store
+                .upsert_project(Project {
+                    name: "Source".into(),
+                    root: root.clone(),
+                    added_at: Timestamp(1),
+                    last_opened_at: Timestamp(1),
+                })
+                .await
+                .unwrap();
+        }
+        // Seed the limit without opening hundreds of separate Turso connections.
+        let limit = u32::try_from(MAX_PROJECT_LANDMARKS).unwrap();
+        rusqlite::Connection::open(&database).unwrap().execute(
+            "WITH RECURSIVE lines(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM lines WHERE n+1<?1)
+             INSERT INTO project_landmarks(root,path,line,column_index,name)
+             SELECT root,'main.rs',n,0,'Bookmark' FROM projects CROSS JOIN lines",
+            [limit],
+        ).unwrap();
+        let store = TursoAppStore::new(database);
+        store.initialize().await.unwrap();
+        let rename = |line| {
+            Edit::Save(ProjectLandmark {
+                path: "main.rs".into(),
+                line,
+                column: 1,
+                name: "Entry".into(),
+            })
+        };
+        assert_eq!(
+            store
+                .update_project_landmark(root.clone(), rename(limit))
+                .await
+                .unwrap_err()
+                .kind,
+            StorageErrorKind::Conflict,
+        );
+        let items = store
+            .update_project_landmark(root.clone(), rename(0))
+            .await
+            .unwrap();
+        assert_eq!(items.len(), MAX_PROJECT_LANDMARKS);
+        assert_eq!(
+            items.iter().find(|mark| mark.line == 0).unwrap().name,
+            "Entry"
+        );
+        assert_eq!(store.project_landmarks(root).await.unwrap(), items);
+    });
+}
