@@ -169,6 +169,9 @@ pub(super) fn open(
     cx: &mut gpui_kit::Context<'_, MainView>,
 ) {
     main.tabs.repository = Some(repository);
+    main.sidebar.update(cx, |sidebar, cx| {
+        sidebar.set_projects(vec![worktrees::project()], cx);
+    });
     main.set_project(Some(worktrees::project()), window, cx);
     main.open_project_commits(path.map(str::to_owned), window, cx);
 }

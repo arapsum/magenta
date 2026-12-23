@@ -129,16 +129,16 @@ fn mount_project(
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
             main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
-            main.set_project(
-                Some(Project {
-                    name: "Magenta".into(),
-                    root: PathBuf::from(ROOT),
-                    added_at: Timestamp(0),
-                    last_opened_at: Timestamp(0),
-                }),
-                window,
-                cx,
-            );
+            let project = Project {
+                name: "Magenta".into(),
+                root: PathBuf::from(ROOT),
+                added_at: Timestamp(0),
+                last_opened_at: Timestamp(0),
+            };
+            main.sidebar.update(cx, |sidebar, cx| {
+                sidebar.set_projects(vec![project.clone()], cx);
+            });
+            main.set_project(Some(project), window, cx);
             main.tab.workbench_open = true;
             workbench
         })

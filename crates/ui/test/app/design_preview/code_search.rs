@@ -58,6 +58,9 @@ fn export_code_search_previews() {
                 main.projects = Some(ProjectCatalog::new(ports.clone(), ports));
                 let project =
                     main.project_for_history(PathBuf::from("/home/alex/projects/magenta"), cx);
+                main.sidebar.update(cx, |sidebar, cx| {
+                    sidebar.set_projects(vec![project.clone()], cx);
+                });
                 main.set_project(Some(project), window, cx);
                 main.open_project_search(Some("layout".into()), window, cx);
             });
@@ -77,6 +80,8 @@ fn export_code_search_previews() {
             window.input("tests/**", cx);
         })
         .unwrap();
+        // Finish the native checkbox animation before capturing its mark.
+        cx.advance_clock(std::time::Duration::from_millis(650));
         save(&mut cx, handle, &format!("{name}-project-search"));
     }
 }
