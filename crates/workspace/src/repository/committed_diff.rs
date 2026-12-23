@@ -125,7 +125,7 @@ fn parse_changes(bytes: &[u8]) -> Result<Vec<ChangeRecord>, RepositoryError> {
         let code = status
             .rsplit(|byte| *byte == b' ')
             .next()
-            .and_then(|field| field.first());
+            .and_then(|field| field.first().copied());
         let kind = match code {
             Some(b'A') => RepositoryChangeKind::Added,
             Some(b'D') => RepositoryChangeKind::Deleted,

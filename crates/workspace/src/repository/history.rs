@@ -32,8 +32,7 @@ pub(super) fn history(
         }
     }
     let head_oid = resolve_head(&root)?;
-    let mut commits = Vec::new();
-    if let Some(oid) = &head_oid {
+    let mut commits = if let Some(oid) = &head_oid {
         let reader = reader(&root)?;
         let mut log = log_command(&reader, oid);
         log.args(["--date-order", "--max-count"])
@@ -44,8 +43,10 @@ pub(super) fn history(
         } else {
             log.args(["--no-follow", oid, "--"]);
         }
-        commits = read_summaries(&success(git_output(&mut log)?)?.stdout)?;
-    }
+        read_summaries(&success(git_output(&mut log)?)?.stdout)?
+    } else {
+        Vec::new()
+    };
     let has_more = commits.len() > RECENT_COMMITS;
     commits.truncate(RECENT_COMMITS);
     Ok(RepositoryCommitHistory {

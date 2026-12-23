@@ -183,7 +183,7 @@ fn history_handles_unborn_empty_and_shallow_repositories() {
     let root = directory.path();
     let empty = history(root, None).unwrap();
     assert_eq!(empty.head_oid, None);
-    assert!(empty.commits.is_empty());
+    assert_eq!(empty.commits, []);
     assert!(history(root, Some(Path::new("../outside"))).is_err());
     assert!(history(root, Some(Path::new(".git/config"))).is_err());
     let subdirectory = root.join("nested");
@@ -200,14 +200,14 @@ fn history_handles_unborn_empty_and_shallow_repositories() {
         &["commit", "--allow-empty", "-qm", "Record an empty commit"],
     );
     let head = parse_oid(&fixture(root, &["rev-parse", "HEAD"])).unwrap();
-    assert!(changes(root, &head).unwrap().files.is_empty());
+    assert_eq!(changes(root, &head).unwrap().files, []);
     assert!(changes(root, "HEAD").is_err());
     assert!(changes(root, &head[..12]).is_err());
-    assert!(
+    assert_eq!(
         history(root, Some(Path::new("missing.txt")))
             .unwrap()
-            .commits
-            .is_empty()
+            .commits,
+        [],
     );
 
     fs::write(root.join(".git/shallow"), format!("{head}\n")).unwrap();
@@ -229,16 +229,16 @@ fn commit_paths_preserve_delimiters_and_non_utf8_bytes() {
 
     let directory = repository();
     let root = directory.path();
-    let path = Path::new(OsStr::from_bytes(b"--[literal]\n\xff.txt"));
-    fs::write(root.join(path), "committed contents\n").unwrap();
+    let unusual = Path::new(OsStr::from_bytes(b"--[literal]\n\xff.txt"));
+    fs::write(root.join(unusual), "committed contents\n").unwrap();
     let oid = commit_all(
         root,
         "Add unusual file",
         "NUL-delimited paths stay literal.",
     );
     let selected = changes(root, &oid).unwrap();
-    assert_eq!(selected.files[0].path, path);
-    assert_eq!(history(root, Some(path)).unwrap().commits[0].oid, oid);
+    assert_eq!(selected.files[0].path, unusual);
+    assert_eq!(history(root, Some(unusual)).unwrap().commits[0].oid, oid);
     let patch = text(diff(root, &oid, &selected.files[0]).unwrap());
     assert!(patch.contains("+committed contents\n"));
 }
