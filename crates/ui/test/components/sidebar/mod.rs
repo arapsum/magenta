@@ -7,6 +7,8 @@ use magenta_core::{ProviderAccount, ProviderId};
 
 use super::{ProfileDetails, account_dropdown::AccountDropdown, profile_details};
 
+mod projects;
+
 struct AccountDropdownHarness;
 
 impl Render for AccountDropdownHarness {

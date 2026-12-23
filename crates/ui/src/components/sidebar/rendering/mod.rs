@@ -2,7 +2,6 @@ mod periods;
 
 use super::*;
 use crate::components::provider_icon;
-use gpui_kit::component::spinner::Spinner;
 
 impl SidebarView {
     pub(super) fn brand_header(view: Entity<Self>, cx: &App) -> AnyElement {
@@ -192,29 +191,7 @@ impl SidebarView {
                             .child(conversation.title.clone()),
                     )
                     .when_some(conversation.activity, |this, activity| {
-                        this.child(match activity {
-                            ConversationActivity::Running => Spinner::new()
-                                .xsmall()
-                                .color(cx.theme().warning)
-                                .into_any_element(),
-                            ConversationActivity::AwaitingApproval => Icon::empty()
-                                .path("icons/agent-shield-check.svg")
-                                .xsmall()
-                                .text_color(cx.theme().warning)
-                                .into_any_element(),
-                            ConversationActivity::NewReply => div()
-                                .flex_none()
-                                .rounded_full()
-                                .size(px(7.))
-                                .bg(cx.theme().success)
-                                .into_any_element(),
-                            ConversationActivity::FailedReply | ConversationActivity::Unsaved => {
-                                Icon::new(IconName::CircleX)
-                                    .xsmall()
-                                    .text_color(cx.theme().danger)
-                                    .into_any_element()
-                            }
-                        })
+                        this.child(projects::activity_icon(activity, cx))
                     }),
             )
             .on_click(move |_, _, cx| {
@@ -562,6 +539,7 @@ impl SidebarView {
                         })
                         .on_click(move |_, _, cx| {
                             view.update(cx, |sidebar, cx| {
+                                sidebar.cancel_project_edit(cx);
                                 sidebar.showing_archived = archived;
                                 cx.notify();
                             });

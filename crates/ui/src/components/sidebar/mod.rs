@@ -8,6 +8,7 @@ mod state;
 #[cfg(test)]
 #[path = "../../../test/components/sidebar/mod.rs"]
 mod tests;
+use projects::{CancelProjectEdit, ProjectSidebarState};
 use state::{ConversationActionData, HistoryActionState, RenameState};
 
 use std::{
@@ -64,6 +65,7 @@ pub struct SidebarView {
     projects_disclosure: DisclosureState,
     expanded_projects: HashSet<PathBuf>,
     active_project: Option<PathBuf>,
+    project_sidebar: ProjectSidebarState,
     active_conversation: Option<ConversationId>,
     finder_launcher_focus: FocusHandle,
     account: AccountState,
@@ -79,11 +81,14 @@ pub struct SidebarView {
 
 impl SidebarView {
     pub fn new(_window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        cx.bind_keys([KeyBinding::new(
-            "escape",
-            CancelConversationRename,
-            Some("ConversationRename"),
-        )]);
+        cx.bind_keys([
+            KeyBinding::new(
+                "escape",
+                CancelConversationRename,
+                Some("ConversationRename"),
+            ),
+            KeyBinding::new("escape", CancelProjectEdit, Some("ProjectEdit")),
+        ]);
         Self {
             collapsed: false,
             conversations: Vec::new(),
@@ -93,6 +98,7 @@ impl SidebarView {
             projects_disclosure: DisclosureState::Expanded,
             expanded_projects: HashSet::new(),
             active_project: None,
+            project_sidebar: ProjectSidebarState::default(),
             active_conversation: None,
             finder_launcher_focus: cx.focus_handle(),
             account: AccountState::Restoring,
@@ -108,11 +114,13 @@ impl SidebarView {
     }
 
     pub(crate) fn toggle_collapsed(&mut self, cx: &mut Context<'_, Self>) {
+        self.cancel_project_edit(cx);
         self.collapsed = !self.collapsed;
         cx.notify();
     }
 
     pub(crate) fn toggle_projects_expanded(&mut self, cx: &mut Context<'_, Self>) {
+        self.cancel_project_edit(cx);
         self.projects_disclosure.toggle();
         cx.notify();
     }
@@ -170,7 +178,7 @@ impl SidebarView {
     }
 
     pub(crate) const fn rename_is_open(&self) -> bool {
-        self.rename.is_some()
+        self.rename.is_some() || self.project_sidebar.is_editing()
     }
 
     pub(crate) fn set_archived_history(
@@ -255,15 +263,31 @@ impl SidebarView {
         projects: Vec<magenta_core::Project>,
         cx: &mut Context<'_, Self>,
     ) {
+        let registrations_changed = projects.len() != self.projects.len()
+            || projects.iter().any(|project| {
+                !self.projects.iter().any(|previous| {
+                    previous.root == project.root && previous.added_at == project.added_at
+                })
+            });
         self.projects = projects;
+        if registrations_changed {
+            self.prune_project_organization();
+        }
+        if registrations_changed || !self.project_sidebar.loaded {
+            self.load_project_organization(cx);
+        }
         cx.notify();
     }
 
     pub(crate) fn set_active_project(&mut self, root: Option<PathBuf>, cx: &mut Context<'_, Self>) {
+        if self.active_project == root {
+            return;
+        }
         if let Some(root) = &root {
             self.expanded_projects.insert(root.clone());
         }
         self.active_project = root;
+        self.project_sidebar.git_label = None;
         cx.notify();
     }
 
@@ -276,7 +300,7 @@ impl SidebarView {
         self.projects
             .iter()
             .find(|project| project.root == root)
-            .cloned()
+            .map(|project| self.project_with_display_name(project))
     }
 
     fn start_rename(
@@ -285,7 +309,7 @@ impl SidebarView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.rename.is_some() || !self.history_actions.is_enabled() {
+        if self.rename_is_open() || !self.history_actions.is_enabled() {
             return;
         }
         let Some(original) = self
