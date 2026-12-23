@@ -58,6 +58,7 @@ impl AgentWorkbench {
             directory_tasks: HashMap::new(),
             tabs: Vec::new(),
             closed_files: Vec::new(),
+            locations: FileLocations::default(),
             active_path: None,
             tree_error: None,
             explorer_open: window.viewport_size().width >= COMPACT_WIDTH,
@@ -354,6 +355,7 @@ impl AgentWorkbench {
         self.expanded.clear();
         self.tabs.clear();
         self.closed_files.clear();
+        self.locations = FileLocations::default();
         self.active_path = None;
         self.tree_error = None;
         self.refresh_pending = false;
@@ -531,6 +533,9 @@ impl AgentWorkbench {
             FileTarget::Cached(position) => position,
             FileTarget::Current(position) => Some(position),
         };
+        if self.active_path.as_deref() == Some(&path) && position.is_some() {
+            self.record_jump(&path, position, cx);
+        }
         self.show_section(WorkbenchSection::Files, window, cx);
         if window.viewport_size().width < COMPACT_WIDTH {
             self.explorer_open = false;
@@ -673,6 +678,24 @@ fn bind_keys(cx: &mut Context<'_, AgentWorkbench>) {
             gpui_kit::KeyBinding::new(
                 TOGGLE_VIEW_MODE_KEY,
                 ToggleWorkbenchViewMode,
+                Some("AgentWorkbench"),
+            ),
+            gpui_kit::KeyBinding::new(
+                if cfg!(target_os = "macos") {
+                    "cmd-["
+                } else {
+                    "alt-left"
+                },
+                VisitFile::Back,
+                Some("AgentWorkbench"),
+            ),
+            gpui_kit::KeyBinding::new(
+                if cfg!(target_os = "macos") {
+                    "cmd-]"
+                } else {
+                    "alt-right"
+                },
+                VisitFile::Forward,
                 Some("AgentWorkbench"),
             ),
             gpui_kit::KeyBinding::new("f7", NextWorkbenchHunk, Some("AgentWorkbench")),

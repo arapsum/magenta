@@ -166,9 +166,10 @@ impl AgentWorkbench {
         &self,
         project_name: String,
         show_explorer: bool,
-        explorer_only: bool,
+        narrow: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        let explorer_only = narrow && show_explorer;
         let explorer_label = if show_explorer {
             "Hide file explorer"
         } else {
@@ -178,8 +179,8 @@ impl AgentWorkbench {
             .flex_none()
             .h(px(44.))
             .items_center()
-            .gap(px(10.))
-            .px(px(12.))
+            .gap(px(6.))
+            .px(px(10.))
             .border_b_1()
             .border_color(cx.theme().border)
             .bg(crate::components::visual::surface(
@@ -202,17 +203,19 @@ impl AgentWorkbench {
                     }))
                     .map(|button| tabbable_button(button, true)),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.))
-                    .rounded(px(7.))
-                    .bg(cx.theme().accent)
-                    .text_color(cx.theme().magenta)
-                    .child(Icon::empty().path("icons/code.svg").xsmall()),
-            )
+            .when(!narrow, |bar| {
+                bar.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.))
+                        .rounded(px(7.))
+                        .bg(cx.theme().accent)
+                        .text_color(cx.theme().magenta)
+                        .child(Icon::empty().path("icons/code.svg").xsmall()),
+                )
+            })
             .child(
                 div()
                     .flex_1()
@@ -224,6 +227,9 @@ impl AgentWorkbench {
                     .font_medium()
                     .child(project_name),
             )
+            .when(self.has_locations(), |bar| {
+                bar.child(self.navigation_buttons(cx))
+            })
             .when(self.project.is_some(), |bar| {
                 bar.child(Self::project_actions(cx))
             })
@@ -247,7 +253,11 @@ impl AgentWorkbench {
                             .ghost()
                             .xsmall()
                             .compact()
-                            .label("Reopen file")
+                            .accessibility_label("Reopen file")
+                            .when(narrow, |button| {
+                                button.icon(Icon::new(gpui_kit::assets::IconName::RotateCcw))
+                            })
+                            .when(!narrow, |button| button.label("Reopen file"))
                             .tooltip(format!("Reopen {path}"))
                             .on_click(cx.listener(|workbench, _, window, cx| {
                                 workbench.reopen_file(window, cx);
@@ -328,13 +338,14 @@ impl Render for AgentWorkbench {
         let show_explorer = self.explorer_open;
         let tree = self.render_explorer(view.clone(), window, cx);
         let editor = self.render_editor_pane(view, window, cx);
-        let header = self.render_header(project_name, show_explorer, narrow && show_explorer, cx);
+        let header = self.render_header(project_name, show_explorer, narrow, cx);
         let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
         v_flex()
             .id("agent-workbench")
             .debug_selector(|| "agent-workbench".into())
             .key_context("AgentWorkbench")
             .track_focus(&self.panel_focus)
+            .on_action(cx.listener(Self::visit_file))
             .on_action(
                 cx.listener(|workbench, _: &ConfirmWorkbenchFile, window, cx| {
                     workbench.confirm_file(window, cx);

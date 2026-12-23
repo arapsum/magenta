@@ -7,6 +7,7 @@ mod empty_editor;
 mod excerpts;
 mod file_actions;
 mod file_icons;
+mod locations;
 mod navigation;
 mod state;
 #[cfg(test)]
@@ -48,6 +49,7 @@ use magenta_core::{
 };
 
 use self::changes::{BranchReview, ChangeFilter, ChangesView};
+use self::locations::{FileLocations, VisitFile};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
@@ -268,6 +270,7 @@ pub struct AgentWorkbench {
     directory_tasks: HashMap<String, Task<()>>,
     tabs: Vec<WorkbenchTab>,
     closed_files: Vec<(String, Position)>,
+    locations: FileLocations,
     active_path: Option<String>,
     tree_error: Option<(String, String)>,
     explorer_open: bool,

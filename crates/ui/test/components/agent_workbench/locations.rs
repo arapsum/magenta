@@ -46,3 +46,113 @@ fn a_delayed_location_never_steals_focus_back(cx: &mut TestAppContext) {
         })
         .unwrap();
 }
+
+fn files(paths: &[&str]) -> Arc<TestProjects> {
+    let projects = Arc::new(TestProjects::default());
+    for path in paths {
+        let path = (*path).to_owned();
+        projects
+            .documents
+            .lock()
+            .unwrap()
+            .push(Box::pin(async move {
+                Ok(WorkspaceDocument {
+                    path,
+                    content: "début\nsecond\nthird\nfourth\n".into(),
+                    language: "text".into(),
+                })
+            }));
+    }
+    projects
+}
+
+fn jump(
+    handle: gpui_kit::WindowHandle<AgentWorkbench>,
+    cx: &mut TestAppContext,
+    path: &str,
+    line: u32,
+) {
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.set_project(Some(project()), window, cx);
+            assert!(workbench.quick_open(
+                &project().root,
+                path.into(),
+                Some(Position { line, character: 2 }),
+                window,
+                cx,
+            ));
+        })
+        .unwrap();
+    cx.run_until_parked();
+}
+
+fn check(
+    handle: gpui_kit::WindowHandle<AgentWorkbench>,
+    cx: &mut TestAppContext,
+    path: &str,
+    line: u32,
+) {
+    handle
+        .update(cx, |workbench, _, cx| {
+            assert_eq!(
+                workbench.file_location(cx),
+                Some((path.into(), Position { line, character: 2 }))
+            );
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
+fn editor_back_and_forward_follow_lines_and_reset_on_a_new_path(cx: &mut TestAppContext) {
+    let handle = setup(cx, files(&["a.rs", "b.rs", "c.rs"]));
+    jump(handle, cx, "a.rs", 0);
+    jump(handle, cx, "a.rs", 3);
+    jump(handle, cx, "b.rs", 1);
+    check(handle, cx, "b.rs", 1);
+    let (back, forward) = if cfg!(target_os = "macos") {
+        ("cmd-[", "cmd-]")
+    } else {
+        ("alt-left", "alt-right")
+    };
+    for (key, path, line) in [(back, "a.rs", 3), (back, "a.rs", 0), (forward, "a.rs", 3)] {
+        cx.simulate_keystrokes(handle.into(), key);
+        cx.run_until_parked();
+        check(handle, cx, path, line);
+    }
+    jump(handle, cx, "c.rs", 2);
+    cx.simulate_keystrokes(handle.into(), forward);
+    cx.run_until_parked();
+    check(handle, cx, "c.rs", 2);
+    handle
+        .update(cx, |workbench, window, cx| {
+            assert!(workbench.has_locations());
+            workbench.set_project(
+                Some(Project {
+                    root: "/workspace/two".into(),
+                    ..project()
+                }),
+                window,
+                cx,
+            );
+            assert!(!workbench.has_locations());
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
+fn a_location_reopens_a_closed_file_through_the_browser(cx: &mut TestAppContext) {
+    let projects = files(&["a.rs", "b.rs", "a.rs"]);
+    let handle = setup(cx, projects.clone());
+    jump(handle, cx, "a.rs", 2);
+    jump(handle, cx, "b.rs", 1);
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.close_tab("a.rs", cx);
+            workbench.visit_file(&super::super::VisitFile::Back, window, cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    check(handle, cx, "a.rs", 2);
+    assert!(projects.documents.lock().unwrap().is_empty());
+}

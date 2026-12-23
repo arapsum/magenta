@@ -233,7 +233,7 @@ impl AgentWorkbench {
             {
                 bar = bar
                     .child(self.discuss_change_button(&view, tab, diff))
-                    .child(Self::render_hunk_controls(view, diff, cx));
+                    .child(Self::render_hunk_controls(view.clone(), diff, cx));
             }
         }
         bar.when(mode == WorkbenchViewMode::File, |bar| {

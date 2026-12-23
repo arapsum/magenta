@@ -18,7 +18,7 @@ gpui_kit::assets::icon_assets!(
     [
         AppWindow, Archive, ArchiveRestore, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, Clock, Columns2, Command,
         CircleAlert, CopyPlus, Download, FileDown, Files, FlaskConical, FolderMinus, FolderPlus, Folders,
-        GitBranch, GitCommitHorizontal, GitCompare, GitFork, History, Image, Inbox, Layers,
+        GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Layers,
         Lightbulb, ListChecks, ListFilter, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
         MessageSquarePlus, NotebookPen, PenLine, Pencil, Pin, PinOff, Quote, RotateCcw, Scale, ScanText, Send,
         Sparkles, Star, Trash, X,

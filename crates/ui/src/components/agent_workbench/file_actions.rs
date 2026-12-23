@@ -69,7 +69,7 @@ impl AgentWorkbench {
                 let has_selection = workbench.selected_code(None, cx).is_some();
                 menu.item(
                     PopupMenuItem::new("View file history")
-                        .icon(Icon::new(Glyph::History))
+                        .icon(Icon::new(Glyph::Clock))
                         .on_click(window.listener_for(&view, move |_, _, window, cx| {
                             let path = history_path.clone();
                             cx.defer_in(window, move |workbench, _, cx| {

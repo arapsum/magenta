@@ -26,8 +26,11 @@ impl AgentWorkbench {
     }
 
     pub(super) fn activate_tab(&mut self, path: String, cx: &mut Context<'_, Self>) {
-        if self.tab_index(&path).is_none() {
+        let Some(index) = self.tab_index(&path) else {
             return;
+        };
+        if self.tabs[index].diff.is_none() && self.active_path.as_deref() != Some(&path) {
+            self.record_jump(&path, None, cx);
         }
         self.branch_review.close_preview();
         self.closed_files.retain(|(closed, _)| closed != &path);
