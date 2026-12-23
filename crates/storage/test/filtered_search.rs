@@ -205,12 +205,12 @@ fn project_scope_uses_exact_saved_roots_before_limiting_on_both_stores() {
             assert_eq!(hits[0].message_id, None);
             scope.role = Some(MessageRole::Assistant);
             scope.has_code = true;
-            assert!(
+            assert_eq!(
                 store
                     .search_filtered("release".into(), scope.clone(), 1)
                     .await
-                    .unwrap()
-                    .is_empty()
+                    .unwrap(),
+                []
             );
             let hits = store
                 .search_filtered("review".into(), scope.clone(), 1)
@@ -220,12 +220,12 @@ fn project_scope_uses_exact_saved_roots_before_limiting_on_both_stores() {
             for (id, _) in matches {
                 store.set_archived(id, true).await.unwrap();
             }
-            assert!(
+            assert_eq!(
                 store
                     .search_filtered("review".into(), scope.clone(), 10)
                     .await
-                    .unwrap()
-                    .is_empty()
+                    .unwrap(),
+                []
             );
             scope.archived = true;
             let hits = store

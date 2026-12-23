@@ -71,7 +71,10 @@ fn version_six_projects_keep_their_roots_and_forgetting_clears_preferences() {
             ] {
                 store.update_project_organization(change).await.unwrap();
             }
-            assert_eq!(store.projects().await.unwrap(), [project.clone()]);
+            assert_eq!(
+                store.projects().await.unwrap(),
+                std::slice::from_ref(&project)
+            );
         }
         let store = TursoAppStore::new(path);
         store.initialize().await.unwrap();
@@ -120,14 +123,7 @@ fn group_changes_are_atomic_and_deleting_a_group_preserves_project_pins() {
                 .kind,
             StorageErrorKind::NotFound
         );
-        assert!(
-            store
-                .project_organization()
-                .await
-                .unwrap()
-                .groups
-                .is_empty()
-        );
+        assert_eq!(store.project_organization().await.unwrap().groups, []);
 
         store.upsert_project(project(root.clone())).await.unwrap();
         store.update_project_organization(create).await.unwrap();
@@ -168,7 +164,7 @@ fn group_changes_are_atomic_and_deleting_a_group_preserves_project_pins() {
             store.update_project_organization(change).await.unwrap();
         }
         let organization = store.project_organization().await.unwrap();
-        assert!(organization.groups.is_empty());
+        assert_eq!(organization.groups, []);
         assert_eq!(
             organization.preferences.get(&root),
             Some(&ProjectPreferences {

@@ -175,7 +175,7 @@ fn branch_changes_report_renames_binary_files_and_literal_paths() {
 fn branch_comparison_reports_unborn_invalid_and_unrelated_history() {
     let directory = new_repository();
     let root = directory.path();
-    assert!(local_branches(root).unwrap().is_empty());
+    assert_eq!(local_branches(root).unwrap(), Vec::<String>::new());
     assert!(branch_changes(root, "main").is_err());
     fs::write(root.join("base.txt"), "base\n").unwrap();
     commit_all(root, "Base history");
@@ -187,7 +187,7 @@ fn branch_comparison_reports_unborn_invalid_and_unrelated_history() {
         );
     }
     let identical = branch_changes(root, "main").unwrap();
-    assert!(identical.files.is_empty());
+    assert_eq!(identical.files, []);
     git_fixture(root, &["checkout", "-q", "--orphan", "independent"]);
     commit_all(root, "Unrelated history");
     let error = branch_changes(root, "main").unwrap_err();

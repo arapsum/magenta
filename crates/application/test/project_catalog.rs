@@ -39,7 +39,7 @@ fn opening_registered_project_preserves_display_name_and_never_restores_forgotte
             error,
             ProjectCatalogError::Storage(source) if source.kind == StorageErrorKind::NotFound
         ));
-        assert!(catalog.list().await.unwrap().is_empty());
+        assert_eq!(catalog.list().await.unwrap(), []);
     });
 }
 
@@ -60,6 +60,6 @@ fn add_canonical_rejects_a_folder_that_resolves_to_a_different_root() {
 
         let error = catalog.add_canonical(selected).await.unwrap_err();
         assert!(matches!(error, ProjectCatalogError::Workspace(_)));
-        assert!(catalog.list().await.unwrap().is_empty());
+        assert_eq!(catalog.list().await.unwrap(), []);
     });
 }

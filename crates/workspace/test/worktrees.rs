@@ -165,10 +165,10 @@ fn creates_checkout_from_reviewed_head_and_leaves_original_edits_in_place() {
             fs::read_to_string(fixture.root.join("scratch.txt")).unwrap(),
             "local scratch\n"
         );
-        assert!(run(&created, &["status", "--porcelain"]).stdout.is_empty());
+        assert_eq!(run(&created, &["status", "--porcelain"]).stdout, b"");
         let snapshot = LocalRepository.status(created.clone()).await.unwrap();
         assert_eq!(snapshot.branch.as_deref(), Some("feature/new-chat"));
-        assert!(snapshot.changes.is_empty());
+        assert_eq!(snapshot.changes, []);
         assert_eq!(
             run(&created, &["rev-parse", "HEAD"]).stdout,
             format!("{}\n", review.head.oid).as_bytes()

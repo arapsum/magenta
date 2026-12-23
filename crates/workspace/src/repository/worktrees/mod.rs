@@ -86,7 +86,7 @@ impl Repository {
             "rev-parse",
             "--verify",
             "--end-of-options",
-            "HEAD^{commit}",
+            "HEAD^0",
         ]))?;
         if !commit.status.success() {
             return Err(command_error_kind(&commit, Kind::HeadUnavailable));
