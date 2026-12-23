@@ -162,28 +162,23 @@ impl AgentWorkbench {
             return div().h(px(34.)).flex_none().into_any_element();
         };
         let tab = &self.tabs[index];
-        let narrow = window.viewport_size().width < COMPACT_WIDTH;
+        let narrow = window.viewport_size().width < COMPACT_WIDTH
+            || !matches!(self.editor_width, header::PaneWidth::Wide);
         let has_diff = tab.diff.as_ref().is_some_and(WorkbenchDiff::has_content);
         let mode = tab.mode;
         let mut bar = h_flex()
             .h(px(34.))
             .flex_none()
             .min_w_0()
-            .gap(px(8.))
-            .px(px(12.))
+            .gap(px(if narrow { 3. } else { 7. }))
+            .px(px(if narrow { 6. } else { 10. }))
             .border_b_1()
             .border_color(cx.theme().border.opacity(0.65))
             .bg(crate::components::visual::surface(
                 crate::components::visual::SurfaceLevel::Raised,
                 cx,
             ))
-            .child(
-                div().flex_1().min_w_0().overflow_hidden().child(
-                    Breadcrumb::new()
-                        .text_size(px(11.))
-                        .children(path.split('/').map(BreadcrumbItem::new)),
-                ),
-            );
+            .child(self.breadcrumbs(&view, path, has_diff, cx));
         if let Some(status) = Self::render_context_status(tab, narrow, cx) {
             bar = bar.child(status);
         }

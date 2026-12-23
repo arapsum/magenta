@@ -63,6 +63,11 @@ fn nested_file_reveal_survives_collapse_and_refresh_without_reopening(cx: &mut T
     assert_eq!(check(cx, "src"), editor);
     click(&mut visual, "workbench-reveal");
     assert_eq!(check(cx, PATH), editor);
+    click(&mut visual, "toggle-workbench-explorer");
+    click(&mut visual, "workbench-path-src/api");
+    assert_eq!(check(cx, "src/api"), editor);
+    click(&mut visual, "workbench-path-src/api/app.js");
+    assert_eq!(check(cx, PATH), editor);
     projects
         .directory_entries
         .lock()
@@ -142,20 +147,20 @@ fn welcome_actions_use_the_project_root_and_current_repository(cx: &mut TestAppC
     click(&mut visual, "workbench-start-changes");
     handle
         .update(cx, |workbench, _, _| {
-            assert_eq!(workbench.section, WorkbenchSection::Changes)
+            assert_eq!(workbench.section, WorkbenchSection::Changes);
         })
         .unwrap();
     click(&mut visual, "workbench-files");
     click(&mut visual, "workbench-start-readme");
     handle
         .update(cx, |workbench, _, _| {
-            assert_eq!(workbench.active_path.as_deref(), Some("readme.md"))
+            assert_eq!(workbench.active_path.as_deref(), Some("readme.md"));
         })
         .unwrap();
     click(&mut visual, "workbench-branch");
     handle
         .update(cx, |workbench, _, _| {
-            assert_eq!(workbench.section, WorkbenchSection::Changes)
+            assert_eq!(workbench.section, WorkbenchSection::Changes);
         })
         .unwrap();
 }

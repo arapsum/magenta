@@ -1,5 +1,6 @@
 //! Read-only, tabbed project tree and code preview for agent workspace changes.
 
+mod breadcrumbs;
 mod changes;
 mod content;
 mod discussion;
@@ -28,7 +29,6 @@ use std::{
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
-    breadcrumb::{Breadcrumb, BreadcrumbItem},
     button::{Button, ButtonVariants as _, Toggle, ToggleGroup},
     h_flex,
     input::{Editor, EditorState, Input, InputEvent, InputState, Position, TabSize},
@@ -283,6 +283,8 @@ pub struct AgentWorkbench {
     explorer_open: bool,
     layout: header::Layout,
     panel_width: header::PaneWidth,
+    editor_width: header::PaneWidth,
+    pending_folder: Option<SharedString>,
     session_generation: u64,
     next_load_generation: u64,
     refresh_pending: bool,

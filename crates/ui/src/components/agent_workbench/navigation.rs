@@ -33,6 +33,7 @@ impl AgentWorkbench {
             self.record_jump(&path, None, cx);
         }
         self.bookmarks = None;
+        self.pending_folder = None;
         self.branch_review.close_preview();
         self.closed_files.retain(|(closed, _)| closed != &path);
         if self.section == WorkbenchSection::Files

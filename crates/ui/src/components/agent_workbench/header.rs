@@ -58,7 +58,7 @@ impl AgentWorkbench {
         }
     }
 
-    pub(super) fn header_button_size(&self) -> gpui_kit::component::Size {
+    pub(super) const fn header_button_size(&self) -> gpui_kit::component::Size {
         match self.panel_width {
             PaneWidth::Tiny | PaneWidth::Narrow => gpui_kit::component::Size::XSmall,
             PaneWidth::Regular | PaneWidth::Wide => gpui_kit::component::Size::Small,
@@ -136,10 +136,10 @@ impl AgentWorkbench {
                         .xsmall()
                         .compact()
                         .min_w_0()
-                        .max_w(px(if self.panel_width != PaneWidth::Wide {
-                            100.
-                        } else {
+                        .max_w(px(if self.panel_width == PaneWidth::Wide {
                             202.
+                        } else {
+                            100.
                         }))
                         .text_color(cx.theme().muted_foreground)
                         .accessibility_label(format!("Open changes on {name}"))

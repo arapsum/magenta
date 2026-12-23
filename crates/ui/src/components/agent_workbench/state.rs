@@ -68,6 +68,8 @@ impl AgentWorkbench {
             explorer_open: window.viewport_size().width >= COMPACT_WIDTH,
             layout: header::Layout::Compact,
             panel_width: header::PaneWidth::Wide,
+            editor_width: header::PaneWidth::Regular,
+            pending_folder: None,
             session_generation: 0,
             next_load_generation: 0,
             refresh_pending: false,
@@ -356,6 +358,7 @@ impl AgentWorkbench {
         self.directories.clear();
         self.expanded.clear();
         self.restore_split();
+        self.pending_folder = None;
         self.tabs.clear();
         self.tab_scroll = gpui_kit::ScrollHandle::new();
         self.closed_files.clear();
@@ -477,49 +480,6 @@ impl AgentWorkbench {
             });
         });
         self.directory_tasks.insert(path, task);
-    }
-
-    #[allow(clippy::needless_pass_by_ref_mut)]
-    pub(super) fn rebuild_tree(&self, cx: &mut Context<'_, Self>) {
-        let items = self
-            .directories
-            .get("")
-            .into_iter()
-            .flatten()
-            .map(|entry| self.tree_item(entry))
-            .collect::<Vec<_>>();
-        self.tree_state.update(cx, |state, cx| {
-            // A folder may finish loading while the user is exploring with the arrow keys.
-            let selection = state
-                .selected_item()
-                .map(|item| item.id.clone())
-                .or_else(|| self.active_path.clone().map(Into::into));
-            state.set_items(items, cx);
-            if let Some(index) = selection.and_then(|path| state.index_of(&path)) {
-                state.set_selected_index(Some(index), cx);
-                state.scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
-            }
-        });
-    }
-
-    fn tree_item(&self, entry: &WorkspaceEntry) -> TreeItem {
-        let mut item = TreeItem::new(entry.path.clone(), entry.name.clone())
-            .expanded(self.expanded.contains(&entry.path));
-        if entry.kind == WorkspaceEntryKind::Directory {
-            let children = self.directories.get(&entry.path);
-            if let Some(children) = children.filter(|entries| !entries.is_empty()) {
-                item = item.children(children.iter().map(|child| self.tree_item(child)));
-            } else {
-                let label = if children.is_some() {
-                    "Empty folder"
-                } else {
-                    "Loading…"
-                };
-                // A trailing slash cannot collide with an actual file id.
-                item = item.child(TreeItem::new(format!("{}/", entry.path), label).disabled(true));
-            }
-        }
-        item
     }
 
     pub(crate) fn quick_open(

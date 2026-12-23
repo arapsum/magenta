@@ -69,6 +69,57 @@ fn ancestors(path: &str) -> impl Iterator<Item = &str> {
 }
 
 impl AgentWorkbench {
+    pub(super) fn rebuild_tree(&mut self, cx: &mut Context<'_, Self>) {
+        let items = self
+            .directories
+            .get("")
+            .into_iter()
+            .flatten()
+            .map(|entry| self.tree_item(entry))
+            .collect::<Vec<_>>();
+        self.tree_state.update(cx, |state, cx| {
+            // A folder may finish loading while the user is exploring with the arrow keys.
+            let selection = state
+                .selected_item()
+                .map(|item| item.id.clone())
+                .or_else(|| self.active_path.clone().map(Into::into));
+            state.set_items(items, cx);
+            let requested = self
+                .pending_folder
+                .as_ref()
+                .and_then(|id| state.index_of(id));
+            if requested.is_some() {
+                self.pending_folder = None;
+            }
+            if let Some(index) =
+                requested.or_else(|| selection.and_then(|path| state.index_of(&path)))
+            {
+                state.set_selected_index(Some(index), cx);
+                state.scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
+            }
+        });
+    }
+
+    fn tree_item(&self, entry: &WorkspaceEntry) -> TreeItem {
+        let mut item = TreeItem::new(entry.path.clone(), entry.name.clone())
+            .expanded(self.expanded.contains(&entry.path));
+        if entry.kind == WorkspaceEntryKind::Directory {
+            let children = self.directories.get(&entry.path);
+            if let Some(children) = children.filter(|entries| !entries.is_empty()) {
+                item = item.children(children.iter().map(|child| self.tree_item(child)));
+            } else {
+                let label = if children.is_some() {
+                    "Empty folder"
+                } else {
+                    "Loading…"
+                };
+                // A trailing slash cannot collide with an actual file id.
+                item = item.child(TreeItem::new(format!("{}/", entry.path), label).disabled(true));
+            }
+        }
+        item
+    }
+
     pub(super) fn expand_ancestors(&mut self, path: &str, cx: &mut Context<'_, Self>) {
         let mut changed = false;
         let mut parent = "";
@@ -91,6 +142,7 @@ impl AgentWorkbench {
     }
 
     pub(super) fn reveal_active_file(&mut self, cx: &mut Context<'_, Self>) {
+        self.pending_folder = None;
         if let Some(path) = self.active_path.clone() {
             self.expand_ancestors(&path, cx);
             self.sync_tree_selection(cx);
@@ -105,6 +157,7 @@ impl AgentWorkbench {
             .selected_item()
             .and_then(|item| item.id.split('/').next())
             .map(|name| SharedString::from(name.to_owned()));
+        self.pending_folder = None;
         self.expanded.clear();
         self.rebuild_tree(cx);
         self.tree_state.update(cx, |state, cx| {

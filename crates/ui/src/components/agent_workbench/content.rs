@@ -146,7 +146,20 @@ impl AgentWorkbench {
             }
             return self.render_empty_editor(&view, window, cx);
         };
+        let editor_width = self.editor_width;
+        let measured = view.clone();
         v_flex()
+            .id("workbench-editor")
+            .debug_selector(|| "workbench-editor".into())
+            .on_prepaint(move |bounds, _, cx| {
+                let next = header::PaneWidth::from(bounds.size.width);
+                if next != editor_width {
+                    measured.update(cx, |workbench, cx| {
+                        workbench.editor_width = next;
+                        cx.notify();
+                    });
+                }
+            })
             .size_full()
             .min_w_0()
             .child(self.render_tab_bar(&view, cx))
