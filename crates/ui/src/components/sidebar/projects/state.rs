@@ -19,6 +19,8 @@ pub(in crate::components::sidebar) struct ProjectSidebarState {
     pub(super) error: Option<&'static str>,
     pub(super) edit: Option<ProjectEdit>,
     pub(in crate::components::sidebar) git_label: Option<String>,
+    focused_group: Option<String>,
+    pub(super) hidden_expanded: bool,
 }
 
 impl ProjectSidebarState {
@@ -148,6 +150,30 @@ impl SidebarView {
             .is_some_and(|preferences| preferences.pinned)
     }
 
+    pub(super) fn project_is_hidden(&self, root: &Path) -> bool {
+        self.project_preferences(root)
+            .is_some_and(|preferences| preferences.hidden)
+    }
+
+    pub(super) fn focused_project_group(&self) -> Option<&ProjectGroup> {
+        let name = self.project_sidebar.focused_group.as_deref()?;
+        self.project_sidebar
+            .organization
+            .groups
+            .iter()
+            .find(|group| group.name == name)
+    }
+
+    pub(super) fn focus_project_group(
+        &mut self,
+        group: Option<String>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.cancel_project_edit(cx);
+        self.project_sidebar.focused_group = group;
+        cx.notify();
+    }
+
     pub(in crate::components::sidebar) fn prune_project_organization(&mut self) {
         self.project_sidebar
             .organization
@@ -163,6 +189,15 @@ impl SidebarView {
         }) {
             self.project_sidebar.edit = None;
         }
+        if self.focused_project_group().is_none() {
+            self.project_sidebar.focused_group = None;
+        }
+        self.project_sidebar.hidden_expanded &= self
+            .project_sidebar
+            .organization
+            .preferences
+            .values()
+            .any(|preferences| preferences.hidden);
     }
 
     pub(in crate::components::sidebar) fn load_project_organization(
@@ -296,10 +331,28 @@ impl SidebarView {
         if !self.project_sidebar.can_edit() {
             return;
         }
+        if let ProjectOrganizationChange::SetHidden { root, hidden: true } = &change
+            && (self.active_project.as_ref() == Some(root)
+                || self
+                    .project_activities()
+                    .get(root.as_path())
+                    .is_some_and(|activity| activity.in_progress()))
+        {
+            self.project_sidebar.error =
+                Some("Hide projects after switching away and finishing work.");
+            cx.notify();
+            return;
+        }
         let Some(catalog) = self.project_sidebar.catalog.clone() else {
             return;
         };
         self.project_sidebar.error = None;
+        let group_renamed = match &change {
+            ProjectOrganizationChange::RenameGroup { name, new_name } => {
+                Some((name.clone(), new_name.clone()))
+            }
+            _ => None,
+        };
         let editor_change = matches!(
             &change,
             ProjectOrganizationChange::SetDisplayName { name: Some(_), .. }
@@ -316,6 +369,11 @@ impl SidebarView {
                 match result {
                     Ok(organization) => {
                         sidebar.project_sidebar.organization = organization;
+                        if let Some((name, new_name)) = group_renamed
+                            && sidebar.project_sidebar.focused_group.as_ref() == Some(&name)
+                        {
+                            sidebar.project_sidebar.focused_group = Some(new_name);
+                        }
                         sidebar.prune_project_organization();
                         if editor_change {
                             sidebar.cancel_project_edit(cx);

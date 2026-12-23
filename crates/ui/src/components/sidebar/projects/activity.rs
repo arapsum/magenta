@@ -41,6 +41,15 @@ impl ProjectActivity {
         (!statuses.is_empty()).then(|| statuses.join(" · "))
     }
 
+    pub(super) fn in_progress(self) -> bool {
+        self.active().any(|(status, _)| {
+            matches!(
+                status,
+                ConversationActivity::Running | ConversationActivity::AwaitingApproval
+            )
+        })
+    }
+
     pub(super) fn render(self, cx: &App) -> Option<AnyElement> {
         let (primary, _) = self.active().next()?;
         let total: usize = self.0.iter().sum();

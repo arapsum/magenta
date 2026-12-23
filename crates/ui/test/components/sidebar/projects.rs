@@ -18,6 +18,9 @@ use parking_lot::Mutex;
 
 use super::super::{ConversationActivity, SidebarView};
 
+#[path = "spaces.rs"]
+mod spaces;
+
 fn project(root: &str, name: &str) -> Project {
     Project {
         root: root.into(),
@@ -167,6 +170,12 @@ impl ProjectOrganizationStore for OrganizationFixture {
                 }
                 ProjectOrganizationChange::SetPinned { root, pinned } => {
                     state.preferences.entry(root).or_default().pinned = pinned;
+                }
+                ProjectOrganizationChange::SetColor { root, color } => {
+                    state.preferences.entry(root).or_default().color = color;
+                }
+                ProjectOrganizationChange::SetHidden { root, hidden } => {
+                    state.preferences.entry(root).or_default().hidden = hidden;
                 }
                 ProjectOrganizationChange::SetGroupCollapsed { name, collapsed } => {
                     state

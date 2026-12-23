@@ -1,12 +1,14 @@
 mod activity;
+mod colors;
 mod menus;
 mod rows;
 mod state;
+mod visibility;
 
 use std::collections::HashMap;
 
 use gpui_kit::assets::IconName as Glyph;
-use magenta_core::{Project, ProjectGroup, ProjectOrganizationChange};
+use magenta_core::{Project, ProjectColor, ProjectGroup, ProjectOrganizationChange};
 
 pub(super) use activity::activity_icon;
 pub(super) use state::{CancelProjectEdit, ProjectSidebarState};
@@ -38,7 +40,10 @@ impl SidebarView {
             .w_full()
             .gap(px(3.))
             .pt(px(7.))
-            .child(self.projects_header(view, can_add, expanded, collapsed_activity, cx));
+            .child(self.projects_header(view, can_add, expanded, collapsed_activity, cx))
+            .when_some(self.focused_project_group(), |section, group| {
+                section.child(self.project_focus_bar(group, view, cx))
+            });
         if !expanded {
             return section.into_any_element();
         }
@@ -86,26 +91,8 @@ impl SidebarView {
                 .into_any_element();
         }
 
-        section = section.children(
-            projects
-                .iter()
-                .filter(|project| self.project_is_pinned(&project.root))
-                .map(|project| self.project_tree(project, &activities, view, cx)),
-        );
-        for group in groups {
-            section =
-                section.child(self.project_group_tree(group, &projects, &activities, view, cx));
-        }
         section
-            .children(
-                projects
-                    .iter()
-                    .filter(|project| {
-                        !self.project_is_pinned(&project.root)
-                            && self.project_group(&project.root).is_none()
-                    })
-                    .map(|project| self.project_tree(project, &activities, view, cx)),
-            )
+            .child(self.project_lists(&projects, &activities, view, cx))
             .into_any_element()
     }
 
@@ -220,16 +207,17 @@ impl SidebarView {
             .into_any_element()
     }
 
-    fn project_group_tree(
+    pub(super) fn project_group_tree(
         &self,
         group: &ProjectGroup,
-        projects: &[Project],
+        projects: &[&Project],
         activities: &HashMap<&Path, ProjectActivity>,
         view: &Entity<Self>,
         cx: &App,
     ) -> AnyElement {
         let members: Vec<_> = projects
             .iter()
+            .copied()
             .filter(|project| {
                 !self.project_is_pinned(&project.root)
                     && self.project_group(&project.root) == Some(group.name.as_str())

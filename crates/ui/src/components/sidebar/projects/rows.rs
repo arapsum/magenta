@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{state::ProjectEdit, *};
+use super::{colors::color_style, state::ProjectEdit, *};
 
 impl SidebarView {
     pub(super) fn project_tree(
@@ -91,7 +91,7 @@ impl SidebarView {
                 cx,
             ))
             .child(self.project_button(project, project_icon, activity, view, cx))
-            .child(self.project_actions(project, active, group_name, view, cx))
+            .child(self.project_actions(project, active, activity, group_name, view, cx))
             .into_any_element()
     }
 
@@ -153,6 +153,16 @@ impl SidebarView {
         if pinned {
             accessible.push_str(" · Pinned");
         }
+        let color = self
+            .project_preferences(&project.root)
+            .and_then(|prefs| prefs.color);
+        if let Some(color) = color {
+            use std::fmt::Write as _;
+
+            let label = color_style(color).0;
+            _ = write!(&mut tooltip, " · {label} marker");
+            _ = write!(&mut accessible, " · {label} marker");
+        }
         if let Some(status) = activity.description() {
             use std::fmt::Write as _;
 
@@ -160,6 +170,7 @@ impl SidebarView {
             _ = write!(&mut accessible, " · {status}");
         }
         let debug_root = project.root.clone();
+        let marker_root = project.root.clone();
 
         Button::new("project-activate")
             .tooltip(tooltip)
@@ -194,6 +205,18 @@ impl SidebarView {
                             cx.theme().muted_foreground
                         }),
                     )
+                    .when_some(self.project_color(&project.root), |row, color| {
+                        row.child(
+                            div()
+                                .debug_selector(move || {
+                                    format!("project-color-{}", marker_root.display())
+                                })
+                                .flex_none()
+                                .size(px(6.))
+                                .rounded_full()
+                                .bg(color),
+                        )
+                    })
                     .child(
                         div()
                             .flex_1()

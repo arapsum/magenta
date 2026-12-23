@@ -1,5 +1,6 @@
 use gpui_kit::component::menu::PopupMenu;
 
+use super::colors::{PROJECT_COLORS, color_style};
 use super::*;
 
 #[derive(Clone)]
@@ -7,6 +8,8 @@ struct ProjectMenuSettings {
     enabled: bool,
     pinned: bool,
     display_name: bool,
+    color: Option<ProjectColor>,
+    toggle_hidden: Option<bool>,
     group: Option<String>,
     groups: Vec<String>,
 }
@@ -16,6 +19,7 @@ impl SidebarView {
         &self,
         project: &Project,
         active: bool,
+        activity: ProjectActivity,
         row_name: SharedString,
         view: &Entity<Self>,
         cx: &App,
@@ -28,6 +32,12 @@ impl SidebarView {
             enabled: self.project_sidebar.can_edit() && !self.rename_is_open(),
             pinned: prefs.is_some_and(|prefs| prefs.pinned),
             display_name: prefs.is_some_and(|prefs| prefs.display_name.is_some()),
+            color: prefs.and_then(|prefs| prefs.color),
+            toggle_hidden: if self.project_is_hidden(&project.root) {
+                Some(false)
+            } else {
+                (!active && !activity.in_progress()).then_some(true)
+            },
             group: prefs.and_then(|prefs| prefs.group.clone()),
             groups: self
                 .project_sidebar
@@ -115,8 +125,11 @@ impl SidebarView {
     ) -> impl IntoElement {
         let view = view.clone();
         let name = group.name.clone();
+        let debug_name = name.clone();
+        let focused = self.focused_project_group() == Some(group);
         let enabled = self.project_sidebar.can_edit() && !self.rename_is_open();
         Button::new("project-group-actions")
+            .debug_selector(move || format!("project-group-actions-{debug_name}"))
             .ghost()
             .xsmall()
             .size(px(27.))
@@ -126,7 +139,18 @@ impl SidebarView {
             .tooltip("Group actions")
             .accessibility_label(format!("Actions for {name}"))
             .dropdown_menu(move |menu, window, _| {
-                menu.item(
+                menu.when(!focused, |menu| {
+                    let group = name.clone();
+                    menu.item(
+                        PopupMenuItem::new("Focus group")
+                            .icon(Icon::new(Glyph::Focus))
+                            .on_click(window.listener_for(&view, move |sidebar, _, _, cx| {
+                                sidebar.focus_project_group(Some(group.clone()), cx);
+                            })),
+                    )
+                    .separator()
+                })
+                .item(
                     edit_item(
                         "Rename group…",
                         Glyph::Pencil,
@@ -206,58 +230,139 @@ fn project_settings_menu(
         );
     }
 
+    let hidden = settings.toggle_hidden.unwrap_or(true);
+    let (label, icon) = if hidden {
+        ("Hide from sidebar", Glyph::EyeOff)
+    } else {
+        ("Restore to sidebar", Glyph::Eye)
+    };
+    let visibility = preference_item(
+        label,
+        icon,
+        Change::SetHidden {
+            root: root.clone(),
+            hidden,
+        },
+        view,
+        window,
+    )
+    .disabled(!settings.enabled || settings.toggle_hidden.is_none());
+
+    let color_root = root.clone();
+    let color_view = view.clone();
+    let selected_color = settings.color;
+    let enabled = settings.enabled;
     let settings = settings.clone();
     let view = view.clone();
     menu.submenu_with_icon(
+        Some(Icon::new(Glyph::Palette)),
+        "Project color",
+        window,
+        cx,
+        move |menu, window, _| {
+            color_menu(
+                menu,
+                &color_root,
+                selected_color,
+                enabled,
+                &color_view,
+                window,
+            )
+        },
+    )
+    .submenu_with_icon(
         Some(Icon::new(Glyph::Folders)),
         "Move to group",
         window,
         cx,
-        move |menu, window, _| {
-            let mut menu = menu.max_w(px(260.)).scrollable(true);
-            for name in &settings.groups {
-                let current = settings.group.as_deref() == Some(name);
-                menu = menu.item(
-                    PopupMenuItem::new(name.clone())
-                        .checked(current)
-                        .disabled(!settings.enabled || current)
-                        .on_click(window.listener_for(&view, {
-                            let change = Change::SetProjectGroup {
-                                root: root.clone(),
-                                group: Some(name.clone()),
-                            };
-                            move |sidebar, _, window, cx| {
-                                sidebar.organize_project(change.clone(), window, cx);
-                            }
-                        })),
-                );
-            }
-            if settings.group.is_some() {
-                menu = menu.item(
-                    preference_item(
-                        "Remove from group",
-                        Glyph::FolderMinus,
-                        Change::SetProjectGroup {
-                            root: root.clone(),
-                            group: None,
-                        },
-                        &view,
-                        window,
-                    )
-                    .disabled(!settings.enabled),
-                );
-            }
-            menu.separator().item(
-                edit_item(
-                    "New group…",
-                    Glyph::FolderPlus,
-                    ProjectEditTarget::CreateGroup(Some(root.clone())),
-                    &view,
-                    window,
-                )
-                .disabled(!settings.enabled),
+        move |menu, window, _| group_menu(menu, &root, &settings, &view, window),
+    )
+    .item(visibility)
+}
+
+fn color_menu(
+    menu: PopupMenu,
+    root: &Path,
+    selection: Option<ProjectColor>,
+    enabled: bool,
+    view: &Entity<SidebarView>,
+    window: &Window,
+) -> PopupMenu {
+    let mut menu = menu.check_side(gpui_kit::component::Side::Right);
+    for color in std::iter::once(None).chain(PROJECT_COLORS.map(Some)) {
+        let (label, icon) = color.map_or_else(
+            || ("No color", Icon::new(Glyph::Circle)),
+            |color| {
+                let (label, swatch) = color_style(color);
+                (label, Icon::new(Glyph::CircleDot).text_color(swatch))
+            },
+        );
+        let change = ProjectOrganizationChange::SetColor {
+            root: root.to_path_buf(),
+            color,
+        };
+        menu = menu.item(
+            PopupMenuItem::new(label)
+                .icon(icon)
+                .checked(color == selection)
+                .disabled(!enabled || color == selection)
+                .on_click(window.listener_for(view, move |sidebar, _, window, cx| {
+                    sidebar.organize_project(change.clone(), window, cx);
+                })),
+        );
+    }
+    menu
+}
+
+fn group_menu(
+    menu: PopupMenu,
+    root: &Path,
+    settings: &ProjectMenuSettings,
+    view: &Entity<SidebarView>,
+    window: &Window,
+) -> PopupMenu {
+    let mut menu = menu.max_w(px(260.)).scrollable(true);
+    for name in &settings.groups {
+        let current = settings.group.as_deref() == Some(name);
+        menu = menu.item(
+            PopupMenuItem::new(name.clone())
+                .checked(current)
+                .disabled(!settings.enabled || current)
+                .on_click(window.listener_for(view, {
+                    let change = ProjectOrganizationChange::SetProjectGroup {
+                        root: root.to_path_buf(),
+                        group: Some(name.clone()),
+                    };
+                    move |sidebar, _, window, cx| {
+                        sidebar.organize_project(change.clone(), window, cx);
+                    }
+                })),
+        );
+    }
+    if settings.group.is_some() {
+        menu = menu.item(
+            preference_item(
+                "Remove from group",
+                Glyph::FolderMinus,
+                ProjectOrganizationChange::SetProjectGroup {
+                    root: root.to_path_buf(),
+                    group: None,
+                },
+                view,
+                window,
             )
-        },
+            .disabled(!settings.enabled),
+        );
+    }
+    menu.separator().item(
+        edit_item(
+            "New group…",
+            Glyph::FolderPlus,
+            ProjectEditTarget::CreateGroup(Some(root.to_path_buf())),
+            view,
+            window,
+        )
+        .disabled(!settings.enabled),
     )
 }
 
