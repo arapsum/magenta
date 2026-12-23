@@ -7,6 +7,11 @@ files and review staged and unstaged changes. These twelve additions start
 with the Projects section of the sidebar. They connect an existing folder
 to its conversations and to the Git checkout used for a particular task.
 
+[Organize your projects](../README.md#organize-projects) ·
+[Switch and search](../README.md#switch-projects-and-search-their-chats) ·
+[Open a worktree](../README.md#work-in-a-separate-checkout) ·
+[Review changes](../README.md#review-project-changes)
+
 ## Organize folders
 
 | # | Feature | Reference | Acceptance check |

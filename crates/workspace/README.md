@@ -30,6 +30,31 @@ enforce their own authorization before committing mutations or running commands.
 Exports are in [src/lib.rs](src/lib.rs). File work runs on blocking workers;
 commands stream start, stdout/stderr chunks, and terminal results.
 
+## Local Git projects
+
+[`LocalRepository`](src/repository.rs) runs Git on blocking workers. The
+[status reader](src/repository/passive_status.rs) uses a temporary Git
+directory with the original object store and index. It keeps status from
+launching a repository filesystem monitor or clean filter on folder
+selection. Tracked files with configured external filters can make status
+unavailable. Check dirty submodule worktrees separately. Explicit staging,
+unstaging and commit operations retain their existing Git configuration.
+
+[Branch review](src/repository/branches.rs) resolves a local base and HEAD
+to commit IDs. The change list starts at their merge base. A per-file diff
+uses those same revisions and literal paths, including the source of a
+rename. The UI never needs to switch branches to inspect the change.
+
+[Worktrees](src/repository/worktrees/mod.rs) validates the registered root,
+existing entries, branch name, source commit and unused destination.
+Only the create operation adds a branch. A separate checkout step skips
+repository hooks and external filters. If a later step fails, the adapter
+leaves Git state and files for inspection. Project registration and starting
+a chat are independent of checkout creation.
+
+[Worktree tests](test/worktrees.rs) and [comparison tests](test/repository_branches.rs)
+use temporary local repositories.
+
 ## File access and previews
 
 [`read_context_document`](src/context.rs) checks files selected for a

@@ -50,7 +50,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
 | Saved searches | [Finder](src/app/finder/saved.rs) reads the private query library off the UI thread and reruns a selected query against current history |
-| Search and projects | [app/finder](src/app/finder/mod.rs), [app/projects](src/app/projects/mod.rs): search/navigation and workspace selection |
+| Project navigation | [Switcher](src/app/finder/projects.rs), [project selection](src/app/projects/mod.rs) and [sidebar](src/components/sidebar/projects/mod.rs) for folder preferences, drafts and scoped history |
+| Git | [Checkout dialog](src/app/worktrees/mod.rs), [branch review](src/components/agent_workbench/changes/branches.rs) and [file filters](src/components/agent_workbench/changes/filters.rs) |
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
 | Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, inline errors |
 | Conversation | [components/conversation](src/components/conversation/mod.rs): paged rendering, streaming, unified Thinking timeline, approvals and failures |
@@ -149,8 +150,13 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
   and hands off a zero-based cursor position. Deferred loads must never
   take focus from another editor or dialog. Reopening a closed file uses
   a fresh read and restores its position within the updated document.
-- Editors are read-only. Diff mode displays agent-provided unified diffs with
-  hunk navigation, not Git history or an editable merge surface. File mode can
+- The active tab owns the sidebar Git summary. Recheck on tab or window
+  activation and poll while Changes is visible. Keep branch comparison
+  separate from staged and unstaged changes. Check the project and compared
+  revisions before showing a late diff. A path or status filter must never
+  stage, unstage or change a file.
+- Editors are read-only. Agent changes use unified diffs with hunk
+  navigation. File mode can
   show proposed content while reviewing an uncommitted agent change. Diff
   snapshots and tabs are not restored from history after a session reset.
 
@@ -159,6 +165,8 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Action | Shortcut |
 | --- | --- |
 | Action palette | F1 |
+| Switch projects | Ctrl+Shift+O or Cmd+Shift+O on macOS |
+| Search the selected project’s chats | Alt+Enter or Option+Enter in the project switcher |
 | Temporary chat | Ctrl+Shift+M or Cmd+Shift+M on macOS |
 | Send a temporary message | Ctrl+Enter or Cmd+Enter on macOS |
 | Conversation finder | Ctrl+K; Cmd+K on macOS |
@@ -200,7 +208,7 @@ between the start screen, conversation, and workbench.
 ## Interface previews
 
 Render the real views with isolated in-memory fixtures, native text shaping
-and GPUI's offscreen GPU renderer. Run all thirteen suites in sequence or
+and GPUI's offscreen GPU renderer. Run all sixteen suites in sequence or
 choose a single suite by name.
 
 ```bash
@@ -224,6 +232,9 @@ message. Run `export_comparison_previews` for blind and revealed comparisons,
 `export_note_previews` for Markdown, revisions and quoting,
 `export_sharing_previews` for selection and exact export review, and
 `export_history_previews` for combined filters and saved searches.
+Use `export_project_previews` for the sidebar, switcher and scoped history,
+`export_worktree_previews` for discovery, branch entry and confirmation,
+and `export_branch_previews` for local changes and committed diffs.
 The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and

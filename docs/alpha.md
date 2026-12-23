@@ -68,6 +68,12 @@ the file views and keeps any reply running. Use **Reopen closed tab** in
 the arrow menu to recover an unsent draft during the same window session.
 Deleting a conversation also removes its draft.
 
+[Project search](../README.md#switch-projects-and-search-their-chats) uses the
+folder recorded on the saved conversation. Display names and groups are
+local navigation preferences. A project switch can show full paths and
+private project names on screen. Use the row’s new-chat action to leave
+the existing conversation untouched.
+
 Tab search can match unsent text in the current window. The reading
 pane can display a draft from another tab. Check both panes before
 sharing your screen. **Quiet activity view** only changes what is
@@ -99,6 +105,13 @@ and replacement, and rollback can be incomplete. Check the project after a
 failed apply. **Discard changes** drops the pending edits even if the project
 has moved. The code workbench is read-only. Git staging, unstaging and confirmed
 commits are separate user actions in Changes.
+
+[Creating a worktree](../README.md#work-in-a-separate-checkout) writes
+a branch and linked checkout directly through Git after confirmation.
+It does not go through AgentFS or include local, uncommitted changes.
+The checkout shares Git objects and refs with the original repository.
+Treat both folders as trusted code and check the path and source commit.
+Forgetting a worktree in Projects leaves Git metadata and files intact.
 
 Normal window close waits for pending saves and reviews. Failed saves retain
 visible output for retry. After an abrupt exit, interrupted responses reopen
@@ -142,7 +155,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 
 | Data | Location beneath the platform directory |
 | --- | --- |
-| Conversations, projects, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
+| Conversations, projects, group names, pins, display names, assistant traces | Local data: `magenta/magenta.db` and database sidecars |
 | History ownership lock | Local data: `magenta/magenta.db.lock` |
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |

@@ -8,6 +8,15 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Pin projects, assign local display names and organize folders into
+  collapsible groups with live activity indicators.
+- Switch folders with Ctrl+Shift+O, start independent project drafts
+  and search one project’s active or archived history.
+- Open Changes from a checkout summary, filter files by path or status
+  and compare committed changes with a local base branch.
+- Discover linked Git worktrees and create a new checkout after reviewing
+  its source commit, branch and destination.
+
 - Compare replies blind, vote locally or reveal the models, retry one side
   and bring both answers into a separate synthesis draft.
 - Preview note Markdown, compare changed lines across saved revisions

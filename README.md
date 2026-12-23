@@ -119,6 +119,7 @@ stay visible. Search still finds chats in folded groups.
 | Toggle split view | Ctrl+Alt+S | Cmd+Alt+S |
 | Focus the other pane | F6 | F6 |
 | Search open tabs | Ctrl+Shift+A | Cmd+Shift+A |
+| Switch projects | Ctrl+Shift+O | Cmd+Shift+O |
 | Go to latest unread reply | Ctrl+Shift+U | Cmd+Shift+U |
 | Open the action palette | F1 | F1 |
 | Temporary chat | Ctrl+Shift+M | Cmd+Shift+M |
@@ -401,6 +402,84 @@ session. Temporary chats stay out of history, reopened tabs and restart
 recovery. Your provider's retention policy and any clipboard history still
 apply.
 
+### Organize projects
+
+Register a folder with **+** beside **Projects**. Select a project name to
+attach it to the current chat. To keep the current chat and its draft intact,
+open **… → New chat in project**. Magenta returns to an unused draft for
+that folder if one is open. It never sends a message when you switch projects.
+
+Use **…** on a project to pin it above recent folders, change its display
+name or move it to a group. **Reset display name** restores the folder name.
+Create a group from **Move to group → New group** or the folder-plus button
+beside **Projects**. Collapse a group to hide its projects. Activity indicators
+still show running replies, pending reviews, failed replies, unsaved work
+and unread replies. Hover for details. Names, pins, memberships and group
+collapse state are saved locally. Removing a group keeps its projects.
+Forgetting a project removes the shortcut and its preferences. It leaves
+the folder, Git branches, worktrees and saved conversations in place.
+
+### Switch projects and search their chats
+
+Press **Ctrl+Shift+O** (**Cmd+Shift+O** on macOS) or choose **F1 → Switch
+projects**. Type any combination of words from a name, group and path. The
+path distinguishes folders with the same name. Hover to see it in full.
+
+- Press **Enter** to return to an open tab for the folder or start a
+  project chat. Use the new-chat button on a result to start a separate
+  draft even when a saved conversation is open.
+- Press **Alt+Enter** (**Option+Enter** on macOS) or choose **… → Search
+  project chats** in the sidebar to look through that folder’s saved
+  conversations. Searching leaves your current draft and folder untouched.
+  With a provider that lacks project tools, a project without an open tab
+  goes straight to its history.
+- Filter by author, date, code or images and choose **Archived** to include
+  only archived conversations. **All projects** removes the folder filter
+  and keeps your query. Saved searches store text only. You can run one
+  within a project, then remove the folder filter to save a new query.
+
+### Work in a separate checkout
+
+Open **… → Linked worktrees** on a Git repository root. Check the branch and
+path, then choose **Open chat** to register an existing checkout as its own
+project. Browsing the list leaves the other folders alone.
+
+For a separate branch, choose **New worktree**. Enter a new branch name and
+check the proposed sibling folder or enter an unused absolute path with an
+existing parent outside other checkouts. Choose **Review worktree**, check
+the source commit and destination, then **Create and open chat**. The new
+checkout starts at the reviewed commit. Staged, unstaged and untracked
+changes stay in the original folder. Each checkout has its own project
+history, instructions and context.
+
+Creation skips checkout hooks and external filters. Repositories using Git
+LFS may show pointer files until you complete their setup outside Magenta.
+If checkout fails, inspect the destination and Git worktree list before
+trying again. Magenta leaves any partially created branch or files in place.
+
+### Review project changes
+
+Click the active project’s branch and file count to open **Changes**.
+Magenta checks the active checkout again when you return to the tab or
+window. **Changes** also refreshes while open.
+**Working tree** shows staged and unstaged files. **Branch** compares
+committed work from the common ancestor of the selected local base and
+HEAD to the current commit. Select a file to read its unified diff. This
+leaves your branch, index and local edits in place.
+
+Filter either list by path and status. Paths match case-insensitively,
+including a renamed file’s earlier name. **Clear change filters** restores the
+list. Bulk stage and unstage actions disappear when a group is partly
+hidden. A commit still includes the full staged set. Check the staged count
+and review all staged files before confirming.
+
+For folders with tracked files that need configured external clean filters,
+working-tree status can be unavailable. Open **Changes → Branch** to review
+committed work. Check uncommitted work inside submodules separately.
+
+See the [twelve project workflows](docs/desktop-projects.md) for design
+references and acceptance checks.
+
 ### Quick open a project file
 
 With a project attached, press **Ctrl+P** (**Cmd+P** on macOS) or open
@@ -627,14 +706,15 @@ for preserving images and other app data.
 - A [review inbox](#review-inbox) across chats and projects.
 - [Working notes](#working-notes) with search, reuse, Markdown export and revision history.
 - [Provider selection](#choose-a-provider) with separate model defaults.
-- Registered projects, project conversations, and a read-only code workbench
+- [Project groups and pins](#organize-projects), [project search](#switch-projects-and-search-their-chats),
+  [linked worktrees](#work-in-a-separate-checkout) and a read-only code workbench
   with a collapsible explorer, independent file tabs, breadcrumbs, search, and
   folding. Each open conversation keeps its own workbench when you switch tabs.
 - File and unified-diff view modes for agent changes, change status, hunk
   navigation, and a per-tab view selection. Review diffs in the read-only
   workbench and approve changes in the conversation.
-- A Git-aware Changes panel with repository status, staged and unstaged groups,
-  file diffs, per-file and bulk stage/unstage actions, and confirmed commits.
+- A [Changes panel](#review-project-changes) with branch comparison, status and
+  path filters, unified diffs, stage and unstage actions, and confirmed commits.
 - Workspace listing, literal/semantic search, bounded reads, file and directory
   creation, and patch previews. Approved edits are staged in AgentFS for a final
   Apply or Discard decision. Ordinary edits can be approved individually or for
@@ -934,9 +1014,9 @@ Provider previews have no project tools. Non-image attachments, remote image
 URLs, clipboard image capture and rich citation events are unavailable.
 The Thinking timeline shows provider-authored reasoning summaries and observable
 execution steps only; it never renders encrypted or private reasoning content.
-The workbench does not provide direct editing, Git branch management,
-Git branch comparison or side-by-side diffs. Repository operations are limited to status,
-diffs, staging/unstaging, and commits. Closing a conversation tab releases its
+The workbench does not provide direct editing, side-by-side diffs, remote
+Git operations or branch deletion. Use Git outside Magenta to merge branches
+or remove worktrees. Closing a conversation tab releases its
 file views and diff previews. Open tabs and unsent drafts last only for the
 current window. Saved conversations remain available after restart.
 
