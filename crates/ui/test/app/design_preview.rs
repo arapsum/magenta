@@ -1,7 +1,11 @@
 //! Opt-in renders of the real application with isolated, in-memory fixtures.
-//! Run with `cargo test -p magenta-ui export_design_previews -- --ignored`.
+//! Run with `cargo test -p magenta-ui previews -- --ignored --test-threads=1`.
 mod activity;
 mod panels;
+mod picker;
+mod reading;
+mod settings;
+mod workbench;
 
 use super::*;
 use crate::components::prompt_input::AgentCapability;
@@ -49,6 +53,7 @@ fn preview(
     });
     let ports = Arc::new(TestPorts::default());
     panels::populate(&ports);
+    reading::populate(&ports);
     {
         let mut settings = ports.settings.lock();
         settings.appearance = appearance;
@@ -152,32 +157,52 @@ fn save(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, name: &str) {
 }
 
 fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
+    load_turns(
+        cx,
+        view,
+        &[
+            (
+                MessageRole::User,
+                "How can we make this workspace feel more focused?",
+            ),
+            (
+                MessageRole::Assistant,
+                "Start with a clear reading column, then let the controls recede until they’re needed.\n\n### A calmer starting point\n\n1. **Give the content room.** Keep a consistent measure and a little more space between ideas.\n2. **Create a quiet hierarchy.** Use surface depth for structure and reserve magenta for the moments that matter.\n3. **Keep the next step close.** A simple composer makes it easy to keep thinking.\n\n```rust\nfn next_step(idea: &str) -> String {\n    format!(\"Let’s explore {idea}\")\n}\n```\n\nThe details should help you stay with the thought.",
+            ),
+        ],
+    );
+}
+
+fn load_turns(cx: &mut HeadlessAppContext, view: &Entity<MainView>, turns: &[(MessageRole, &str)]) {
     let generation = GenerationConfig::new(
         ProviderId::new("openai"),
         ModelId::new("gpt-6.1-terra"),
         EffortLevel::Medium,
     );
-    let messages = [
-        (MessageRole::User, "How can we make this workspace feel more focused?"),
-        (MessageRole::Assistant, "Start with a clear reading column, then let the controls recede until they’re needed.\n\n### A calmer starting point\n\n1. **Give the content room.** Keep a consistent measure and a little more space between ideas.\n2. **Create a quiet hierarchy.** Use surface depth for structure and reserve magenta for the moments that matter.\n3. **Keep the next step close.** A simple composer makes it easy to keep thinking.\n\n```rust\nfn next_step(idea: &str) -> String {\n    format!(\"Let’s explore {idea}\")\n}\n```\n\nThe details should help you stay with the thought."),
-    ].into_iter().enumerate().map(|(index, (role, content))| Message {
-        id: MessageId(index as u64 + 1),
-        conversation_id: ConversationId(1),
-        role,
-        command_id: None,
-        content: content.to_owned(),
-        status: MessageStatus::Complete,
-        attachments: Vec::new(),
-        generation_outcome: None,
-        failure: None,
-        assistant_trace: AssistantTrace::default(),
-    }).map(|message| StoredMessage {
-        sequence: MessageSequence(message.id.0.cast_signed()),
-        generation: generation.clone(),
-        created_at: Timestamp(chrono::Utc::now().timestamp_millis()),
-        omitted_context_messages: 0,
-        message,
-    }).collect();
+    let messages = turns
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, (role, content))| Message {
+            id: MessageId(index as u64 + 1),
+            conversation_id: ConversationId(1),
+            role,
+            command_id: None,
+            content: content.to_owned(),
+            status: MessageStatus::Complete,
+            attachments: Vec::new(),
+            generation_outcome: None,
+            failure: None,
+            assistant_trace: AssistantTrace::default(),
+        })
+        .map(|message| StoredMessage {
+            sequence: MessageSequence(message.id.0.cast_signed()),
+            generation: generation.clone(),
+            created_at: Timestamp(chrono::Utc::now().timestamp_millis()),
+            omitted_context_messages: 0,
+            message,
+        })
+        .collect();
     view.update(cx, |main, cx| {
         main.tab.id = Some(ConversationId(1));
         main.sidebar.update(cx, |sidebar, cx| {
