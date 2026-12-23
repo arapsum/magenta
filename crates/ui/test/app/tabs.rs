@@ -347,6 +347,20 @@ fn wide_titlebar_shortcuts_share_the_same_dialog_and_dismissal_paths(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn compact_tab_uses_the_space_available_when_the_sidebar_toggle_is_absent(cx: &mut TestAppContext) {
+    let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(360.), px(580.)));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Plan the next release");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("titlebar-sidebar-toggle").is_none());
+    let tab = visual.debug_bounds("conversation-tab-0").unwrap();
+    let close = visual.debug_bounds("close-conversation-tab-0").unwrap();
+    let new = visual.debug_bounds("new-conversation-tab").unwrap();
+    assert!(tab.size.width >= px(105.));
+    assert!(close.right() <= new.left());
+}
+
+#[gpui_kit::test]
 fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut TestAppContext) {
     let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
     cx.run_until_parked();

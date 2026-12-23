@@ -8,8 +8,10 @@ use gpui_kit::component::{
 use gpui_kit::{App, Pixels, RenderOnce};
 
 const TAB_MIN_WIDTH: Pixels = px(116.);
-const TITLEBAR_RESERVED: Pixels = px(285.);
+const TITLEBAR_RESERVED: Pixels = px(249.);
+const SIDEBAR_TOGGLE: Pixels = px(36.);
 const TOOL_LABELS: Pixels = px(230.);
+const QUESTION_SHORTCUT: Pixels = px(34.);
 const TOOL_ICONS: Pixels = px(78.);
 
 pub(super) struct TabLabel {
@@ -144,13 +146,27 @@ impl MainView {
         )
     }
 
+    // The sidebar toggle moves into the title bar only when explicitly collapsed.
+    fn tab_strip_width(&self, width: Pixels, cx: &App) -> Pixels {
+        let reserved = if self.sidebar.read(cx).is_collapsed() {
+            TITLEBAR_RESERVED + SIDEBAR_TOGGLE
+        } else {
+            TITLEBAR_RESERVED
+        };
+        width - reserved
+    }
+
     // Protect one readable slot per open tab and a strip for moving the window.
-    // The two shortcuts are also available in the tabs menu at every width.
-    fn shortcut_width(&self, width: Pixels) -> Pixels {
+    // Every shortcut is also available in the tabs menu at narrower widths.
+    fn shortcut_width(&self, width: Pixels, cx: &App) -> Pixels {
         let spare = self
             .open_tabs()
-            .fold(width - TITLEBAR_RESERVED, |space, _| space - TAB_MIN_WIDTH);
-        if spare >= TOOL_LABELS {
+            .fold(self.tab_strip_width(width, cx), |space, _| {
+                space - TAB_MIN_WIDTH
+            });
+        if spare >= TOOL_LABELS + QUESTION_SHORTCUT && self.has_question_list(cx) {
+            TOOL_LABELS + QUESTION_SHORTCUT
+        } else if spare >= TOOL_LABELS {
             TOOL_LABELS
         } else if spare >= TOOL_ICONS {
             TOOL_ICONS
@@ -164,7 +180,7 @@ impl MainView {
         width: Pixels,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let budget = self.shortcut_width(width);
+        let budget = self.shortcut_width(width, cx);
         let labels = budget >= TOOL_LABELS;
         let (temporary_hint, notes_hint) = if cfg!(target_os = "macos") {
             ("Temporary chat (⌘⇧M)", "Working notes (⌘⇧N)")
@@ -193,7 +209,7 @@ impl MainView {
             .items_center()
             .gap(px(4.))
             .pr(px(10.))
-            .when(labels && self.has_question_list(cx), |row| {
+            .when(budget > TOOL_LABELS, |row| {
                 row.child(Self::question_trigger(cx.entity()))
             })
             .when(budget > px(0.), |row| {
@@ -229,7 +245,8 @@ impl MainView {
     ) -> AnyElement {
         // Leave space for the sidebar toggle, new tab and menu buttons,
         // window controls and a draggable section of the title bar.
-        let available = (width - TITLEBAR_RESERVED - self.shortcut_width(width)).max(px(68.));
+        let available =
+            (self.tab_strip_width(width, cx) - self.shortcut_width(width, cx)).max(px(68.));
         let count = self.tabs.inactive.len() + 1;
         let mut slots = 1;
         let mut remaining = available - TAB_MIN_WIDTH;
