@@ -22,6 +22,7 @@ mod design_preview;
 mod discuss_change;
 mod export;
 mod finder;
+mod history_search;
 mod notes;
 mod polish;
 mod prompts;
@@ -67,6 +68,7 @@ struct TestPorts {
     project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
     opened_files: Mutex<Vec<String>>,
     file_content: Mutex<Option<String>>,
+    history_queries: Mutex<Vec<(String, HistoryFilter)>>,
     search_results: Mutex<Option<Vec<ConversationSearchResult>>>,
     loads: Mutex<VecDeque<StorageFuture<ConversationPage>>>,
     earlier_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
@@ -233,6 +235,16 @@ impl ConversationStore for TestPorts {
             .cloned();
         Box::pin(async move { Ok(target) })
     }
+    fn search_filtered(
+        &self,
+        query: String,
+        filter: HistoryFilter,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        self.history_queries.lock().push((query.clone(), filter));
+        self.search(query, limit)
+    }
+
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>> {
         let cached_results = self.search_results.lock().clone();
         if let Some(results) = cached_results {

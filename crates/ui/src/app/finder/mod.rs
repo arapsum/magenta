@@ -1,4 +1,5 @@
 mod files;
+mod filters;
 mod idle;
 mod open_tabs;
 mod palette;
@@ -47,6 +48,7 @@ impl MainView {
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
+        self.finder_filter = magenta_core::HistoryFilter::default();
         if scope == FinderScope::Files {
             self.filter_file_paths(&query, cx);
             return;
@@ -59,6 +61,19 @@ impl MainView {
             return;
         }
 
+        let (query, filter) = if scope == FinderScope::Chats {
+            match filters::parse(&query) {
+                Ok(parsed) => parsed,
+                Err(hint) => {
+                    self.finder_search_status = FinderSearchStatus::Invalid(hint);
+                    cx.notify();
+                    return;
+                }
+            }
+        } else {
+            (query, self.finder_filter)
+        };
+        self.finder_filter = filter;
         self.finder_search_status = FinderSearchStatus::Searching;
         let history = self.history.clone();
         self.finder_search_task = Some(cx.spawn_in(window, async move |view, window| {
@@ -69,7 +84,7 @@ impl MainView {
             let results = if scope == FinderScope::Bookmarks {
                 history.bookmarks(query, BOOKMARK_LIMIT + 1).await
             } else {
-                history.search(query, 30).await
+                history.search_filtered(query, filter, 30).await
             };
             _ = view.update_in(window, |main, _, cx| {
                 if main.finder_search_generation != generation {
@@ -122,7 +137,10 @@ impl MainView {
         }
         self.finder_results
             .iter()
-            .filter(|result| !self.sidebar.read(cx).is_archived(result.conversation_id))
+            .filter(|result| {
+                self.sidebar.read(cx).is_archived(result.conversation_id)
+                    == self.finder_filter.archived
+            })
             .take(BOOKMARK_LIMIT)
             .cloned()
             .map(|result| FinderRow {
@@ -165,7 +183,10 @@ impl MainView {
         }
 
         let query = self.finder_input.read(cx).value().trim().to_owned();
-        if self.finder_search_status == FinderSearchStatus::Searching {
+        if matches!(
+            self.finder_search_status,
+            FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
+        ) {
             return;
         }
         if self.finder_scope == FinderScope::Files {
@@ -261,6 +282,9 @@ impl MainView {
         if !self.finder_open.is_open() {
             self.finder_return_focus = window.focused(cx);
         }
+        self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
+        self.finder_search_task.take();
+        self.finder_filter = magenta_core::HistoryFilter::default();
         self.finder_open = PanelState::Open;
         self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
@@ -363,6 +387,9 @@ impl MainView {
                 query.is_empty(),
             ) {
                 (FinderSearchStatus::Searching, ..) => (Glyph::Search, "Searching…", ""),
+                (FinderSearchStatus::Invalid(hint), ..) => {
+                    (Glyph::CalendarDays, "Check your filters", hint)
+                }
                 (FinderSearchStatus::Failed, ..) => (
                     Glyph::TriangleAlert,
                     "Search unavailable",
@@ -377,6 +404,11 @@ impl MainView {
                     Glyph::Search,
                     "No matching bookmarks",
                     "Try a word from the message or clear the search.",
+                ),
+                (_, FinderScope::Chats, _) if self.finder_filter.archived => (
+                    Glyph::Archive,
+                    "No matching archived chats",
+                    "Change your search or turn off Archived to see active chats.",
                 ),
                 (_, _, true) => (
                     Glyph::MessageSquare,
@@ -397,7 +429,10 @@ impl MainView {
             ));
         }
         if self.finder_scope == FinderScope::Bookmarks
-            || self.finder_search_status == FinderSearchStatus::Searching
+            || matches!(
+                self.finder_search_status,
+                FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
+            )
         {
             return result_rows
                 .when(self.finder_results.len() > BOOKMARK_LIMIT, |rows| {

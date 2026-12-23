@@ -119,6 +119,7 @@ pub struct MainView {
     account_state: AccountState,
     finder_open: PanelState,
     finder_scope: finder::FinderScope,
+    finder_filter: magenta_core::HistoryFilter,
     finder_files: Option<finder::FileSearch>,
     finder_scroll: gpui_kit::ScrollHandle,
     finder_input: Entity<InputState>,
@@ -260,6 +261,7 @@ enum FinderSearchStatus {
     #[default]
     Idle,
     Searching,
+    Invalid(&'static str),
     Ready,
     Failed,
 }
@@ -361,6 +363,7 @@ impl MainView {
             account_state: AccountState::Restoring,
             finder_open: PanelState::Closed,
             finder_scope: finder::FinderScope::Chats,
+            finder_filter: magenta_core::HistoryFilter::default(),
             finder_files: None,
             finder_scroll: gpui_kit::ScrollHandle::new(),
             finder_input,

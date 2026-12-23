@@ -18,6 +18,11 @@ impl MainView {
         } else {
             format!("{}. {}", result.title, result.snippet)
         };
+        let accessibility_label = if self.finder_filter.archived {
+            format!("Archived · {accessibility_label}")
+        } else {
+            accessibility_label
+        };
         let title = highlighted_text(result.title.clone(), result.title_highlights.clone());
         let has_snippet = !result.snippet.is_empty();
         let snippet = highlighted_text(result.snippet.clone(), result.snippet_highlights.clone());
@@ -65,6 +70,8 @@ impl MainView {
             .child(
                 Icon::new(if self.finder_scope == FinderScope::Bookmarks {
                     gpui_kit::assets::IconName::Star
+                } else if self.finder_filter.archived {
+                    gpui_kit::assets::IconName::Archive
                 } else {
                     gpui_kit::assets::IconName::MessageSquare
                 })

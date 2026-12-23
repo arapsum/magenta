@@ -118,7 +118,10 @@ impl MainView {
         width: gpui_kit::Pixels,
         cx: &gpui_kit::App,
     ) -> gpui_kit::Div {
-        let searching = self.finder_search_status == FinderSearchStatus::Searching;
+        let searching = matches!(
+            self.finder_search_status,
+            FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
+        );
         let new_chat = self.finder_scope == FinderScope::Chats && self.finder_selected == count;
         let action = if new_chat {
             "New chat"
@@ -240,6 +243,9 @@ impl MainView {
                     ),
             )
             .child(self.finder_scopes(width, cx))
+            .when(self.finder_scope == FinderScope::Chats, |dialog| {
+                dialog.child(self.history_filters(width, cx))
+            })
             .child(result_rows)
             .child(self.finder_footer(count, beside, width, cx))
             .track_focus(&self.finder_focus_handle)
