@@ -346,8 +346,13 @@ fn small_export_keeps_the_format_and_destination_controls_reachable(cx: &mut Tes
     let popup = visual.debug_bounds("export-dialog").unwrap();
     assert!(popup.top() >= px(0.) && popup.bottom() <= px(360.));
     let json = visual.debug_bounds("export-json").unwrap();
-    let review = visual.debug_bounds("preview-export").unwrap();
-    assert!(json.bottom() <= review.top());
+    let detail = visual.debug_bounds("export-data-detail").unwrap();
+    let actions = visual.debug_bounds("export-actions").unwrap();
+    assert!(json.bottom() <= detail.top());
+    assert!(
+        detail.bottom() <= actions.top(),
+        "Export detail {detail:?} overlaps actions {actions:?}"
+    );
     click(&mut visual, "export-json");
     assert!(
         visual

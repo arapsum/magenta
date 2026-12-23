@@ -74,6 +74,10 @@ fn export_sharing_previews() {
             }
         })
         .unwrap();
+        if name == "export-selection" {
+            // Show the checkmarks after their selection animations finish.
+            cx.advance_clock(std::time::Duration::from_millis(650));
+        }
         save(&mut cx, handle, name);
     }
 }

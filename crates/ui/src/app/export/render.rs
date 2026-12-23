@@ -6,7 +6,11 @@ use gpui_kit::{
 };
 
 impl ExportDialog {
-    pub(in crate::app) fn render(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(in crate::app) fn render(
+        &self,
+        height: gpui_kit::Pixels,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let expanded = !matches!(self.screen, Screen::Options);
         let dialog = v_flex()
@@ -59,7 +63,7 @@ impl ExportDialog {
                 )
             })
             .child(match &self.screen {
-                Screen::Options => self.options(cx),
+                Screen::Options => self.options(height < px(410.), cx),
                 Screen::Selection(selection) => {
                     let chat = self
                         .transcript
@@ -116,7 +120,7 @@ impl ExportDialog {
         h_flex()
             .gap(px(10.))
             .px(px(16.))
-            .py(px(13.))
+            .py(px(11.))
             .flex_none()
             .items_center()
             .child(
@@ -165,7 +169,7 @@ impl ExportDialog {
             .into_any_element()
     }
 
-    fn options(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    fn options(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let theme = cx.theme();
         let filename = self.suggested_filename();
         let name_selector = format!("export-name-{filename}");
@@ -174,8 +178,8 @@ impl ExportDialog {
             .min_h_0()
             .overflow_y_scrollbar()
             .px(px(16.))
-            .pb(px(13.))
-            .gap(px(11.))
+            .pb(px(10.))
+            .gap(px(10.))
             .child(
                 h_flex()
                     .id("export-format")
@@ -191,7 +195,7 @@ impl ExportDialog {
                             TranscriptFormat::Json,
                             TranscriptFormat::Html,
                         ]
-                        .map(|format| self.format_button(format, cx)),
+                        .map(|format| self.format_button(format, compact, cx)),
                     ),
             )
             .child(self.scope_options(cx))
@@ -210,7 +214,12 @@ impl ExportDialog {
                             .font_family(theme.mono_font_family.clone())
                             .child(filename),
                     )
-                    .child("Exports saved message text and image counts."),
+                    .child(
+                        div()
+                            .id("export-data-detail")
+                            .debug_selector(|| "export-data-detail".into())
+                            .child("Images appear as counts."),
+                    ),
             )
             .into_any_element()
     }
@@ -344,6 +353,8 @@ impl ExportDialog {
                 .on_click(cx.listener(|main, _, window, cx| main.export_options(window, cx)))
         };
         let row = h_flex()
+            .id("export-actions")
+            .debug_selector(|| "export-actions".into())
             .items_center()
             .border_t_1()
             .border_color(cx.theme().border)
@@ -429,7 +440,12 @@ impl ExportDialog {
         .into_any_element()
     }
 
-    fn format_button(&self, format: TranscriptFormat, cx: &Context<'_, MainView>) -> AnyElement {
+    fn format_button(
+        &self,
+        format: TranscriptFormat,
+        compact: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
         let (id, detail, icon) = match format {
             TranscriptFormat::Markdown => ("export-md", "Plain text", Glyph::FileText),
             TranscriptFormat::Json => ("export-json", "Structured data", Glyph::Braces),
@@ -459,30 +475,39 @@ impl ExportDialog {
             })
             .when(!selected, |item| item.hover(move |item| item.bg(hover)))
             .cursor_pointer()
-            .child(
-                h_flex()
-                    .justify_between()
-                    .child(Icon::new(icon).size(px(16.)).text_color(if selected {
-                        theme.magenta
-                    } else {
-                        theme.muted_foreground
-                    }))
-                    .when(selected, |row| {
-                        row.child(
-                            Icon::new(IconName::Check)
-                                .xsmall()
-                                .text_color(theme.magenta),
-                        )
-                    }),
-            )
+            .when(compact, |card| {
+                card.items_center()
+                    .py(px(6.))
+                    .when(selected, |card| card.text_color(theme.magenta))
+            })
+            .when(!compact, |card| {
+                card.child(
+                    h_flex()
+                        .justify_between()
+                        .child(Icon::new(icon).size(px(16.)).text_color(if selected {
+                            theme.magenta
+                        } else {
+                            theme.muted_foreground
+                        }))
+                        .when(selected, |row| {
+                            row.child(
+                                Icon::new(IconName::Check)
+                                    .xsmall()
+                                    .text_color(theme.magenta),
+                            )
+                        }),
+                )
+            })
             .child(div().text_size(px(13.)).font_medium().child(label))
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .line_height(px(14.))
-                    .text_color(theme.muted_foreground)
-                    .child(detail),
-            )
+            .when(!compact, |card| {
+                card.child(
+                    div()
+                        .text_size(px(11.))
+                        .line_height(px(14.))
+                        .text_color(theme.muted_foreground)
+                        .child(detail),
+                )
+            })
             .on_click(cx.listener(move |main, _, window, cx| {
                 main.set_export_format(format, window, cx);
             }))

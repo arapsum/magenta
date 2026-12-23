@@ -242,9 +242,10 @@ impl MainView {
     fn render_frame(
         &self,
         content: AnyElement,
-        viewport_width: gpui_kit::Pixels,
+        viewport: gpui_kit::Size<gpui_kit::Pixels>,
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
+        let viewport_width = viewport.width;
         let show_sidebar = self.show_sidebar(viewport_width, cx);
         let panel_width = self.panel_width(viewport_width, cx);
         div()
@@ -325,7 +326,7 @@ impl MainView {
                 |this| this.child(Self::unsaved_response_banner(cx)),
             )
             .when_some(self.export.as_ref(), |this, dialog| {
-                this.child(dialog.render(cx))
+                this.child(dialog.render(viewport.height, cx))
             })
             .when_some(self.library.as_ref(), |this, library| {
                 this.child(library.view.clone())
@@ -351,6 +352,6 @@ impl Render for MainView {
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         let compact_workbench = self.compact_workbench(window, cx);
         let content = self.conversation_content(compact_workbench, window, cx);
-        self.render_frame(content, window.viewport_size().width, cx)
+        self.render_frame(content, window.viewport_size(), cx)
     }
 }
