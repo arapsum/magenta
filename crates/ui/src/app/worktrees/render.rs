@@ -119,6 +119,10 @@ impl WorktreePanel {
                 )
             })
             .child(self.footer(spacing, cx));
+        Self::overlay(dialog, cx)
+    }
+
+    fn overlay(dialog: impl IntoElement, cx: &Context<'_, MainView>) -> AnyElement {
         div()
             .id("worktrees-overlay")
             .absolute()
@@ -128,7 +132,7 @@ impl WorktreePanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.background.opacity(0.72))
+            .bg(cx.theme().background.opacity(0.72))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| main.dismiss_worktrees(window, cx)),
@@ -320,7 +324,7 @@ impl WorktreePanel {
             )
             .child(tabbable_button(
                 Button::new(("worktree-open", index))
-                    .debug_selector(move || format!("worktree-open-{index}").into())
+                    .debug_selector(move || format!("worktree-open-{index}"))
                     .accessibility_id(format!("worktree-open-{index}"))
                     .accessibility_label(format!("Open chat in {branch}, {path}"))
                     .label("Open chat")
@@ -328,7 +332,7 @@ impl WorktreePanel {
                     .outline()
                     .disabled(!enabled)
                     .on_click(cx.listener(move |main, _, window, cx| {
-                        main.open_worktree_entry(open.clone(), window, cx)
+                        main.open_worktree_entry(open.clone(), window, cx);
                     })),
                 enabled,
             ))
@@ -434,17 +438,15 @@ impl WorktreePanel {
                     .on_click(cx.listener(|main, _, window, cx| main.review_worktree(window, cx))),
                 idle,
             )),
-            Screen::Review(_) => {
-                row.child(back()).child(tabbable_button(
-                    button("worktree-create", "Create and open chat")
-                        .primary()
-                        .disabled(!idle)
-                        .on_click(cx.listener(|main, _, window, cx| {
-                            main.create_reviewed_worktree(window, cx)
-                        })),
-                    idle,
-                ))
-            }
+            Screen::Review(_) => row.child(back()).child(tabbable_button(
+                button("worktree-create", "Create and open chat")
+                    .primary()
+                    .disabled(!idle)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.create_reviewed_worktree(window, cx);
+                    })),
+                idle,
+            )),
             Screen::Created(entry) => {
                 let entry = entry.clone();
                 row.child(back()).child(tabbable_button(
@@ -452,7 +454,7 @@ impl WorktreePanel {
                         .primary()
                         .disabled(!idle)
                         .on_click(cx.listener(move |main, _, window, cx| {
-                            main.open_worktree_entry(entry.clone(), window, cx)
+                            main.open_worktree_entry(entry.clone(), window, cx);
                         })),
                     idle,
                 ))

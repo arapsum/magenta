@@ -282,7 +282,7 @@ impl MainView {
                         let suggestion =
                             suggested_destination(&root, input.read(cx).value().as_ref());
                         update_destination.update(cx, |state, cx| {
-                            state.set_placeholder(display_path(&suggestion), window, cx)
+                            state.set_placeholder(display_path(&suggestion), window, cx);
                         });
                         main.worktree_form_edited(cx);
                     } else if matches!(event, InputEvent::PressEnter { .. }) {
@@ -485,7 +485,7 @@ impl MainView {
     }
 }
 
-fn failure(activity: Activity, kind: Kind) -> &'static str {
+const fn failure(activity: Activity, kind: Kind) -> &'static str {
     match (kind, activity) {
         (Kind::GitUnavailable, _) => {
             "Git is unavailable. Install Git to read this project's worktrees."

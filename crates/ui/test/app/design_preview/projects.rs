@@ -116,7 +116,7 @@ fn export_project_previews() {
         save(&mut cx, handle, &format!("{name}-projects"));
         cx.update_window(handle.into(), |_, window, cx| {
             view.update(cx, |main, cx| {
-                main.on_finder_action(&FinderAction::Projects, window, cx)
+                main.on_finder_action(&FinderAction::Projects, window, cx);
             });
         })
         .unwrap();

@@ -175,7 +175,7 @@ fn setup_worktrees(
                 main.tabs.repository = Some(repository.clone());
                 main.set_project(Some(project.clone()), window, cx);
                 main.tab.composer.update(cx, |composer, cx| {
-                    composer.insert_prompt("Keep the original draft", window, cx)
+                    composer.insert_prompt("Keep the original draft", window, cx);
                 });
                 main.open_worktrees(project, window, cx);
                 main.tab.key()
@@ -204,7 +204,7 @@ fn worktree_discovery_does_not_register_and_open_preserves_the_source_draft(
             .projects
             .lock()
             .iter()
-            .any(|project| project.root == PathBuf::from(LINKED))
+            .any(|project| project.root == std::path::Path::new(LINKED))
     );
     view.read_with(cx, |main, cx| {
         assert_ne!(main.tab.key(), source);

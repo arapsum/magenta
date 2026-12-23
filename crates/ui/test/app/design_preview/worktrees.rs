@@ -37,7 +37,7 @@ fn export_worktree_previews() {
         save(&mut cx, handle, &format!("{label}-new-project-worktree"));
 
         cx.update_window(handle.into(), |_, window, cx| {
-            window.click("worktree-review", cx)
+            window.click("worktree-review", cx);
         })
         .unwrap();
         save(&mut cx, handle, &format!("{label}-review-project-worktree"));
