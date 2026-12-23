@@ -14,8 +14,8 @@ use magenta_core::{
     AgentApprovalDecision, AgentContentCache, AgentMemoryStore, AgentProvider, AgentRequest,
     AgentRunStream, AgentSession, AgentSessionState, AgentSessionStore, AgentToolDefinition,
     AgentToolPolicy, CodeIndex, CodeIndexMaintainer, CommandCatalog, Conversation, ConversationId,
-    ConversationMode, ConversationStore, EmbeddingProvider, GenerationConfig, MemoryKind,
-    MemoryState, Message, NewAgentMemory, PreparedTurn, ProviderId, RepositoryAccess,
+    ConversationMode, ConversationStore, EmbeddingProvider, GenerationConfig, MemoryIndexState,
+    MemoryKind, MemoryState, Message, NewAgentMemory, PreparedTurn, ProviderId, RepositoryAccess,
     RetrievedContextBlock, RetrievedContextKind, WorkspaceAccess, WorkspaceCommandRunner,
     WorkspaceSessionAccess, estimate_agent_overhead,
 };
@@ -107,28 +107,45 @@ impl AgentContextServices {
         if query.trim().is_empty() {
             return None;
         }
-        let needs_vector = match scope {
+        let mut texts = vec![query.to_owned()];
+        let missing = match scope {
             SearchScope::Project => {
                 let (memory, code) = futures_util::join!(
-                    self.memories.has_memory_embeddings(root.to_path_buf()),
+                    self.memories.memory_index_state(root.to_path_buf()),
                     self.code.has_code_embeddings(root.to_path_buf(), None),
                 );
-                memory.unwrap_or(false) || code.unwrap_or(false)
+                match memory {
+                    Ok(MemoryIndexState::MissingEmbedding { id, content }) => {
+                        // Use the same inference batch as the query.
+                        texts.push(content);
+                        Some(id)
+                    }
+                    Ok(MemoryIndexState::Ready) => None,
+                    _ if code.unwrap_or(false) => None,
+                    _ => return None,
+                }
             }
-            SearchScope::Code(session) => self
-                .code
-                .has_code_embeddings(root.to_path_buf(), session)
-                .await
-                .unwrap_or(false),
+            SearchScope::Code(session) => {
+                if !self
+                    .code
+                    .has_code_embeddings(root.to_path_buf(), session)
+                    .await
+                    .unwrap_or(false)
+                {
+                    return None;
+                }
+                None
+            }
         };
-        if !needs_vector {
-            return None;
+        let mut vectors = self.embeddings.embed(texts).await.ok()?.into_iter();
+        let query = vectors.next()?;
+        if let (Some(id), Some(vector)) = (missing, vectors.next()) {
+            let _ = self
+                .memories
+                .fill_memory_embedding(root.to_path_buf(), id, vector)
+                .await;
         }
-        self.embeddings
-            .embed(vec![query.to_owned()])
-            .await
-            .ok()?
-            .pop()
+        Some(query)
     }
 }
 

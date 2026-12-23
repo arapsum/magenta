@@ -53,9 +53,24 @@ pub struct MemoryMatch {
     pub score: f64,
 }
 
+/// Status of active memories only. Limit the work on any one turn to one
+/// memory that was saved while the local search model was unavailable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MemoryIndexState {
+    Empty,
+    Ready,
+    MissingEmbedding { id: i64, content: String },
+}
+
 pub trait AgentMemoryStore: Send + Sync {
-    /// Whether a query vector can contribute to recall in this project.
-    fn has_memory_embeddings(&self, project_root: PathBuf) -> AgentDataFuture<bool>;
+    fn memory_index_state(&self, project_root: PathBuf) -> AgentDataFuture<MemoryIndexState>;
+    /// Fill a missing vector only if the memory is still active.
+    fn fill_memory_embedding(
+        &self,
+        project_root: PathBuf,
+        id: i64,
+        embedding: Vec<f32>,
+    ) -> AgentDataFuture<()>;
 
     fn remember(
         &self,

@@ -154,9 +154,10 @@ active project memory. Before a run, incremental indexing and hybrid
 memory/code retrieval add ranked project context under a 1,500-token
 approximation.
 
-The [query checks](src/agent/mod.rs) skip query embeddings when there
-are no vectors to compare. The initial turn checks active memories and
-project code. The code tool checks only code visible to its session.
+The [query checks](src/agent/mod.rs) skip query embeddings when the project
+has neither active memories nor indexed code vectors. A query can include
+one active memory saved while the model was loading in the same local
+inference batch. The code tool checks only code visible to its session.
 The [startup tests](test/project_startup.rs) cover empty projects, active
 memories and code indexed during model startup.
 

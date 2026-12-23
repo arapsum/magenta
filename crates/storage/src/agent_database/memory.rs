@@ -1,18 +1,50 @@
 use super::*;
+use magenta_core::MemoryIndexState;
 
 impl AgentMemoryStore for TursoAgentDatabase {
-    fn has_memory_embeddings(&self, project_root: PathBuf) -> AgentDataFuture<bool> {
+    fn memory_index_state(&self, project_root: PathBuf) -> AgentDataFuture<MemoryIndexState> {
         let this = self.clone();
         Box::pin(async move {
             let connection = this.connect(&project_root).await?;
             let mut rows = connection
                 .query(
-                    "SELECT 1 FROM memories WHERE state = 'active' AND embedding IS NOT NULL LIMIT 1",
+                    "SELECT id, CASE WHEN embedding IS NULL THEN content END FROM memories \
+                     WHERE state = 'active' ORDER BY embedding IS NULL DESC, id LIMIT 1",
                     (),
                 )
                 .await
                 .map_err(database_error)?;
-            Ok(rows.next().await.map_err(database_error)?.is_some())
+            let Some(row) = rows.next().await.map_err(database_error)? else {
+                return Ok(MemoryIndexState::Empty);
+            };
+            let Some(content) = row.get::<Option<String>>(1).map_err(database_error)? else {
+                return Ok(MemoryIndexState::Ready);
+            };
+            Ok(MemoryIndexState::MissingEmbedding {
+                id: row.get(0).map_err(database_error)?,
+                content,
+            })
+        })
+    }
+
+    fn fill_memory_embedding(
+        &self,
+        project_root: PathBuf,
+        id: i64,
+        embedding: Vec<f32>,
+    ) -> AgentDataFuture<()> {
+        let this = self.clone();
+        Box::pin(async move {
+            let connection = this.connect(&project_root).await?;
+            connection
+                .execute(
+                    "UPDATE memories SET embedding = ?2 \
+                     WHERE id = ?1 AND state = 'active' AND embedding IS NULL",
+                    params![id, encode_embedding(&embedding)],
+                )
+                .await
+                .map_err(database_error)?;
+            Ok(())
         })
     }
 

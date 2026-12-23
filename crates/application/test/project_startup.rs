@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use magenta_core::{
     AgentDataFuture, AgentMemoryStore, CodeIndex, CodeIndexMaintainer, EmbeddingProvider,
-    MemoryKind, MemoryState, NewAgentMemory, StorageError, StorageErrorKind,
+    MemoryIndexState, MemoryKind, MemoryState, NewAgentMemory, StorageError, StorageErrorKind,
 };
 use magenta_storage::TursoAgentDatabase;
 use magenta_workspace::{AgentFsWorkspace, WorkspaceCodeIndexer};
@@ -82,20 +82,38 @@ fn empty_project_starts_without_a_model_download_but_keeps_active_memories() {
                     content: "Use TypeScript".into(),
                     source_conversation_id: None,
                     confidence: 1.0,
-                    embedding: Some(vec![1.0, 0.0]),
+                    embedding: None,
                 },
             )
             .await
             .unwrap();
-        assert!(!data.has_memory_embeddings(root.clone()).await.unwrap());
+        let index_state = || data.memory_index_state(root.clone());
+        assert_eq!(index_state().await.unwrap(), MemoryIndexState::Empty);
+        // A review decision may change while inference is running.
+        data.fill_memory_embedding(root.clone(), memory.id, vec![0.0, 1.0])
+            .await
+            .unwrap();
         data.review_memory(root.clone(), memory.id, MemoryState::Active)
             .await
             .unwrap();
+        assert_eq!(
+            index_state().await.unwrap(),
+            MemoryIndexState::MissingEmbedding {
+                id: memory.id,
+                content: memory.content
+            }
+        );
         let mut next = agent.execute(project_input(), root.clone()).await.unwrap();
         while let Some(event) = next.stream.next().await {
             event.unwrap();
         }
         assert_eq!(embeddings.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(index_state().await.unwrap(), MemoryIndexState::Ready);
+        let ranked = data
+            .recall(root.clone(), "unrelated".into(), Some(vec![1., 0.]), 1)
+            .await
+            .unwrap();
+        assert!(ranked[0].score > 0.5);
         assert_eq!(
             provider.0.lock().unwrap()[1].retrieved_context[0].content,
             "Use TypeScript"

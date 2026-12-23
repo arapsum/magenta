@@ -240,8 +240,9 @@ The first operation that needs embeddings loads the model in the background
 and downloads it to the local cache if needed. Magenta can reuse the cache
 offline. Retrieval uses text matching while the model loads or if the
 download fails. Later scans can add semantic search to source files
-indexed during the download. Building dependencies can also download
-native inference runtime binaries.
+indexed during the download. Each project turn can also add a missing
+search vector to one active project memory. Building dependencies can
+also download native inference runtime binaries.
 
 The active provider also handles model discovery, title generation from
 the opening prompt and both requests in a model comparison. Claude uses
