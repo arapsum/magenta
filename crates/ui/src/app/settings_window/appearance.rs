@@ -1,41 +1,14 @@
 use gpui_kit::component::setting::{NumberFieldOptions, SettingField, SettingGroup, SettingItem};
 use gpui_kit::{App, Entity, SharedString};
-use magenta_core::{AppSettings, AppearanceMode, FontChoice};
+use magenta_core::{AppSettings, FontChoice};
 
-use super::SettingsWindow;
+use super::{SettingsWindow, theme_picker};
 use crate::settings;
 
 pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
-    let view = view.clone();
     let motion_view = view.clone();
     SettingGroup::new().title("Theme").items([
-        SettingItem::new(
-            "Color mode",
-            SettingField::dropdown(
-                vec![
-                    ("system".into(), "System".into()),
-                    ("light".into(), "Light".into()),
-                    ("dark".into(), "Dark".into()),
-                ],
-                |cx: &App| appearance_value(&settings::current(cx).appearance),
-                move |value: SharedString, cx: &mut App| {
-                    view.update(cx, |view, cx| {
-                        view.update_settings(
-                            |settings| {
-                                settings.appearance = match value.as_ref() {
-                                    "system" => AppearanceMode::System,
-                                    "light" => AppearanceMode::Light,
-                                    _ => AppearanceMode::Dark,
-                                };
-                            },
-                            cx,
-                        );
-                    });
-                },
-            )
-            .default_value(appearance_value(&AppSettings::default().appearance)),
-        )
-        .description("Use the system appearance or keep Magenta light or dark."),
+        theme_picker::item(view),
         SettingItem::new(
             "Reduce motion",
             SettingField::switch(
@@ -234,14 +207,6 @@ fn with_system_font(
 ) -> Vec<(SharedString, SharedString)> {
     options.insert(0, (value.into(), label.into()));
     options
-}
-
-fn appearance_value(value: &AppearanceMode) -> SharedString {
-    match value {
-        AppearanceMode::System => "system".into(),
-        AppearanceMode::Light => "light".into(),
-        AppearanceMode::Dark => "dark".into(),
-    }
 }
 
 fn font_item<Get, Set>(

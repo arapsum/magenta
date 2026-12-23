@@ -4,6 +4,7 @@ mod configuration;
 mod models;
 mod providers;
 mod setup;
+mod theme_picker;
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
