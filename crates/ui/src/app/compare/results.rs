@@ -1,0 +1,419 @@
+use super::*;
+use crate::components::tabbable_button;
+use gpui_kit::component::{Disableable as _, clipboard::Clipboard};
+
+impl Comparison {
+    pub(super) fn results(
+        &self,
+        round: &Round,
+        width: gpui_kit::Pixels,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let narrow = width < px(810.);
+        let running = round.running();
+        let current = self.focused_side.or_else(|| narrow.then_some(0));
+        let panels = h_flex()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .w_full()
+            .overflow_hidden()
+            .items_stretch()
+            .px(px(12.))
+            .pb(px(12.))
+            .gap(px(12.))
+            .children(
+                round
+                    .replies
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| current.is_none_or(|side| side == *index))
+                    .map(|(index, reply)| self.panel(reply, index, round.hidden(), cx)),
+            );
+        let edit = Button::new("compare-edit")
+            .debug_selector(|| "compare-edit".into())
+            .outline()
+            .small()
+            .tooltip("Clear both replies and edit the question or settings")
+            .disabled(running)
+            .label(if width < px(500.) {
+                "Edit"
+            } else {
+                "Edit comparison"
+            })
+            .on_click(cx.listener(|main, _, window, cx| {
+                if let Some(dialog) = &mut main.comparison
+                    && dialog.round.as_ref().is_some_and(|round| !round.running())
+                {
+                    dialog.round = None;
+                    dialog.prompt.focus_handle(cx).focus(window, cx);
+                    main.refresh_comparison_models(window, cx);
+                    cx.notify();
+                }
+            }));
+        let controls = Self::identity_controls(round, narrow, cx);
+        let (stacked, inline) = if narrow {
+            (controls, None)
+        } else {
+            (None, controls)
+        };
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .min_h_0()
+            .flex_1()
+            .overflow_hidden()
+            .child(self.question(&round.question, cx))
+            .child(panels)
+            .children(stacked.map(|controls| {
+                h_flex()
+                    .min_w_0()
+                    .flex_none()
+                    .px(px(14.))
+                    .py(px(7.))
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .child(controls)
+            }))
+            .child(
+                Self::footer(cx)
+                    .child(Self::view_switch(current, narrow, cx))
+                    .children(inline)
+                    .child(tabbable_button(edit, !running)),
+            )
+            .into_any_element()
+    }
+
+    fn identity_controls(
+        round: &Round,
+        stacked: bool,
+        cx: &Context<'_, MainView>,
+    ) -> Option<AnyElement> {
+        match round.identities {
+            Identities::Visible | Identities::Revealed(None) => None,
+            Identities::Hidden => {
+                Some(Self::vote_controls(round.complete(), stacked, cx).into_any_element())
+            }
+            Identities::Revealed(Some(preference)) => Some(
+                div()
+                    .id("compare-preference")
+                    .debug_selector(|| "compare-preference".into())
+                    .role(Role::Status)
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(match preference {
+                        Preference::A => "You preferred A",
+                        Preference::B => "You preferred B",
+                        Preference::Tie => "You voted for a tie",
+                    })
+                    .into_any_element(),
+            ),
+        }
+    }
+
+    fn vote_controls(
+        complete: bool,
+        stacked: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
+        let reveal = Button::new("compare-reveal")
+            .debug_selector(|| "compare-reveal".into())
+            .ghost()
+            .small()
+            .label("Reveal models")
+            .on_click(cx.listener(|main, _, window, cx| main.reveal_comparison(None, window, cx)));
+        h_flex()
+            .min_w_0()
+            .flex_1()
+            .gap(px(10.))
+            .when(stacked, gpui_kit::Styled::justify_between)
+            .when(!stacked, gpui_kit::Styled::justify_center)
+            .items_center()
+            .child(if complete {
+                Self::vote_choices(cx).into_any_element()
+            } else {
+                div()
+                    .min_w_0()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Both replies must finish to vote.")
+                    .into_any_element()
+            })
+            .child(tabbable_button(reveal, true))
+    }
+
+    fn vote_choices(cx: &Context<'_, MainView>) -> impl IntoElement {
+        h_flex()
+            .items_center()
+            .gap(px(4.))
+            .child(div().mr(px(3.)).text_size(px(12.)).child("Prefer"))
+            .children(
+                [
+                    ("compare-vote-a", "A", "Prefer reply A", Preference::A),
+                    ("compare-vote-b", "B", "Prefer reply B", Preference::B),
+                    ("compare-vote-tie", "Tie", "Vote for a tie", Preference::Tie),
+                ]
+                .map(|(id, label, aria_label, vote)| {
+                    tabbable_button(
+                        Button::new(id)
+                            .debug_selector(move || id.into())
+                            .outline()
+                            .small()
+                            .label(label)
+                            .accessibility_label(aria_label)
+                            .on_click(cx.listener(move |main, _, window, cx| {
+                                main.reveal_comparison(Some(vote), window, cx);
+                            })),
+                        true,
+                    )
+                }),
+            )
+    }
+
+    fn question(&self, question: &SharedString, cx: &Context<'_, MainView>) -> impl IntoElement {
+        let toggle = Button::new("compare-toggle-question")
+            .ghost()
+            .xsmall()
+            .debug_selector(|| "compare-toggle-question".into())
+            .label(if self.question_expanded {
+                "Collapse"
+            } else {
+                "Expand"
+            })
+            .on_click(cx.listener(|main, _, _, cx| {
+                if let Some(dialog) = &mut main.comparison {
+                    dialog.question_expanded = !dialog.question_expanded;
+                    cx.notify();
+                }
+            }));
+        h_flex()
+            .id("compare-prompt")
+            .debug_selector(|| "compare-prompt".into())
+            .flex_none()
+            .min_w_0()
+            .min_h(px(48.))
+            .gap(px(10.))
+            .items_center()
+            .px(px(16.))
+            .py(px(8.))
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .text_size(px(12.))
+                    .font_medium()
+                    .child("Question"),
+            )
+            .child(
+                div()
+                    .id("compare-question-text")
+                    .flex_1()
+                    .min_w_0()
+                    .when(self.question_expanded, |text| {
+                        text.max_h(px(96.)).overflow_y_scroll()
+                    })
+                    .when(!self.question_expanded, |text| {
+                        text.overflow_hidden().whitespace_nowrap().text_ellipsis()
+                    })
+                    .child(if self.question_expanded {
+                        question.clone()
+                    } else {
+                        question.replace(['\r', '\n'], " ").into()
+                    }),
+            )
+            .child(tabbable_button(toggle, true))
+    }
+
+    fn view_switch(
+        current: Option<usize>,
+        narrow: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
+        h_flex().items_center().gap(px(4.)).children(
+            [
+                (None, "Both", "both"),
+                (Some(0), "A", "0"),
+                (Some(1), "B", "1"),
+            ]
+            .into_iter()
+            .filter(|(side, _, _)| side.is_some() || !narrow)
+            .map(|(side, label, name)| {
+                let button = Button::new(("compare-focus", side.unwrap_or(2)))
+                    .debug_selector(move || format!("compare-focus-{name}"))
+                    .small()
+                    .ghost()
+                    .selected(current == side)
+                    .toggled(current == side)
+                    .label(label)
+                    .accessibility_label(side.map_or_else(
+                        || "Show both replies".to_owned(),
+                        |n| format!("Read reply {}", SIDES[n]),
+                    ))
+                    .on_click(cx.listener(move |main, _, _, cx| {
+                        if let Some(dialog) = &mut main.comparison {
+                            dialog.focused_side = side;
+                            cx.notify();
+                        }
+                    }));
+                tabbable_button(button, true)
+            }),
+        )
+    }
+
+    fn panel(
+        &self,
+        reply: &Reply,
+        index: usize,
+        hidden: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let answer = &reply.answer;
+        let scroll = &self.scroll[index];
+        let body = div()
+            .id(("comparison-answer", index))
+            .debug_selector(move || format!("compare-answer-{index}"))
+            .track_scroll(scroll)
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .w_full()
+            .overflow_y_scroll()
+            .child(
+                v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .p(px(16.))
+                    .gap(px(10.))
+                    .when_some(answer.formatted.as_ref(), |column, body| {
+                        column.child(
+                            div()
+                                .debug_selector(move || format!("compare-markdown-{index}"))
+                                .w_full()
+                                .min_w_0()
+                                .child(body.render(cx)),
+                        )
+                    })
+                    .when(matches!(answer.status, Status::Interrupted(_)), |column| {
+                        column.child(
+                            div()
+                                .id(("compare-status", index))
+                                .role(Role::Status)
+                                .text_color(cx.theme().muted_foreground)
+                                .text_size(px(12.))
+                                .child(answer.status.label()),
+                        )
+                    }),
+            )
+            .vertical_scrollbar(scroll);
+        v_flex()
+            .id(("compare-card", index))
+            .debug_selector(move || format!("compare-card-{index}"))
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .overflow_hidden()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded(px(10.))
+            .bg(cx.theme().background)
+            .child(Self::answer_header(reply, index, hidden, cx))
+            .child(body)
+            .into_any_element()
+    }
+
+    fn answer_header(
+        reply: &Reply,
+        index: usize,
+        hidden: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
+        let answer = &reply.answer;
+        let status = match answer.status {
+            Status::Interrupted(reason) if reason != "Stopped" => "Incomplete",
+            _ => answer.status.label(),
+        };
+        let (name, details) = if hidden {
+            ("Model hidden".to_owned(), status.to_owned())
+        } else {
+            let effort = match &reply.generation.effort {
+                EffortLevel::None => "Effort off".to_owned(),
+                level => format!("{} effort", level.label()),
+            };
+            let details = match (&answer.status, answer.usage) {
+                (Status::Complete, Some(counts)) => format!(
+                    "{effort}  ·  {} input / {} output tokens",
+                    counts.input_tokens, counts.output_tokens
+                ),
+                _ => format!("{effort}  ·  {status}"),
+            };
+            (answer.model.clone(), details)
+        };
+        h_flex()
+            .id(("compare-heading", index))
+            .debug_selector(move || format!("compare-heading-{index}"))
+            .w_full()
+            .flex_none()
+            .h(px(64.))
+            .items_center()
+            .gap(px(10.))
+            .px(px(14.))
+            .bg(cx.theme().muted.opacity(0.35))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(Self::marker(index, cx))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(3.))
+                    .child(
+                        div()
+                            .when(!hidden, |title| {
+                                title.debug_selector(move || format!("compare-identity-{index}"))
+                            })
+                            .font_semibold()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(name),
+                    )
+                    .child(
+                        div()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(px(12.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child(details),
+                    ),
+            )
+            .when(!answer.text.is_empty(), |row| {
+                row.child(
+                    Clipboard::new(("comparison-copy", index))
+                        .value(answer.text.clone())
+                        .tooltip("Copy reply as Markdown"),
+                )
+            })
+            .when(answer.task.is_some(), |row| {
+                row.child(tabbable_button(
+                    Button::new(("comparison-stop", index))
+                        .debug_selector(move || format!("compare-stop-{index}"))
+                        .small()
+                        .outline()
+                        .label("Stop")
+                        .accessibility_label(format!("Stop reply {}", SIDES[index]))
+                        .on_click(cx.listener(move |main, _, _, cx| {
+                            if let Some(round) = main
+                                .comparison
+                                .as_mut()
+                                .and_then(|dialog| dialog.round.as_mut())
+                            {
+                                round.replies[index].answer.stop();
+                                cx.notify();
+                            }
+                        })),
+                    true,
+                ))
+            })
+    }
+}

@@ -77,11 +77,11 @@ fn compare_requires_confirmation_and_stopping_one_model_preserves_the_other(
     .unwrap();
     visual.run_until_parked();
     view.read_with(cx, |main, _| {
-        let answers = main.comparison.as_ref().unwrap().answers.as_ref().unwrap();
-        assert_eq!(answers[0].status.label(), "Stopped");
-        assert_eq!(answers[0].text, "Partial");
-        assert_eq!(answers[1].status.label(), "Complete");
-        assert_eq!(answers[1].text, "Answer B");
+        let round = main.comparison.as_ref().unwrap().round.as_ref().unwrap();
+        assert_eq!(round.replies[0].answer.status.label(), "Stopped");
+        assert_eq!(round.replies[0].answer.text, "Partial");
+        assert_eq!(round.replies[1].answer.status.label(), "Complete");
+        assert_eq!(round.replies[1].answer.text, "Answer B");
     });
     click(&mut visual, "compare-close");
     view.read_with(cx, |main, cx| {
@@ -148,7 +148,11 @@ fn long_reply(ports: &TestPorts, prefix: &str) {
         "### {prefix}\n\n**Layout** and `alignment`\n\n```rust\n#[repr(C)]\nstruct Point {{ x: f64, y: f64 }}\n```\n\n{}",
         "A paragraph about field order, alignment and padding.\n\n".repeat(42)
     );
-    let events = vec![
+    complete_reply(ports, markdown);
+}
+
+fn complete_reply(ports: &TestPorts, markdown: String) {
+    let events = [
         Ok(GenerationEvent::TextDelta(markdown)),
         Ok(GenerationEvent::Completed(GenerationOutcome::new(
             FinishReason::Stop,
@@ -162,6 +166,75 @@ fn long_reply(ports: &TestPorts, prefix: &str) {
         .streams
         .lock()
         .push_back(Box::pin(futures_util::stream::iter(events)));
+}
+
+#[gpui_kit::test]
+fn a_blind_vote_reveals_the_matching_models_and_stays_local(cx: &mut TestAppContext) {
+    let ports = connected();
+    for vote in ["compare-vote-a", "compare-vote-b", "compare-vote-tie"] {
+        complete_reply(&ports, "Left model’s reply".into());
+        complete_reply(&ports, "Right model’s reply".into());
+        let (mut visual, view) = open_comparison(cx, ports.clone(), 1100., 760.);
+        let prior = ports.requests.load(Ordering::SeqCst);
+        click(&mut visual, "compare-blind");
+        assert_eq!(ports.requests.load(Ordering::SeqCst), prior);
+
+        click(&mut visual, "compare-start");
+        for identity in [
+            "compare-identity-0",
+            "compare-identity-1",
+            "compare-backend",
+        ] {
+            assert!(visual.debug_bounds(identity).is_none());
+        }
+        assert!(visual.debug_bounds("compare-card-0").is_some());
+        assert!(visual.debug_bounds("compare-card-1").is_some());
+        view.read_with(cx, |main, _| {
+            let round = main.comparison.as_ref().unwrap().round.as_ref().unwrap();
+            for reply in &round.replies {
+                assert_eq!(
+                    reply.answer.text,
+                    if reply.answer.model == "left" {
+                        "Left model’s reply"
+                    } else {
+                        "Right model’s reply"
+                    }
+                );
+            }
+        });
+        click(&mut visual, vote);
+        assert!(visual.debug_bounds("compare-identity-0").is_some());
+        assert!(visual.debug_bounds("compare-identity-1").is_some());
+        assert!(visual.debug_bounds("compare-preference").is_some());
+        assert!(visual.debug_bounds("compare-vote-a").is_none());
+        assert_eq!(ports.requests.load(Ordering::SeqCst), prior + 2);
+        click(&mut visual, "compare-close");
+    }
+    assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
+fn blind_models_can_be_revealed_on_compact_while_replies_are_pending(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (a, first) = mpsc::unbounded();
+    let (b, second) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(first));
+    ports.streams.lock().push_back(Box::pin(second));
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 390., 700.);
+    click(&mut visual, "compare-blind");
+    click(&mut visual, "compare-start");
+    assert!(visual.debug_bounds("compare-identity-0").is_none());
+    assert!(visual.debug_bounds("compare-vote-a").is_none());
+
+    click(&mut visual, "compare-reveal");
+    assert!(visual.debug_bounds("compare-identity-0").is_some());
+    assert!(visual.debug_bounds("compare-preference").is_none());
+    click(&mut visual, "compare-focus-1");
+    assert!(visual.debug_bounds("compare-identity-1").is_some());
+    assert!(!a.is_closed() && !b.is_closed());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+    click(&mut visual, "compare-close");
+    assert!(a.is_closed() && b.is_closed());
 }
 
 #[gpui_kit::test]

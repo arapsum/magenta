@@ -1,10 +1,6 @@
 use super::*;
 use crate::components::tabbable_button;
-use gpui_kit::component::{
-    Disableable as _, clipboard::Clipboard, input::Textarea, select::Select,
-};
-
-const SIDES: [&str; 2] = ["A", "B"];
+use gpui_kit::component::{Disableable as _, input::Textarea, select::Select, switch::Switch};
 
 impl Comparison {
     pub(in crate::app) fn render(
@@ -14,10 +10,8 @@ impl Comparison {
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let compact = width < px(650.);
-        let running = self
-            .answers
-            .as_ref()
-            .is_some_and(|answers| answers.iter().any(|a| a.task.is_some()));
+        let running = self.round.as_ref().is_some_and(Round::running);
+        let show_backend = !compact && self.round.as_ref().is_none_or(|round| !round.hidden());
         let theme = cx.theme();
         let dialog = v_flex()
             .id("compare-models")
@@ -33,17 +27,17 @@ impl Comparison {
             .size_full()
             .min_h_0()
             .min_w_0()
-            .max_w(if self.answers.is_some() {
+            .max_w(if self.round.is_some() {
                 px(1480.)
             } else {
                 px(740.)
             })
-            .max_h(if self.answers.is_some() {
+            .max_h(if self.round.is_some() {
                 px(948.)
             } else if compact {
                 px(718.)
             } else {
-                px(454.)
+                px(520.)
             })
             .rounded(px(14.))
             .shadow_lg()
@@ -52,10 +46,10 @@ impl Comparison {
             .bg(theme.popover)
             .text_size(px(13.))
             .overflow_hidden()
-            .child(Self::header(running, compact, cx))
-            .child(self.answers.as_ref().map_or_else(
+            .child(Self::header(running, compact, show_backend, cx))
+            .child(self.round.as_ref().map_or_else(
                 || self.setup(main, compact, cx),
-                |answers| self.results(answers, width, running, cx),
+                |round| self.results(round, width, cx),
             ));
         div()
             .absolute()
@@ -70,7 +64,12 @@ impl Comparison {
             .into_any_element()
     }
 
-    fn header(running: bool, compact: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
+    fn header(
+        running: bool,
+        compact: bool,
+        show_backend: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
         let close = Button::new("compare-close")
             .debug_selector(|| "compare-close".into())
             .ghost()
@@ -100,9 +99,10 @@ impl Comparison {
                     .text_size(px(17.))
                     .child("Compare models"),
             )
-            .when(!compact, |row| {
+            .when(show_backend, |row| {
                 row.child(
                     div()
+                        .debug_selector(|| "compare-backend".into())
                         .text_color(cx.theme().muted_foreground)
                         .text_size(px(12.))
                         .child(crate::backend::label(crate::settings::active_backend(cx))),
@@ -135,7 +135,7 @@ impl Comparison {
             .w_full()
             .min_w_0()
             .p(px(18.))
-            .gap(px(16.))
+            .gap(px(14.))
             .child(
                 v_flex()
                     .gap(px(6.))
@@ -149,6 +149,7 @@ impl Comparison {
                     ),
             )
             .child(columns)
+            .child(self.blind_setting(cx))
             .when(compact, |column| {
                 column.child(
                     div()
@@ -211,7 +212,11 @@ impl Comparison {
         report: Option<ContextBudgetReport>,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
-        let name = SIDES[index];
+        let name = if self.blind {
+            ["1", "2"][index]
+        } else {
+            SIDES[index]
+        };
         let model = self.selected_model(index, main, cx);
         let fixed = model.is_none_or(|m| levels(m).len() <= 1);
         let model_select = Select::new(&self.pickers[index])
@@ -257,8 +262,12 @@ impl Comparison {
                 h_flex()
                     .gap(px(7.))
                     .items_center()
-                    .child(Self::marker(index, cx))
-                    .child(div().font_medium().child("Model"))
+                    .when(!self.blind, |row| row.child(Self::marker(index, cx)))
+                    .child(div().font_medium().child(if self.blind {
+                        format!("Model {name}")
+                    } else {
+                        "Model".to_owned()
+                    }))
                     .when_some(report, |row, budget| {
                         row.child(
                             div()
@@ -290,7 +299,48 @@ impl Comparison {
             .into_any_element()
     }
 
-    fn marker(index: usize, cx: &App) -> impl IntoElement {
+    fn blind_setting(&self, cx: &Context<'_, MainView>) -> impl IntoElement {
+        h_flex()
+            .items_center()
+            .min_w_0()
+            .gap(px(12.))
+            .px(px(12.))
+            .py(px(9.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().muted.opacity(0.35))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(3.))
+                    .child(div().font_medium().child("Blind comparison"))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Shuffle the replies and hide model details until you vote or reveal."),
+                    ),
+            )
+            .child(
+                div().flex_none().debug_selector(|| "compare-blind".into()).child(
+                    Switch::new("compare-blind")
+                        .small()
+                        .accessibility_label("Blind comparison")
+                        .checked(self.blind)
+                        .on_change(cx.listener(|main, enabled: &bool, _, cx| {
+                            if let Some(dialog) = main.comparison.as_mut().filter(|d| d.round.is_none()) {
+                                dialog.blind = *enabled;
+                                cx.notify();
+                            }
+                        })),
+                ),
+            )
+    }
+
+    pub(super) fn marker(index: usize, cx: &App) -> impl IntoElement {
         h_flex()
             .flex_none()
             .items_center()
@@ -304,7 +354,7 @@ impl Comparison {
             .child(SIDES[index])
     }
 
-    fn footer(cx: &App) -> impl IntoElement + gpui_kit::ParentElement + use<> {
+    pub(super) fn footer(cx: &App) -> impl IntoElement + gpui_kit::ParentElement + use<> {
         h_flex()
             .id("compare-footer")
             .debug_selector(|| "compare-footer".into())
@@ -317,296 +367,5 @@ impl Comparison {
             .border_color(cx.theme().border)
             .items_center()
             .justify_between()
-    }
-
-    fn results(
-        &self,
-        answers: &[Answer; 2],
-        width: gpui_kit::Pixels,
-        running: bool,
-        cx: &Context<'_, MainView>,
-    ) -> AnyElement {
-        let narrow = width < px(810.);
-        let current = self.focused_side.or_else(|| narrow.then_some(0));
-        let panels = h_flex()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .w_full()
-            .overflow_hidden()
-            .items_stretch()
-            .px(px(12.))
-            .pb(px(12.))
-            .gap(px(12.))
-            .children(
-                answers
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| current.is_none_or(|side| side == *index))
-                    .map(|(index, answer)| self.panel(answer, index, cx)),
-            );
-        let edit = Button::new("compare-edit")
-            .debug_selector(|| "compare-edit".into())
-            .outline()
-            .small()
-            .tooltip("Clear both replies and edit the question or settings")
-            .disabled(running)
-            .label(if width < px(500.) {
-                "Edit"
-            } else {
-                "Edit comparison"
-            })
-            .on_click(cx.listener(|main, _, window, cx| {
-                if let Some(dialog) = &mut main.comparison {
-                    dialog.answers = None;
-                    dialog.prompt.focus_handle(cx).focus(window, cx);
-                    main.refresh_comparison_models(window, cx);
-                    cx.notify();
-                }
-            }));
-        v_flex()
-            .w_full()
-            .min_w_0()
-            .min_h_0()
-            .flex_1()
-            .overflow_hidden()
-            .child(self.question(cx))
-            .child(panels)
-            .child(
-                Self::footer(cx)
-                    .child(Self::view_switch(current, narrow, cx))
-                    .child(tabbable_button(edit, !running)),
-            )
-            .into_any_element()
-    }
-
-    fn question(&self, cx: &Context<'_, MainView>) -> impl IntoElement {
-        let question = self.prompt.read(cx).value();
-        let toggle = Button::new("compare-toggle-question")
-            .ghost()
-            .xsmall()
-            .debug_selector(|| "compare-toggle-question".into())
-            .label(if self.question_expanded {
-                "Collapse"
-            } else {
-                "Expand"
-            })
-            .on_click(cx.listener(|main, _, _, cx| {
-                if let Some(dialog) = &mut main.comparison {
-                    dialog.question_expanded = !dialog.question_expanded;
-                    cx.notify();
-                }
-            }));
-        h_flex()
-            .id("compare-prompt")
-            .debug_selector(|| "compare-prompt".into())
-            .flex_none()
-            .min_w_0()
-            .min_h(px(48.))
-            .gap(px(10.))
-            .items_center()
-            .px(px(16.))
-            .py(px(8.))
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .text_size(px(12.))
-                    .font_medium()
-                    .child("Question"),
-            )
-            .child(
-                div()
-                    .id("compare-question-text")
-                    .flex_1()
-                    .min_w_0()
-                    .when(self.question_expanded, |text| {
-                        text.max_h(px(96.)).overflow_y_scroll()
-                    })
-                    .when(!self.question_expanded, |text| {
-                        text.overflow_hidden().whitespace_nowrap().text_ellipsis()
-                    })
-                    .child(if self.question_expanded {
-                        question
-                    } else {
-                        question.replace(['\r', '\n'], " ").into()
-                    }),
-            )
-            .child(tabbable_button(toggle, true))
-    }
-
-    fn view_switch(
-        current: Option<usize>,
-        narrow: bool,
-        cx: &Context<'_, MainView>,
-    ) -> impl IntoElement {
-        h_flex().items_center().gap(px(4.)).children(
-            [
-                (None, "Both", "both"),
-                (Some(0), "A", "0"),
-                (Some(1), "B", "1"),
-            ]
-            .into_iter()
-            .filter(|(side, _, _)| side.is_some() || !narrow)
-            .map(|(side, label, name)| {
-                let button = Button::new(("compare-focus", side.unwrap_or(2)))
-                    .debug_selector(move || format!("compare-focus-{name}"))
-                    .small()
-                    .ghost()
-                    .selected(current == side)
-                    .toggled(current == side)
-                    .label(label)
-                    .accessibility_label(side.map_or_else(
-                        || "Show both replies".to_owned(),
-                        |n| format!("Read reply {}", SIDES[n]),
-                    ))
-                    .on_click(cx.listener(move |main, _, _, cx| {
-                        if let Some(dialog) = &mut main.comparison {
-                            dialog.focused_side = side;
-                            cx.notify();
-                        }
-                    }));
-                tabbable_button(button, true)
-            }),
-        )
-    }
-
-    fn panel(&self, answer: &Answer, index: usize, cx: &Context<'_, MainView>) -> AnyElement {
-        let scroll = &self.scroll[index];
-        let body = div()
-            .id(("comparison-answer", index))
-            .debug_selector(move || format!("compare-answer-{index}"))
-            .track_scroll(scroll)
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .w_full()
-            .overflow_y_scroll()
-            .child(
-                v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .p(px(16.))
-                    .gap(px(10.))
-                    .when_some(answer.formatted.as_ref(), |column, body| {
-                        column.child(
-                            div()
-                                .debug_selector(move || format!("compare-markdown-{index}"))
-                                .w_full()
-                                .min_w_0()
-                                .child(body.render(cx)),
-                        )
-                    })
-                    .when(matches!(answer.status, Status::Interrupted(_)), |column| {
-                        column.child(
-                            div()
-                                .id(("compare-status", index))
-                                .role(Role::Status)
-                                .text_color(cx.theme().muted_foreground)
-                                .text_size(px(12.))
-                                .child(answer.status.label()),
-                        )
-                    }),
-            )
-            .vertical_scrollbar(scroll);
-        v_flex()
-            .id(("compare-card", index))
-            .debug_selector(move || format!("compare-card-{index}"))
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .h_full()
-            .overflow_hidden()
-            .border_1()
-            .border_color(cx.theme().border)
-            .rounded(px(10.))
-            .bg(cx.theme().background)
-            .child(self.answer_header(answer, index, cx))
-            .child(body)
-            .into_any_element()
-    }
-
-    fn answer_header(
-        &self,
-        answer: &Answer,
-        index: usize,
-        cx: &Context<'_, MainView>,
-    ) -> impl IntoElement {
-        let effort = match self.effort_pickers[index].read(cx).selected_value() {
-            None | Some(EffortLevel::None) => "Effort off".to_owned(),
-            Some(level) => format!("{} effort", level.label()),
-        };
-        let details = match (&answer.status, answer.usage) {
-            (Status::Complete, Some(counts)) => format!(
-                "{effort}  ·  {} input / {} output tokens",
-                counts.input_tokens, counts.output_tokens
-            ),
-            (Status::Interrupted("Stopped"), _) => format!("{effort}  ·  Stopped"),
-            (Status::Interrupted(_), _) => format!("{effort}  ·  Incomplete"),
-            (status, _) => format!("{effort}  ·  {}", status.label()),
-        };
-        h_flex()
-            .id(("compare-heading", index))
-            .debug_selector(move || format!("compare-heading-{index}"))
-            .w_full()
-            .flex_none()
-            .h(px(64.))
-            .items_center()
-            .gap(px(10.))
-            .px(px(14.))
-            .bg(cx.theme().muted.opacity(0.35))
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .child(Self::marker(index, cx))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(3.))
-                    .child(
-                        div()
-                            .font_semibold()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(answer.model.clone()),
-                    )
-                    .child(
-                        div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(12.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(details),
-                    ),
-            )
-            .when(!answer.text.is_empty(), |row| {
-                row.child(
-                    Clipboard::new(("comparison-copy", index))
-                        .value(answer.text.clone())
-                        .tooltip("Copy reply as Markdown"),
-                )
-            })
-            .when(answer.task.is_some(), |row| {
-                row.child(tabbable_button(
-                    Button::new(("comparison-stop", index))
-                        .debug_selector(move || format!("compare-stop-{index}"))
-                        .small()
-                        .outline()
-                        .label("Stop")
-                        .accessibility_label(format!("Stop {}", answer.model))
-                        .on_click(cx.listener(move |main, _, _, cx| {
-                            if let Some(answers) = main
-                                .comparison
-                                .as_mut()
-                                .and_then(|dialog| dialog.answers.as_mut())
-                            {
-                                answers[index].stop();
-                                cx.notify();
-                            }
-                        })),
-                    true,
-                ))
-            })
     }
 }

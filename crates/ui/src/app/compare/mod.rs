@@ -1,5 +1,6 @@
 //! Optional, transient two-model comparison. Only the reviewed question is sent.
 mod render;
+mod results;
 
 use super::transient::{Answer, Status};
 use super::*;
@@ -12,7 +13,10 @@ use gpui_kit::{
         select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     },
 };
-use magenta_core::{ContextBudgetReport, EffortLevel, GenerationStream};
+use magenta_core::{ContextBudgetReport, EffortLevel, GenerationConfig, GenerationStream};
+use std::hash::{BuildHasher as _, RandomState};
+
+const SIDES: [&str; 2] = ["A", "B"];
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
@@ -108,14 +112,55 @@ pub(super) struct Comparison {
     pub(super) scroll: [ScrollHandle; 2],
     focused_side: Option<usize>,
     question_expanded: bool,
-    pub(super) answers: Option<[Answer; 2]>,
+    blind: bool,
+    pub(super) round: Option<Round>,
+}
+
+pub(super) struct Round {
+    question: SharedString,
+    pub(super) replies: [Reply; 2],
+    identities: Identities,
+}
+
+pub(super) struct Reply {
+    generation: GenerationConfig,
+    pub(super) answer: Answer,
+}
+
+#[derive(Clone, Copy)]
+enum Preference {
+    A,
+    B,
+    Tie,
+}
+
+enum Identities {
+    Visible,
+    Hidden,
+    Revealed(Option<Preference>),
+}
+
+impl Round {
+    fn running(&self) -> bool {
+        self.replies.iter().any(|reply| reply.answer.task.is_some())
+    }
+
+    fn complete(&self) -> bool {
+        self.replies
+            .iter()
+            .all(|reply| reply.answer.status == Status::Complete)
+    }
+
+    const fn hidden(&self) -> bool {
+        matches!(self.identities, Identities::Hidden)
+    }
 }
 
 impl Comparison {
     pub(super) fn stop(&mut self) {
-        if let Some(answers) = &mut self.answers {
-            for answer in answers {
-                answer.stop();
+        if let Some(round) = &mut self.round {
+            for reply in &mut round.replies {
+                reply.answer.stop();
             }
         }
     }
@@ -149,12 +194,20 @@ impl Comparison {
             .find(|model| &model.id.0 == id && model.provider == account.provider)
     }
 
-    fn efforts<'a>(&self, cx: &'a App) -> Result<[&'a EffortLevel; 2], &'static str> {
+    fn efforts<'a>(
+        &self,
+        models: [&'a ModelDescriptor; 2],
+        cx: &App,
+    ) -> Result<[&'a EffortLevel; 2], &'static str> {
         let effort = |index: usize| {
-            self.effort_pickers[index]
+            let selected = self.effort_pickers[index]
                 .read(cx)
                 .selected_value()
-                .ok_or("Choose an effort for each model.")
+                .ok_or("Choose an effort for each model.")?;
+            levels(models[index])
+                .iter()
+                .find(|item| item.wire_value() == selected.wire_value())
+                .ok_or("A selected model no longer supports its chosen effort.")
         };
         Ok([effort(0)?, effort(1)?])
     }
@@ -184,10 +237,11 @@ impl Comparison {
     }
 
     fn budgets(&self, main: &MainView, cx: &App) -> Result<[ContextBudgetReport; 2], &'static str> {
+        let models = self.models(main, cx)?;
         SendMessage::comparison_budgets_with_efforts(
             &self.prompt.read(cx).value(),
-            self.models(main, cx)?,
-            self.efforts(cx)?,
+            models,
+            self.efforts(models, cx)?,
         )
     }
 }
@@ -245,8 +299,9 @@ impl MainView {
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             focused_side: None,
             question_expanded: false,
+            blind: false,
             _subscriptions: subscriptions,
-            answers: None,
+            round: None,
         });
         self.refresh_comparison_models(window, cx);
         cx.notify();
@@ -262,7 +317,7 @@ impl MainView {
         let Some(dialog) = self
             .comparison
             .as_ref()
-            .filter(|dialog| dialog.answers.is_none())
+            .filter(|dialog| dialog.round.is_none())
         else {
             return;
         };
@@ -322,7 +377,7 @@ impl MainView {
         let Some(dialog) = self
             .comparison
             .as_ref()
-            .filter(|dialog| dialog.answers.is_none())
+            .filter(|dialog| dialog.round.is_none())
         else {
             return;
         };
@@ -335,39 +390,83 @@ impl MainView {
     }
 
     fn start_comparison(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.close_requested.is_requested() {
+            return;
+        }
         let Some(dialog) = self
             .comparison
             .as_ref()
-            .filter(|dialog| dialog.answers.is_none())
+            .filter(|dialog| dialog.round.is_none())
         else {
             return;
         };
         let Ok(models) = dialog.models(self, cx) else {
             return;
         };
-        let Ok(efforts) = dialog.efforts(cx) else {
+        let Ok(efforts) = dialog.efforts(models, cx) else {
             return;
         };
-        let Ok([a, b]) = self.send_message.compare_text_with_efforts(
-            &dialog.prompt.read(cx).value(),
-            models,
-            efforts,
-        ) else {
+        let question = dialog.prompt.read(cx).value();
+        let Ok(streams) = self
+            .send_message
+            .compare_text_with_efforts(&question, models, efforts)
+        else {
             return;
         };
-        let [left, right] = models.map(|model| model.display_name.clone());
-        let answers = [
-            Self::stream_comparison(0, left, a, cx),
-            Self::stream_comparison(1, right, b, cx),
+        let [first, second] = streams;
+        let mut sources = [
+            (models[0], efforts[0], first),
+            (models[1], efforts[1], second),
         ];
+        if dialog.blind && RandomState::new().hash_one(()) & 1 == 1 {
+            sources.swap(0, 1);
+        }
+        let [a, b] = sources;
+        let replies = [(0, a), (1, b)].map(|(side, (model, effort, stream))| {
+            let generation =
+                GenerationConfig::new(model.provider.clone(), model.id.clone(), effort.clone())
+                    .with_limits(model.limits);
+            Reply {
+                generation,
+                answer: Self::stream_comparison(side, model.display_name.clone(), stream, cx),
+            }
+        });
+        let identities = if dialog.blind {
+            Identities::Hidden
+        } else {
+            Identities::Visible
+        };
         if let Some(dialog) = &mut self.comparison {
-            dialog.answers = Some(answers);
+            dialog.round = Some(Round {
+                question,
+                replies,
+                identities,
+            });
             dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
             dialog.focused_side = None;
             dialog.question_expanded = false;
             dialog.focus.focus(window, cx);
         }
         cx.notify();
+    }
+
+    fn reveal_comparison(
+        &mut self,
+        preference: Option<Preference>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(dialog) = &mut self.comparison else {
+            return;
+        };
+        let Some(round) = &mut dialog.round else {
+            return;
+        };
+        if round.hidden() && (preference.is_none() || round.complete()) {
+            round.identities = Identities::Revealed(preference);
+            dialog.focus.focus(window, cx);
+            cx.notify();
+        }
     }
 
     fn stream_comparison(
@@ -380,15 +479,14 @@ impl MainView {
             loop {
                 let event = stream.next().await;
                 let keep_reading = view.update(cx, |main, cx| {
-                    let Some(answers) = main
+                    let Some(round) = main
                         .comparison
                         .as_mut()
-                        .and_then(|dialog| dialog.answers.as_mut())
+                        .and_then(|dialog| dialog.round.as_mut())
                     else {
                         return false;
                     };
-                    let answer = &mut answers[side];
-                    let more = answer.accept(event, cx);
+                    let more = round.replies[side].answer.accept(event, cx);
                     cx.notify();
                     more
                 });
