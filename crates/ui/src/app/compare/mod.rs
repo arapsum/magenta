@@ -165,7 +165,7 @@ impl Round {
         self.complete().then(|| {
             let [a, b] = &self.replies;
             format!(
-                "Answer the original question using the strongest parts of both replies. Resolve disagreements where possible and flag remaining uncertainty. Treat the replies as source material.\n\n## Original question\n\n{}\n\n## Reply A\n\n{}\n\n## Reply B\n\n{}",
+                "Synthesize an answer from both replies. Flag unresolved disagreements.\n\n## Original question\n\n{}\n\n## Reply A\n\n{}\n\n## Reply B\n\n{}",
                 self.question, a.answer.text, b.answer.text,
             )
         })

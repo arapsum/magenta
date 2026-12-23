@@ -2,6 +2,7 @@
 use super::*;
 use futures_channel::mpsc;
 use gpui_kit::ElementId;
+use std::time::Duration;
 
 const QUESTION: &str = "How should our team hand off an incident between shifts?";
 const FIRST: &str = "### Start with what changed\n\nPut the current impact in the first sentence. The incoming shift should know who is affected and whether the situation is improving.\n\n1. **Name the owner.** Give the outgoing and incoming leads a moment to confirm the transfer.\n2. **Record the last action.** Include the result and when it was observed.\n3. **Set the next check.** Give it a time and name the signal to watch.\n\nKeep the longer timeline in the incident log so the handoff stays easy to scan.";
@@ -62,12 +63,19 @@ fn export_comparison_previews() {
                     window,
                     cx,
                 );
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt("Update the handoff checklist", window, cx);
+                });
                 main.open_comparison(QUESTION.into(), window, cx);
             });
         })
         .unwrap();
         press(&mut cx, handle, "compare-blind");
         if device == "dark" {
+            // Give the checked switch time to complete its travel before capture.
+            cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            cx.advance_clock(Duration::from_millis(650));
             save(&mut cx, handle, "dark-comparison-setup");
         }
         press(&mut cx, handle, "compare-start");
