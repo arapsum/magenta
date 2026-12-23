@@ -14,19 +14,19 @@ pub fn bookmarks(
     let mut statement = connection.prepare(super::LIST).map_err(database_error)?;
     let rows = statement
         .query_map([], |row| {
-            Ok(super::SavedBookmark {
+            Ok(crate::search::SearchMessage {
                 conversation_id: ConversationId(row.get(0)?),
                 message_id: MessageId(row.get(1)?),
                 message_sequence: MessageSequence(row.get(2)?),
                 title: row.get(3)?,
                 content: row.get(4)?,
-                created_at: Timestamp(row.get(5)?),
+                updated_at: Timestamp(row.get(5)?),
             })
         })
         .map_err(database_error)?;
     rows.filter_map(|row| {
         row.map_err(database_error)
-            .map(|bookmark| bookmark.search_result(query.as_ref()))
+            .map(|bookmark| bookmark.search_result(query.as_ref(), true))
             .transpose()
     })
     .take(limit)

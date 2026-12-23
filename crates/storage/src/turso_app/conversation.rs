@@ -225,6 +225,20 @@ impl ConversationStore for TursoAppStore {
         })
     }
 
+    fn search_filtered(
+        &self,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        if filter == magenta_core::HistoryFilter::default() {
+            return self.search(query, limit);
+        }
+        self.run(async move |connection| {
+            super::filtered::search(&connection, &query, filter, limit).await
+        })
+    }
+
     fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
         self.run(async move |connection| {
             let mut statement = connection.prepare(records::TRANSCRIPT).await.map_err(db)?;

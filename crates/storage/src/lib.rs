@@ -272,6 +272,18 @@ impl ConversationStore for SqliteConversationStore {
         self.run(move |connection| search::search(connection, &query, limit))
     }
 
+    fn search_filtered(
+        &self,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        if filter == magenta_core::HistoryFilter::default() {
+            return self.search(query, limit);
+        }
+        self.run(move |connection| search::filtered::sqlite(connection, &query, filter, limit))
+    }
+
     fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {
         self.run(move |connection| {
             let mut statement = connection

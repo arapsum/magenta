@@ -91,6 +91,15 @@ impl ConversationHistory {
         self.store.search(query, limit)
     }
 
+    pub fn search_filtered(
+        &self,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        self.store.search_filtered(query, filter, limit)
+    }
+
     /// Load the shareable fields from all saved pages in one snapshot.
     pub fn transcript(
         &self,

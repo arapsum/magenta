@@ -37,6 +37,19 @@ pub struct ConversationSummary {
     pub updated_at: Timestamp,
 }
 
+/// Message criteria are conjunctive. The time range is inclusive at the
+/// start and exclusive at the end, in milliseconds since the Unix epoch.
+/// Archived history is always a separate scope.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HistoryFilter {
+    pub role: Option<MessageRole>,
+    pub since: Option<Timestamp>,
+    pub before: Option<Timestamp>,
+    pub has_code: bool,
+    pub has_image: bool,
+    pub archived: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConversationSearchResult {
     pub conversation_id: ConversationId,
@@ -229,6 +242,20 @@ pub trait ConversationStore: Send + Sync {
         Box::pin(async { Ok(Vec::new()) })
     }
     fn search(&self, query: String, limit: usize) -> StorageFuture<Vec<ConversationSearchResult>>;
+    /// Return the latest matching message per chat in recency order.
+    /// An empty phrase permits browsing by the criteria alone.
+    fn search_filtered(
+        &self,
+        query: String,
+        filter: HistoryFilter,
+        limit: usize,
+    ) -> StorageFuture<Vec<ConversationSearchResult>> {
+        if filter == HistoryFilter::default() {
+            self.search(query, limit)
+        } else {
+            unsupported_history_operation()
+        }
+    }
     /// Read every message in one consistent snapshot, independently of the UI page.
     /// Callers must check for streaming messages before exporting.
     fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript>;

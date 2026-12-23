@@ -3,7 +3,9 @@ use magenta_core::{
 };
 use rusqlite::{Connection, params};
 
-use super::{Result, database_error, invalid};
+use super::{Result, database_error, history::FindQuery, invalid};
+
+pub mod filtered;
 
 pub fn search(
     connection: &Connection,
@@ -171,4 +173,45 @@ fn marked_text(marked: &str) -> (String, Vec<std::ops::Range<usize>>) {
         highlights.push(start..plain.len());
     }
     (plain, highlights)
+}
+
+pub struct SearchMessage {
+    pub conversation_id: ConversationId,
+    pub message_id: MessageId,
+    pub message_sequence: MessageSequence,
+    pub title: String,
+    pub content: String,
+    pub updated_at: Timestamp,
+}
+
+impl SearchMessage {
+    pub fn search_result(
+        self,
+        query: Option<&FindQuery>,
+        allow_title: bool,
+    ) -> Option<ConversationSearchResult> {
+        let title_highlights = query
+            .filter(|_| allow_title)
+            .map_or_else(Vec::new, |query| query.highlights(&self.title));
+        let found = query.and_then(|query| {
+            query.matching(self.message_id, self.message_sequence, &self.content)
+        });
+        if query.is_some() && title_highlights.is_empty() && found.is_none() {
+            return None;
+        }
+        let (snippet, snippet_highlights) = found.map_or_else(
+            || (self.content.trim().chars().take(240).collect(), Vec::new()),
+            |found| (found.snippet, found.snippet_highlights),
+        );
+        Some(ConversationSearchResult {
+            conversation_id: self.conversation_id,
+            message_id: Some(self.message_id),
+            message_sequence: Some(self.message_sequence),
+            title: self.title,
+            title_highlights,
+            snippet,
+            snippet_highlights,
+            updated_at: self.updated_at,
+        })
+    }
 }

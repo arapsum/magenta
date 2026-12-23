@@ -1,9 +1,6 @@
-use magenta_core::{
-    ConversationId, ConversationSearchResult, MessageId, MessageSequence, MessageStatus,
-    StorageError, StorageErrorKind, Timestamp,
-};
+use magenta_core::{MessageStatus, StorageError, StorageErrorKind};
 
-use crate::{Result, failure, history::FindQuery, records};
+use crate::{Result, failure, records};
 
 pub mod sqlite;
 
@@ -43,39 +40,4 @@ pub fn check_target(status: &str, bookmarked: bool) -> Result<()> {
         ));
     }
     Ok(())
-}
-
-pub struct SavedBookmark {
-    pub conversation_id: ConversationId,
-    pub message_id: MessageId,
-    pub message_sequence: MessageSequence,
-    pub title: String,
-    pub content: String,
-    pub created_at: Timestamp,
-}
-
-impl SavedBookmark {
-    pub fn search_result(self, query: Option<&FindQuery>) -> Option<ConversationSearchResult> {
-        let title_highlights = query.map_or_else(Vec::new, |query| query.highlights(&self.title));
-        let found = query.and_then(|query| {
-            query.matching(self.message_id, self.message_sequence, &self.content)
-        });
-        if query.is_some() && title_highlights.is_empty() && found.is_none() {
-            return None;
-        }
-        let (snippet, snippet_highlights) = found.map_or_else(
-            || (self.content.trim().chars().take(240).collect(), Vec::new()),
-            |found| (found.snippet, found.snippet_highlights),
-        );
-        Some(ConversationSearchResult {
-            conversation_id: self.conversation_id,
-            message_id: Some(self.message_id),
-            message_sequence: Some(self.message_sequence),
-            title: self.title,
-            title_highlights,
-            snippet,
-            snippet_highlights,
-            updated_at: self.created_at,
-        })
-    }
 }

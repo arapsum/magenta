@@ -20,6 +20,7 @@ use turso::{
 
 mod bookmarks;
 mod conversation;
+mod filtered;
 mod history;
 mod migration;
 mod project;

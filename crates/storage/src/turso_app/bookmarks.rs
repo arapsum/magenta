@@ -17,15 +17,15 @@ pub(super) async fn bookmarks(
         let Some(row) = rows.next().await.map_err(db)? else {
             break;
         };
-        let bookmark = bookmarks::SavedBookmark {
+        let bookmark = crate::search::SearchMessage {
             conversation_id: ConversationId(as_u64(row.get(0).map_err(db)?)?),
             message_id: MessageId(as_u64(row.get(1).map_err(db)?)?),
             message_sequence: MessageSequence(row.get(2).map_err(db)?),
             title: row.get(3).map_err(db)?,
             content: row.get(4).map_err(db)?,
-            created_at: Timestamp(row.get(5).map_err(db)?),
+            updated_at: Timestamp(row.get(5).map_err(db)?),
         };
-        if let Some(found) = bookmark.search_result(query.as_ref()) {
+        if let Some(found) = bookmark.search_result(query.as_ref(), true) {
             results.push(found);
         }
     }
