@@ -15,6 +15,7 @@ mod error;
 mod generation;
 mod identifiers;
 mod instructions;
+mod landmarks;
 mod message;
 mod models;
 mod notes;
@@ -58,6 +59,10 @@ pub use generation::{
 };
 pub use identifiers::{AgentRunId, ConversationId, MessageId, ModelId, ProviderId};
 pub use instructions::{MAX_PROJECT_INSTRUCTION_BYTES, ProjectInstructionStore};
+pub use landmarks::{
+    MAX_LANDMARK_NAME_CHARS, MAX_PROJECT_LANDMARKS, ProjectLandmark, ProjectLandmarkChange,
+    ProjectLandmarkStore,
+};
 pub use message::{
     Attachment, AttachmentDraft, Message, MessageFailure, MessageFailureCategory,
     MessageFailureDetail, MessageRole, MessageStatus,

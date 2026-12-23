@@ -1,6 +1,7 @@
 //! Project registration and read-only workspace browsing workflows.
 
 mod excerpts;
+mod landmarks;
 #[cfg(test)]
 #[path = "../../test/project_catalog.rs"]
 mod tests;
@@ -26,6 +27,7 @@ pub struct ProjectCatalog {
     store: Arc<dyn ProjectStore>,
     browser: Arc<dyn WorkspaceBrowser>,
     organization: Option<Arc<dyn ProjectOrganizationStore>>,
+    landmarks: Option<Arc<dyn magenta_core::ProjectLandmarkStore>>,
     registration: Arc<Mutex<()>>,
 }
 
@@ -36,6 +38,7 @@ impl ProjectCatalog {
             store,
             browser,
             organization: None,
+            landmarks: None,
             registration: Arc::new(Mutex::new(())),
         }
     }

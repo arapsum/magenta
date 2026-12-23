@@ -366,8 +366,9 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     // bubblewrap; otherwise a command could bypass the reviewed overlay.
     let command_runner = None;
 
-    let projects =
-        ProjectCatalog::new(project_store, workspace_browser).with_organization(app_store);
+    let projects = ProjectCatalog::new(project_store, workspace_browser)
+        .with_organization(app_store.clone())
+        .with_landmarks(app_store);
 
     let agent = RunWorkspaceAgent::new(
         agent_provider,
