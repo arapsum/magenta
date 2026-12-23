@@ -29,8 +29,11 @@ enforce their own authorization before committing mutations or running commands.
   preserves existing file permissions and reports incomplete rollback if the
   host changes during recovery. Discard closes an open review even if the
   project has moved. Project files stay read-only without a session.
-- `WorkspaceCodeIndexer` scans ignored-aware Rust, JavaScript, TypeScript, and
-  Python sources, skips unchanged hashes, and stores bounded symbol-aware chunks.
+- `WorkspaceCodeIndexer` respects ignore rules when scanning Rust, JavaScript,
+  TypeScript and Python sources. It stores bounded chunks and records
+  symbol names. Text search works while the embedding model loads. The next
+  refresh can fill in missing vectors for unchanged files without rewriting
+  files that already have them.
 
 Exports are in [src/lib.rs](src/lib.rs). File work runs on blocking workers;
 commands stream start, stdout/stderr chunks, and terminal results.

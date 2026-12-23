@@ -21,9 +21,9 @@ decline an incomplete export.
 - `TursoAgentDatabase::new(projects_directory)` implements project-scoped
   memory, code-index, content-cache, and AgentFS-session ports. Root bytes are
   SHA-256 keyed so data is isolated by project.
-- `LocalEmbeddingProvider` lazily downloads and caches `AllMiniLML6V2` on the
-  first semantic operation. Retrieval falls back to lexical ranking if model
-  initialization is unavailable.
+- `LocalEmbeddingProvider` loads and caches `AllMiniLML6V2` on a worker.
+  Concurrent requests share one load. Retrieval uses lexical ranking while
+  the model loads. After a failure, a request can retry after one minute.
 - `SqliteConversationStore` remains temporarily available for regression tests
   and comparison. The desktop does not import the old `conversations.sqlite3`.
 - `TomlSettingsStore::new(path)` implements `SettingsStore`. It needs no separate

@@ -142,6 +142,10 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Fixed
 
+- Show progress when a send starts and keep the draft intact if setup
+  fails. Repeated presses of Enter during setup no longer add blank lines.
+- Skip the local search model download for new empty projects. Use text
+  matching while the model loads in the background for other projects.
 - Retry a failed keyring lookup or disconnect in place. A canceled refresh
   or late browser redirect can no longer restore a signed-out account.
 - Explain expired browser sign-ins, ignore stale callbacks and offer

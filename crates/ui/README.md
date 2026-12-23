@@ -69,6 +69,10 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 - Keep GPUI `Task` handles with their owning view. Replaceable loads use
   generation checks so stale responses cannot overwrite a new conversation,
   project, or reopened tab. Do blocking work through injected async workflows.
+- The composer acknowledges a send before the background task prepares
+  the turn. Keep project selection and repeated sends disabled during
+  preparation. Preserve the draft on failure and keep edits made while
+  waiting. See the [delayed send test](test/app/workspace_review/submission.rs).
 - Setup, Settings and the sidebar use the same [account state](src/app/account/state.rs).
   Dispatch only the currently offered action. A pending disconnect clears
   the model list immediately. A failed delete offers a retry and warns that
@@ -211,7 +215,7 @@ between the start screen, conversation, and workbench.
 ## Interface previews
 
 Render the real views with isolated in-memory fixtures, native text shaping
-and GPUI's offscreen GPU renderer. Run all sixteen suites in sequence or
+and GPUI's offscreen GPU renderer. Run all suites in sequence or
 choose a single suite by name.
 
 ```bash
@@ -239,6 +243,7 @@ Use `export_project_previews` for the sidebar, switcher and scoped history,
 `export_worktree_previews` for discovery, branch entry and confirmation,
 and `export_branch_previews` for local changes and committed diffs.
 Run `export_project_spaces_previews` for hidden and focused folders,
+`export_project_send_previews` for the composer during project setup,
 `export_code_search_previews` for filtered results, `export_commit_previews`
 for project and file history, and `export_location_previews` for pinned
 files, navigation and the bookmark panel.

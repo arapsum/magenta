@@ -49,6 +49,12 @@ and **Changes** shows Git changes. Use the folder name to switch projects or
 **Detach project** (×) to continue without file tools. Your prompt, images,
 selected command, and explicit model and effort choices stay in place.
 
+Press **Enter** to send or **Shift+Enter** to add a line. **Preparing
+project…** means Magenta accepted your message and is setting up the turn.
+Your draft stays visible until the turn starts. If setup fails, you can
+edit it and try again. A new empty folder works without a Git repository
+or a download of the local search model.
+
 Magenta saves the conversation's project when you send the next message.
 Attaching a folder can include relevant project context even in a general
 question. Detaching it stops further access to the folder. Earlier messages,

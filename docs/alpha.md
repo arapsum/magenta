@@ -235,10 +235,13 @@ Selected message context, attached images, retrieved project memory/code, and
 agent tool results are sent to the connected provider to perform the request.
 Even a general question with a project attached may include retrieved code
 and memories. Magenta can index supported source files locally before the
-response. The first semantic operation downloads the embedding model to the
-local cache. Later operations can reuse it offline. If embedding initialization
-fails, retrieval falls back to lexical matching. Native inference runtime
-binaries can also be downloaded while building dependencies.
+response. A new empty project needs no embedding model for a normal prompt.
+The first operation that needs embeddings loads the model in the background
+and downloads it to the local cache if needed. Magenta can reuse the cache
+offline. Retrieval uses text matching while the model loads or if the
+download fails. Later scans can add semantic search to source files
+indexed during the download. Building dependencies can also download
+native inference runtime binaries.
 
 The active provider also handles model discovery, title generation from
 the opening prompt and both requests in a model comparison. Claude uses

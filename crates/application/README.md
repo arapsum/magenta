@@ -154,6 +154,12 @@ active project memory. Before a run, incremental indexing and hybrid
 memory/code retrieval add ranked project context under a 1,500-token
 approximation.
 
+The [query checks](src/agent/mod.rs) skip query embeddings when there
+are no vectors to compare. The initial turn checks active memories and
+project code. The code tool checks only code visible to its session.
+The [startup tests](test/project_startup.rs) cover empty projects, active
+memories and code indexed during model startup.
+
 File operations prepare a preview before staging. The stream emits proposed
 changes and approval requests; `AgentApprovalController::decide` answers the
 matching request ID. `ApproveWorkspaceEditsForRun` covers eligible, unprotected
