@@ -320,7 +320,6 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     ));
 
     let store: Arc<dyn ConversationStore> = app_store.clone();
-    let project_store: Arc<dyn magenta_core::ProjectStore> = app_store.clone();
 
     let agent_data = Arc::new(magenta_storage::TursoAgentDatabase::new(
         data_dir.join("projects"),
@@ -344,8 +343,6 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     let regenerate_message = RegenerateMessage::new(Arc::clone(&chat_provider), Arc::clone(&store))
         .with_command_catalog(Arc::clone(&command_catalog));
 
-    let local_workspace = Arc::new(LocalWorkspace);
-
     let reviewed_workspace = Arc::new(AgentFsWorkspace::new(data_dir.join("agentfs")).map_err(
         |error| MagentaError::StorageInitialize {
             source: magenta_core::StorageError::new(
@@ -357,7 +354,6 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
 
     let workspace: Arc<dyn WorkspaceAccess> = reviewed_workspace.clone();
     let workspace_sessions: Arc<dyn WorkspaceSessionAccess> = reviewed_workspace;
-    let workspace_browser: Arc<dyn magenta_core::WorkspaceBrowser> = local_workspace;
     let repository: Arc<dyn RepositoryAccess> = Arc::new(LocalRepository);
 
     let bubblewrap = probe_bubblewrap();
@@ -366,7 +362,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     // bubblewrap; otherwise a command could bypass the reviewed overlay.
     let command_runner = None;
 
-    let projects = ProjectCatalog::new(project_store, workspace_browser)
+    let projects = ProjectCatalog::new(app_store.clone(), Arc::new(LocalWorkspace))
         .with_organization(app_store.clone())
         .with_landmarks(app_store);
 

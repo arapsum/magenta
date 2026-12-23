@@ -221,7 +221,7 @@ fn a_compact_tab_strip_reveals_the_active_file_after_pinning(cx: &mut TestAppCon
         if index == 2 {
             handle
                 .update(cx, |workbench, _, cx| {
-                    workbench.toggle_file_pin(paths[2], cx)
+                    workbench.toggle_file_pin(paths[2], cx);
                 })
                 .unwrap();
             cx.run_until_parked();
