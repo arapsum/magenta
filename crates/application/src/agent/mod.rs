@@ -95,6 +95,48 @@ struct AgentContextServices {
     cache: Arc<dyn AgentContentCache>,
 }
 
+impl AgentContextServices {
+    // A new project has nothing to compare a query vector to. Do not trigger
+    // a model download for it, even if the agent calls search_code directly.
+    async fn query_embedding(
+        &self,
+        root: &std::path::Path,
+        query: &str,
+        scope: SearchScope,
+    ) -> Option<Vec<f32>> {
+        if query.trim().is_empty() {
+            return None;
+        }
+        let needs_vector = match scope {
+            SearchScope::Project => {
+                let (memory, code) = futures_util::join!(
+                    self.memories.has_memory_embeddings(root.to_path_buf()),
+                    self.code.has_code_embeddings(root.to_path_buf(), None),
+                );
+                memory.unwrap_or(false) || code.unwrap_or(false)
+            }
+            SearchScope::Code(session) => self
+                .code
+                .has_code_embeddings(root.to_path_buf(), session)
+                .await
+                .unwrap_or(false),
+        };
+        if !needs_vector {
+            return None;
+        }
+        self.embeddings
+            .embed(vec![query.to_owned()])
+            .await
+            .ok()?
+            .pop()
+    }
+}
+
+enum SearchScope {
+    Project,
+    Code(Option<String>),
+}
+
 fn instructions_with_context(
     mut instructions: String,
     context: &[RetrievedContextBlock],

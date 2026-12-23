@@ -1,6 +1,21 @@
 use super::*;
 
 impl AgentMemoryStore for TursoAgentDatabase {
+    fn has_memory_embeddings(&self, project_root: PathBuf) -> AgentDataFuture<bool> {
+        let this = self.clone();
+        Box::pin(async move {
+            let connection = this.connect(&project_root).await?;
+            let mut rows = connection
+                .query(
+                    "SELECT 1 FROM memories WHERE state = 'active' AND embedding IS NOT NULL LIMIT 1",
+                    (),
+                )
+                .await
+                .map_err(database_error)?;
+            Ok(rows.next().await.map_err(database_error)?.is_some())
+        })
+    }
+
     fn remember(
         &self,
         project_root: PathBuf,

@@ -18,6 +18,8 @@ use magenta_core::{
 };
 use magenta_storage::{SqliteConversationStore, TursoAppStore};
 
+mod project_startup;
+
 #[derive(Default)]
 struct RecordingAgent(Mutex<Vec<AgentRequest>>);
 

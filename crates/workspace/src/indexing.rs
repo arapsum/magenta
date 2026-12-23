@@ -50,9 +50,10 @@ impl CodeIndexMaintainer for WorkspaceCodeIndexer {
 
                 let mut chunks = chunk_file(&file);
 
-                if let Ok(vectors) = embeddings
-                    .embed(chunks.iter().map(|chunk| chunk.content.clone()).collect())
-                    .await
+                if !chunks.is_empty()
+                    && let Ok(vectors) = embeddings
+                        .embed(chunks.iter().map(|chunk| chunk.content.clone()).collect())
+                        .await
                 {
                     for (chunk, vector) in chunks.iter_mut().zip(vectors) {
                         chunk.embedding = Some(vector);

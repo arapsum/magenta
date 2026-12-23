@@ -54,6 +54,9 @@ pub struct MemoryMatch {
 }
 
 pub trait AgentMemoryStore: Send + Sync {
+    /// Whether a query vector can contribute to recall in this project.
+    fn has_memory_embeddings(&self, project_root: PathBuf) -> AgentDataFuture<bool>;
+
     fn remember(
         &self,
         project_root: PathBuf,
@@ -95,6 +98,13 @@ pub struct CodeMatch {
 }
 
 pub trait CodeIndex: Send + Sync {
+    /// Check the same project and optional overlay as a code search.
+    fn has_code_embeddings(
+        &self,
+        project_root: PathBuf,
+        session_id: Option<String>,
+    ) -> AgentDataFuture<bool>;
+
     fn file_hash(&self, project_root: PathBuf, path: String) -> AgentDataFuture<Option<String>>;
     fn replace_file(
         &self,

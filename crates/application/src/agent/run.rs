@@ -252,7 +252,7 @@ impl RunWorkspaceAgent {
         self.prepare_agent_context(root, command.requested_memory())
             .await;
 
-        let retrieved_context = self.retrieve_context(root, &command.prompt, None).await;
+        let retrieved_context = self.retrieve_context(root, &command.prompt).await;
         let mut instructions = agent_instructions(root);
         if let Some(project_instructions) =
             project_instructions.filter(|text| !text.trim().is_empty())
@@ -444,7 +444,6 @@ impl RunWorkspaceAgent {
                 } else {
                     &command.prompt
                 },
-                None,
             )
             .await;
 
@@ -513,29 +512,21 @@ impl RunWorkspaceAgent {
         &self,
         root: &std::path::Path,
         query: &str,
-        session_id: Option<String>,
     ) -> Vec<RetrievedContextBlock> {
         let Some(services) = &self.context_services else {
             return Vec::new();
         };
         let embedding = services
-            .embeddings
-            .embed(vec![query.to_owned()])
-            .await
-            .ok()
-            .and_then(|mut values| values.pop());
+            .query_embedding(root, query, super::SearchScope::Project)
+            .await;
 
         let (memories, code) = futures_util::join!(
             services
                 .memories
                 .recall(root.to_path_buf(), query.to_owned(), embedding.clone(), 8),
-            services.code.search_code(
-                root.to_path_buf(),
-                query.to_owned(),
-                embedding,
-                session_id,
-                8
-            ),
+            services
+                .code
+                .search_code(root.to_path_buf(), query.to_owned(), embedding, None, 8),
         );
 
         let mut blocks = Vec::new();

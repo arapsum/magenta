@@ -76,22 +76,24 @@ async fn search_code(
         .and_then(serde_json::Value::as_str)
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| "query must be a non-empty string".to_owned())?;
+    let session = context
+        .review
+        .as_ref()
+        .map(|review| review.session_id.clone());
     let embedding = services
-        .embeddings
-        .embed(vec![query.to_owned()])
-        .await
-        .ok()
-        .and_then(|mut values| values.pop());
+        .query_embedding(
+            &context.root,
+            query,
+            super::super::SearchScope::Code(session.clone()),
+        )
+        .await;
     let matches = services
         .code
         .search_code(
             context.root.clone(),
             query.to_owned(),
             embedding,
-            context
-                .review
-                .as_ref()
-                .map(|review| review.session_id.clone()),
+            session,
             12,
         )
         .await

@@ -1,6 +1,26 @@
 use super::*;
 
 impl CodeIndex for TursoAgentDatabase {
+    fn has_code_embeddings(
+        &self,
+        project_root: PathBuf,
+        session_id: Option<String>,
+    ) -> AgentDataFuture<bool> {
+        let this = self.clone();
+        Box::pin(async move {
+            let connection = this.connect(&project_root).await?;
+            let mut rows = connection
+                .query(
+                    "SELECT 1 FROM code_chunks WHERE embedding IS NOT NULL \
+                     AND (session_id IS NULL OR session_id = ?1) LIMIT 1",
+                    [session_id],
+                )
+                .await
+                .map_err(database_error)?;
+            Ok(rows.next().await.map_err(database_error)?.is_some())
+        })
+    }
+
     fn file_hash(&self, project_root: PathBuf, path: String) -> AgentDataFuture<Option<String>> {
         let this = self.clone();
         Box::pin(async move {
