@@ -59,11 +59,11 @@ fn export_sharing_previews() {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             if name == "compact-export-preview" {
-                window.click("export-json", cx);
+                window.press("right", cx);
             } else {
                 window.click("choose-export-messages", cx);
                 for index in [2_usize, 3, 5] {
-                    window.click(("export-message", index), cx);
+                    window.click(("include-message", index), cx);
                 }
                 if name == "export-preview" {
                     window.click("export-use-selected", cx);
