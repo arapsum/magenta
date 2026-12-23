@@ -98,7 +98,7 @@ fn quotes_unwrap_one_layer_and_keep_their_own_markdown() {
             ContentSegment::Text("Next".into()),
         ]
     );
-    assert!(fenced_blocks(source).is_empty());
+    assert_eq!(fenced_blocks(source), Vec::new());
     assert_eq!(
         parse_segments("> A\r\n\r\n> B"),
         vec![

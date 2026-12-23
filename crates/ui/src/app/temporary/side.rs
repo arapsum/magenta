@@ -50,14 +50,15 @@ impl SideChat {
                     .max_h_full()
                     .w_full()
                     .overflow_y_scrollbar()
-                    .border_l_2()
-                    .border_color(cx.theme().magenta)
-                    .bg(cx.theme().muted.opacity(0.4))
-                    .p(px(12.))
-                    .text_size(px(14.))
-                    .line_height(px(22.))
-                    .whitespace_normal()
-                    .child(self.passage.render(cx)),
+                    .child(
+                        div()
+                            .w_full()
+                            .border_l_2()
+                            .border_color(cx.theme().magenta)
+                            .bg(cx.theme().muted.opacity(0.4))
+                            .p(px(12.))
+                            .child(self.passage.render(cx)),
+                    ),
             )
             .into_any_element()
     }
