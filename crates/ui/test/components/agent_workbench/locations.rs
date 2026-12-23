@@ -149,7 +149,7 @@ fn a_location_reopens_a_closed_file_through_the_browser(cx: &mut TestAppContext)
     handle
         .update(cx, |workbench, window, cx| {
             workbench.close_tab("a.rs", cx);
-            workbench.visit_file(&super::super::VisitFile::Back, window, cx);
+            workbench.visit_file(super::super::VisitFile::Back, window, cx);
         })
         .unwrap();
     cx.run_until_parked();

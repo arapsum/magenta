@@ -1,5 +1,6 @@
 use super::*;
 
+#[derive(Clone, Copy)]
 enum FileTarget {
     Cached(Option<Position>),
     Current(Position),

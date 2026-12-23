@@ -31,7 +31,7 @@ impl FileBookmarks {
 
     fn draft(&self, cx: &App) -> Option<ProjectLandmark> {
         let mut mark = self.target.clone()?;
-        mark.name = self.name.read(cx).value().trim().to_owned();
+        self.name.read(cx).value().trim().clone_into(&mut mark.name);
         Some(mark)
     }
 
@@ -137,7 +137,7 @@ impl AgentWorkbench {
         );
     }
 
-    fn save_bookmark(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    fn save_bookmark(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         if let Some(panel) = &self.bookmarks
             && panel.can_save(cx)
             && let Some(mark) = panel.draft(cx)

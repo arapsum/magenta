@@ -66,7 +66,7 @@ impl AgentWorkbench {
 
     pub(super) fn visit_file(
         &mut self,
-        direction: &VisitFile,
+        direction: VisitFile,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
@@ -119,7 +119,7 @@ impl AgentWorkbench {
                 .tooltip_with_action(direction.label(), &direction, None)
                 .disabled(disabled)
                 .on_click(cx.listener(move |workbench, _, window, cx| {
-                    workbench.visit_file(&direction, window, cx);
+                    workbench.visit_file(direction, window, cx);
                 }))
                 .map(|button| tabbable_button(button, !disabled))
         };

@@ -24,7 +24,7 @@ impl AgentWorkbench {
                         .accessibility_label("File bookmarks")
                         .tooltip("Bookmark this line or open saved locations")
                         .on_click(cx.listener(|workbench, _, window, cx| {
-                            workbench.open_file_bookmarks(window, cx)
+                            workbench.open_file_bookmarks(window, cx);
                         }))
                         .map(|button| tabbable_button(button, true)),
                 )
@@ -94,7 +94,8 @@ impl AgentWorkbench {
 
     pub(super) fn close_other_files(&mut self, cx: &mut Context<'_, Self>) {
         // Only ordinary files are eligible. Keep all review and proposal tabs.
-        for path in self.other_files().cloned().collect::<Vec<_>>() {
+        let paths: Vec<_> = self.other_files().cloned().collect();
+        for path in paths {
             self.close_tab(&path, cx);
         }
     }
@@ -143,7 +144,7 @@ impl AgentWorkbench {
                             .on_click(window.listener_for(&view, move |_, _, window, cx| {
                                 let path = history_path.clone();
                                 cx.defer_in(window, move |workbench, _, cx| {
-                                    workbench.show_history(Some(path), cx)
+                                    workbench.show_history(Some(path), cx);
                                 });
                             })),
                     )
@@ -153,7 +154,7 @@ impl AgentWorkbench {
                             .icon(Icon::new(IconName::Search))
                             .on_click(window.listener_for(&view, |_, _, window, cx| {
                                 cx.defer_in(window, |workbench, _, cx| {
-                                    workbench.search_project(cx)
+                                    workbench.search_project(cx);
                                 });
                             })),
                     )

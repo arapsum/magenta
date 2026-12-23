@@ -162,6 +162,28 @@ impl AgentWorkbench {
             .into_any_element()
     }
 
+    fn explorer_toggle(show_explorer: bool, cx: &Context<'_, Self>) -> impl IntoElement {
+        let explorer_label = if show_explorer {
+            "Hide file explorer"
+        } else {
+            "Show file explorer"
+        };
+        Button::new("toggle-workbench-explorer")
+            .ghost()
+            .xsmall()
+            .icon(if show_explorer {
+                IconName::PanelLeftClose
+            } else {
+                IconName::PanelLeftOpen
+            })
+            .accessibility_label(explorer_label)
+            .tooltip(explorer_label)
+            .on_click(cx.listener(|workbench, _, _, cx| {
+                workbench.toggle_explorer(cx);
+            }))
+            .map(|button| tabbable_button(button, true))
+    }
+
     fn render_header(
         &self,
         project_name: String,
@@ -170,11 +192,6 @@ impl AgentWorkbench {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let explorer_only = narrow && show_explorer;
-        let explorer_label = if show_explorer {
-            "Hide file explorer"
-        } else {
-            "Show file explorer"
-        };
         h_flex()
             .flex_none()
             .h(px(44.))
@@ -187,22 +204,7 @@ impl AgentWorkbench {
                 crate::components::visual::SurfaceLevel::Raised,
                 cx,
             ))
-            .child(
-                Button::new("toggle-workbench-explorer")
-                    .ghost()
-                    .xsmall()
-                    .icon(if show_explorer {
-                        IconName::PanelLeftClose
-                    } else {
-                        IconName::PanelLeftOpen
-                    })
-                    .accessibility_label(explorer_label)
-                    .tooltip(explorer_label)
-                    .on_click(cx.listener(|workbench, _, _, cx| {
-                        workbench.toggle_explorer(cx);
-                    }))
-                    .map(|button| tabbable_button(button, true)),
-            )
+            .child(Self::explorer_toggle(show_explorer, cx))
             .when(!narrow, |bar| {
                 bar.child(
                     div()
@@ -348,7 +350,9 @@ impl Render for AgentWorkbench {
             .debug_selector(|| "agent-workbench".into())
             .key_context("AgentWorkbench")
             .track_focus(&self.panel_focus)
-            .on_action(cx.listener(Self::visit_file))
+            .on_action(cx.listener(|workbench, action: &VisitFile, window, cx| {
+                workbench.visit_file(*action, window, cx);
+            }))
             .on_action(
                 cx.listener(|workbench, _: &ConfirmWorkbenchFile, window, cx| {
                     workbench.confirm_file(window, cx);

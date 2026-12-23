@@ -80,13 +80,16 @@ impl TabLabel {
                     } else {
                         Icon::new(gpui_kit::assets::IconName::MessageCircle)
                     };
-                    tab.child(icon.size(px(14.)).text_color(self.project_color.unwrap_or(
-                        if selected && self.model.is_none() {
-                            theme.magenta
-                        } else {
-                            theme.muted_foreground
-                        },
-                    )))
+                    tab.child(
+                        icon.size(px(14.))
+                            .text_color(self.project_color.unwrap_or_else(|| {
+                                if selected && self.model.is_none() {
+                                    theme.magenta
+                                } else {
+                                    theme.muted_foreground
+                                }
+                            })),
+                    )
                 },
             )
             .when(self.pinned, |tab| {

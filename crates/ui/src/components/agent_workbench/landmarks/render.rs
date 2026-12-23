@@ -3,17 +3,13 @@ use crate::components::visual::{SurfaceLevel, surface, tabbable_button};
 use gpui_kit::assets::IconName as Glyph;
 
 impl FileBookmarks {
-    pub(in crate::components::agent_workbench) fn render(
-        &self,
-        workbench: &AgentWorkbench,
-        cx: &Context<'_, AgentWorkbench>,
-    ) -> AnyElement {
+    fn header(workbench: &AgentWorkbench, cx: &Context<'_, AgentWorkbench>) -> impl IntoElement {
         let project_name = workbench
             .project
             .as_ref()
             .map(|project| project.name.clone())
             .unwrap_or_default();
-        let header = h_flex()
+        h_flex()
             .h(px(44.))
             .flex_none()
             .gap(px(9.))
@@ -44,10 +40,17 @@ impl FileBookmarks {
                     .accessibility_label("Close file bookmarks")
                     .tooltip("Back to files")
                     .on_click(cx.listener(|workbench, _, window, cx| {
-                        workbench.close_file_bookmarks(window, cx)
+                        workbench.close_file_bookmarks(window, cx);
                     }))
                     .map(|button| tabbable_button(button, true)),
-            );
+            )
+    }
+
+    pub(in crate::components::agent_workbench) fn render(
+        &self,
+        workbench: &AgentWorkbench,
+        cx: &Context<'_, AgentWorkbench>,
+    ) -> AnyElement {
         let content = v_flex()
             .w_full()
             .max_w(px(640.))
@@ -101,14 +104,14 @@ impl FileBookmarks {
             .track_focus(&workbench.panel_focus)
             .on_action(
                 cx.listener(|workbench, _: &CloseFileBookmarks, window, cx| {
-                    workbench.close_file_bookmarks(window, cx)
+                    workbench.close_file_bookmarks(window, cx);
                 }),
             )
             .size_full()
             .min_w_0()
             .text_size(px(13.))
             .bg(surface(SurfaceLevel::Recessed, cx))
-            .child(header)
+            .child(Self::header(workbench, cx))
             .child(
                 v_flex()
                     .id("file-bookmark-scroll")
@@ -183,7 +186,7 @@ impl FileBookmarks {
                             .label(label)
                             .disabled(!save)
                             .on_click(cx.listener(|workbench, _, window, cx| {
-                                workbench.save_bookmark(window, cx)
+                                workbench.save_bookmark(window, cx);
                             }))
                             .map(|button| tabbable_button(button, save)),
                     ),
@@ -271,7 +274,7 @@ impl FileBookmarks {
                             ),
                     )
                     .on_click(cx.listener(move |workbench, _, window, cx| {
-                        workbench.jump_to_bookmark(&jump, window, cx)
+                        workbench.jump_to_bookmark(&jump, window, cx);
                     }))
                     .map(|button| tabbable_button(button, enabled)),
             )
@@ -302,7 +305,7 @@ impl FileBookmarks {
                     .tooltip("Remove bookmark")
                     .accessibility_label(format!("Remove {}", mark.name))
                     .on_click(cx.listener(move |workbench, _, window, cx| {
-                        workbench.request_bookmarks(Some(remove.clone()), window, cx)
+                        workbench.request_bookmarks(Some(remove.clone()), window, cx);
                     }))
                     .map(|button| tabbable_button(button, enabled)),
             )

@@ -126,7 +126,8 @@ impl RepositoryAccess for TestPorts {
 
 impl ProjectLandmarkStore for TestPorts {
     fn project_landmarks(&self, _: PathBuf) -> StorageFuture<Vec<ProjectLandmark>> {
-        if let Some(task) = self.file_mark_reads.lock().pop_front() {
+        let pending = self.file_mark_reads.lock().pop_front();
+        if let Some(task) = pending {
             return task;
         }
         let marks = self.file_marks.lock().clone();
@@ -139,16 +140,17 @@ impl ProjectLandmarkStore for TestPorts {
         change: ProjectLandmarkChange,
     ) -> StorageFuture<Vec<ProjectLandmark>> {
         assert_eq!(root, PathBuf::from("/test-project"));
-        let mut marks = self.file_marks.lock();
         let (path, line) = match &change {
             ProjectLandmarkChange::Remove { path, line } => (path, line),
             ProjectLandmarkChange::Save(mark) => (&mark.path, &mark.line),
         };
+        let mut marks = self.file_marks.lock();
         marks.retain(|mark| &mark.path != path || &mark.line != line);
         if let ProjectLandmarkChange::Save(mark) = change {
             marks.push(mark);
         }
-        let marks = marks.clone();
-        Box::pin(async move { Ok(marks) })
+        let snapshot = marks.clone();
+        drop(marks);
+        Box::pin(async move { Ok(snapshot) })
     }
 }
