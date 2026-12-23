@@ -43,7 +43,8 @@ fn main() {
     ),
 ];
 
-struct PreviewProjectFiles;
+type ProjectFiles = &'static [(&'static str, &'static str, &'static str)];
+struct PreviewProjectFiles(ProjectFiles);
 
 impl WorkspaceBrowser for PreviewProjectFiles {
     fn canonicalize_root(&self, root: PathBuf) -> WorkspaceFuture<PathBuf> {
@@ -51,16 +52,21 @@ impl WorkspaceBrowser for PreviewProjectFiles {
     }
 
     fn list_directory(&self, _: PathBuf, folder: String) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
+        let files = self.0;
         Box::pin(async move {
             let mut entries = Vec::new();
             if folder.is_empty() {
-                entries.push(WorkspaceEntry {
-                    path: "scripts".into(),
-                    name: "scripts".into(),
+                let dirs = files
+                    .iter()
+                    .filter_map(|(path, _, _)| path.split_once('/').map(|(first, _)| first))
+                    .collect::<std::collections::BTreeSet<_>>();
+                entries.extend(dirs.into_iter().map(|name| WorkspaceEntry {
+                    path: name.into(),
+                    name: name.into(),
                     kind: WorkspaceEntryKind::Directory,
-                });
+                }));
             }
-            entries.extend(FILES.iter().filter_map(|(path, _, _)| {
+            entries.extend(files.iter().filter_map(|(path, _, _)| {
                 let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
                 (parent == folder).then(|| WorkspaceEntry {
                     path: (*path).into(),
@@ -73,17 +79,19 @@ impl WorkspaceBrowser for PreviewProjectFiles {
     }
 
     fn file_paths(&self, _: PathBuf) -> WorkspaceFuture<WorkspaceFiles> {
-        Box::pin(async {
+        let files = self.0;
+        Box::pin(async move {
             Ok(WorkspaceFiles {
-                paths: FILES.iter().map(|(path, _, _)| (*path).into()).collect(),
+                paths: files.iter().map(|(path, _, _)| (*path).into()).collect(),
                 incomplete: false,
             })
         })
     }
 
     fn read_document(&self, _: PathBuf, path: String) -> WorkspaceFuture<WorkspaceDocument> {
+        let files = self.0;
         Box::pin(async move {
-            let (_, language, content) = FILES
+            let (_, language, content) = files
                 .iter()
                 .find(|(candidate, _, _)| *candidate == path)
                 .ok_or_else(|| {
@@ -106,9 +114,26 @@ fn mount_project(
     handle: WindowHandle<Root>,
     view: &Entity<MainView>,
 ) -> Entity<AgentWorkbench> {
+    mount_files(
+        cx,
+        handle,
+        view,
+        "Magenta",
+        FILES,
+        Arc::new(TestPorts::default()),
+    )
+}
+
+fn mount_files(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    view: &Entity<MainView>,
+    name: &str,
+    files: ProjectFiles,
+    ports: Arc<TestPorts>,
+) -> Entity<AgentWorkbench> {
     cx.update_window(handle.into(), |_, window, cx| {
         view.update(cx, |main, cx| {
-            let ports = Arc::new(TestPorts::default());
             ports.file_marks.lock().extend(
                 [
                     ("build.rs", 3, 4, "Build theme assets"),
@@ -123,14 +148,14 @@ fn mount_project(
                     name: name.into(),
                 }),
             );
-            let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles))
+            let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles(files)))
                 .with_landmarks(ports.clone());
             let workbench = cx.new(|cx| AgentWorkbench::new(catalog.clone(), ports, window, cx));
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
             main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
             let project = Project {
-                name: "Magenta".into(),
+                name: name.into(),
                 root: PathBuf::from(ROOT),
                 added_at: Timestamp(0),
                 last_opened_at: Timestamp(0),
@@ -242,5 +267,218 @@ fn export_location_previews() {
         .unwrap();
         cx.run_until_parked();
         save(&mut cx, handle, &format!("{name}-project-bookmarks"));
+    }
+}
+
+// Reproduce the empty, one-file, five-tab and hidden-explorer states from
+// the project UI review, using a disposable in-memory JavaScript checkout.
+const API_FILES: ProjectFiles = &[
+    (
+        "src/app.js",
+        "javascript",
+        r"import { Hono } from 'hono'
+
+export const app = new Hono()
+const tasks = new Map()
+
+app.get('/tasks', (c) => c.json([...tasks.values()]))
+
+app.post('/tasks', async (c) => {
+  const { title } = await c.req.json()
+  if (typeof title !== 'string' || !title.trim()) {
+    return c.json({ error: 'A task title is required' }, 400)
+  }
+
+  const id = crypto.randomUUID()
+  const task = { id, title: title.trim(), completed: false }
+  tasks.set(id, task)
+  return c.json(task, 201)
+})
+",
+    ),
+    (
+        "src/app.test.js",
+        "javascript",
+        "import { test } from 'node:test'\n",
+    ),
+    (
+        "src/server.js",
+        "javascript",
+        r"import { serve } from '@hono/node-server'
+import { app } from './app.js'
+
+const port = Number(process.env.PORT ?? 3000)
+
+serve({ fetch: app.fetch, port }, (info) => {
+  console.log('Tasks API listening on port', info.port)
+})
+",
+    ),
+    ("package.json", "json", "{ \"name\": \"hono-crud\" }\n"),
+    ("README.md", "markdown", "# Tasks API\n"),
+];
+
+fn api_preview(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    view: &Entity<MainView>,
+) -> Entity<AgentWorkbench> {
+    use magenta_core::{RepositoryChange, RepositoryChangeKind};
+    // The headless renderer can capture several frames in one animation tick.
+    // Show the selected tab at rest, including immediately after switching.
+    cx.update(|cx| {
+        crate::settings::update(|settings| settings.reduce_motion = true, cx);
+    });
+    view.update(cx, |main, cx| {
+        let now = chrono::Utc::now().timestamp_millis();
+        let history = [
+            "Hono task API",
+            "Route validation",
+            "Testing with Node.js",
+            "API status codes",
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, title)| {
+            let id = index as u64 + 1;
+            let mut item = summary(id, title);
+            item.updated_at = Timestamp(now - i64::try_from(index).unwrap() * 3_600_000);
+            item.created_at = item.updated_at;
+            if index == 0 {
+                item.workspace_root = Some(PathBuf::from(ROOT));
+            }
+            item
+        })
+        .collect();
+        main.sidebar
+            .update(cx, |sidebar, cx| sidebar.set_history(history, cx));
+    });
+    load_titled_turns(
+        cx,
+        view,
+        "Hono task API",
+        &[
+            (
+                MessageRole::User,
+                "Add a task creation endpoint and show me how to test it.",
+            ),
+            (
+                MessageRole::Assistant,
+                r#"The new endpoint accepts a task title and returns the created task with a **201** status.
+
+### Try it locally
+
+Start the server, then send a request from a second terminal.
+
+```bash
+curl -X POST http://localhost:3000/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Review project changes"}'
+```
+
+### What to check
+
+| Request | Expected status |
+| --- | --- |
+| Valid title | 201 Created |
+| Blank title | 400 Bad Request |
+| Missing title | 400 Bad Request |
+
+The tasks live in memory. Restarting the server clears the list."#,
+            ),
+        ],
+    );
+    let ports = Arc::new(TestPorts::default());
+    *ports.checkout_branch.lock() = Some("feature/tasks".into());
+    ports.checkout_changes.lock().extend([
+        RepositoryChange {
+            path: "src/app.js".into(),
+            original_path: None,
+            staged: Some(RepositoryChangeKind::Added),
+            unstaged: Some(RepositoryChangeKind::Modified),
+        },
+        RepositoryChange {
+            path: "src/app.test.js".into(),
+            original_path: None,
+            staged: None,
+            unstaged: Some(RepositoryChangeKind::Untracked),
+        },
+        RepositoryChange {
+            path: "README.md".into(),
+            original_path: None,
+            staged: None,
+            unstaged: Some(RepositoryChangeKind::Modified),
+        },
+    ]);
+    mount_files(cx, handle, view, "hono-crud", API_FILES, ports)
+}
+
+#[test]
+#[ignore = "Exports native project layouts with the GPU renderer"]
+fn export_project_workbench_previews() {
+    for (appearance, name, viewport) in [
+        (AppearanceMode::Dark, "dark", (1680., 920.)),
+        (AppearanceMode::Light, "light", (1500., 850.)),
+        (AppearanceMode::Dark, "split", (1190., 720.)),
+        (AppearanceMode::Dark, "compact", (360., 600.)),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, viewport, false);
+        let workbench = api_preview(&mut cx, handle, &view);
+        if name == "dark" {
+            save(&mut cx, handle, "dark-api-start");
+        }
+        for (index, path) in [
+            "src/app.js",
+            "src/app.test.js",
+            "src/server.js",
+            "package.json",
+            "README.md",
+            "src/server.js",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            cx.update_window(handle.into(), |_, window, cx| {
+                workbench.update(cx, |workbench, cx| {
+                    assert!(workbench.quick_open(Path::new(ROOT), path.into(), None, window, cx));
+                });
+            })
+            .unwrap();
+            cx.run_until_parked();
+            if index == 0 && name == "dark" {
+                cx.update_window(handle.into(), |_, window, cx| {
+                    window.render_frame(cx);
+                    for _ in 0..3 {
+                        let key =
+                            gpui_kit::Keystroke::parse_with_os("shift-down", cx.platform_info().os)
+                                .unwrap();
+                        window.dispatch_keystroke(key, cx);
+                    }
+                })
+                .unwrap();
+                save(&mut cx, handle, "dark-api-selection");
+            }
+        }
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            if matches!(name, "compact" | "split") {
+                window.click("workbench-wrap", cx);
+            }
+        })
+        .unwrap();
+        cx.advance_clock(std::time::Duration::from_millis(650));
+        save(&mut cx, handle, &format!("{name}-api-files"));
+        if name == "dark" {
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.click("toggle-workbench-explorer", cx);
+            })
+            .unwrap();
+            save(&mut cx, handle, "dark-api-hidden");
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.click("workbench-expand", cx);
+            })
+            .unwrap();
+            save(&mut cx, handle, "dark-api-expanded");
+        }
     }
 }

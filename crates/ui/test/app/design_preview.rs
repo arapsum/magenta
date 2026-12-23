@@ -188,6 +188,15 @@ fn populate_conversation(cx: &mut HeadlessAppContext, view: &Entity<MainView>) {
 }
 
 fn load_turns(cx: &mut HeadlessAppContext, view: &Entity<MainView>, turns: &[(MessageRole, &str)]) {
+    load_titled_turns(cx, view, "A calmer way to work", turns);
+}
+
+fn load_titled_turns(
+    cx: &mut HeadlessAppContext,
+    view: &Entity<MainView>,
+    title: &str,
+    turns: &[(MessageRole, &str)],
+) {
     let generation = GenerationConfig::new(
         ProviderId::new("openai"),
         ModelId::new("gpt-6.1-terra"),
@@ -227,7 +236,7 @@ fn load_turns(cx: &mut HeadlessAppContext, view: &Entity<MainView>, turns: &[(Me
                 ConversationPage {
                     conversation: Conversation {
                         id: ConversationId(1),
-                        title: "A calmer way to work".to_owned(),
+                        title: title.to_owned(),
                         generation,
                         mode: ConversationMode::Chat,
                         workspace_root: None,

@@ -246,7 +246,11 @@ Run `export_project_spaces_previews` for hidden and focused folders,
 `export_project_send_previews` for the composer during project setup,
 `export_code_search_previews` for filtered results, `export_commit_previews`
 for project and file history, and `export_location_previews` for pinned
-files, navigation and the bookmark panel.
+files, navigation and the bookmark panel. Run
+`export_project_workbench_previews` to exercise an in-memory Hono checkout
+from the empty editor through a line selection, five tabs, a hidden
+explorer and expanded code. The narrow split and compact examples enable
+word wrap. The fixture uses reduced motion for stable tab indicators.
 The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and

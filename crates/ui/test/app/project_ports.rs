@@ -75,6 +75,7 @@ impl WorkspaceBrowser for TestPorts {
 
 impl RepositoryAccess for TestPorts {
     fn status(&self, _: PathBuf) -> RepositoryFuture<RepositoryStatus> {
+        let changes = self.checkout_changes.lock().clone();
         let branch = self
             .checkout_branch
             .lock()
@@ -85,7 +86,7 @@ impl RepositoryAccess for TestPorts {
                 branch: Some(branch),
                 detached: false,
                 unborn: false,
-                changes: Vec::new(),
+                changes,
             })
         })
     }
