@@ -1,16 +1,19 @@
 //! Opt-in renders of the real application with isolated, in-memory fixtures.
 //! Run with `cargo test -p magenta-ui previews -- --ignored --test-threads=1`.
 mod activity;
+mod branches;
 mod comparison;
 mod notes;
 mod panels;
 mod picker;
+mod projects;
 mod quotes;
 mod reading;
 mod search;
 mod settings;
 mod sharing;
 mod workbench;
+mod worktrees;
 
 use super::*;
 use crate::components::prompt_input::AgentCapability;
@@ -315,7 +318,7 @@ fn export_design_previews() {
                 added_at: Timestamp(0),
                 last_opened_at: Timestamp(0),
             };
-            main.activate_project(project, window, cx);
+            main.set_project(Some(project), window, cx);
             main.tab.workbench.as_ref().unwrap().update(cx, |workbench, cx| {
                 workbench.show_change(AgentWorkspaceChange {
                     call_id: "preview".to_owned(),
