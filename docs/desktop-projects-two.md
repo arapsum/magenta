@@ -7,6 +7,24 @@ and review their work. This round follows a developer from a search result to
 the change that explains it, then back to the original line. Each row gives
 a reference and a way to check the feature in Magenta.
 
+[Organize projects](../README.md#organize-projects) ·
+[Search project contents](../README.md#search-project-contents) ·
+[Browse commit history](../README.md#browse-commit-history) ·
+[Return to a line](../README.md#return-to-a-line)
+
+## Native previews
+
+These screenshots use local sample projects. Try selecting a function in
+an open file and pressing **Ctrl+Shift+F** (**Cmd+Shift+F** on macOS).
+Open a match, then choose **… → View file history** to see when it changed.
+
+| Choose a project | Find a change |
+| --- | --- |
+| [![Focus the sidebar on a single group](../assets/magenta-focused-projects.png)](../assets/magenta-focused-projects.png) | [![Search for a whole word in Rust files outside tests](../assets/magenta-project-search.png)](../assets/magenta-project-search.png) |
+| [![Restore a hidden project](../assets/magenta-hidden-projects.png)](../assets/magenta-hidden-projects.png) | [![Browse recent commits and their authors](../assets/magenta-commit-history.png)](../assets/magenta-commit-history.png) |
+| [Pinned files and navigation](../assets/magenta-file-navigation.png) | [History of one file](../assets/magenta-file-history.png) |
+| [Named line bookmarks](../assets/magenta-file-bookmarks.png) | [Read a patch in a compact window](../assets/magenta-commit-diff.png) |
+
 ## Organize projects
 
 | # | Feature | Reference | Acceptance check |
