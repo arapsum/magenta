@@ -8,6 +8,7 @@ mod tests;
 
 pub use state::AgentCapability;
 pub use state::Draft;
+pub(crate) use state::SubmissionState;
 pub use state::{PromptComposer, PromptComposerEvent, PromptRequest, PromptWorkspacePanel};
 
 #[derive(Clone, Copy)]

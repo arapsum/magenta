@@ -7,7 +7,9 @@ use magenta_core::{
     GenerationSettings, ModelDescriptor, ProviderId, StaticCommandCatalog,
 };
 
-use super::{AgentCapability, PromptComposer, PromptComposerEvent, is_supported_image};
+use super::{
+    AgentCapability, PromptComposer, PromptComposerEvent, SubmissionState, is_supported_image,
+};
 
 mod drafts;
 mod instructions;
@@ -324,9 +326,9 @@ fn project_controls_allow_detaching_only_while_idle(cx: &mut TestAppContext) {
                     *observed.borrow_mut() += 1;
                 }
             });
-            composer.set_submission_ready(false, cx);
+            composer.set_submission_state(SubmissionState::Blocked, cx);
             composer.detach_project(cx);
-            composer.set_submission_ready(true, cx);
+            composer.set_submission_state(SubmissionState::Ready, cx);
             subscription
         })
         .unwrap();
@@ -511,10 +513,18 @@ fn project_submission_recovers_when_storage_is_ready(cx: &mut TestAppContext) {
 
             assert!(composer.is_ready(cx));
 
-            composer.set_submission_ready(false, cx);
+            composer.set_submission_state(SubmissionState::Blocked, cx);
             assert!(!composer.is_ready(cx));
+            assert_ne!(
+                composer.submission_blocker(cx),
+                Some("Add a message before sending")
+            );
 
-            composer.set_submission_ready(true, cx);
+            composer.set_submission_state(SubmissionState::Preparing, cx);
+            assert_eq!(composer.submission_blocker(cx), Some("Preparing project…"));
+            assert!(composer.request(cx).is_none());
+
+            composer.set_submission_state(SubmissionState::Ready, cx);
             assert!(composer.is_ready(cx));
         })
         .expect("the project composer test window should remain open");

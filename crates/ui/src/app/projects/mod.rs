@@ -125,7 +125,7 @@ impl MainView {
         // Canonicalize before exposing the folder to tools. During the lookup
         // the old selection stays visible and no turn can be submitted.
         let generation = self.load_generation;
-        self.operation = Operation::Preparing;
+        self.operation = Operation::OpeningProject;
         self.update_composer_availability(cx);
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
             let new_chat = matches!(action, OpenProject::NewChat(_));

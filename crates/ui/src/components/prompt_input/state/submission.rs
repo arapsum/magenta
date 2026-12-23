@@ -22,25 +22,73 @@ impl PromptComposer {
     }
 
     pub(crate) fn is_ready(&self, cx: &App) -> bool {
-        let workspace_ready = self.workspace_root.is_none() || self.agent_capability.available();
-        let content_ready = self.has_turn_content(cx);
-        let command_ready = self.command_submission_ready(cx);
+        self.submission_blocker(cx).is_none()
+    }
 
-        self.storage_is_ready()
-            && self.submission_is_ready()
-            && self.workspace_task.is_none()
-            && self.project_excerpt_task.is_none()
-            && self.text_file_picker.is_none()
-            && !self.editing_quote()
-            && (self.is_model_retry() || self.instructions.ready())
-            && (self.attachments.is_empty() || crate::settings::active_backend(cx).accepts_images())
-            && content_ready
-            && command_ready
-            && self.model.is_some()
-            && self.effort.is_some()
-            && self.active_model_available()
-            && self.active_effort_available()
-            && workspace_ready
+    pub(in crate::components::prompt_input) const fn preparation_label(
+        &self,
+    ) -> Option<&'static str> {
+        match self.submission_status {
+            SubmissionState::OpeningProject => Some("Opening project…"),
+            SubmissionState::Preparing if self.workspace_root.is_some() => {
+                Some("Preparing project…")
+            }
+            SubmissionState::Preparing => Some("Preparing message…"),
+            SubmissionState::Ready | SubmissionState::Blocked => None,
+        }
+    }
+
+    // Keep the send button, its explanation and Enter on the same checks.
+    pub(in crate::components::prompt_input) fn submission_blocker(
+        &self,
+        cx: &App,
+    ) -> Option<&'static str> {
+        if let Some(label) = self.preparation_label() {
+            return Some(label);
+        }
+        if !self.storage_is_ready() {
+            return Some("Chat history is unavailable");
+        }
+        if !self.submission_is_ready() {
+            return Some(
+                self.blocking_error
+                    .map_or("Sending is unavailable in this chat", |error| error.message),
+            );
+        }
+        if self.workspace_task.is_some() {
+            return Some("Finish choosing a project");
+        }
+        if self.project_excerpt_task.is_some() {
+            return Some("Preparing the selected project context…");
+        }
+        if self.text_file_picker.is_some() {
+            return Some("Insert or dismiss the text file");
+        }
+        if self.editing_quote() {
+            return Some("Apply or cancel the quote edit before sending");
+        }
+        if !self.is_model_retry() && !self.instructions.ready() {
+            return Some(self.instructions.label());
+        }
+        if !self.attachments.is_empty() && !crate::settings::active_backend(cx).accepts_images() {
+            return Some("Remove images to use this provider");
+        }
+        if !self.has_turn_content(cx) {
+            return Some("Add a message before sending");
+        }
+        if !self.command_submission_ready(cx) {
+            return Some("Finish the command before sending");
+        }
+        if self.model.is_none() || !self.active_model_available() {
+            return Some("Choose an available model");
+        }
+        if self.effort.is_none() || !self.active_effort_available() {
+            return Some("Choose an available effort level");
+        }
+        if self.workspace_root.is_some() && !self.agent_capability.available() {
+            return Some("This provider does not support projects");
+        }
+        None
     }
 
     pub(crate) const fn can_change_project(&self) -> bool {

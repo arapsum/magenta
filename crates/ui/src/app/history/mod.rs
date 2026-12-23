@@ -13,11 +13,16 @@ use magenta_application::{
 use magenta_core::{AttachmentDraft, ConversationId, ConversationPage, ConversationSearchResult};
 
 use super::{AccountState, CloseState, MainView, StorageState};
-use crate::{MagentaError, components::prompt_input::PromptRequest, notification_for_error};
+use crate::{
+    MagentaError,
+    components::prompt_input::{PromptRequest, SubmissionState},
+    notification_for_error,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Operation {
     Idle,
+    OpeningProject,
     Preparing,
     Pinning,
     Bookmarking,
@@ -399,7 +404,9 @@ impl MainView {
         };
         self.operation = Operation::Preparing;
         self.update_composer_availability(cx);
-        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
+        // Folder validation, context retrieval and persistence must leave
+        // the window executor free to paint the pending state.
+        let prepare = cx.background_executor().spawn(async move {
             let result = match (submitted.workspace_root.clone(), agent) {
                 (None, _) => workflow.execute(input).await.map(PendingResponse::Direct),
                 (Some(root), Some(agent)) => agent
@@ -416,6 +423,10 @@ impl MainView {
                     .map(PendingResponse::Project),
                 (Some(_), None) => Err(SendMessageError::WorkspaceUnavailable),
             };
+            (submitted, result)
+        });
+        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
+            let (submitted, result) = prepare.await;
             _ = view.update_in(window, |main, window, cx| {
                 main.operation_task = None;
                 main.operation = Operation::Idle;
@@ -482,9 +493,15 @@ impl MainView {
             library.update_availability(&self.tab, can_write, cx);
         }
         let storage_ready = self.storage_ready.is_ready();
+        let submission = match self.operation {
+            Operation::Preparing => SubmissionState::Preparing,
+            Operation::OpeningProject => SubmissionState::OpeningProject,
+            _ if can_write => SubmissionState::Ready,
+            _ => SubmissionState::Blocked,
+        };
         self.tab.composer.update(cx, |composer, cx| {
             composer.set_storage_ready(storage_ready, cx);
-            composer.set_submission_ready(can_write, cx);
+            composer.set_submission_state(submission, cx);
         });
         let history_actions = self.storage_ready.is_ready()
             && self.operation == Operation::Idle

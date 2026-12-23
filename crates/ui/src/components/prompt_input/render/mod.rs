@@ -38,7 +38,7 @@ impl Render for PromptComposer {
         let focused = self.editing_quote()
             || self.input.read(cx).focus_handle(cx).is_focused(window)
             || palette_open;
-        let ready = self.is_ready(cx) && !self.is_generating();
+        let blocker = self.submission_blocker(cx);
         let submit_view = cx.entity();
         let generating = self.is_generating();
         let backend = crate::settings::active_backend(cx);
@@ -83,7 +83,7 @@ impl Render for PromptComposer {
                     .child(self.footer(
                         submit_view.clone(),
                         generating,
-                        ready,
+                        blocker,
                         can_add_attachment,
                         cx,
                     ))

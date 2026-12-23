@@ -270,7 +270,7 @@ fn a_late_project_lookup_does_not_replace_a_newer_navigation(cx: &mut TestAppCon
         .unwrap();
     cx.run_until_parked();
     view.read_with(cx, |main, _| {
-        assert_eq!(main.operation, Operation::Preparing);
+        assert_eq!(main.operation, Operation::OpeningProject);
     });
     window
         .update(cx, |_, window, cx| {

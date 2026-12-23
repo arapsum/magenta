@@ -165,6 +165,14 @@ impl ComposerReadiness {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SubmissionState {
+    Ready,
+    Blocked,
+    OpeningProject,
+    Preparing,
+}
+
 impl AgentCapability {
     pub(crate) const fn available(self) -> bool {
         !matches!(self, Self::Unavailable)
@@ -235,7 +243,7 @@ pub struct PromptComposer {
     pub(super) agent_capability: AgentCapability,
     pub(super) generation_status: ComposerGenerationState,
     storage_status: ComposerReadiness,
-    submission_status: ComposerReadiness,
+    submission_status: SubmissionState,
     pub(super) attachments: Vec<ReferenceImage>,
     pub(super) project_excerpts: Vec<ProjectExcerpt>,
     pub(super) project_excerpt_preview: Option<usize>,

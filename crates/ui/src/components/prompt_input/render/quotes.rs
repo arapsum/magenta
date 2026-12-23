@@ -178,6 +178,9 @@ impl PromptComposer {
         div()
             .w_full()
             .flex_1()
+            // The textarea emits PressEnter before bubbling a submission.
+            // Consume it here so the platform does not also insert a newline.
+            .on_action(|_: &gpui_kit::component::input::Enter, _, cx| cx.stop_propagation())
             .capture_action(cx.listener(
                 |composer, _: &gpui_kit::component::input::Copy, window, cx| {
                     composer.copy_quote_selection(false, window, cx);

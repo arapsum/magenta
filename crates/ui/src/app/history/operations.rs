@@ -137,13 +137,16 @@ impl MainView {
         };
         self.operation = Operation::Preparing;
         self.update_composer_availability(cx);
-        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = agent
+        let prepare = cx.background_executor().spawn(async move {
+            agent
                 .regenerate(magenta_application::RegenerateMessageInput {
                     conversation_id: id,
                     target_message_id: target,
                 })
-                .await;
+                .await
+        });
+        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
+            let result = prepare.await;
             _ = view.update_in(window, |main, window, cx| {
                 main.operation_task = None;
                 main.operation = Operation::Idle;
@@ -265,14 +268,17 @@ impl MainView {
         };
         self.operation = Operation::Preparing;
         self.update_composer_availability(cx);
-        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = agent
+        let prepare = cx.background_executor().spawn(async move {
+            agent
                 .retry(RetryWorkspaceAgentInput {
                     conversation_id: id,
                     target_message_id: target,
                     generation,
                 })
-                .await;
+                .await
+        });
+        self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
+            let result = prepare.await;
             _ = view.update_in(window, |main, window, cx| {
                 main.operation_task = None;
                 main.operation = Operation::Idle;

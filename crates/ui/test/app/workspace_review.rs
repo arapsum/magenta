@@ -8,6 +8,8 @@ use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStat
 
 use super::*;
 
+mod submission;
+
 const THREAD: ConversationId = ConversationId(1);
 const RESPONSE: MessageId = MessageId(2);
 
@@ -32,6 +34,7 @@ impl AgentProvider for ReviewProvider {
 
 #[derive(Default)]
 struct ReviewWorkspace {
+    before_start: Mutex<Option<oneshot::Receiver<Result<(), WorkspaceError>>>>,
     staged_changes: bool,
     recovering: bool,
     unreadable: AtomicBool,
@@ -62,6 +65,9 @@ impl WorkspaceAccess for ReviewWorkspace {
 
 impl WorkspaceSessionAccess for ReviewWorkspace {
     fn ensure_session_available(&self, _: PathBuf) -> WorkspaceFuture<()> {
+        if let Some(wait) = self.before_start.lock().take() {
+            return Box::pin(async move { wait.await.unwrap() });
+        }
         Box::pin(async { Ok(()) })
     }
 

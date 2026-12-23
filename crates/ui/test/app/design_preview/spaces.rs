@@ -5,6 +5,40 @@ use crate::components::sidebar::ConversationActivity;
 
 struct SpacePreferences(ProjectOrganization);
 
+#[test]
+#[ignore = "Exports the native pending send with a sample project"]
+fn export_project_send_previews() {
+    for (appearance, name, viewport) in [
+        (AppearanceMode::Dark, "dark", (1540., 870.)),
+        (AppearanceMode::Light, "compact", (390., 600.)),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, viewport, false);
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let project =
+                    main.project_for_history(PathBuf::from("/home/alex/projects/hono-crud"), cx);
+                main.sidebar.update(cx, |sidebar, cx| {
+                    sidebar.set_projects(vec![project.clone()], cx)
+                });
+                main.set_project(Some(project), window, cx);
+                main.tab.workbench_open = name == "dark";
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.insert_prompt(
+                        "Create a Hono backend that demonstrates CRUD.",
+                        window,
+                        cx,
+                    );
+                });
+                main.operation = Operation::Preparing;
+                main.update_composer_availability(cx);
+                cx.notify();
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-project-send"));
+    }
+}
+
 impl ProjectOrganizationStore for SpacePreferences {
     fn project_organization(&self) -> StorageFuture<ProjectOrganization> {
         let organization = self.0.clone();

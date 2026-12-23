@@ -1,6 +1,6 @@
 use super::*;
 use crate::components::visual::tabbable_button;
-use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::{Role, StatefulInteractiveElement as _, component::spinner::Spinner};
 
 impl PromptComposer {
     pub(crate) fn code_preview(&self, cx: &Context<'_, Self>) -> impl IntoElement {
@@ -178,12 +178,12 @@ impl PromptComposer {
         &self,
         submit_view: Entity<Self>,
         generating: bool,
-        ready: bool,
+        blocker: Option<&'static str>,
         can_add_attachment: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let generation_controls =
-            self.generation_controls(submit_view.clone(), generating, ready, cx);
+            self.generation_controls(submit_view.clone(), generating, blocker, cx);
 
         h_flex()
             .w_full()
@@ -520,9 +520,27 @@ impl PromptComposer {
         &self,
         submit_view: Entity<Self>,
         generating: bool,
-        ready: bool,
+        blocker: Option<&'static str>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        if !generating && let Some(label) = self.preparation_label() {
+            return h_flex()
+                .id("prompt-preparing")
+                .debug_selector(|| "prompt-preparing".into())
+                .role(Role::Status)
+                .aria_label(label)
+                .min_w_0()
+                .h(px(32.))
+                .items_center()
+                .gap(px(10.))
+                .pr(px(8.))
+                .text_size(px(13.))
+                .text_color(cx.theme().secondary_foreground)
+                .child(div().min_w_0().truncate().child(label))
+                .child(Spinner::new().small().color(cx.theme().primary))
+                .into_any_element();
+        }
+        let ready = !generating && blocker.is_none();
         let submit_label = if generating {
             "Stop response"
         } else if self.is_model_retry() {
@@ -537,6 +555,7 @@ impl PromptComposer {
             .child(self.model_selector(submit_view.clone(), cx))
             .child(
                 Button::new("prompt-submit")
+                    .debug_selector(|| "prompt-submit".into())
                     .when(generating, |button| {
                         button
                             .secondary()
@@ -555,12 +574,10 @@ impl PromptComposer {
                         "prompt-submit"
                     })
                     .accessibility_label(submit_label)
-                    .tooltip(if !generating && self.editing_quote() {
-                        "Apply or cancel the quote edit before sending"
-                    } else if !ready && !generating && !self.is_model_retry() {
-                        "Add a message before sending"
-                    } else {
+                    .tooltip(if generating {
                         submit_label
+                    } else {
+                        blocker.unwrap_or(submit_label)
                     })
                     .on_click(move |_, _window, cx| {
                         submit_view.update(cx, |composer, cx| {

@@ -65,7 +65,7 @@ impl PromptComposer {
             agent_capability: AgentCapability::Unavailable,
             generation_status: ComposerGenerationState::Idle,
             storage_status: ComposerReadiness::Ready,
-            submission_status: ComposerReadiness::Ready,
+            submission_status: SubmissionState::Ready,
             attachments: Vec::new(),
             project_excerpts: Vec::new(),
             project_excerpt_preview: None,
@@ -253,13 +253,15 @@ impl PromptComposer {
         cx.notify();
     }
 
-    pub(crate) fn set_submission_ready(&mut self, ready: bool, cx: &mut Context<'_, Self>) {
-        self.submission_status = if ready {
-            ComposerReadiness::Ready
-        } else {
-            ComposerReadiness::NotReady
-        };
-        cx.notify();
+    pub(crate) fn set_submission_state(
+        &mut self,
+        status: SubmissionState,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.submission_status != status {
+            self.submission_status = status;
+            cx.notify();
+        }
     }
 
     pub(crate) const fn storage_is_ready(&self) -> bool {
@@ -267,7 +269,7 @@ impl PromptComposer {
     }
 
     pub(crate) const fn submission_is_ready(&self) -> bool {
-        self.submission_status.is_ready()
+        matches!(self.submission_status, SubmissionState::Ready)
     }
 
     pub(crate) fn set_account_error(
