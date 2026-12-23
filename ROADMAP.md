@@ -15,6 +15,8 @@ The [second round](docs/desktop-round-two.md) adds three groups of features
 for finding work, revising it and controlling context.
 The [third round](docs/desktop-round-three.md) covers five groups of
 three features for working across chats, drafts and files.
+The [fourth round](docs/desktop-round-four.md) covers twelve additions to
+model comparisons, notes, transcript sharing and local search.
 
 ## Implementation status — December 22, 2026
 
