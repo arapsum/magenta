@@ -12,12 +12,25 @@ pub struct Project {
     pub last_opened_at: Timestamp,
 }
 
+/// A local color marker for distinguishing project folders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectColor {
+    Blue,
+    Teal,
+    Green,
+    Amber,
+    Rose,
+    Violet,
+}
+
 /// Local presentation preferences for one registered project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectPreferences {
     pub pinned: bool,
     pub display_name: Option<String>,
     pub group: Option<String>,
+    pub color: Option<ProjectColor>,
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +56,14 @@ pub enum ProjectOrganizationChange {
     SetDisplayName {
         root: PathBuf,
         name: Option<String>,
+    },
+    SetColor {
+        root: PathBuf,
+        color: Option<ProjectColor>,
+    },
+    SetHidden {
+        root: PathBuf,
+        hidden: bool,
     },
     CreateGroup {
         name: String,
@@ -119,6 +140,21 @@ pub trait WorkspaceBrowser: Send + Sync {
             Err(crate::WorkspaceError::new(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 "project file search is unavailable",
+            )))
+        })
+    }
+
+    /// Search text within the registered project.
+    fn search_project(
+        &self,
+        _root: PathBuf,
+        _query: crate::ProjectSearchQuery,
+        _cancellation: crate::ProjectSearchCancellation,
+    ) -> WorkspaceFuture<crate::ProjectSearchResults> {
+        Box::pin(async {
+            Err(crate::WorkspaceError::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "project text search is unavailable",
             )))
         })
     }

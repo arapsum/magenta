@@ -8,6 +8,8 @@ use magenta_core::{
 use magenta_storage::{TursoAgentDatabase, TursoAppStore};
 use turso::{Builder, params};
 
+#[path = "turso/landmarks.rs"]
+mod landmarks;
 #[path = "turso/migration.rs"]
 mod migration;
 #[path = "turso/organization.rs"]

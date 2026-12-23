@@ -22,6 +22,7 @@ mod bookmarks;
 mod conversation;
 mod filtered;
 mod history;
+mod landmarks;
 mod migration;
 mod organization;
 mod project;
@@ -30,7 +31,7 @@ mod trace;
 mod turns;
 
 type Result<T> = std::result::Result<T, StorageError>;
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 const PAGE_SIZE: usize = 50;
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -66,7 +67,17 @@ CREATE TABLE IF NOT EXISTS project_preferences (
  root BLOB PRIMARY KEY REFERENCES projects(root) ON DELETE CASCADE,
  pinned INTEGER NOT NULL DEFAULT 0,
  display_name TEXT,
- group_name TEXT REFERENCES project_groups(name) ON UPDATE CASCADE ON DELETE SET NULL
+ group_name TEXT REFERENCES project_groups(name) ON UPDATE CASCADE ON DELETE SET NULL,
+ color TEXT,
+ hidden INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS project_landmarks (
+ root BLOB NOT NULL REFERENCES projects(root) ON DELETE CASCADE,
+ path TEXT NOT NULL,
+ line INTEGER NOT NULL,
+ column_index INTEGER NOT NULL,
+ name TEXT NOT NULL,
+ PRIMARY KEY (root, path, line)
 );
 CREATE TABLE IF NOT EXISTS agent_runs (
  id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,

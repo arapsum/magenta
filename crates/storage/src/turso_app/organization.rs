@@ -1,12 +1,41 @@
 use magenta_core::{
-    ProjectGroup, ProjectOrganization, ProjectOrganizationChange, ProjectOrganizationStore,
-    ProjectPreferences, StorageErrorKind, StorageFuture,
+    ProjectColor, ProjectGroup, ProjectOrganization, ProjectOrganizationChange,
+    ProjectOrganizationStore, ProjectPreferences, StorageErrorKind, StorageFuture,
 };
 
 use super::{
     Connection, Result, TransactionBehavior, TursoAppStore, db, params, records, scalar_i64,
 };
-use crate::failure;
+use crate::{database_error, failure};
+
+pub(super) fn migrate_project_preferences(transaction: &rusqlite::Transaction<'_>) -> Result<()> {
+    for (column, add_column) in [
+        (
+            "color",
+            "ALTER TABLE project_preferences ADD COLUMN color TEXT",
+        ),
+        (
+            "hidden",
+            // Materialize the default in existing rows for subsequent Turso upserts.
+            "ALTER TABLE project_preferences ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+             UPDATE project_preferences SET hidden=0;",
+        ),
+    ] {
+        let exists: bool = transaction
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('project_preferences') WHERE name=?1)",
+                [column],
+                |row| row.get(0),
+            )
+            .map_err(database_error)?;
+        if !exists {
+            transaction
+                .execute_batch(add_column)
+                .map_err(database_error)?;
+        }
+    }
+    Ok(())
+}
 
 impl ProjectOrganizationStore for TursoAppStore {
     fn project_organization(&self) -> StorageFuture<ProjectOrganization> {
@@ -50,19 +79,23 @@ async fn load_organization(connection: &Connection) -> Result<ProjectOrganizatio
     }
     let mut statement = connection
         .prepare(
-            "SELECT root,pinned,display_name,group_name FROM project_preferences \
-             WHERE pinned=1 OR display_name IS NOT NULL OR group_name IS NOT NULL",
+            "SELECT root,pinned,display_name,group_name,color,hidden FROM project_preferences \
+             WHERE pinned=1 OR display_name IS NOT NULL OR group_name IS NOT NULL \
+               OR color IS NOT NULL OR hidden=1",
         )
         .await
         .map_err(db)?;
     let mut rows = statement.query(()).await.map_err(db)?;
     while let Some(row) = rows.next().await.map_err(db)? {
+        let color: Option<String> = row.get(4).map_err(db)?;
         organization.preferences.insert(
             records::decode_path(row.get(0).map_err(db)?)?,
             ProjectPreferences {
                 pinned: row.get::<i64>(1).map_err(db)? != 0,
                 display_name: row.get(2).map_err(db)?,
                 group: row.get(3).map_err(db)?,
+                color: color.as_deref().map(parse_color).transpose()?,
+                hidden: row.get::<i64>(5).map_err(db)? != 0,
             },
         );
     }
@@ -94,6 +127,28 @@ async fn update_organization(
                     "INSERT INTO project_preferences(root,display_name) VALUES (?1,?2) \
                      ON CONFLICT(root) DO UPDATE SET display_name=excluded.display_name",
                     params![root, name],
+                )
+                .await
+                .map_err(db)?;
+        }
+        Change::SetColor { root, color } => {
+            let root = registered(connection, &root).await?;
+            connection
+                .execute(
+                    "INSERT INTO project_preferences(root,color) VALUES (?1,?2) \
+                     ON CONFLICT(root) DO UPDATE SET color=excluded.color",
+                    params![root, color.map(color_name)],
+                )
+                .await
+                .map_err(db)?;
+        }
+        Change::SetHidden { root, hidden } => {
+            let root = registered(connection, &root).await?;
+            connection
+                .execute(
+                    "INSERT INTO project_preferences(root,hidden) VALUES (?1,?2) \
+                     ON CONFLICT(root) DO UPDATE SET hidden=excluded.hidden",
+                    params![root, hidden],
                 )
                 .await
                 .map_err(db)?;
@@ -149,7 +204,35 @@ async fn update_organization(
     Ok(())
 }
 
-async fn registered(connection: &Connection, root: &std::path::Path) -> Result<Vec<u8>> {
+const fn color_name(color: ProjectColor) -> &'static str {
+    match color {
+        ProjectColor::Blue => "blue",
+        ProjectColor::Teal => "teal",
+        ProjectColor::Green => "green",
+        ProjectColor::Amber => "amber",
+        ProjectColor::Rose => "rose",
+        ProjectColor::Violet => "violet",
+    }
+}
+
+fn parse_color(name: &str) -> Result<ProjectColor> {
+    Ok(match name {
+        "blue" => ProjectColor::Blue,
+        "teal" => ProjectColor::Teal,
+        "green" => ProjectColor::Green,
+        "amber" => ProjectColor::Amber,
+        "rose" => ProjectColor::Rose,
+        "violet" => ProjectColor::Violet,
+        _ => {
+            return Err(failure(
+                StorageErrorKind::InvalidData,
+                "unknown project color",
+            ));
+        }
+    })
+}
+
+pub(super) async fn registered(connection: &Connection, root: &std::path::Path) -> Result<Vec<u8>> {
     let root = records::encode_path(root);
     if scalar_i64(
         connection,

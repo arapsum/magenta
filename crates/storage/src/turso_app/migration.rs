@@ -7,7 +7,7 @@ use crate::{database_error, failure, now, turso_schema, unavailable};
 use super::{
     AssistantTrace, AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Connection,
     LegacyTrace, MessageId, Result, SCHEMA, SCHEMA_VERSION, StorageErrorKind, Timestamp,
-    TransactionBehavior, TursoAppStore, as_u64, db, scalar_i64, trace,
+    TransactionBehavior, TursoAppStore, as_u64, db, organization, scalar_i64, trace,
 };
 
 pub(super) async fn initialize(path: &Path) -> Result<()> {
@@ -94,11 +94,14 @@ async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
         .execute_batch(SCHEMA)
         .await
         .map_err(db)?;
-    if version < 4 {
+    if version < 8 {
         let mut staged = SqliteConnection::open(&staged_path).map_err(database_error)?;
-        // SQLite preserves the existing UNIQUE constraint when it adds the column.
+        // SQLite preserves existing constraints when it adds columns.
         let transaction = staged.transaction().map_err(database_error)?;
-        crate::migrations::backfill_agent_workspace(&transaction)?;
+        if version < 4 {
+            crate::migrations::backfill_agent_workspace(&transaction)?;
+        }
+        organization::migrate_project_preferences(&transaction)?;
         transaction.commit().map_err(database_error)?;
     }
     {
