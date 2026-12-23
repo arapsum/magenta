@@ -9,6 +9,7 @@ mod excerpts;
 mod explorer;
 mod file_actions;
 mod file_icons;
+mod footer;
 mod header;
 mod landmarks;
 mod locations;
@@ -254,12 +255,29 @@ impl WorkbenchDiff {
 struct WorkbenchTab {
     path: String,
     pinned: bool,
+    wrapped: bool,
     editor: Entity<EditorState>,
     diff: Option<WorkbenchDiff>,
     mode: WorkbenchViewMode,
     state: TabLoadState,
     load_generation: u64,
     pending_position: Option<Position>,
+}
+
+impl WorkbenchTab {
+    const fn loading(path: String, editor: Entity<EditorState>) -> Self {
+        Self {
+            path,
+            editor,
+            pinned: false,
+            wrapped: false,
+            diff: None,
+            mode: WorkbenchViewMode::File,
+            state: TabLoadState::Loading,
+            load_generation: 0,
+            pending_position: None,
+        }
+    }
 }
 
 pub struct AgentWorkbench {
@@ -284,6 +302,7 @@ pub struct AgentWorkbench {
     layout: header::Layout,
     panel_width: header::PaneWidth,
     editor_width: header::PaneWidth,
+    selection_observer: Option<(gpui_kit::EntityId, Subscription)>,
     pending_folder: Option<SharedString>,
     session_generation: u64,
     next_load_generation: u64,

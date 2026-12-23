@@ -300,9 +300,6 @@ impl AgentWorkbench {
                             tab.state = TabLoadState::Ready;
                         } else {
                             workbench.tabs.push(WorkbenchTab {
-                                path: path.clone(),
-                                pinned: false,
-                                editor: file_editor,
                                 diff: Some(WorkbenchDiff {
                                     editor: Some(diff_editor),
                                     raw: diff_text,
@@ -316,8 +313,7 @@ impl AgentWorkbench {
                                 }),
                                 mode: WorkbenchViewMode::Diff,
                                 state: TabLoadState::Ready,
-                                load_generation: 0,
-                                pending_position: None,
+                                ..WorkbenchTab::loading(path.clone(), file_editor)
                             });
                         }
                         workbench.activate_tab(path, cx);

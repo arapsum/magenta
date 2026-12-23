@@ -185,6 +185,9 @@ impl AgentWorkbench {
         if mode == WorkbenchViewMode::File && tab.state == TabLoadState::Ready {
             let attach_view = view.clone();
             let editor = tab.editor.clone();
+            let label = excerpts::attach_label(editor.read(cx));
+            let tooltip = format!("{label} to the chat draft · {path}");
+            let compact = self.editor_width == header::PaneWidth::Tiny && has_diff;
             let path = path.to_owned();
             bar = bar
                 .child(
@@ -214,8 +217,17 @@ impl AgentWorkbench {
                         .xsmall()
                         .compact()
                         .icon(IconName::Plus)
-                        .label("Attach context")
-                        .tooltip("Attach selected lines or the whole file")
+                        .accessibility_label(tooltip.clone())
+                        .when(!compact, |button| {
+                            let marker = label.clone();
+                            button.child(
+                                div()
+                                    .debug_selector(move || format!("workbench-{marker}"))
+                                    .text_size(px(12.))
+                                    .child(label),
+                            )
+                        })
+                        .tooltip(tooltip)
                         .on_click(move |_, _, cx| {
                             attach_view.update(cx, |workbench, cx| workbench.attach_excerpt(cx));
                         }),

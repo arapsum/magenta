@@ -164,3 +164,52 @@ fn welcome_actions_use_the_project_root_and_current_repository(cx: &mut TestAppC
         })
         .unwrap();
 }
+
+#[gpui_kit::test]
+fn attachment_range_and_per_file_wrap_follow_the_active_editor(cx: &mut TestAppContext) {
+    let handle = setup_with_size(
+        cx,
+        Arc::new(TestProjects::default()),
+        size(px(1300.), px(700.)),
+    );
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.show_change(change("app.js", "first\nsecond\nthird\nfourth"), window, cx);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-editor-status").is_some());
+    assert!(visual.debug_bounds("workbench-Attach file").is_some());
+    handle
+        .update(cx, |workbench, _, cx| {
+            workbench.tabs[0]
+                .editor
+                .update(cx, |editor, cx| editor.set_selected_range(6..19, cx));
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-Attach L2–3").is_some());
+    click(&mut visual, "workbench-wrap");
+    handle
+        .update(cx, |workbench, window, cx| {
+            assert!(workbench.tabs[0].wrapped);
+            assert_eq!(workbench.tabs[0].editor.read(cx).selected_range(), 6..19);
+            workbench.show_change(change("index.ts", "export {}"), window, cx);
+            assert!(!workbench.tabs[1].wrapped);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-Attach file").is_some());
+    handle
+        .update(cx, |workbench, _, cx| {
+            workbench.activate_tab("app.js".to_owned(), cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-Attach L2–3").is_some());
+    click(&mut visual, "workbench-wrap");
+    handle
+        .update(cx, |workbench, _, _| assert!(!workbench.tabs[0].wrapped))
+        .unwrap();
+}

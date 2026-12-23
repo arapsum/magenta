@@ -169,7 +169,16 @@ impl AgentWorkbench {
                     .flex_1()
                     .min_h_0()
                     .min_w_0()
-                    .child(Self::render_active_content(&self.tabs[index], view, cx)),
+                    .child(Self::render_active_content(
+                        &self.tabs[index],
+                        view.clone(),
+                        cx,
+                    )),
+            )
+            .when(
+                self.tabs[index].mode == WorkbenchViewMode::File
+                    && self.tabs[index].state == TabLoadState::Ready,
+                |pane| pane.child(self.editor_footer(&self.tabs[index], view, cx)),
             )
             .into_any_element()
     }
@@ -225,6 +234,7 @@ impl Render for AgentWorkbench {
         if let Some(panel) = &self.bookmarks {
             return panel.render(self, cx);
         }
+        self.watch_selection(cx);
         let view = cx.entity();
         let project_name = self
             .project

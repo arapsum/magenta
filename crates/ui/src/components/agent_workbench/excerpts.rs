@@ -1,6 +1,7 @@
 use std::ops::{Range, RangeInclusive};
 
 use super::*;
+use gpui_kit::component::input::{Rope, RopeExt as _};
 
 impl AgentWorkbench {
     pub(crate) fn selected_code(&self, focused_in: Option<&Window>, cx: &App) -> Option<String> {
@@ -41,7 +42,7 @@ impl AgentWorkbench {
         }
         let editor = tab.editor.read(cx);
         let displayed = editor.value();
-        let lines = selected_lines(&displayed, editor.selected_range());
+        let lines = selected_lines(editor.text(), editor.selected_range());
         cx.emit(AgentWorkbenchEvent::AttachExcerpt(WorkbenchExcerpt {
             root: project.root.clone(),
             path: tab.path.clone(),
@@ -51,18 +52,20 @@ impl AgentWorkbench {
     }
 }
 
-fn selected_lines(content: &str, selection: Range<usize>) -> Option<RangeInclusive<usize>> {
+fn selected_lines(content: &Rope, selection: Range<usize>) -> Option<RangeInclusive<usize>> {
     if selection.is_empty() || selection.end > content.len() {
         return None;
     }
-    let line_at = |offset| {
-        content
-            .match_indices('\n')
-            .take_while(|(position, _)| *position < offset)
-            .count()
-            + 1
-    };
+    let line_at = |offset| content.offset_to_point(offset).row + 1;
     Some(line_at(selection.start)..=line_at(selection.end - 1))
+}
+
+pub(super) fn attach_label(editor: &EditorState) -> String {
+    match selected_lines(editor.text(), editor.selected_range()) {
+        Some(lines) if lines.start() == lines.end() => format!("Attach L{}", lines.start()),
+        Some(lines) => format!("Attach L{}–{}", lines.start(), lines.end()),
+        None => "Attach file".into(),
+    }
 }
 
 #[cfg(test)]
@@ -71,7 +74,7 @@ mod tests {
 
     #[test]
     fn selection_uses_byte_offsets_and_excludes_the_line_after_a_trailing_newline() {
-        let source = "écho\r\nsecond\nthird";
+        let source = &Rope::from("écho\r\nsecond\nthird");
         assert_eq!(selected_lines(source, 0..7), Some(1..=1));
         assert_eq!(selected_lines(source, 2..11), Some(1..=2));
         assert_eq!(selected_lines(source, 7..7), None);

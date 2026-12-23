@@ -69,6 +69,7 @@ impl AgentWorkbench {
             layout: header::Layout::Compact,
             panel_width: header::PaneWidth::Wide,
             editor_width: header::PaneWidth::Regular,
+            selection_observer: None,
             pending_folder: None,
             session_generation: 0,
             next_load_generation: 0,
@@ -257,9 +258,6 @@ impl AgentWorkbench {
             }
 
             self.tabs.push(WorkbenchTab {
-                path: path.clone(),
-                pinned: false,
-                editor,
                 diff: Some(WorkbenchDiff {
                     editor: diff_editor,
                     raw: diff,
@@ -277,8 +275,7 @@ impl AgentWorkbench {
                     WorkbenchViewMode::File
                 },
                 state: TabLoadState::Ready,
-                load_generation: 0,
-                pending_position: None,
+                ..WorkbenchTab::loading(path.clone(), editor)
             });
         }
         (path, has_diff)
@@ -359,6 +356,7 @@ impl AgentWorkbench {
         self.expanded.clear();
         self.restore_split();
         self.pending_folder = None;
+        self.selection_observer = None;
         self.tabs.clear();
         self.tab_scroll = gpui_kit::ScrollHandle::new();
         self.closed_files.clear();
@@ -574,17 +572,7 @@ impl AgentWorkbench {
         }
 
         let editor = Self::new_editor(window, cx, "text");
-        self.tabs.push(WorkbenchTab {
-            path: path.clone(),
-            pinned: false,
-            editor,
-            diff: None,
-            mode: WorkbenchViewMode::File,
-            state: TabLoadState::Loading,
-            load_generation: 0,
-            pending_position: None,
-        });
-
+        self.tabs.push(WorkbenchTab::loading(path.clone(), editor));
         self.activate_tab(path.clone(), cx);
         self.reload_tab(path, window, cx);
     }
