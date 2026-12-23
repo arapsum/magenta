@@ -1,5 +1,8 @@
 use super::*;
-use gpui_kit::{Focusable as _, Modifiers, ScrollDelta, ScrollEvent, point, px};
+use gpui_kit::{
+    AppContext as _, Focusable as _, Modifiers, ScrollDelta, ScrollEvent, component::Root, point,
+    px, test::TestWindowExt as _,
+};
 
 #[cfg(target_os = "macos")]
 const SELECT_ALL: &str = "cmd-a";
@@ -65,14 +68,20 @@ fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppConte
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(374.), px(480.)), PromptComposer::new);
     window
-        .update(cx, |composer, _, cx| {
+        .update(cx, |composer, window, cx| {
             composer.set_agent_capability(AgentCapability::Files, cx);
             let model = ModelDescriptor {
-                supported_efforts: vec![EffortLevel::Low, EffortLevel::High],
+                description: Some("Handles long documents and multi-step tasks.".into()),
+                supported_efforts: EffortLevel::ALL.to_vec(),
+                limits: GenerationLimits {
+                    context_window_tokens: 400_000,
+                    max_output_tokens: 128_000,
+                },
                 ..model("a-long-model-name-that-needs-truncation", EffortLevel::Low)
             };
             composer.set_models(vec![model.clone()], cx);
             composer.select_model(model, cx);
+            composer.focus(window, cx);
         })
         .unwrap();
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
@@ -83,14 +92,23 @@ fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppConte
     visual.simulate_click(trigger.center(), Modifiers::default());
     visual.run_until_parked();
     let picker = visual.debug_bounds("prompt-model-picker-surface").unwrap();
-    let effort = visual.debug_bounds("effort-high").unwrap();
+    let list = visual.debug_bounds("prompt-model-list").unwrap();
+    let details = visual.debug_bounds("prompt-model-details").unwrap();
+    let limits = visual.debug_bounds("prompt-model-limits").unwrap();
+    let description = visual.debug_bounds("prompt-model-description").unwrap();
+    let effort = visual.debug_bounds("effort-max").unwrap();
     assert!(picker.left() >= px(0.) && picker.right() <= px(374.));
+    assert!(details.top() >= list.bottom());
+    assert!(limits.top() >= details.top());
+    assert!(description.top() >= limits.bottom());
+    assert!(effort.top() >= description.bottom());
     assert!(effort.right() < picker.right() && effort.bottom() < picker.bottom());
     visual.simulate_click(effort.center(), Modifiers::default());
     visual.run_until_parked();
     window
-        .update(cx, |composer, _, _| {
-            assert_eq!(composer.effort, Some(EffortLevel::High));
+        .update(cx, |composer, window, cx| {
+            assert_eq!(composer.effort, Some(EffortLevel::Max));
+            assert!(composer.input.focus_handle(cx).is_focused(window));
         })
         .unwrap();
 }
@@ -113,7 +131,7 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
             composer.set_models(vec![initial.clone(), small, large], cx);
             composer.select_model(initial, cx);
             composer.insert_prompt("Keep working on this draft", window, cx);
-            composer.model_picker.trigger.focus(window, cx);
+            composer.focus_model_selector(window, cx);
         })
         .unwrap();
 
@@ -162,6 +180,7 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
     visual.run_until_parked();
     assert!(visual.debug_bounds("prompt-model-picker-empty").is_some());
     assert!(visual.debug_bounds("model-openai-lookup-20").is_none());
+    assert!(visual.debug_bounds("prompt-model-details").is_some());
 
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
@@ -187,4 +206,53 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
             assert_eq!(composer.model.as_ref().unwrap().id.0, "lookup-10");
         })
         .unwrap();
+}
+
+#[gpui_kit::test]
+fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let mut composer = None;
+    let window = cx.open_window(size(px(360.), px(460.)), |window, cx| {
+        let view = cx.new(|cx| {
+            let mut composer = PromptComposer::new(window, cx);
+            let live = ModelDescriptor {
+                supported_efforts: vec![EffortLevel::Low, EffortLevel::Medium],
+                ..model("current", EffortLevel::Low)
+            };
+            let saved =
+                GenerationConfig::new(live.provider.clone(), live.id.clone(), EffortLevel::High);
+            composer.set_models(vec![live], cx);
+            composer.set_configuration(&saved, cx);
+            composer.focus_model_selector(window, cx);
+            composer
+        });
+        composer = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    let composer = composer.unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-effort-unavailable").is_some());
+    assert!(visual.debug_bounds("effort-high").is_none());
+    visual.update(|window, cx| {
+        window.press("tab", cx);
+        window.press("enter", cx);
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
+    visual.update(|window, cx| {
+        let composer = composer.read(cx);
+        assert!(composer.active_effort_available());
+        assert_eq!(composer.effort, Some(EffortLevel::Low));
+        assert!(composer.model_picker.trigger.is_focused(window));
+    });
+
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
+    visual.update(|window, cx| window.press("shift-tab", cx));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
 }

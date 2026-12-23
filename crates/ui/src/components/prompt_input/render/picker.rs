@@ -1,21 +1,15 @@
 use super::*;
-use crate::components::prompt_input::state::model_picker::ModelOption;
+use crate::components::{
+    prompt_input::state::model_picker::ModelOption,
+    visual::{SurfaceLevel, floating_shadow, surface},
+};
 use gpui_kit::{
     Role, StatefulInteractiveElement as _, Styled,
-    component::{input::Input, scroll::ScrollableElement as _},
+    component::{input::Input, scroll::ScrollableElement as _, tooltip::Tooltip},
 };
+use magenta_core::ModelDescriptor;
 
-fn option_button(id: impl Into<gpui_kit::ElementId>, selected: bool, cx: &App) -> Button {
-    Button::new(id)
-        .ghost()
-        .toggled(selected)
-        .w_full()
-        .flex_none()
-        .h(px(46.))
-        .px(px(9.))
-        .rounded(px(6.))
-        .when(selected, |button| button.bg(cx.theme().sidebar_accent))
-}
+const PICKER_SEARCH_HEIGHT: f32 = 49.;
 
 fn checkmark(cx: &App) -> Icon {
     Icon::new(IconName::Check)
@@ -76,6 +70,8 @@ impl PromptComposer {
                 this.child(
                     div()
                         .flex_none()
+                        .max_w(px(if self.narrow_layout { 60. } else { 78. }))
+                        .truncate()
                         .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
                         .child(effort_label),
@@ -87,7 +83,7 @@ impl PromptComposer {
                     .text_color(cx.theme().muted_foreground),
             );
 
-        let open_view = view.clone();
+        let open_view = view.downgrade();
         Popover::new("prompt-model-picker")
             .anchor(Anchor::BottomRight)
             .trigger(trigger)
@@ -95,14 +91,28 @@ impl PromptComposer {
             .appearance(false)
             .on_open_change(move |open, window, cx| {
                 if *open {
-                    open_view.update(cx, |composer, cx| {
+                    _ = open_view.update(cx, |composer, cx| {
                         composer.model_picker.reset(window, cx);
                         cx.notify();
                     });
                 }
             })
-            .content(move |_, window, cx| view.read(cx).model_picker_surface(&view, window, cx))
+            .content(move |state, window, cx| {
+                let focus = state.focus_handle(cx);
+                let popover = cx.weak_entity();
+                window.use_keyed_state("prompt-model-focus-out", cx, |window, cx| {
+                    window.on_focus_out(&focus, cx, move |_, window, cx| {
+                        _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
+                    })
+                });
+                view.read(cx).model_picker_surface(&view, window, cx)
+            })
             .into_any_element()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn focus_model_selector(&self, window: &mut Window, cx: &mut App) {
+        self.model_picker.trigger.focus(window, cx);
     }
 
     fn model_picker_surface(
@@ -112,47 +122,38 @@ impl PromptComposer {
         cx: &Context<'_, PopoverState>,
     ) -> AnyElement {
         let popover = cx.entity();
-        let efforts = self
-            .model
-            .as_ref()
-            .map_or(&[][..], |model| model.supported_efforts.as_slice());
-        let show_effort = !matches!(efforts, [] | [EffortLevel::None]);
         let viewport = window.viewport_size();
-        let width = (viewport.width - px(28.)).min(px(if show_effort { 424. } else { 304. }));
+        let width =
+            (viewport.width - px(28.)).min(px(if self.model.is_some() { 536. } else { 320. }));
         let height = (viewport.height - px(32.)).min(px(420.));
-        let list_height = height - px(52.);
-
-        let effort_rows = efforts.iter().map(|effort| {
-            Self::model_picker_effort_row(
-                effort,
-                self.effort.as_ref(),
-                self.model_catalog_state.is_loaded() && !self.active_effort_available(),
-                view,
-                &popover,
-                cx,
-            )
-        });
+        let compact = width < px(432.);
+        let body_height = (height - px(PICKER_SEARCH_HEIGHT + 2.)).max(px(0.));
+        let list_height = if compact && self.model.is_some() {
+            (body_height * 0.42).min(px(148.))
+        } else {
+            body_height
+        };
 
         v_flex()
             .id("prompt-model-picker-surface")
             .debug_selector(|| "prompt-model-picker-surface".into())
             .key_context("PromptModelPicker")
-            .on_action(window.listener_for(view, Self::on_model_picker_action))
+            .on_action(window.listener_for(view, |composer, &action, _, cx| {
+                composer.on_model_picker_action(action, cx);
+            }))
             .w(width)
             .max_h(height)
             .overflow_hidden()
             .rounded(px(11.))
             .border_1()
             .border_color(cx.theme().border)
-            .bg(super::super::super::visual::surface(
-                super::super::super::visual::SurfaceLevel::Floating,
-                cx,
-            ))
-            .shadow(super::super::super::visual::floating_shadow(cx))
+            .bg(surface(SurfaceLevel::Floating, cx))
+            .shadow(floating_shadow(cx))
             .child(
                 div()
                     .debug_selector(|| "prompt-model-search".into())
                     .w_full()
+                    .h(px(PICKER_SEARCH_HEIGHT))
                     .flex_none()
                     .px(px(9.))
                     .py(px(8.))
@@ -170,31 +171,29 @@ impl PromptComposer {
                     ),
             )
             .child(
-                h_flex()
+                div()
+                    .flex()
+                    .min_h_0()
+                    .max_h(body_height)
                     .items_stretch()
+                    .when(compact, Styled::flex_col)
                     .child(
                         self.model_picker_list(view, window, cx)
-                            .min_h(px(108.))
+                            .flex_none()
                             .max_h(list_height)
-                            .w(if show_effort {
-                                width * 0.60
-                            } else {
-                                width - px(2.)
-                            }),
+                            .when(!compact, |list| list.w(width * 0.46)),
                     )
-                    .when(show_effort, |this| {
-                        this.child(
-                            v_flex()
+                    .when_some(self.model.as_ref(), |body, model| {
+                        body.child(
+                            self.model_picker_details(model, view, &popover, cx)
                                 .flex_1()
-                                .min_h(px(108.))
-                                .max_h(list_height)
-                                .overflow_y_scrollbar()
-                                .border_l_1()
+                                .min_h_0()
+                                .min_w_0()
+                                .max_h(body_height)
+                                .when(compact, Styled::border_t_1)
+                                .when(!compact, Styled::border_l_1)
                                 .border_color(cx.theme().border)
-                                .p(px(8.))
-                                .gap(px(2.))
-                                .child(picker_heading("Effort", cx))
-                                .children(effort_rows),
+                                .bg(cx.theme().muted.opacity(0.26)),
                         )
                     }),
             )
@@ -217,7 +216,7 @@ impl PromptComposer {
             .debug_selector(|| "prompt-model-list".into())
             .track_scroll(&self.model_picker.scroll)
             .overflow_y_scroll()
-            .p(px(8.))
+            .p(px(7.))
             .gap(px(2.))
             .children(options.into_iter().enumerate().map(|(index, option)| {
                 self.model_picker_model_row(
@@ -268,7 +267,7 @@ impl PromptComposer {
                 format!("model-{}-{}", model.provider.0, model.id.0),
                 model.display_name.clone(),
                 if selectable {
-                    provider_menu_label(&model.provider)
+                    model_identifier(model)
                 } else {
                     format!("{} · Unavailable", provider_menu_label(&model.provider))
                 },
@@ -281,10 +280,19 @@ impl PromptComposer {
             ),
         };
 
-        option_button(id.clone(), selected, cx)
+        Button::new(id.clone())
             .debug_selector(move || id)
             .accessibility_label(format!("{label}, {caption}"))
-            .tooltip(label.clone())
+            .tooltip(format!("{label} · {caption}"))
+            .ghost()
+            .toggled(selected)
+            .w_full()
+            .flex_none()
+            .h(px(42.))
+            .px(px(8.))
+            .rounded(px(6.))
+            .when(selected, |button| button.bg(cx.theme().sidebar_accent))
+            .when(highlighted, |button| button.bg(cx.theme().accent))
             .disabled(!selectable)
             .tab_stop(false)
             .border_1()
@@ -297,8 +305,8 @@ impl PromptComposer {
                 h_flex()
                     .w_full()
                     .items_center()
-                    .gap(px(9.))
-                    .child(provider_icon(provider))
+                    .gap(px(8.))
+                    .child(provider_icon(provider).size(px(15.)))
                     .child(
                         v_flex()
                             .flex_1()
@@ -335,56 +343,246 @@ impl PromptComposer {
             })
     }
 
-    fn model_picker_effort_row(
-        effort: &EffortLevel,
-        selected_effort: Option<&EffortLevel>,
-        effort_unavailable: bool,
+    fn model_picker_details(
+        &self,
+        model: &ModelDescriptor,
         view: &Entity<Self>,
         popover: &Entity<PopoverState>,
         cx: &App,
-    ) -> Button {
-        let selected = selected_effort == Some(effort);
-        let effort_for_click = effort.clone();
-        let select_view = view.clone();
-        let dismiss = popover.clone();
+    ) -> impl Styled + IntoElement {
+        let available = self.active_model_available();
+        let label = if self.model_catalog_state.is_loaded() && !available {
+            "Unavailable model"
+        } else if self.active_generation_is_automatic() {
+            "Automatic uses"
+        } else {
+            "Selected model"
+        };
+        let identifier = model_identifier(model);
+        let description = model
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let show_effort = !matches!(model.supported_efforts.as_slice(), [] | [EffortLevel::None]);
 
-        let id = format!("effort-{}", effort.wire_value());
-        option_button(id.clone(), selected, cx)
-            .debug_selector(move || id)
+        v_flex()
+            .id("prompt-model-details")
+            .debug_selector(|| "prompt-model-details".into())
+            .overflow_y_scrollbar()
+            .p(px(11.))
+            .gap(px(9.))
+            .child(
+                v_flex()
+                    .flex_none()
+                    .min_w_0()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .font_medium()
+                            .text_color(if available {
+                                cx.theme().muted_foreground
+                            } else {
+                                cx.theme().warning
+                            })
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(15.))
+                            .font_semibold()
+                            .child(model.display_name.clone()),
+                    )
+                    .child(tooltip_label("prompt-model-id", &identifier, cx).truncate()),
+            )
+            .when(available, |details| {
+                details.child(
+                    h_flex()
+                        .debug_selector(|| "prompt-model-limits".into())
+                        .gap(px(6.))
+                        .child(limit(
+                            "Context window",
+                            model.limits.context_window_tokens,
+                            cx,
+                        ))
+                        .child(limit("Max output", model.limits.max_output_tokens, cx)),
+                )
+            })
+            .when_some(description, |details, description| {
+                details.child(
+                    tooltip_label("prompt-model-description", description, cx)
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .line_clamp(3),
+                )
+            })
+            .when(
+                available && (show_effort || !self.active_effort_available()),
+                |details| {
+                    details.child(self.model_picker_efforts(
+                        &model.supported_efforts,
+                        view,
+                        popover,
+                        cx,
+                    ))
+                },
+            )
+    }
+
+    fn model_picker_efforts(
+        &self,
+        efforts: &[EffortLevel],
+        view: &Entity<Self>,
+        popover: &Entity<PopoverState>,
+        cx: &App,
+    ) -> impl IntoElement {
+        let unavailable = self
+            .effort
+            .as_ref()
+            .filter(|_| !self.active_effort_available());
+        v_flex()
+            .id("prompt-model-efforts")
+            .debug_selector(|| "prompt-model-efforts".into())
+            .gap(px(5.))
+            .flex_none()
+            .child(div().text_size(px(12.)).font_semibold().child("Effort"))
+            .when_some(unavailable, |choices, effort| {
+                choices.child(
+                    div()
+                        .id("prompt-effort-unavailable")
+                        .debug_selector(|| "prompt-effort-unavailable".into())
+                        .role(Role::Status)
+                        .text_size(px(11.))
+                        .text_color(cx.theme().warning)
+                        .child(format!("Saved {} effort is unavailable.", effort.label())),
+                )
+            })
             .child(
                 h_flex()
-                    .w_full()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        v_flex()
-                            .items_start()
-                            .min_w_0()
-                            .gap(px(2.))
-                            .child(div().truncate().text_size(px(13.)).font_medium().child(
-                                if effort_unavailable {
-                                    format!("{} (unavailable)", effort.label())
-                                } else {
-                                    effort.label().to_owned()
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(11.))
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(effort_description(effort)),
-                            ),
-                    )
-                    .when(selected, |this| this.child(checkmark(cx))),
+                    .flex_wrap()
+                    .gap(px(5.))
+                    .children(efforts.iter().map(|effort| {
+                        effort_button(
+                            effort,
+                            self.effort.as_ref() == Some(effort),
+                            view,
+                            popover,
+                            cx,
+                        )
+                    })),
             )
-            .on_click(move |_, window, cx| {
-                select_view.update(cx, |composer, cx| {
-                    composer.select_effort(effort_for_click.clone(), cx);
-                });
-                dismiss.update(cx, |state, cx| state.dismiss(window, cx));
-            })
     }
+}
+
+fn effort_button(
+    effort: &EffortLevel,
+    selected: bool,
+    view: &Entity<PromptComposer>,
+    popover: &Entity<PopoverState>,
+    cx: &App,
+) -> Button {
+    let id = format!("effort-{}", effort.wire_value());
+    let effort_for_click = effort.clone();
+    let view = view.downgrade();
+    let popover = popover.downgrade();
+    Button::new(id.clone())
+        .debug_selector(move || id)
+        .outline()
+        .toggled(selected)
+        .h(px(27.))
+        .max_w_full()
+        .min_w_0()
+        .px(px(7.))
+        .rounded(px(5.))
+        .when(selected, |button| {
+            button
+                .bg(cx.theme().sidebar_accent)
+                .border_color(cx.theme().magenta.opacity(0.48))
+                .text_color(cx.theme().magenta)
+        })
+        .accessibility_label(format!("{} effort", effort.label()))
+        .tooltip(format!(
+            "{} · {}",
+            effort.label(),
+            effort_description(effort)
+        ))
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap(px(4.))
+                .when(selected, |row| row.child(checkmark(cx).size(px(12.))))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(11.))
+                        .font_medium()
+                        .child(effort.label().to_owned()),
+                ),
+        )
+        .on_click(move |_, window, cx| {
+            _ = view.update(cx, |composer, cx| {
+                composer.select_effort(effort_for_click.clone(), cx);
+            });
+            _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
+        })
+}
+
+fn model_identifier(model: &ModelDescriptor) -> String {
+    let provider = provider_menu_label(&model.provider);
+    if model.display_name == model.id.0 {
+        provider
+    } else {
+        format!("{provider} · {}", model.id.0)
+    }
+}
+
+fn tooltip_label(id: &'static str, text: &str, cx: &App) -> gpui_kit::Stateful<gpui_kit::Div> {
+    let text = SharedString::from(text.to_owned());
+    div()
+        .id(id)
+        .debug_selector(move || id.into())
+        .min_w_0()
+        .text_size(px(11.))
+        .text_color(cx.theme().muted_foreground)
+        .tooltip({
+            let text = text.clone();
+            move |window, cx| Tooltip::new(text.clone()).build(window, cx)
+        })
+        .child(text)
+}
+
+fn limit(label: &'static str, tokens: u64, cx: &App) -> impl IntoElement {
+    let mut count = tokens.to_string();
+    let len = count.len();
+    for offset in (3..len).step_by(3) {
+        count.insert(len - offset, ',');
+    }
+    let value = format!("{count} tokens");
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(px(1.))
+        .px(px(7.))
+        .py(px(5.))
+        .rounded(px(5.))
+        .border_1()
+        .border_color(cx.theme().border)
+        .child(
+            div()
+                .text_size(px(10.))
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(
+            tooltip_label(label, &value, cx)
+                .truncate()
+                .font_medium()
+                .text_color(cx.theme().foreground),
+        )
 }
 
 fn picker_empty(title: &'static str, detail: &'static str, cx: &App) -> impl IntoElement {

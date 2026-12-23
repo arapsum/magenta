@@ -32,10 +32,12 @@ impl PromptComposer {
                 },
             ),
             cx.subscribe(&model_picker.search, |composer, _, event, cx| {
-                if matches!(event, InputEvent::Change) {
-                    composer.model_picker.reset_results();
-                    cx.notify();
+                match event {
+                    InputEvent::Change => composer.model_picker.reset_results(),
+                    InputEvent::Focus | InputEvent::Blur => {}
+                    InputEvent::PressEnter { .. } => return,
                 }
+                cx.notify();
             }),
         ];
 

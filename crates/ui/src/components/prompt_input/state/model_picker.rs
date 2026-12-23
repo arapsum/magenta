@@ -123,14 +123,13 @@ impl PromptComposer {
 
     pub(in crate::components::prompt_input) fn on_model_picker_action(
         &mut self,
-        action: &ModelPickerAction,
-        _: &mut Window,
+        action: ModelPickerAction,
         cx: &mut Context<'_, Self>,
     ) {
         let query = self.model_picker.query(cx);
         let options = self.model_picker_options(&query);
         let active = self.model_picker.highlighted(&options, !query.is_empty());
-        if *action == ModelPickerAction::Select {
+        if action == ModelPickerAction::Select {
             match active.and_then(|index| options.get(index)) {
                 Some(ModelOption::Automatic) => self.select_automatic(cx),
                 Some(ModelOption::Catalog(model)) => self.select_model((*model).clone(), cx),
@@ -143,7 +142,7 @@ impl PromptComposer {
             .iter()
             .enumerate()
             .filter_map(|(index, option)| option.selectable().then_some(index));
-        let next = if *action == ModelPickerAction::Next {
+        let next = if action == ModelPickerAction::Next {
             selectable
                 .clone()
                 .find(|&index| active.is_none_or(|active| index > active))
