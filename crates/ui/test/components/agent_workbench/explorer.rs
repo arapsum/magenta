@@ -1,0 +1,118 @@
+use super::*;
+use gpui_kit::VisualTestContext;
+use magenta_core::WorkspaceEntryKind;
+
+fn entry(path: &str, kind: WorkspaceEntryKind) -> WorkspaceEntry {
+    WorkspaceEntry {
+        path: path.into(),
+        name: path.split('/').next_back().unwrap().into(),
+        kind,
+    }
+}
+
+fn click(visual: &mut VisualTestContext, id: &'static str) {
+    let bounds = visual
+        .debug_bounds(id)
+        .unwrap_or_else(|| panic!("Missing {id}"));
+    visual.simulate_click(bounds.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn nested_file_reveal_survives_collapse_and_refresh_without_reopening(cx: &mut TestAppContext) {
+    use WorkspaceEntryKind::{Directory, File};
+    const PATH: &str = "src/api/app.js";
+    let projects = Arc::new(TestProjects {
+        directory_entries: Mutex::new(vec![
+            entry("src", Directory),
+            entry("src/api", Directory),
+            entry(PATH, File),
+        ]),
+        documents: Mutex::new(vec![Box::pin(async {
+            Ok(WorkspaceDocument {
+                path: PATH.into(),
+                content: "export default app;".into(),
+                language: "javascript".into(),
+            })
+        })]),
+        ..TestProjects::default()
+    });
+    let handle = setup(cx, projects.clone());
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.set_project(Some(project()), window, cx);
+            assert!(workbench.quick_open(&project().root, PATH.into(), None, window, cx));
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    let check = |cx: &mut TestAppContext, name: &str| {
+        handle
+            .update(cx, |workbench, _, cx| {
+                let selected = workbench.tree_state.read(cx).selected_item().unwrap();
+                assert_eq!(selected.id.as_ref(), name);
+                assert_eq!(workbench.active_path.as_deref(), Some(PATH));
+                assert_eq!(workbench.tabs.len(), 1);
+                assert_eq!(workbench.tabs[0].state, TabLoadState::Ready);
+                workbench.tabs[0].editor.entity_id()
+            })
+            .unwrap()
+    };
+    let editor = check(cx, PATH);
+    click(&mut visual, "workbench-collapse");
+    assert_eq!(check(cx, "src"), editor);
+    click(&mut visual, "workbench-reveal");
+    assert_eq!(check(cx, PATH), editor);
+    projects
+        .directory_entries
+        .lock()
+        .unwrap()
+        .push(entry("README.md", File));
+    click(&mut visual, "workbench-refresh");
+    assert_eq!(check(cx, PATH), editor);
+    handle
+        .update(cx, |workbench, _, cx| {
+            assert!(
+                workbench
+                    .tree_state
+                    .read(cx)
+                    .index_of(&"README.md".into())
+                    .is_some()
+            );
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
+fn empty_directory_remains_a_folder_and_has_a_disabled_hint(cx: &mut TestAppContext) {
+    let projects = Arc::new(TestProjects::default());
+    let handle = setup(cx, projects.clone());
+    handle
+        .update(cx, |workbench, window, cx| {
+            workbench.set_project(Some(project()), window, cx);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-empty-folder").is_some());
+    projects
+        .directory_entries
+        .lock()
+        .unwrap()
+        .push(entry("src", WorkspaceEntryKind::Directory));
+    handle
+        .update(cx, |workbench, _, _| {
+            workbench.expanded.insert("src".into());
+        })
+        .unwrap();
+    click(&mut visual, "workbench-refresh");
+    handle
+        .update(cx, |workbench, _, cx| {
+            let tree = workbench.tree_state.read(cx);
+            assert!(tree.entry(0).unwrap().is_folder());
+            let hint = tree.entry(1).unwrap();
+            assert!(hint.is_disabled());
+            assert_eq!(hint.item().label.as_ref(), "Empty folder");
+        })
+        .unwrap();
+}

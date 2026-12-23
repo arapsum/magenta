@@ -37,45 +37,45 @@ impl AgentWorkbench {
         if !self.directories.contains_key("") {
             return Self::render_loading_lines(cx, 5);
         }
-        let tree_state = self.tree_state.clone();
+        if self.directories.get("").is_some_and(Vec::is_empty) {
+            return v_flex()
+                .w_full()
+                .p(px(16.))
+                .gap(px(5.))
+                .debug_selector(|| "workbench-empty-folder".into())
+                .text_size(px(12.))
+                .child("This folder is empty")
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child("Ask Magenta to create a file, or add one and refresh."),
+                )
+                .into_any_element();
+        }
         let focused = self.files_focus.contains_focused(window, cx);
-        let entries = tree(&tree_state, move |index, entry, selected, _window, cx| {
+        let active = self.active_path.clone();
+        let status = self.tree_status.clone();
+        let entries = tree(&self.tree_state, move |index, entry, selected, _, cx| {
             let item = entry.item();
             let path = item.id.to_string();
-            let depth = entry.depth();
-            let is_folder = entry.is_folder();
-            let icon = if is_folder {
-                Icon::new(if entry.is_expanded() {
-                    IconName::FolderOpen
-                } else {
-                    IconName::Folder
-                })
-                .size(px(14.))
-                .flex_none()
-                .text_color(cx.theme().muted_foreground)
-                .into_any_element()
-            } else {
-                file_icon(&path, cx)
-            };
+            let current = active.as_deref() == Some(&path) && !entry.is_folder();
             let view = view.clone();
             ListItem::new(index)
                 .w_full()
-                .px(px(8.))
-                .pl(px(8.) + px(14.) * depth)
+                .h(px(29.))
+                .p_0()
+                .pr(px(6.))
                 .rounded(px(5.))
-                .when(selected, |this| this.bg(cx.theme().sidebar_accent))
-                .child(
-                    h_flex().min_w_0().gap(px(7.)).child(icon).child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(item.label.clone()),
-                    ),
-                )
-                .when(!is_folder && !entry.is_disabled(), |this| {
-                    this.on_click(move |_, window, cx| {
+                .border_1()
+                .border_color(if focused && selected {
+                    cx.theme().ring
+                } else {
+                    cx.theme().transparent
+                })
+                .when(current, |row| row.bg(cx.theme().primary.opacity(0.09)))
+                .child(Self::tree_row(entry, current, &status, cx))
+                .when(!entry.is_folder() && !entry.is_disabled(), |row| {
+                    row.on_click(move |_, window, cx| {
                         view.update(cx, |workbench, cx| {
                             workbench.open_entry(path.clone(), window, cx);
                         });
@@ -90,14 +90,95 @@ impl AgentWorkbench {
             .tab_index(0)
             .flex_1()
             .min_h_0()
-            .border_1()
-            .border_color(if focused {
-                cx.theme().ring
-            } else {
-                cx.theme().transparent
-            })
+            .p(px(5.))
             .child(entries)
             .into_any_element()
+    }
+
+    fn tree_row(
+        entry: &gpui_kit::component::tree::TreeEntry,
+        current: bool,
+        status: &explorer::TreeStatus,
+        cx: &App,
+    ) -> impl IntoElement {
+        let item = entry.item();
+        let path = &item.id;
+        let muted = cx.theme().muted_foreground;
+        let folder = entry.is_folder();
+        let open = entry.is_expanded();
+        let marker = if current {
+            cx.theme().magenta
+        } else {
+            cx.theme().transparent
+        };
+        h_flex()
+            .w_full()
+            .min_w_0()
+            .overflow_hidden()
+            .h(px(27.))
+            .text_size(px(13.))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(2.))
+                    .h(px(15.))
+                    .rounded_full()
+                    .bg(marker)
+                    .mr(px(4.)),
+            )
+            .children((0..entry.depth().min(6)).map(|_| {
+                div().flex_none().w(px(15.)).pl(px(6.)).h_full().child(
+                    div()
+                        .h_full()
+                        .border_l_1()
+                        .border_color(cx.theme().foreground.opacity(0.12)),
+                )
+            }))
+            .child(h_flex().flex_none().w(px(15.)).when(folder, |row| {
+                row.child(
+                    Icon::new(if open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size(px(12.))
+                    .text_color(muted),
+                )
+            }))
+            .when(folder, |row| {
+                row.child(
+                    Icon::new(if open {
+                        IconName::FolderOpen
+                    } else {
+                        IconName::Folder
+                    })
+                    .size(px(15.))
+                    .flex_none()
+                    .text_color(if open {
+                        cx.theme().foreground
+                    } else {
+                        muted
+                    }),
+                )
+            })
+            .when(!folder && !entry.is_disabled(), |row| {
+                row.child(file_icon(path, cx))
+            })
+            .child(
+                div()
+                    .mx(px(7.))
+                    .min_w_0()
+                    .flex_1()
+                    .truncate()
+                    .when(current, gpui_kit::component::StyledExt::font_semibold)
+                    .when(entry.is_disabled(), |label| {
+                        label.text_size(px(12.)).text_color(muted)
+                    })
+                    .child(item.label.clone()),
+            )
+            .when_some(status.markers(path, folder, cx), |row, badge| {
+                row.child(badge)
+            })
     }
 
     pub(super) fn confirm_file(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

@@ -291,7 +291,6 @@ impl AgentWorkbench {
         if narrow && show_explorer {
             v_flex()
                 .size_full()
-                .p(px(4.))
                 .bg(crate::components::visual::surface(
                     crate::components::visual::SurfaceLevel::Raised,
                     cx,
@@ -307,7 +306,6 @@ impl AgentWorkbench {
                         .child(
                             v_flex()
                                 .size_full()
-                                .p(px(4.))
                                 .border_r_1()
                                 .border_color(cx.theme().foreground.opacity(0.06))
                                 .bg(crate::components::visual::surface(

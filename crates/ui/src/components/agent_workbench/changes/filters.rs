@@ -59,7 +59,9 @@ pub(super) fn path_matches(path: &str, original_path: Option<&str>, query: &str)
         || original_path.is_some_and(|original| original.to_lowercase().contains(query))
 }
 
-pub(super) const fn kind_label(kind: RepositoryChangeKind) -> &'static str {
+pub(in crate::components::agent_workbench) const fn kind_label(
+    kind: RepositoryChangeKind,
+) -> &'static str {
     match kind {
         RepositoryChangeKind::Added => "Added",
         RepositoryChangeKind::Modified => "Modified",
@@ -70,7 +72,10 @@ pub(super) const fn kind_label(kind: RepositoryChangeKind) -> &'static str {
     }
 }
 
-pub(super) fn status_marker(kind: RepositoryChangeKind, cx: &App) -> impl IntoElement {
+pub(in crate::components::agent_workbench) fn status_marker(
+    kind: RepositoryChangeKind,
+    cx: &App,
+) -> impl IntoElement {
     let theme = cx.theme();
     let (symbol, color) = match kind {
         RepositoryChangeKind::Added => ("A", theme.success),

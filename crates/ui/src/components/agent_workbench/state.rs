@@ -45,6 +45,7 @@ impl AgentWorkbench {
             } else if let TreeEvent::Collapsed(path) = event {
                 view.expanded.remove(path.as_ref());
             }
+            cx.notify();
         });
         Self {
             catalog,
@@ -77,6 +78,7 @@ impl AgentWorkbench {
             branch_filter: ChangeFilter::default(),
             branch_review: BranchReview::default(),
             repository_status: None,
+            tree_status: Arc::default(),
             repository_error: None,
             repository_loading: false,
             repository_generation: 0,
@@ -283,13 +285,7 @@ impl AgentWorkbench {
             return;
         }
         self.refresh_pending = false;
-        self.directory_tasks.clear();
-        self.directories.clear();
-        self.tree_error = None;
-        self.reset_tree(cx);
-
-        self.load_directory(String::new(), cx);
-        self.refresh_repository(cx);
+        self.refresh_tree(cx);
 
         let paths = self
             .tabs
@@ -371,6 +367,7 @@ impl AgentWorkbench {
         self.repository_poll_task.take();
         self.repository_operation.take();
         self.repository_status = None;
+        self.tree_status = Arc::default();
         self.repository_error = None;
         self.repository_loading = false;
         self.changes_view = ChangesView::WorkingTree;
@@ -383,6 +380,16 @@ impl AgentWorkbench {
         self.last_commit = None;
         self.run_baseline.clear();
         self.run_changes.clear();
+    }
+
+    pub(super) fn refresh_tree(&mut self, cx: &mut Context<'_, Self>) {
+        self.directory_tasks.clear();
+        self.directories.clear();
+        self.tree_error = None;
+        self.reset_tree(cx);
+        self.load_directory(String::new(), cx);
+        self.refresh_repository(cx);
+        cx.notify();
     }
 
     fn reset_tree(&self, cx: &mut Context<'_, Self>) {
@@ -412,7 +419,7 @@ impl AgentWorkbench {
         editor
     }
 
-    fn load_directory(&mut self, path: String, cx: &Context<'_, Self>) {
+    pub(super) fn load_directory(&mut self, path: String, cx: &Context<'_, Self>) {
         if self.directories.contains_key(&path) || self.directory_tasks.contains_key(&path) {
             return;
         }
@@ -470,7 +477,7 @@ impl AgentWorkbench {
     }
 
     #[allow(clippy::needless_pass_by_ref_mut)]
-    fn rebuild_tree(&self, cx: &mut Context<'_, Self>) {
+    pub(super) fn rebuild_tree(&self, cx: &mut Context<'_, Self>) {
         let items = self
             .directories
             .get("")
@@ -478,21 +485,35 @@ impl AgentWorkbench {
             .flatten()
             .map(|entry| self.tree_item(entry))
             .collect::<Vec<_>>();
-        self.tree_state
-            .update(cx, |state, cx| state.set_items(items, cx));
-        self.sync_tree_selection(cx);
+        self.tree_state.update(cx, |state, cx| {
+            // A folder may finish loading while the user is exploring with the arrow keys.
+            let selection = state
+                .selected_item()
+                .map(|item| item.id.clone())
+                .or_else(|| self.active_path.clone().map(Into::into));
+            state.set_items(items, cx);
+            if let Some(index) = selection.and_then(|path| state.index_of(&path)) {
+                state.set_selected_index(Some(index), cx);
+                state.scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
+            }
+        });
     }
 
     fn tree_item(&self, entry: &WorkspaceEntry) -> TreeItem {
         let mut item = TreeItem::new(entry.path.clone(), entry.name.clone())
             .expanded(self.expanded.contains(&entry.path));
         if entry.kind == WorkspaceEntryKind::Directory {
-            if let Some(children) = self.directories.get(&entry.path) {
+            let children = self.directories.get(&entry.path);
+            if let Some(children) = children.filter(|entries| !entries.is_empty()) {
                 item = item.children(children.iter().map(|child| self.tree_item(child)));
             } else {
-                item = item.child(
-                    TreeItem::new(format!("{}/.loading", entry.path), "Loading…").disabled(true),
-                );
+                let label = if children.is_some() {
+                    "Empty folder"
+                } else {
+                    "Loading…"
+                };
+                // A trailing slash cannot collide with an actual file id.
+                item = item.child(TreeItem::new(format!("{}/", entry.path), label).disabled(true));
             }
         }
         item
@@ -581,6 +602,9 @@ impl AgentWorkbench {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if window.viewport_size().width < COMPACT_WIDTH {
+            self.explorer_open = false;
+        }
         if self.tab_index(&path).is_some() {
             self.activate_tab(path, cx);
             return;

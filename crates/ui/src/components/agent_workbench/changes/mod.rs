@@ -7,7 +7,7 @@ mod filters;
 mod render;
 
 pub(super) use branches::BranchReview;
-pub(super) use filters::ChangeFilter;
+pub(super) use filters::{ChangeFilter, kind_label, status_marker};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum ChangesView {
@@ -16,7 +16,7 @@ pub(super) enum ChangesView {
     Branch,
 }
 
-fn branch_label(status: &RepositoryStatus) -> &str {
+pub(super) fn branch_label(status: &RepositoryStatus) -> &str {
     if status.detached {
         "Detached HEAD"
     } else {
@@ -143,6 +143,9 @@ impl AgentWorkbench {
                 let changed = match result {
                     Ok(status) => {
                         let changed = workbench.repository_status.as_ref() != Some(&status);
+                        if changed {
+                            workbench.tree_status = Arc::new(explorer::TreeStatus::new(&status));
+                        }
                         if workbench.repository_status.replace(status).is_none() {
                             workbench.repository_error = None;
                         }
@@ -152,6 +155,7 @@ impl AgentWorkbench {
                         let message = repository_error_message(&error);
                         let changed = workbench.repository_status.take().is_some()
                             || workbench.repository_error.as_ref() != Some(&message);
+                        workbench.tree_status = Arc::default();
                         workbench.repository_error = Some(message);
                         changed
                     }
@@ -330,77 +334,6 @@ impl AgentWorkbench {
             });
         })
         .detach();
-    }
-
-    pub(super) fn render_explorer(
-        &self,
-        view: Entity<Self>,
-        window: &Window,
-        cx: &App,
-    ) -> AnyElement {
-        let section = self.section;
-        let switch_view = view.clone();
-        v_flex()
-            .size_full()
-            .min_h_0()
-            .child(
-                h_flex()
-                    .w_full()
-                    .p(px(7.))
-                    .border_b_1()
-                    .border_color(cx.theme().foreground.opacity(0.06))
-                    .child(
-                        div()
-                            .debug_selector(|| "workbench-section-selector".into())
-                            .rounded_full()
-                            .border_1()
-                            .border_color(cx.theme().foreground.opacity(0.07))
-                            .bg(crate::components::visual::surface(
-                                crate::components::visual::SurfaceLevel::Recessed,
-                                cx,
-                            ))
-                            .p(px(2.))
-                            .child(
-                                ToggleGroup::new("workbench-section")
-                                    .segmented()
-                                    .with_size(gpui_kit::component::Size::Small)
-                                    .child(
-                                        Toggle::new("workbench-files")
-                                            .label("Files")
-                                            .w(px(64.))
-                                            .checked(section == WorkbenchSection::Files),
-                                    )
-                                    .child(
-                                        Toggle::new("workbench-changes")
-                                            .label("Changes")
-                                            .w(px(76.))
-                                            .checked(section == WorkbenchSection::Changes),
-                                    )
-                                    .on_click(move |checks, window, cx| {
-                                        let selects_changes =
-                                            crate::components::select_second_segment(
-                                                checks,
-                                                section == WorkbenchSection::Changes,
-                                            );
-                                        let next = if selects_changes {
-                                            WorkbenchSection::Changes
-                                        } else {
-                                            WorkbenchSection::Files
-                                        };
-
-                                        switch_view.update(cx, |workbench, cx| {
-                                            workbench.show_section(next, window, cx);
-                                        });
-                                    }),
-                            ),
-                    ),
-            )
-            .child(if section == WorkbenchSection::Files {
-                self.render_tree(view, window, cx)
-            } else {
-                self.render_changes(&view, cx)
-            })
-            .into_any_element()
     }
 }
 

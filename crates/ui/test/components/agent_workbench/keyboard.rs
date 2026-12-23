@@ -49,7 +49,7 @@ fn tab_and_arrow_keys_reach_and_open_a_workbench_file(cx: &mut TestAppContext) {
         .update(cx, |_, window, cx| window.focus_next(cx))
         .unwrap();
     visual.run_until_parked();
-    let reached_tree = (0..8).any(|_| {
+    let reached_tree = (0..16).any(|_| {
         visual.simulate_keystrokes("tab");
         window
             .update(cx, |_, window, cx| {

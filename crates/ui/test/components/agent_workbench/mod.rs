@@ -1,4 +1,5 @@
 mod changes;
+mod explorer;
 mod keyboard;
 mod locations;
 
@@ -46,8 +47,15 @@ impl WorkspaceBrowser for TestProjects {
         Box::pin(async move { Ok(root) })
     }
 
-    fn list_directory(&self, _: PathBuf, _: String) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
-        let entries = self.directory_entries.lock().unwrap().clone();
+    fn list_directory(&self, _: PathBuf, parent: String) -> WorkspaceFuture<Vec<WorkspaceEntry>> {
+        let entries = self
+            .directory_entries
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|entry| entry.path.rsplit_once('/').map_or("", |(folder, _)| folder) == parent)
+            .cloned()
+            .collect();
         Box::pin(async move { Ok(entries) })
     }
 

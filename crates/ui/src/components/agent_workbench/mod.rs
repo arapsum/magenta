@@ -5,6 +5,7 @@ mod content;
 mod discussion;
 mod empty_editor;
 mod excerpts;
+mod explorer;
 mod file_actions;
 mod file_icons;
 mod landmarks;
@@ -290,6 +291,7 @@ pub struct AgentWorkbench {
     branch_filter: ChangeFilter,
     branch_review: BranchReview,
     repository_status: Option<RepositoryStatus>,
+    tree_status: Arc<explorer::TreeStatus>,
     repository_error: Option<String>,
     repository_loading: bool,
     repository_generation: u64,

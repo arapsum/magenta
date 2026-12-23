@@ -3,7 +3,11 @@ use super::*;
 use magenta_core::RepositoryChange;
 
 impl AgentWorkbench {
-    pub(super) fn render_changes(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
+    pub(in crate::components::agent_workbench) fn render_changes(
+        &self,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
         let status = self.repository_status.as_ref();
         let branch = status.map_or("HEAD", branch_label).to_owned();
         let refresh = view.clone();

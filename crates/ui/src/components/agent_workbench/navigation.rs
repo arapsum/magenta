@@ -35,6 +35,12 @@ impl AgentWorkbench {
         self.bookmarks = None;
         self.branch_review.close_preview();
         self.closed_files.retain(|(closed, _)| closed != &path);
+        if self.section == WorkbenchSection::Files
+            && self.explorer_open
+            && self.tabs[index].diff.is_none()
+        {
+            self.expand_ancestors(&path, cx);
+        }
         self.active_path = Some(path);
         self.sync_tree_selection(cx);
         cx.notify();
@@ -56,6 +62,9 @@ impl AgentWorkbench {
         self.tree_state.update(cx, |state, cx| {
             let index = selected.as_ref().and_then(|path| state.index_of(path));
             state.set_selected_index(index, cx);
+            if let Some(index) = index {
+                state.scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
+            }
         });
     }
 
@@ -154,6 +163,9 @@ impl AgentWorkbench {
 
     pub(super) fn toggle_explorer(&mut self, cx: &mut Context<'_, Self>) {
         self.explorer_open = !self.explorer_open;
+        if self.explorer_open && self.section == WorkbenchSection::Files {
+            self.reveal_active_file(cx);
+        }
         cx.notify();
     }
 
