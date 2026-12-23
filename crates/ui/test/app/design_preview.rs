@@ -17,11 +17,11 @@ struct PreviewAssets;
 
 impl AssetSource for PreviewAssets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
-        let local = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../desktop/assets")
-            .join(path);
-        if let Ok(bytes) = std::fs::read(local) {
-            return Ok(Some(Cow::Owned(bytes)));
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        for folder in ["../desktop/assets", "../../assets"] {
+            if let Ok(bytes) = std::fs::read(root.join(folder).join(path)) {
+                return Ok(Some(Cow::Owned(bytes)));
+            }
         }
         crate::UiIcons.load(path)?.map_or_else(
             || gpui_kit::assets::Assets.load(path),

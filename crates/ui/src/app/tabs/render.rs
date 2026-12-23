@@ -7,7 +7,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::{App, Pixels, RenderOnce};
 
-const TAB_MIN_WIDTH: Pixels = px(116.);
+// A slot includes the gap after the tab.
+const TAB_MIN_WIDTH: Pixels = px(124.);
+const TAB_GAP: Pixels = px(4.);
 const TITLEBAR_RESERVED: Pixels = px(249.);
 const SIDEBAR_TOGGLE: Pixels = px(36.);
 const TOOL_LABELS: Pixels = px(230.);
@@ -311,7 +313,7 @@ impl MainView {
             .filter(|(index, _)| {
                 *index < leading_pins || (start..start + remaining_slots).contains(index)
             })
-            .map(|(i, tab)| self.render_tab(i, &self.tab_label(tab, cx), cx));
+            .map(|(i, tab)| self.render_tab(i, &self.tab_label(tab, cx), slots > 1, cx));
 
         h_flex()
             .min_w_0()
@@ -326,7 +328,7 @@ impl MainView {
                     .min_w_0()
                     .max_w(available)
                     .items_center()
-                    .gap(px(4.))
+                    .gap(TAB_GAP)
                     .h_full()
                     .children(labels),
             )
@@ -355,7 +357,13 @@ impl MainView {
             .into_any_element()
     }
 
-    fn render_tab(&self, index: usize, label: &TabLabel, cx: &Context<'_, Self>) -> AnyElement {
+    fn render_tab(
+        &self,
+        index: usize,
+        label: &TabLabel,
+        multiple: bool,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let key = label.key;
         let selected = self.tabs.index == index;
         let theme = cx.theme();
@@ -372,7 +380,11 @@ impl MainView {
             .aria_selected(selected)
             .aria_label(tooltip.clone())
             .max_w(px(224.))
-            .min_w_0()
+            .min_w(if multiple {
+                TAB_MIN_WIDTH - TAB_GAP
+            } else {
+                px(0.)
+            })
             .h(px(32.))
             .items_center()
             .rounded(px(7.))
@@ -406,6 +418,7 @@ impl MainView {
                 div()
                     .id(("conversation-tab-label", key))
                     .flex_initial()
+                    .flex_grow(1.)
                     .min_w_0()
                     .overflow_hidden()
                     .whitespace_nowrap()

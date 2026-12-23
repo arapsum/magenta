@@ -60,7 +60,8 @@ fn export_reading_previews() {
         (AppearanceMode::Dark, "dark-questions", (1180., 850.)),
         (AppearanceMode::Light, "light-reply-menu", (1180., 850.)),
         (AppearanceMode::Dark, "dark-code", (1180., 850.)),
-        (AppearanceMode::Light, "compact-tabs", (640., 540.)),
+        (AppearanceMode::Dark, "dark-tabs", (1460., 900.)),
+        (AppearanceMode::Light, "compact-tabs", (660., 540.)),
     ] {
         let (mut cx, handle, view) = preview(appearance, viewport, false);
         example(&mut cx, &view);
@@ -71,15 +72,43 @@ fn export_reading_previews() {
                 "dark-questions" => window.click("titlebar-questions", cx),
                 "light-reply-menu" => window.click(("reply-actions", 6_u64), cx),
                 "dark-code" => {}
-                "compact-tabs" => view.update(cx, |main, cx| {
-                    for prompt in [
-                        "Review the timeline",
-                        "Write a test",
-                        "Fix the build",
-                        "Summarize notes",
-                        "Which draft should we share with the team?",
+                "compact-tabs" | "dark-tabs" => view.update(cx, |main, cx| {
+                    let first = main.tab.key();
+                    let mut chats = vec![summary(1, "A calmer way to work")];
+                    main.new_tab(false, window, cx);
+                    for (id, title, provider, model) in [
+                        (2, "Review release notes", "anthropic", "claude-sonnet"),
+                        (3, "Trace the parser", "ollama", "qwen3:8b"),
                     ] {
-                        main.open_prompt_in_new_tab(prompt.into(), window, cx);
+                        main.new_tab(false, window, cx);
+                        let mut item = summary(id, title);
+                        item.provider = ProviderId::new(provider);
+                        chats.push(item);
+                        let mut saved = page(id);
+                        saved.conversation.title = title.to_owned();
+                        saved.conversation.generation = GenerationConfig::new(
+                            ProviderId::new(provider),
+                            ModelId::new(model),
+                            EffortLevel::None,
+                        );
+                        main.tab.id = Some(saved.conversation.id);
+                        main.tab
+                            .conversation
+                            .update(cx, |chat, cx| chat.load_page(saved, cx));
+                    }
+                    let now = chrono::Utc::now().timestamp_millis();
+                    for chat in &mut chats {
+                        chat.updated_at = Timestamp(now);
+                    }
+                    main.sidebar
+                        .update(cx, |sidebar, cx| sidebar.set_history(chats, cx));
+                    main.open_prompt_in_new_tab(
+                        "Which draft should we share with the team?".into(),
+                        window,
+                        cx,
+                    );
+                    if name == "dark-tabs" {
+                        main.select_tab(first, window, cx);
                     }
                 }),
                 "dark-find" | "compact-find" => {

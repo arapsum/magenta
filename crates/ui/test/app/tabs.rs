@@ -348,6 +348,26 @@ fn wide_titlebar_shortcuts_share_the_same_dialog_and_dismissal_paths(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn long_drafts_keep_a_short_new_chat_tab_readable(cx: &mut TestAppContext) {
+    let (window, _) = setup_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1460.), px(900.)),
+    );
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    for _ in 0..4 {
+        visual.simulate_keystrokes(NEW);
+        visual.simulate_input("Check the next build and draft release notes");
+        visual.run_until_parked();
+    }
+    let first = visual.debug_bounds("conversation-tab-0").unwrap();
+    let last = visual.debug_bounds("conversation-tab-4").unwrap();
+    let new = visual.debug_bounds("new-conversation-tab").unwrap();
+    assert!(first.size.width >= px(120.));
+    assert!(last.right() <= new.left());
+}
+
+#[gpui_kit::test]
 fn compact_tab_uses_the_space_available_when_the_sidebar_toggle_is_absent(cx: &mut TestAppContext) {
     let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(360.), px(580.)));
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
