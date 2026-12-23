@@ -12,6 +12,8 @@ use magenta_core::{
 };
 
 mod branches;
+mod isolated_git;
+mod passive_status;
 mod worktrees;
 
 const MAX_DIFF_FILE_BYTES: u64 = 1024 * 1024;
@@ -21,7 +23,7 @@ pub struct LocalRepository;
 
 impl RepositoryAccess for LocalRepository {
     fn status(&self, root: PathBuf) -> RepositoryFuture<RepositoryStatus> {
-        Box::pin(smol::unblock(move || status(&root)))
+        Box::pin(smol::unblock(move || passive_status::status(&root)))
     }
 
     fn diff(

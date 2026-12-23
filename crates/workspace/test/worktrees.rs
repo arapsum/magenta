@@ -166,6 +166,9 @@ fn creates_checkout_from_reviewed_head_and_leaves_original_edits_in_place() {
             "local scratch\n"
         );
         assert!(run(&created, &["status", "--porcelain"]).stdout.is_empty());
+        let snapshot = LocalRepository.status(created.clone()).await.unwrap();
+        assert_eq!(snapshot.branch.as_deref(), Some("feature/new-chat"));
+        assert!(snapshot.changes.is_empty());
         assert_eq!(
             run(&created, &["rev-parse", "HEAD"]).stdout,
             format!("{}\n", review.head.oid).as_bytes()
@@ -369,6 +372,54 @@ fn skips_checkout_reference_hooks_and_external_filters() {
         assert_eq!(
             fs::read_to_string(checkout.join("tracked.txt")).unwrap(),
             "committed\n"
+        );
+        assert!(!marker.exists());
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn passive_status_preserves_index_and_skips_external_configuration() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    smol::block_on(async {
+        let fixture = Fixture::new(true);
+        let marker = fixture.sibling("ran-a-status-script");
+        let script = fixture.sibling("record-invocation");
+        fs::write(
+            &script,
+            format!("#!/bin/sh\nprintf invoked > '{}'\ncat\n", marker.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::create_dir_all(fixture.root.join(".git/info")).unwrap();
+        fs::write(fixture.root.join(".git/info/exclude"), "ignored.txt\n").unwrap();
+        fs::write(fixture.root.join("ignored.txt"), "ignored content\n").unwrap();
+        fs::write(fixture.root.join("tracked.txt"), "changed content\n").unwrap();
+        let index = fs::read(fixture.root.join(".git/index")).unwrap();
+        run(
+            &fixture.root,
+            &["config", "core.fsmonitor", script.to_str().unwrap()],
+        );
+        run(
+            &fixture.root,
+            &["config", "filter.external.clean", script.to_str().unwrap()],
+        );
+        let snapshot = LocalRepository.status(fixture.root.clone()).await.unwrap();
+        assert_eq!(snapshot.branch.as_deref(), Some("main"));
+        assert_eq!(snapshot.changes.len(), 1);
+        assert_eq!(snapshot.changes[0].path, "tracked.txt");
+        assert_eq!(fs::read(fixture.root.join(".git/index")).unwrap(), index);
+        assert!(!marker.exists());
+
+        fs::write(
+            fixture.root.join(".gitattributes"),
+            "*.txt filter=external\n",
+        )
+        .unwrap();
+        assert_eq!(
+            LocalRepository.status(fixture.root).await.unwrap_err().kind,
+            Kind::Unsupported
         );
         assert!(!marker.exists());
     });

@@ -3,7 +3,6 @@ mod checkout;
 use std::{
     fs, io,
     path::{Component, Path, PathBuf},
-    process::Command,
 };
 
 use magenta_core::{
@@ -12,14 +11,10 @@ use magenta_core::{
 };
 
 use super::{
-    command_error_kind, error, git_command, git_output, git_path, other, path_from_git_bytes,
-    success,
+    command_error_kind, error, git_output, git_path,
+    isolated_git::{IsolatedGit, local_git},
+    other, path_from_git_bytes, success,
 };
-
-#[cfg(windows)]
-const NULL_DEVICE: &str = "NUL";
-#[cfg(not(windows))]
-const NULL_DEVICE: &str = "/dev/null";
 
 struct Repository {
     root: PathBuf,
@@ -259,7 +254,7 @@ pub(super) fn create(creation: &WorktreeCreation) -> Result<PathBuf, RepositoryE
             "The destination moved. Review the location again.",
         ));
     }
-    let checkout = checkout::Checkout::new(&repository)?;
+    let checkout = IsolatedGit::new(&repository.root, &repository.common_dir)?;
 
     fs::create_dir(&creation.destination).map_err(|source| {
         let kind = if source.kind() == io::ErrorKind::AlreadyExists {
@@ -292,7 +287,7 @@ pub(super) fn create(creation: &WorktreeCreation) -> Result<PathBuf, RepositoryE
         }
         return Err(failure);
     }
-    checkout.materialize(&repository, creation)?;
+    checkout::materialize(&checkout, &repository, creation)?;
     repository.resolve(&RepositoryWorktree {
         path: creation.destination.clone(),
         branch: Some(creation.branch.clone()),
@@ -365,36 +360,6 @@ fn canonical_as_given(path: &Path) -> bool {
 fn ref_contains(full: &[u8], prefix: &[u8]) -> bool {
     full.strip_prefix(prefix)
         .is_some_and(|rest| rest.starts_with(b"/"))
-}
-
-fn local_git(root: &Path) -> Command {
-    let mut command = git_command(root);
-    for (key, _) in
-        std::env::vars_os().filter(|(key, _)| key.as_encoded_bytes().starts_with(b"GIT_"))
-    {
-        command.env_remove(key);
-    }
-    command
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_NO_REPLACE_OBJECTS", "1")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .args([
-            "-c",
-            &format!("core.hooksPath={NULL_DEVICE}"),
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            "submodule.recurse=false",
-            "-c",
-            "gc.auto=0",
-            "-c",
-            "maintenance.auto=false",
-        ]);
-    command
 }
 
 #[cfg(test)]
