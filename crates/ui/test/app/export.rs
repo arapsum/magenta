@@ -81,13 +81,12 @@ fn click(visual: &mut VisualTestContext, id: &'static str) {
 }
 
 fn preview_text(window: WindowHandle<Root>, cx: &mut TestAppContext) -> String {
-    window
-        .update(cx, |_, window, cx| {
-            let input = window.focused_input(cx).expect("focused export preview");
-            assert!(input.as_editor().is_some());
-            input.value(cx).to_string()
-        })
-        .unwrap()
+    cx.update_window(window.into(), |_, window, cx| {
+        let input = window.focused_input(cx).expect("focused export preview");
+        assert!(input.as_editor().is_some());
+        input.value(cx).to_string()
+    })
+    .unwrap()
 }
 
 #[gpui_kit::test]
