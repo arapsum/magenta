@@ -1,0 +1,26 @@
+# Project workbench design
+
+23 December 2026
+
+The test case is a small JavaScript project with a README, package manifest,
+server, application and tests. Start with the explorer open, choose a file,
+switch among all five tabs, then hide the explorer. Repeat in a light theme
+and in a narrow window. The chat, its draft and any pending review should
+survive each layout change.
+
+## Twelve improvements
+
+| # | Design decision | Benchmark | How to check it in Magenta |
+| --- | --- | --- | --- |
+| 1 | Keep project and branch together | [Zed Git panel](https://zed.dev/docs/git) | Read the branch without opening Changes. A plain folder has no invented branch. |
+| 2 | Make the empty editor useful | [VS Code Welcome page](https://code.visualstudio.com/docs/getstarted/personalize-vscode) | Open a file, search project text or inspect changes directly. Reopen a recent file at its saved position. |
+| 3 | Align the two navigation rows | [IntelliJ Project window](https://www.jetbrains.com/help/idea/project-tool-window.html) | Files and Changes line up with the editor tabs. Check the change count with one file both staged and modified. |
+| 4 | Make directory depth visible | [Zed project panel](https://zed.dev/docs/project-panel) | Follow the guides and chevrons into nested folders. Recognize empty folders and a project with no files. |
+| 5 | Distinguish keyboard focus from the open file | [IntelliJ file tracking](https://www.jetbrains.com/help/idea/project-tool-window.html) | Move with the arrow keys. A row holds focus and the current file stays marked. |
+| 6 | Add explorer controls | [Zed reveal and collapse](https://zed.dev/docs/project-panel) | Refresh the list, collapse the folders and reveal a deeply nested file from Quick Open. Preserve the editor and its selection. |
+| 7 | Use readable file type symbols | [VS Code file icons](https://code.visualstudio.com/docs/configure/themes#file-icon-themes) | Distinguish JavaScript, TypeScript, tests and manifests in the tree and tab strip. |
+| 8 | Carry Git status into the tree | [VS Code change indicators](https://code.visualstudio.com/docs/sourcecontrol/staging-commits) | Find an edited file inside a collapsed folder. Expand it to see its status. |
+| 9 | Strengthen the active tab | [Zed tabs](https://zed.dev/docs/visual-customization) | Identify the current editor among five open files, even with a pinned tab and the explorer hidden. |
+| 10 | Turn the path into navigation | [VS Code breadcrumbs](https://code.visualstudio.com/docs/editing/editingevolved#breadcrumbs) | Reveal a parent directory from the editor. The filename stays visible in a long path. |
+| 11 | Make reading and attaching precise | [IntelliJ status bar](https://www.jetbrains.com/help/idea/guided-tour-around-the-user-interface.html), [VS Code wrapping](https://code.visualstudio.com/docs/editing/codebasics), [Ghostex line feedback](https://ghostex.dev/docs/views/changes) | Check language and position, wrap long lines and verify the exact line range before attaching it to the draft. |
+| 12 | Expand code and return to chat | [VS Code Zen Mode](https://code.visualstudio.com/docs/configure/custom-layout) | Expand the workbench, then restore the split with the same file, project and chat draft. |
