@@ -19,7 +19,7 @@ pub(super) enum FinderScope {
 
 #[derive(Clone, Debug, PartialEq, Eq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
-pub(super) enum FinderAction {
+pub(crate) enum FinderAction {
     Close,
     Next,
     Previous,

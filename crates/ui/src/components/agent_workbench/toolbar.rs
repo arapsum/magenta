@@ -162,7 +162,7 @@ impl AgentWorkbench {
             return div().h(px(34.)).flex_none().into_any_element();
         };
         let tab = &self.tabs[index];
-        let narrow = window.viewport_size().width < px(696.);
+        let narrow = window.viewport_size().width < COMPACT_WIDTH;
         let has_diff = tab.diff.as_ref().is_some_and(WorkbenchDiff::has_content);
         let mode = tab.mode;
         let mut bar = h_flex()

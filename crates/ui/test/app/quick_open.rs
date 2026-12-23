@@ -8,6 +8,11 @@ const QUICK: &str = if cfg!(target_os = "macos") {
 } else {
     "ctrl-p"
 };
+const CLOSE_FILE: &str = if cfg!(target_os = "macos") {
+    "cmd-w"
+} else {
+    "ctrl-w"
+};
 
 fn files() -> WorkspaceFiles {
     WorkspaceFiles {
@@ -21,7 +26,15 @@ fn files() -> WorkspaceFiles {
 }
 
 pub(super) fn setup_files(cx: &mut TestAppContext, ports: &Arc<TestPorts>) -> TestWindow {
-    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1500.), px(850.)));
+    setup_files_at(cx, ports, size(px(1500.), px(850.)))
+}
+
+fn setup_files_at(
+    cx: &mut TestAppContext,
+    ports: &Arc<TestPorts>,
+    viewport: gpui_kit::Size<gpui_kit::Pixels>,
+) -> TestWindow {
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), viewport);
     cx.run_until_parked();
     *ports.file_content.lock() = Some("fn main() {\n    go();\n}\n".into());
     ports
@@ -177,14 +190,9 @@ fn reopen_reads_the_latest_file_and_forgets_closed_paths_on_project_change(
     visual.run_until_parked();
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
-    let close = if cfg!(target_os = "macos") {
-        "cmd-w"
-    } else {
-        "ctrl-w"
-    };
-    visual.simulate_keystrokes(close);
+    visual.simulate_keystrokes(CLOSE_FILE);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("reopen-file").is_some());
+    assert!(visual.debug_bounds("recently-closed-file-0").is_some());
     *ports.file_content.lock() = Some("changed\nx".into());
     visual.simulate_keystrokes("f1");
     visual.simulate_input("reopen closed file");
@@ -199,9 +207,9 @@ fn reopen_reads_the_latest_file_and_forgets_closed_paths_on_project_change(
         assert_eq!((position.line, position.character), (1, 1));
         assert_eq!(main.open_tabs().count(), 1);
     });
-    visual.simulate_keystrokes(close);
+    visual.simulate_keystrokes(CLOSE_FILE);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("reopen-file").is_some());
+    assert!(visual.debug_bounds("recently-closed-file-0").is_some());
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
@@ -216,5 +224,74 @@ fn reopen_reads_the_latest_file_and_forgets_closed_paths_on_project_change(
         assert_eq!(bench.last_closed_file(), None);
     });
     assert_eq!(*ports.opened_files.lock(), ["src/main.rs", "src/main.rs"]);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn compact_workbench_opens_and_restores_files_from_its_empty_editor(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_files_at(cx, &ports, size(px(360.), px(580.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Keep this draft");
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.tab.workbench_open = true;
+                main.tab
+                    .workbench
+                    .as_ref()
+                    .unwrap()
+                    .update(cx, |workbench, cx| {
+                        workbench.show_section(WorkbenchSection::Files, window, cx);
+                    });
+                cx.notify();
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+
+    click(&mut visual, "workbench-header-quick-open");
+    visual.simulate_input("src/main.rs:2:4");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("copy-file-location").is_some());
+    visual.simulate_keystrokes(CLOSE_FILE);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("workbench-empty-editor").is_some());
+    assert!(visual.debug_bounds(&format!("kbd:{QUICK}")).is_some());
+    assert!(visual.debug_bounds("recently-closed-file-0").is_some());
+    assert!(visual.debug_bounds("recently-closed-file-1").is_none());
+
+    ports
+        .project_paths
+        .lock()
+        .push_back(Box::pin(async { Ok(files()) }));
+    click(&mut visual, "workbench-quick-open");
+    visual.simulate_input("test/main.rs");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    visual.simulate_keystrokes(CLOSE_FILE);
+    visual.run_until_parked();
+
+    click(&mut visual, "recently-closed-file-1");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("copy-file-location").is_some());
+    view.read_with(cx, |main, app| {
+        let bench = main.tab.workbench.as_ref().unwrap().read(app);
+        let position = bench.current_position(app);
+        assert_eq!((position.line, position.character), (1, 3));
+        assert_eq!(bench.last_closed_file(), Some("test/main.rs"));
+        assert_eq!(bench.tab_count(), 1);
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this draft"
+        );
+    });
+    assert_eq!(
+        *ports.opened_files.lock(),
+        ["src/main.rs", "test/main.rs", "src/main.rs"]
+    );
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

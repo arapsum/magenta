@@ -2,44 +2,7 @@ use super::*;
 use crate::components::visual::tabbable_button;
 
 impl AgentWorkbench {
-    #[allow(clippy::needless_pass_by_value, clippy::too_many_lines)]
-    fn render_active_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
-        let Some(index) = self
-            .active_path
-            .as_deref()
-            .and_then(|path| self.tab_index(path))
-        else {
-            return v_flex()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(42.))
-                        .rounded(px(13.))
-                        .bg(cx.theme().secondary)
-                        .text_color(cx.theme().muted_foreground)
-                        .child(Icon::empty().path("icons/code.svg").size(px(20.))),
-                )
-                .child(
-                    div()
-                        .text_size(px(16.))
-                        .font_semibold()
-                        .child("No files open"),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child("Open a file from the explorer."),
-                )
-                .into_any_element();
-        };
-        let tab = &self.tabs[index];
+    fn render_active_content(tab: &WorkbenchTab, view: Entity<Self>, cx: &App) -> AnyElement {
         match &tab.state {
             TabLoadState::Loading => Self::render_loading_lines(cx, 9),
             TabLoadState::Failed(error) => {
@@ -146,6 +109,13 @@ impl AgentWorkbench {
     }
 
     fn render_editor_pane(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
+        let Some(index) = self
+            .active_path
+            .as_deref()
+            .and_then(|path| self.tab_index(path))
+        else {
+            return self.render_empty_editor(&view, window, cx);
+        };
         v_flex()
             .size_full()
             .min_w_0()
@@ -156,7 +126,7 @@ impl AgentWorkbench {
                     .flex_1()
                     .min_h_0()
                     .min_w_0()
-                    .child(self.render_active_content(view, cx)),
+                    .child(Self::render_active_content(&self.tabs[index], view, cx)),
             )
             .into_any_element()
     }
@@ -165,6 +135,7 @@ impl AgentWorkbench {
         &self,
         project_name: String,
         show_explorer: bool,
+        explorer_only: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let explorer_label = if show_explorer {
@@ -186,6 +157,7 @@ impl AgentWorkbench {
             ))
             .child(
                 Button::new("toggle-workbench-explorer")
+                    .debug_selector(|| "toggle-workbench-explorer".into())
                     .ghost()
                     .xsmall()
                     .icon(if show_explorer {
@@ -222,21 +194,35 @@ impl AgentWorkbench {
                     .font_medium()
                     .child(project_name),
             )
-            .when_some(self.last_closed_file(), |bar, path| {
+            .when(explorer_only && self.project.is_some(), |bar| {
                 bar.child(
-                    Button::new("reopen-file")
-                        .debug_selector(|| "reopen-file".into())
+                    Self::quick_open_button("workbench-header-quick-open")
                         .ghost()
                         .xsmall()
-                        .compact()
-                        .label("Reopen file")
-                        .tooltip(format!("Reopen {path}"))
-                        .on_click(cx.listener(|workbench, _, window, cx| {
-                            workbench.reopen_file(window, cx);
-                        }))
+                        .icon(IconName::Search)
+                        .tooltip("Quick Open")
                         .map(|button| tabbable_button(button, true)),
                 )
             })
+            .when_some(
+                self.last_closed_file()
+                    .filter(|_| explorer_only || !self.tabs.is_empty()),
+                |bar, path| {
+                    bar.child(
+                        Button::new("reopen-file")
+                            .debug_selector(|| "reopen-file".into())
+                            .ghost()
+                            .xsmall()
+                            .compact()
+                            .label("Reopen file")
+                            .tooltip(format!("Reopen {path}"))
+                            .on_click(cx.listener(|workbench, _, window, cx| {
+                                workbench.reopen_file(window, cx);
+                            }))
+                            .map(|button| tabbable_button(button, true)),
+                    )
+                },
+            )
             .child(
                 Button::new("close-workbench")
                     .ghost()
@@ -286,7 +272,11 @@ impl AgentWorkbench {
                                 .child(tree),
                         ),
                 )
-                .child(resizable_panel().child(editor))
+                .child(
+                    resizable_panel()
+                        .size_range(px(200.)..gpui_kit::Pixels::MAX)
+                        .child(editor),
+                )
                 .into_any_element()
         } else {
             editor
@@ -301,11 +291,11 @@ impl Render for AgentWorkbench {
             .project
             .as_ref()
             .map_or_else(|| "Code".to_owned(), |project| project.name.clone());
-        let narrow = window.viewport_size().width < px(696.);
+        let narrow = window.viewport_size().width < COMPACT_WIDTH;
         let show_explorer = self.explorer_open;
         let tree = self.render_explorer(view.clone(), window, cx);
         let editor = self.render_editor_pane(view, window, cx);
-        let header = self.render_header(project_name, show_explorer, cx);
+        let header = self.render_header(project_name, show_explorer, narrow && show_explorer, cx);
         let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
         v_flex()
             .id("agent-workbench")

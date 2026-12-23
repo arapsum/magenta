@@ -3,7 +3,9 @@
 mod changes;
 mod content;
 mod discussion;
+mod empty_editor;
 mod excerpts;
+mod file_icons;
 mod navigation;
 mod state;
 #[cfg(test)]
@@ -80,6 +82,7 @@ const CLOSE_TAB_KEY: &str = "ctrl-w";
 const TOGGLE_VIEW_MODE_KEY: &str = "cmd-shift-d";
 #[cfg(not(target_os = "macos"))]
 const TOGGLE_VIEW_MODE_KEY: &str = "ctrl-shift-d";
+const COMPACT_WIDTH: gpui_kit::Pixels = px(696.);
 
 #[derive(Clone, Debug)]
 pub enum AgentWorkbenchEvent {

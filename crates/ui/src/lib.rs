@@ -16,8 +16,8 @@ pub mod theme;
 gpui_kit::assets::icon_assets!(
     pub UiIcons,
     [
-        AppWindow, Archive, ArchiveRestore, BookMarked, BookmarkPlus, Clock, Columns2, Command,
-        CopyPlus, Download, FileDown, Files, FlaskConical, GitBranch, GitCompare, Inbox, Layers,
+        AppWindow, Archive, ArchiveRestore, BookMarked, BookmarkPlus, Braces, Clock, Columns2, Command,
+        CopyPlus, Download, FileDown, Files, FlaskConical, GitBranch, GitCompare, Image, Inbox, Layers,
         Lightbulb, ListChecks, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
         MessageSquarePlus, NotebookPen, PenLine, Pencil, Pin, Quote, Scale, ScanText, Send,
         Sparkles, Star, Trash,

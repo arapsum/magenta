@@ -73,13 +73,27 @@ impl AgentWorkbench {
     }
 
     pub(crate) fn reopen_file(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(path) = self.last_closed_file().map(str::to_owned) {
+            self.reopen_closed_file(path, window, cx);
+        }
+    }
+
+    pub(super) fn reopen_closed_file(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let Some(project) = self.project.as_ref() else {
             return;
         };
-        let Some((path, position)) = self.closed_files.pop() else {
-            return;
-        };
-        self.quick_open(&project.root.clone(), path, Some(position), window, cx);
+        if let Some((_, position)) = self
+            .closed_files
+            .iter()
+            .rfind(|(closed, _)| closed == &path)
+        {
+            self.quick_open(&project.root.clone(), path, Some(*position), window, cx);
+        }
     }
 
     pub(super) fn focus_active_file(&self, window: &mut Window, cx: &mut Context<'_, Self>) {

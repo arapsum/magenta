@@ -1,3 +1,4 @@
+use super::file_icons::file_icon;
 use super::*;
 use crate::components::visual::tabbable_button;
 
@@ -39,11 +40,22 @@ impl AgentWorkbench {
         let tree_state = self.tree_state.clone();
         let focused = self.files_focus.contains_focused(window, cx);
         let entries = tree(&tree_state, move |index, entry, selected, _window, cx| {
-            let item = entry.item().clone();
+            let item = entry.item();
             let path = item.id.to_string();
             let depth = entry.depth();
             let is_folder = entry.is_folder();
-            let is_expanded = entry.is_expanded();
+            let icon = if is_folder {
+                Icon::new(if entry.is_expanded() {
+                    IconName::FolderOpen
+                } else {
+                    IconName::Folder
+                })
+                .size(px(14.))
+                .flex_none()
+                .text_color(cx.theme().muted_foreground)
+            } else {
+                file_icon(&path, cx)
+            };
             let view = view.clone();
             ListItem::new(index)
                 .w_full()
@@ -52,28 +64,14 @@ impl AgentWorkbench {
                 .rounded(px(5.))
                 .when(selected, |this| this.bg(cx.theme().sidebar_accent))
                 .child(
-                    h_flex()
-                        .gap(px(6.))
-                        .child(
-                            Icon::new(if is_folder {
-                                if is_expanded {
-                                    IconName::FolderOpen
-                                } else {
-                                    IconName::Folder
-                                }
-                            } else {
-                                IconName::File
-                            })
-                            .xsmall(),
-                        )
-                        .child(
-                            div()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .child(item.label),
-                        ),
+                    h_flex().min_w_0().gap(px(7.)).child(icon).child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(item.label.clone()),
+                    ),
                 )
                 .when(!is_folder && !entry.is_disabled(), |this| {
                     this.on_click(move |_, window, cx| {
@@ -125,15 +123,6 @@ impl AgentWorkbench {
             .active_path
             .as_deref()
             .and_then(|path| self.tab_index(path));
-        if self.tabs.is_empty() {
-            return div()
-                .h(px(36.))
-                .flex_none()
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().tokens.tab_bar)
-                .into_any_element();
-        }
         let paths = self
             .tabs
             .iter()
@@ -165,30 +154,35 @@ impl AgentWorkbench {
                 Tab::new()
                     .label(self.tab_label(&path))
                     .aria_label(accessible_label)
-                    .when_some(status, |this, (icon, color)| {
-                        this.prefix(Icon::new(icon).xsmall().text_color(color))
-                    })
+                    .prefix(file_icon(&path, cx))
                     .suffix(
-                        Button::new(format!("close-workbench-tab-{close_path}"))
-                            .ghost()
-                            .xsmall()
-                            .size(px(20.))
-                            .p_0()
-                            .icon(IconName::Close)
-                            .accessibility_label(format!("Close file {close_path}"))
-                            .tooltip("Close file")
-                            .on_click(move |_, window, cx| {
-                                cx.stop_propagation();
-                                close_view.update(cx, |workbench, cx| {
-                                    let active =
-                                        workbench.active_path.as_ref() == Some(&close_path);
-                                    workbench.close_tab(&close_path, cx);
-                                    if active {
-                                        workbench.focus_active_file(window, cx);
-                                    }
-                                });
+                        h_flex()
+                            .gap(px(4.))
+                            .when_some(status, |row, (icon, color)| {
+                                row.child(Icon::new(icon).xsmall().text_color(color))
                             })
-                            .map(|button| tabbable_button(button, true)),
+                            .child(
+                                Button::new(format!("close-workbench-tab-{close_path}"))
+                                    .ghost()
+                                    .xsmall()
+                                    .size(px(20.))
+                                    .p_0()
+                                    .icon(IconName::Close)
+                                    .accessibility_label(format!("Close file {close_path}"))
+                                    .tooltip("Close file")
+                                    .on_click(move |_, window, cx| {
+                                        cx.stop_propagation();
+                                        close_view.update(cx, |workbench, cx| {
+                                            let active =
+                                                workbench.active_path.as_ref() == Some(&close_path);
+                                            workbench.close_tab(&close_path, cx);
+                                            if active {
+                                                workbench.focus_active_file(window, cx);
+                                            }
+                                        });
+                                    })
+                                    .map(|button| tabbable_button(button, true)),
+                            ),
                     )
             }))
             .into_any_element()

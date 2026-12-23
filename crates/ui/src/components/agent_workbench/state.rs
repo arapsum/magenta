@@ -84,7 +84,7 @@ impl AgentWorkbench {
             closed_files: Vec::new(),
             active_path: None,
             tree_error: None,
-            explorer_open: window.viewport_size().width >= px(696.),
+            explorer_open: window.viewport_size().width >= COMPACT_WIDTH,
             session_generation: 0,
             next_load_generation: 0,
             refresh_pending: false,
@@ -499,6 +499,9 @@ impl AgentWorkbench {
             return false;
         }
         self.show_section(WorkbenchSection::Files, window, cx);
+        if window.viewport_size().width < COMPACT_WIDTH {
+            self.explorer_open = false;
+        }
         self.prepare_to_show(window, cx);
         self.open_entry(path, window, cx);
         self.set_view_mode(WorkbenchViewMode::File, window, cx);
