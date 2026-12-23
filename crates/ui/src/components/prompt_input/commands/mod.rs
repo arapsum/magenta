@@ -240,9 +240,11 @@ impl PromptComposer {
                 // draft. A typed slash command consumes only its prefix.
                 let value = input.value();
                 if let Some(prefix) = value.strip_suffix(&subject)
+                    && let Some(first) = input.tokens().first()
                     && !prefix.is_empty()
                 {
-                    input.set_selected_range(0..prefix.len(), cx);
+                    let end = prefix.len().min(first.range().start);
+                    input.set_selected_range(0..end, cx);
                     input.replace("", window, cx);
                 }
             }

@@ -67,7 +67,10 @@ impl PromptComposer {
         let end = self.input.read(cx).text().len();
         let index = self.input.read(cx).tokens().len();
         if self.replace_quote(end..end, text, window, cx) {
-            self.show_quote(index, cx);
+            // Adding another passage must not discard an unapplied edit.
+            if !self.editing_quote() {
+                self.show_quote(index, cx);
+            }
             cx.notify();
         }
     }

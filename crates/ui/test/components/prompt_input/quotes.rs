@@ -136,3 +136,32 @@ fn edit_quote_source_is_explicit_and_removal_can_be_undone(cx: &mut TestAppConte
         })
         .unwrap();
 }
+
+#[gpui_kit::test]
+fn adding_another_passage_keeps_unapplied_source_edits(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(368.), px(490.)), PromptComposer::new);
+    window
+        .update(cx, |composer, window, cx| {
+            composer.append_quote("First", window, cx);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "quote-edit");
+    visual.dispatch_action(SelectAll);
+    visual.simulate_input("Changed");
+    window
+        .update(&mut visual, |composer, window, cx| {
+            composer.append_quote("Second", window, cx);
+            assert!(composer.editing_quote());
+        })
+        .unwrap();
+    visual.run_until_parked();
+    click(&mut visual, "quote-apply");
+    window
+        .update(&mut visual, |composer, _, cx| {
+            assert_eq!(composer.prompt_text(cx), "> Changed\n\n> Second\n\n");
+        })
+        .unwrap();
+}

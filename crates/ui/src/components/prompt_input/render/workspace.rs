@@ -555,7 +555,9 @@ impl PromptComposer {
                         "prompt-submit"
                     })
                     .accessibility_label(submit_label)
-                    .tooltip(if !ready && !generating && !self.is_model_retry() {
+                    .tooltip(if !generating && self.editing_quote() {
+                        "Apply or cancel the quote edit before sending"
+                    } else if !ready && !generating && !self.is_model_retry() {
                         "Add a message before sending"
                     } else {
                         submit_label

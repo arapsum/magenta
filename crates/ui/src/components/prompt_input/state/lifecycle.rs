@@ -87,7 +87,12 @@ impl PromptComposer {
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.input.focus_handle(cx).focus(window, cx);
+        self.quote_card
+            .as_ref()
+            .and_then(|card| card.editor.as_ref())
+            .unwrap_or(&self.input)
+            .focus_handle(cx)
+            .focus(window, cx);
     }
 
     pub(crate) fn prompt_selection(&self, cx: &App) -> std::ops::Range<usize> {
@@ -104,9 +109,8 @@ impl PromptComposer {
         if self.is_model_retry() || text.trim().is_empty() {
             return;
         }
-        let draft = self.input.read(cx).value();
         let separator = quotes::separator(&self.prompt_text(cx));
-        let end = draft.len();
+        let end = self.input.read(cx).text().len();
         self.input
             .update(cx, |input, cx| input.set_selected_range(end..end, cx));
         self.insert_prompt(&format!("{separator}{text}"), window, cx);
