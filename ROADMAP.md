@@ -19,6 +19,8 @@ The [fourth round](docs/desktop-round-four.md) covers twelve additions to
 model comparisons, notes, transcript sharing and local search.
 The [Projects round](docs/desktop-projects.md) covers organizing folders,
 finding project chats and reviewing work across Git branches.
+The [second Projects round](docs/desktop-projects-two.md) adds project colors,
+group focus, local code search, commit history and file navigation.
 
 ## Implementation status — December 22, 2026
 
