@@ -12,12 +12,10 @@ use crate::{failure, invalid};
 
 impl ProjectLandmarkStore for TursoAppStore {
     fn project_landmarks(&self, root: PathBuf) -> StorageFuture<Vec<ProjectLandmark>> {
-        self.run(async move |mut connection| {
-            let transaction = connection.transaction().await.map_err(db)?;
-            let root = registered(&transaction, &root).await?;
-            let bookmarks = load(&transaction, root).await?;
-            transaction.commit().await.map_err(db)?;
-            Ok(bookmarks)
+        // This single SELECT is already a snapshot. The foreign key ensures
+        // that a forgotten folder reads as an empty list.
+        self.run(async move |connection| {
+            load(&connection, super::records::encode_path(&root)).await
         })
     }
 
