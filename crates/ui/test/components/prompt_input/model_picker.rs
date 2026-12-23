@@ -231,6 +231,7 @@ fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut
     });
     let composer = composer.unwrap();
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
     visual.update(|window, cx| window.press("enter", cx));
     visual.run_until_parked();
@@ -254,5 +255,6 @@ fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
     visual.update(|window, cx| window.press("shift-tab", cx));
     visual.run_until_parked();
+    visual.update(TestWindowExt::render_frame);
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
 }
