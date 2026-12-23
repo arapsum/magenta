@@ -365,6 +365,7 @@ pub struct ConversationView {
     question_cursor: Option<MessageId>,
     bookmarks: HashSet<MessageId>,
     open_reply_details: Option<MessageId>,
+    folded_code: HashSet<(MessageId, usize)>,
 }
 
 #[allow(dead_code)]
@@ -423,6 +424,25 @@ impl ConversationView {
             self.list_state.remeasure();
             cx.notify();
         }
+    }
+
+    pub(super) fn code_is_folded(&self, key: (MessageId, usize)) -> bool {
+        self.folded_code.contains(&key)
+    }
+
+    pub(super) fn toggle_code(&mut self, key: (MessageId, usize), cx: &mut Context<'_, Self>) {
+        let Some(index) = self
+            .messages
+            .iter()
+            .position(|item| item.message.id == key.0)
+        else {
+            return;
+        };
+        if !self.folded_code.remove(&key) {
+            self.folded_code.insert(key);
+        }
+        self.list_state.remeasure_items(index..index + 1);
+        cx.notify();
     }
 
     fn is_scrolled_up(&self) -> bool {

@@ -156,3 +156,26 @@ fn compact_setup_keeps_chat_action_above_optional_tool_checks(cx: &mut TestAppCo
     }
     assert_eq!(ports.login_requests.load(Ordering::SeqCst), 0);
 }
+
+#[gpui_kit::test]
+fn folding_repeated_code_is_local_and_copy_keeps_all_lines(cx: &mut TestAppContext) {
+    let code = "a\nb\nc\nd\ne\nf\ng\nh";
+    let block = format!("```text\n{code}\n```\n\n");
+    let mut thread = page(9);
+    let answer =
+        reuse_prompt::stored_message(&thread, 12, MessageRole::Assistant, &block.repeat(2));
+    thread.page.messages.push(answer);
+    let (window, _) = reuse_prompt::load_page(cx, Arc::new(TestPorts::default()), thread);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    assert_eq!(block.len(), 29);
+    let second = "code-body-29";
+    assert!(visual.debug_bounds("code-body-0").is_some());
+    assert!(visual.debug_bounds(second).is_some());
+    reuse_prompt::click(&mut visual, "fold-code-0");
+    assert!(visual.debug_bounds("code-body-0").is_none());
+    assert!(visual.debug_bounds(second).is_some());
+    reuse_prompt::click(&mut visual, "copy-block-0");
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), code);
+    reuse_prompt::click(&mut visual, "fold-code-0");
+    assert!(visual.debug_bounds("code-body-0").is_some());
+}

@@ -6,6 +6,7 @@ use std::{
 
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
+    button::{Button, ButtonVariants as _},
     clipboard::Clipboard,
     h_flex,
     scroll::ScrollableElement as _,
@@ -16,11 +17,12 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Entity, IntoElement, ParentElement as _, Styled as _, Window,
-    div, prelude::FluentBuilder as _, px, rems,
+    AnyElement, App, AppContext as _, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 
 use super::{
+    conversation::ConversationView,
     inline_code::MarkdownInlineCodePlugin,
     math::{MarkdownMathPlugin, MathCache},
 };
@@ -256,11 +258,23 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct PremiumCodeBlockPlugin;
+pub(super) struct PremiumCodeBlockPlugin {
+    view: gpui_kit::WeakEntity<ConversationView>,
+    message: magenta_core::MessageId,
+}
+
+impl PremiumCodeBlockPlugin {
+    pub(super) fn new(view: &Entity<ConversationView>, message: magenta_core::MessageId) -> Self {
+        Self {
+            view: view.downgrade(),
+            message,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct CodeBlockData {
+    offset: usize,
     language: String,
     code: String,
     source: String,
@@ -289,6 +303,7 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
             MarkdownNode::new(
                 CODE_BLOCK_PLUGIN,
                 CodeBlockData {
+                    offset: cx.offset() + node.position().map_or(0, |p| p.start.offset),
                     language,
                     code: code.value.clone(),
                     source: source.clone(),
@@ -303,8 +318,12 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
         let Some(block) = node.data::<CodeBlockData>() else {
             return div().child(node.as_text().to_owned()).into_any_element();
         };
-        let id = content_id(&block.source, 0);
-        let fenced = fenced_markdown(&block.language, &block.code);
+        let id = content_id(&block.source, block.offset);
+        let key = (self.message, block.offset);
+        let folded = self
+            .view
+            .upgrade()
+            .is_some_and(|view| view.read(cx).code_is_folded(key));
         let code_style = TextViewStyle {
             paragraph_gap: rems(0.),
             code_block: gpui_kit::StyleRefinement::default()
@@ -326,24 +345,44 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
                 crate::components::visual::SurfaceLevel::Raised,
                 cx,
             ))
-            .child(render_code_header(block, id, cx))
-            .child(
-                div().w_full().min_w_0().overflow_x_scrollbar().child(
-                    TextView::markdown(("premium-code-body", id), fenced)
-                        .selectable(true)
-                        // The surrounding header already labels the language and owns Copy.
-                        .code_block_actions(|_, _, _| div())
-                        .style(code_style)
+            .child(render_code_header(self, block, id, folded, cx))
+            .when(!folded, |column| {
+                let fenced = fenced_markdown(&block.language, &block.code);
+                let offset = block.offset;
+                column.child(
+                    div()
+                        .id(("reply-code", id))
+                        .debug_selector(move || format!("code-body-{offset}"))
                         .w_full()
-                        .text_size(px(13.))
-                        .line_height(px(20.)),
-                ),
-            )
+                        .min_w_0()
+                        .overflow_x_scrollbar()
+                        .child(
+                            TextView::markdown(("premium-code-body", id), fenced)
+                                .selectable(true)
+                                // The surrounding header already labels the language and owns Copy.
+                                .code_block_actions(|_, _, _| div())
+                                .style(code_style)
+                                .w_full()
+                                .text_size(px(13.))
+                                .line_height(px(20.)),
+                        ),
+                )
+            })
             .into_any_element()
     }
 }
 
-fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
+fn render_code_header(
+    plugin: &PremiumCodeBlockPlugin,
+    block: &CodeBlockData,
+    id: u64,
+    folded: bool,
+    cx: &App,
+) -> AnyElement {
+    let lines = block.code.lines().count();
+    let offset = block.offset;
+    let key = (plugin.message, offset);
+    let view = plugin.view.clone();
     let (language_icon, is_branded_icon) = language_icon(&block.language);
     h_flex()
         .h(px(34.))
@@ -355,8 +394,29 @@ fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
         .border_color(cx.theme().border)
         .child(
             h_flex()
+                .min_w_0()
                 .items_center()
                 .gap(px(7.))
+                .when(lines >= 8, |row| {
+                    let (icon, label) = if folded {
+                        (gpui_kit::component::IconName::ChevronRight, "Expand code")
+                    } else {
+                        (gpui_kit::component::IconName::ChevronDown, "Fold code")
+                    };
+                    let toggle = Button::new(("fold-code", id))
+                        .debug_selector(move || format!("fold-code-{offset}"))
+                        .ghost()
+                        .xsmall()
+                        .size(px(22.))
+                        .p_0()
+                        .icon(icon)
+                        .tooltip(label)
+                        .accessibility_label(format!("{label}, {lines} lines"))
+                        .on_click(move |_, _, cx| {
+                            _ = view.update(cx, |view, cx| view.toggle_code(key, cx));
+                        });
+                    row.child(crate::components::tabbable_button(toggle, true))
+                })
                 .text_color(cx.theme().muted_foreground)
                 .child(
                     Icon::empty()
@@ -368,8 +428,18 @@ fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
                     div()
                         .text_size(px(11.))
                         .font_medium()
+                        .min_w_0()
+                        .truncate()
                         .child(display_language(&block.language)),
-                ),
+                )
+                .when(lines > 1, |row| {
+                    row.child(
+                        div()
+                            .text_size(px(11.))
+                            .flex_none()
+                            .child(format!("·  {lines} lines")),
+                    )
+                }),
         )
         .child(
             h_flex()
@@ -379,9 +449,14 @@ fn render_code_header(block: &CodeBlockData, id: u64, cx: &App) -> AnyElement {
                 .font_medium()
                 .text_color(cx.theme().muted_foreground)
                 .child(
-                    Clipboard::new(("copy-premium-code", id))
-                        .value(block.code.clone())
-                        .tooltip("Copy code"),
+                    div()
+                        .id(("copy-block", id))
+                        .debug_selector(move || format!("copy-block-{offset}"))
+                        .child(
+                            Clipboard::new(("copy-premium-code", id))
+                                .value(block.code.clone())
+                                .tooltip("Copy code"),
+                        ),
                 )
                 .child("Copy"),
         )

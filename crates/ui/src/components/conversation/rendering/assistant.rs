@@ -122,7 +122,7 @@ impl ConversationView {
                         .plugin(PremiumStepHeadingPlugin)
                         .plugin(MarkdownInlineCodePlugin)
                         .plugin(PremiumOrderedListPlugin::new(self.math_cache.clone()))
-                        .plugin(PremiumCodeBlockPlugin)
+                        .plugin(PremiumCodeBlockPlugin::new(view, message_id))
                         .style(style)
                         .w_full()
                         .text_size(px(16.))

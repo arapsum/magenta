@@ -33,6 +33,7 @@ impl ConversationView {
         self.reset_local_generation();
         self.question_cursor = None;
         self.open_reply_details = None;
+        self.folded_code.clear();
         self.live_commands.clear();
         self.trace_disclosure_overrides.clear();
         self.trace_entry_overrides.clear();
@@ -424,12 +425,14 @@ impl ConversationView {
             question_cursor: None,
             bookmarks: HashSet::new(),
             open_reply_details: None,
+            folded_code: HashSet::new(),
         }
     }
 
     pub(crate) fn load(&mut self, thread: ConversationThread, cx: &mut Context<'_, Self>) {
         self.reset_local_generation();
         self.open_reply_details = None;
+        self.folded_code.clear();
         self.live_commands.clear();
         self.trace_disclosure_overrides.clear();
         self.trace_entry_overrides.clear();
@@ -686,6 +689,8 @@ impl ConversationView {
         self.question_cursor = self
             .question_cursor
             .filter(|id| self.messages.iter().any(|item| item.message.id == *id));
+        self.folded_code
+            .retain(|(id, _)| self.messages.iter().any(|item| item.message.id == *id));
         self.origins.retain(|id, _| {
             self.messages
                 .iter()
