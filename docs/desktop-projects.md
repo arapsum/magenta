@@ -12,6 +12,17 @@ to its conversations and to the Git checkout used for a particular task.
 [Open a worktree](../README.md#work-in-a-separate-checkout) ·
 [Review changes](../README.md#review-project-changes)
 
+## Native previews
+
+These views use local sample data. The two folders named `web` in the
+switcher have different display names and separate chat histories.
+
+| Find a project | Inspect a checkout |
+| --- | --- |
+| [![Pinned project and grouped folders](../assets/magenta-projects.png)](../assets/magenta-projects.png) | [![Linked worktrees with branch and folder](../assets/magenta-worktrees.png)](../assets/magenta-worktrees.png) |
+| [![Switch between project folders](../assets/magenta-project-switcher.png)](../assets/magenta-project-switcher.png) | [![Committed changes from the merge base](../assets/magenta-branch-review.png)](../assets/magenta-branch-review.png) |
+| [Search within Magenta in light mode](../assets/magenta-project-history.png) | [Confirm a worktree in a compact window](../assets/magenta-worktree-review.png) |
+
 ## Organize folders
 
 | # | Feature | Reference | Acceptance check |
