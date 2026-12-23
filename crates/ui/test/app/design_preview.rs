@@ -109,6 +109,7 @@ fn preview(
                         command_catalog: Arc::new(StaticCommandCatalog::default()),
                         settings_store: ports.clone(),
                         instruction_store: None,
+                        saved_search_store: ports.clone(),
                         prompt_store: ports.clone(),
                         note_store: ports.clone(),
                         agent: None,

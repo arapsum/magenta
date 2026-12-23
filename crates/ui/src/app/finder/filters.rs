@@ -160,7 +160,7 @@ impl MainView {
             .border_color(cx.theme().border)
             .children(controls.into_iter().map(|(id, label, icon, token, tip)| {
                 let active = query.split_whitespace().any(|word| word == token);
-                let labeled = width >= px(534.) || (width >= px(345.) && token == "is:archived");
+                let labeled = width >= px(534.) || (width >= px(334.) && token == "is:archived");
                 let value = toggle(&query, token);
                 Button::new(id)
                     .debug_selector(move || id.into())

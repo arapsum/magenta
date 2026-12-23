@@ -341,9 +341,7 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
 
     let send_message = SendMessage::new(Arc::clone(&chat_provider), Arc::clone(&store))
         .with_command_catalog(Arc::clone(&command_catalog));
-    let regenerate_provider = Arc::clone(&chat_provider);
-    let regenerate_store = Arc::clone(&store);
-    let regenerate_message = RegenerateMessage::new(regenerate_provider, regenerate_store)
+    let regenerate_message = RegenerateMessage::new(Arc::clone(&chat_provider), Arc::clone(&store))
         .with_command_catalog(Arc::clone(&command_catalog));
 
     let local_workspace = Arc::new(LocalWorkspace);
@@ -398,6 +396,9 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
                     instruction_store: Some(agent_data.clone()),
                     note_store: Arc::new(magenta_storage::JsonNoteStore::new(
                         data_dir.join("notes.json"),
+                    )),
+                    saved_search_store: Arc::new(magenta_storage::JsonSavedSearchStore::new(
+                        data_dir.join("saved-searches.json"),
                     )),
                     prompt_store: Arc::new(magenta_storage::JsonPromptStore::new(
                         data_dir.join("prompts.json"),

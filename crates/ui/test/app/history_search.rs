@@ -117,3 +117,87 @@ fn archive_filter_opens_a_saved_match_without_restoring_it(cx: &mut TestAppConte
     });
     assert_eq!(ports.archived.lock().len(), 1);
 }
+
+impl SavedSearchStore for TestPorts {
+    fn load(&self) -> Result<Vec<String>, SavedSearchError> {
+        Ok(self.saved_queries.lock().clone())
+    }
+
+    fn set_saved(&self, query: &str, saved: bool) -> Result<Vec<String>, SavedSearchError> {
+        let mut items = self.saved_queries.lock();
+        items.retain(|item| item != query);
+        if saved {
+            items.insert(0, query.to_owned());
+        }
+        Ok(items.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn saved_query_reruns_against_current_history_and_can_be_removed(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.dispatch_action(OpenConversationFinder);
+    visual.simulate_input("from:assistant release");
+    visual.run_until_parked();
+    assert_eq!(ports.saved_queries.lock().len(), 0);
+    click(&mut visual, "save-history-query");
+    assert_eq!(
+        ports.saved_queries.lock().as_slice(),
+        ["from:assistant release"]
+    );
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    ports.summaries.lock().push(summary(9, "Release notes"));
+    visual.dispatch_action(OpenConversationFinder);
+    visual.run_until_parked();
+    click(&mut visual, "saved-searches");
+    assert!(visual.debug_bounds("run-search-0").is_some());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-conversation-9").is_some());
+    assert_eq!(
+        view.read_with(cx, |main, app| main
+            .finder_input
+            .read(app)
+            .value()
+            .to_string()),
+        "from:assistant release"
+    );
+    let (query, filter) = ports.history_queries.lock().last().unwrap().clone();
+    assert_eq!(query, "release");
+    assert_eq!(filter.role, Some(MessageRole::Assistant));
+    click(&mut visual, "saved-searches");
+    click(&mut visual, "remove-search-0");
+    assert_eq!(ports.saved_queries.lock().len(), 0);
+    assert!(visual.debug_bounds("run-search-0").is_none());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("finder-conversation-9").is_some());
+}
+
+#[gpui_kit::test]
+fn narrow_saved_search_selection_and_scope_switch_are_independent(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .saved_queries
+        .lock()
+        .extend(["has:code".into(), "is:archived has:image".into()]);
+    let (window, _) = setup_at(cx, ports.clone(), size(px(344.), px(456.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.dispatch_action(OpenConversationFinder);
+    visual.run_until_parked();
+    click(&mut visual, "saved-searches");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    let (query, filter) = ports.history_queries.lock().last().unwrap().clone();
+    assert_eq!(query, "");
+    assert!(filter.archived && filter.has_image);
+    click(&mut visual, "saved-searches");
+    click(&mut visual, "finder-tabs");
+    assert!(visual.debug_bounds("run-search-0").is_none());
+    assert!(visual.debug_bounds("save-history-query").is_none());
+}

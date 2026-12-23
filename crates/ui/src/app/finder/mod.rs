@@ -4,10 +4,12 @@ mod idle;
 mod open_tabs;
 mod palette;
 mod rows;
+mod saved;
 mod shell;
 
 use super::*;
 pub(super) use files::FileSearch;
+pub(super) use saved::SavedSearches;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum FinderScope {
@@ -42,6 +44,7 @@ struct FinderRow {
 impl MainView {
     pub(super) fn schedule_finder_search(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
+        self.finder_saved.open = false;
         let generation = self.finder_search_generation;
         self.finder_search_task.take();
         let query = self.finder_input.read(cx).value().trim().to_owned();
@@ -160,6 +163,7 @@ impl MainView {
             FinderScope::Files => self.file_matches(cx).len(),
             FinderScope::Tabs => self.tab_results(&query, cx).len(),
             FinderScope::Actions => self.palette_results(&query, cx).len(),
+            FinderScope::Chats if self.finder_saved.open => self.finder_saved.queries.len(),
             FinderScope::Chats => self.finder_rows(&query, cx).len() + 1,
             FinderScope::Bookmarks => self.finder_rows(&query, cx).len(),
         };
@@ -182,6 +186,12 @@ impl MainView {
             return;
         }
 
+        if self.finder_saved.open {
+            if let Some(query) = self.finder_saved.queries.get(self.finder_selected) {
+                self.set_history_query(query.clone(), window, cx);
+            }
+            return;
+        }
         let query = self.finder_input.read(cx).value().trim().to_owned();
         if matches!(
             self.finder_search_status,
@@ -244,6 +254,7 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         match action {
+            FinderAction::Close if self.finder_saved.open => self.toggle_saved_searches(window, cx),
             FinderAction::Close => self.close_finder(window, cx),
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
@@ -286,6 +297,8 @@ impl MainView {
         self.finder_search_task.take();
         self.finder_filter = magenta_core::HistoryFilter::default();
         self.finder_open = PanelState::Open;
+        self.finder_saved.open = false;
+        self.update_saved_searches(None, window, cx);
         self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_scroll.scroll_to_item(0);
@@ -309,6 +322,7 @@ impl MainView {
         }
 
         self.finder_open = PanelState::Closed;
+        self.finder_saved.open = false;
         self.finder_files = None;
         self.finder_scope = FinderScope::Chats;
         self.finder_selected = 0;
@@ -480,6 +494,9 @@ impl MainView {
                 (self.tab_rows(tabs, &query, cx), count)
             }
             FinderScope::Files => (self.file_rows(cx), self.file_matches(cx).len()),
+            FinderScope::Chats if self.finder_saved.open => {
+                (self.saved_search_rows(cx), self.finder_saved.queries.len())
+            }
             FinderScope::Chats | FinderScope::Bookmarks => {
                 let matches = self.finder_rows(&query, cx);
                 let count = matches.len();

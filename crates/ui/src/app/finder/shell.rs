@@ -122,8 +122,12 @@ impl MainView {
             self.finder_search_status,
             FinderSearchStatus::Searching | FinderSearchStatus::Invalid(_)
         );
-        let new_chat = self.finder_scope == FinderScope::Chats && self.finder_selected == count;
-        let action = if new_chat {
+        let saved = self.finder_saved.open;
+        let chats = self.finder_scope == FinderScope::Chats && !saved;
+        let new_chat = chats && self.finder_selected == count;
+        let action = if saved {
+            "Run search"
+        } else if new_chat {
             "New chat"
         } else if self.finder_scope == FinderScope::Actions {
             "Run"
@@ -149,7 +153,9 @@ impl MainView {
             .text_size(px(11.))
             .text_color(cx.theme().muted_foreground)
             .when(count > 0 && width >= px(395.), |row| {
-                row.child(if count == 1 {
+                row.child(if saved {
+                    format!("{count} saved")
+                } else if count == 1 {
                     "1 result".to_owned()
                 } else {
                     format!("{count} results")
@@ -157,9 +163,7 @@ impl MainView {
             })
             .child(div().flex_1())
             .when(
-                !searching
-                    && count + usize::from(self.finder_scope == FinderScope::Chats) > 1
-                    && (!beside || width >= px(480.)),
+                !searching && count + usize::from(chats) > 1 && (!beside || width >= px(480.)),
                 |row| row.child(hint("↑ ↓", "Navigate")),
             )
             .when(beside && width >= px(313.), |row| {
@@ -229,6 +233,9 @@ impl MainView {
                                 ),
                         ),
                     )
+                    .when(self.finder_scope == FinderScope::Chats, |row| {
+                        row.child(self.saved_search_controls(width, cx))
+                    })
                     .child(
                         Button::new("close-finder")
                             .debug_selector(|| "close-finder".into())
@@ -237,14 +244,42 @@ impl MainView {
                             .small()
                             .p_0()
                             .child(keycap("Esc", cx))
-                            .on_click(
-                                cx.listener(|main, _, window, cx| main.close_finder(window, cx)),
-                            ),
+                            .on_click(cx.listener(|main, _, window, cx| {
+                                main.on_finder_action(&FinderAction::Close, window, cx);
+                            })),
                     ),
             )
             .child(self.finder_scopes(width, cx))
             .when(self.finder_scope == FinderScope::Chats, |dialog| {
-                dialog.child(self.history_filters(width, cx))
+                dialog
+                    .when(!self.finder_saved.open, |d| {
+                        d.child(self.history_filters(width, cx))
+                    })
+                    .when(self.finder_saved.open, |d| {
+                        d.child(
+                            div()
+                                .px(px(16.))
+                                .pt(px(11.))
+                                .pb(px(4.))
+                                .text_size(px(12.))
+                                .font_medium()
+                                .text_color(cx.theme().muted_foreground)
+                                .child("Saved searches"),
+                        )
+                    })
+                    .when_some(self.finder_saved.error, |d, error| {
+                        d.child(
+                            div()
+                                .id("saved-searches-error")
+                                .role(Role::Alert)
+                                .flex_none()
+                                .px(px(16.))
+                                .py(px(6.))
+                                .text_size(px(12.))
+                                .text_color(cx.theme().danger)
+                                .child(error.to_string()),
+                        )
+                    })
             })
             .child(result_rows)
             .child(self.finder_footer(count, beside, width, cx))
