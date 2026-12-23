@@ -68,7 +68,7 @@ fn empty_project_starts_without_a_model_download_but_keeps_active_memories() {
             start.elapsed()
         );
         assert_eq!(embeddings.calls.load(Ordering::SeqCst), 0);
-        assert!(provider.0.lock().unwrap()[0].retrieved_context.is_empty());
+        assert_eq!(provider.0.lock().unwrap()[0].retrieved_context, []);
         turn.controller.finish_workspace_review().await.unwrap();
         turn.assistant_message.status = MessageStatus::Complete;
         history.finalize(turn.assistant_message).await.unwrap();

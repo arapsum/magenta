@@ -40,13 +40,13 @@ impl<T: Send + 'static> ModelState<T> {
         drop(current);
         let state = state.clone();
         smol::unblock(move || {
-            let next = match load() {
-                Ok(model) => Self::Ready(Arc::new(Mutex::new(model))),
-                Err(_) => {
+            let next = load().map_or_else(
+                |_| {
                     tracing::warn!("Local embedding model unavailable, using text matching");
                     Self::RetryAfter(Instant::now() + RETRY_DELAY)
-                }
-            };
+                },
+                |model| Self::Ready(Arc::new(Mutex::new(model))),
+            );
             *state.lock() = next;
         })
         .detach();
@@ -126,12 +126,11 @@ mod tests {
             .is_none()
         );
         assert!(matches!(*state.lock(), ModelState::Loading));
-        let another = state.clone();
-        assert!(ModelState::get_or_start(&another, || panic!("duplicate load")).is_none());
+        assert!(ModelState::get_or_start(&state, || panic!("duplicate load")).is_none());
         release.send(()).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            if let Some(model) = ModelState::get_or_start(&another, || panic!("model lost")) {
+            if let Some(model) = ModelState::get_or_start(&state, || panic!("model lost")) {
                 assert_eq!(*model.lock(), 42);
                 break;
             }
