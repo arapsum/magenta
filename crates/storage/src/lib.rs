@@ -284,7 +284,7 @@ impl ConversationStore for SqliteConversationStore {
         if filter == magenta_core::HistoryFilter::default() {
             return self.search(query, limit);
         }
-        self.run(move |connection| search::filtered::sqlite(connection, &query, filter, limit))
+        self.run(move |connection| search::filtered::sqlite(connection, &query, &filter, limit))
     }
 
     fn transcript(&self, id: ConversationId) -> StorageFuture<ConversationTranscript> {

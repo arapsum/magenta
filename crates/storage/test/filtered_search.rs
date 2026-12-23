@@ -48,7 +48,7 @@ fn filtered_history_matches_one_message_before_limiting_on_both_stores() {
                 ..HistoryFilter::default()
             };
             let hits = store
-                .search_filtered("éclair".into(), code, 1)
+                .search_filtered("éclair".into(), code.clone(), 1)
                 .await
                 .unwrap();
             assert_eq!(hits.len(), 1);
@@ -58,7 +58,10 @@ fn filtered_history_matches_one_message_before_limiting_on_both_stores() {
                 "ÉCLAIR"
             );
             assert_eq!(
-                store.search_filtered(String::new(), code, 0).await.unwrap(),
+                store
+                    .search_filtered(String::new(), code.clone(), 0)
+                    .await
+                    .unwrap(),
                 Vec::new()
             );
             store.set_archived(id, true).await.unwrap();
@@ -74,13 +77,13 @@ fn filtered_history_matches_one_message_before_limiting_on_both_stores() {
                 ..HistoryFilter::default()
             };
             let hits = store
-                .search_filtered("éclair".into(), archive, 10)
+                .search_filtered("éclair".into(), archive.clone(), 10)
                 .await
                 .unwrap();
             assert_eq!(hits.len(), 1);
             assert_eq!(hits[0].message_id, Some(answer));
             let hits = store
-                .search_filtered("project".into(), archive, 1)
+                .search_filtered("project".into(), archive.clone(), 1)
                 .await
                 .unwrap();
             assert_eq!(hits[0].message_id, None);
@@ -110,7 +113,7 @@ async fn check_images_and_dates(
         ..HistoryFilter::default()
     };
     let hits = store
-        .search_filtered("95%_".into(), image, 1)
+        .search_filtered("95%_".into(), image.clone(), 1)
         .await
         .unwrap();
     assert_eq!(hits.len(), 1);
@@ -119,20 +122,20 @@ async fn check_images_and_dates(
     for filter in [
         HistoryFilter {
             role: Some(MessageRole::Assistant),
-            ..image
+            ..image.clone()
         },
         HistoryFilter {
             before: Some(created),
-            ..image
+            ..image.clone()
         },
         HistoryFilter {
             since: Some(Timestamp(created.0 + 1)),
             before: None,
-            ..image
+            ..image.clone()
         },
         HistoryFilter {
             has_code: true,
-            ..image
+            ..image.clone()
         },
     ] {
         assert_eq!(
@@ -150,4 +153,87 @@ async fn check_images_and_dates(
             .unwrap(),
         Vec::new()
     );
+}
+
+#[test]
+fn project_scope_uses_exact_saved_roots_before_limiting_on_both_stores() {
+    smol::block_on(async {
+        for turso in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("history.db");
+            let store: Box<dyn ConversationStore> = if turso {
+                Box::new(TursoAppStore::new(path))
+            } else {
+                Box::new(SqliteConversationStore::new(path))
+            };
+            store.initialize().await.unwrap();
+            let root = directory.path().join("folder A/app");
+            let mut matches = Vec::new();
+            // Same basename and identical text must not cross project boundaries.
+            for folder in [
+                Some(root.clone()),
+                Some(directory.path().join("folder B/app")),
+                Some(root.join("nested")),
+                None,
+            ] {
+                let mut turn = begin_turn(vec![]);
+                turn.title = "Release checklist".into();
+                turn.workspace_root = folder;
+                let saved = store.begin_turn(turn).await.unwrap();
+                let mut reply = saved.assistant_message;
+                reply.content = "review this\n~~~rust\nlet x = 1;\n~~~".into();
+                reply.status = MessageStatus::Complete;
+                matches.push((saved.conversation.id, reply.id));
+                store.finalize(reply).await.unwrap();
+            }
+            let (chat, answer) = matches[0];
+            let mut scope = HistoryFilter {
+                workspace_root: Some(root),
+                ..HistoryFilter::default()
+            };
+            let hits = store
+                .search_filtered(String::new(), scope.clone(), 10)
+                .await
+                .unwrap();
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].conversation_id, chat);
+            let hits = store
+                .search_filtered("release".into(), scope.clone(), 1)
+                .await
+                .unwrap();
+            assert_eq!(hits[0].conversation_id, chat);
+            assert_eq!(hits[0].message_id, None);
+            scope.role = Some(MessageRole::Assistant);
+            scope.has_code = true;
+            assert!(
+                store
+                    .search_filtered("release".into(), scope.clone(), 1)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            let hits = store
+                .search_filtered("review".into(), scope.clone(), 1)
+                .await
+                .unwrap();
+            assert_eq!(hits[0].message_id, Some(answer));
+            for (id, _) in matches {
+                store.set_archived(id, true).await.unwrap();
+            }
+            assert!(
+                store
+                    .search_filtered("review".into(), scope.clone(), 10)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            scope.archived = true;
+            let hits = store
+                .search_filtered("review".into(), scope, 10)
+                .await
+                .unwrap();
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].message_id, Some(answer));
+        }
+    });
 }

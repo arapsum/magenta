@@ -74,9 +74,9 @@ impl MainView {
                 }
             }
         } else {
-            (query, self.finder_filter)
+            (query, magenta_core::HistoryFilter::default())
         };
-        self.finder_filter = filter;
+        self.finder_filter = filter.clone();
         self.finder_search_status = FinderSearchStatus::Searching;
         let history = self.history.clone();
         self.finder_search_task = Some(cx.spawn_in(window, async move |view, window| {

@@ -12,15 +12,19 @@ pub(super) async fn search(
     filter: HistoryFilter,
     limit: usize,
 ) -> Result<Vec<ConversationSearchResult>> {
-    let mut hits = filtered::Matches::new(query, filter, limit);
+    let mut hits = filtered::Matches::new(query, &filter, limit);
     let mut statement = connection.prepare(filtered::MESSAGES).await.map_err(db)?;
     let mut rows = statement
         .query(params![
             i64::from(filter.archived),
-            filtered::role(filter),
+            filtered::role(&filter),
             filter.since.map_or(i64::MIN, |t| t.0),
             filter.before.map_or(i64::MAX, |t| t.0),
             i64::from(filter.has_image),
+            filter
+                .workspace_root
+                .as_deref()
+                .map(super::records::encode_path),
         ])
         .await
         .map_err(db)?;

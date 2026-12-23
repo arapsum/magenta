@@ -40,8 +40,10 @@ pub struct ConversationSummary {
 /// Message criteria are conjunctive. The time range is inclusive at the
 /// start and exclusive at the end, in milliseconds since the Unix epoch.
 /// Archived history is always a separate scope.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HistoryFilter {
+    /// Match the exact saved folder. A display name can refer to several roots.
+    pub workspace_root: Option<std::path::PathBuf>,
     pub role: Option<MessageRole>,
     pub since: Option<Timestamp>,
     pub before: Option<Timestamp>,
