@@ -2,6 +2,11 @@
 mod render;
 mod results;
 
+use std::{
+    hash::{BuildHasher as _, RandomState},
+    rc::Rc,
+};
+
 use super::transient::{Answer, Status};
 use super::*;
 use futures_util::StreamExt as _;
@@ -14,7 +19,6 @@ use gpui_kit::{
     },
 };
 use magenta_core::{ContextBudgetReport, EffortLevel, GenerationConfig, GenerationStream};
-use std::hash::{BuildHasher as _, RandomState};
 
 const SIDES: [&str; 2] = ["A", "B"];
 
@@ -120,10 +124,12 @@ pub(super) struct Round {
     question: SharedString,
     pub(super) replies: [Reply; 2],
     identities: Identities,
+    retry_allowed: bool,
 }
 
 pub(super) struct Reply {
     generation: GenerationConfig,
+    request: Rc<()>,
     pub(super) answer: Answer,
 }
 
@@ -154,11 +160,55 @@ impl Round {
     const fn hidden(&self) -> bool {
         matches!(self.identities, Identities::Hidden)
     }
+
+    fn retry_generation(
+        &self,
+        side: usize,
+        main: &MainView,
+        cx: &App,
+    ) -> Result<GenerationConfig, &'static str> {
+        let reply = &self.replies[side];
+        if reply.answer.task.is_some() {
+            return Err("This reply is still running.");
+        }
+        let original = &reply.generation;
+        if !self.retry_allowed
+            || main
+                .account_state
+                .connected()
+                .is_none_or(|account| account.provider != original.provider)
+            || !crate::settings::active_backend(cx).matches(&original.provider)
+        {
+            return Err("The connection changed. Edit the comparison to start again.");
+        }
+        if !main.model_catalog_state.is_loaded() {
+            return Err("Wait for the model list to load.");
+        }
+        let original_id = &original.model;
+        let model = main
+            .models
+            .iter()
+            .find(|model| {
+                model.provider == original.provider
+                    && &model.id == original_id
+                    && levels(model)
+                        .iter()
+                        .any(|effort| effort.wire_value() == original.effort.wire_value())
+            })
+            .ok_or("This reply’s original model or effort is unavailable.")?;
+        let generation = original.clone().with_limits(model.limits);
+        if generation.limits != original.limits {
+            SendMessage::temporary_budget(&generation, &[], &self.question)?;
+        }
+        Ok(generation)
+    }
 }
 
 impl Comparison {
     pub(super) fn stop(&mut self) {
         if let Some(round) = &mut self.round {
+            // An account transition ends this round's permission to send.
+            round.retry_allowed = false;
             for reply in &mut round.replies {
                 reply.answer.stop();
             }
@@ -426,10 +476,7 @@ impl MainView {
             let generation =
                 GenerationConfig::new(model.provider.clone(), model.id.clone(), effort.clone())
                     .with_limits(model.limits);
-            Reply {
-                generation,
-                answer: Self::stream_comparison(side, model.display_name.clone(), stream, cx),
-            }
+            Self::stream_comparison(side, model.display_name.clone(), generation, stream, cx)
         });
         let identities = if dialog.blind {
             Identities::Hidden
@@ -441,6 +488,7 @@ impl MainView {
                 question,
                 replies,
                 identities,
+                retry_allowed: true,
             });
             dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
             dialog.focused_side = None;
@@ -469,12 +517,49 @@ impl MainView {
         }
     }
 
+    fn rerun_comparison_reply(&mut self, side: usize, cx: &mut Context<'_, Self>) {
+        if self.close_requested.is_requested() {
+            return;
+        }
+        let Some(round) = self
+            .comparison
+            .as_ref()
+            .and_then(|dialog| dialog.round.as_ref())
+        else {
+            return;
+        };
+        let Ok(generation) = round.retry_generation(side, self, cx) else {
+            return;
+        };
+        let Ok(stream) = self
+            .send_message
+            .temporary_chat(&generation, &[], &round.question)
+        else {
+            return;
+        };
+        let model = round.replies[side].answer.model.clone();
+        let reply = Self::stream_comparison(side, model, generation, stream, cx);
+        if let Some(dialog) = &mut self.comparison
+            && let Some(round) = &mut dialog.round
+        {
+            round.replies[side] = reply;
+            dialog.scroll[side] = ScrollHandle::new();
+            if let Identities::Revealed(preference) = &mut round.identities {
+                *preference = None;
+            }
+            cx.notify();
+        }
+    }
+
     fn stream_comparison(
         side: usize,
         model: String,
+        generation: GenerationConfig,
         mut stream: GenerationStream,
         cx: &Context<'_, Self>,
-    ) -> Answer {
+    ) -> Reply {
+        let request = Rc::new(());
+        let current_request = Rc::clone(&request);
         let task = cx.spawn(async move |view, cx| {
             loop {
                 let event = stream.next().await;
@@ -486,7 +571,11 @@ impl MainView {
                     else {
                         return false;
                     };
-                    let more = round.replies[side].answer.accept(event, cx);
+                    let reply = &mut round.replies[side];
+                    if !Rc::ptr_eq(&reply.request, &current_request) {
+                        return false;
+                    }
+                    let more = reply.answer.accept(event, cx);
                     cx.notify();
                     more
                 });
@@ -495,7 +584,11 @@ impl MainView {
                 }
             }
         });
-        Answer::new(model, task)
+        Reply {
+            generation,
+            request,
+            answer: Answer::new(model, task),
+        }
     }
 
     fn dismiss_comparison(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

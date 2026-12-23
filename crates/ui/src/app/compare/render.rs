@@ -49,7 +49,7 @@ impl Comparison {
             .child(Self::header(running, compact, show_backend, cx))
             .child(self.round.as_ref().map_or_else(
                 || self.setup(main, compact, cx),
-                |round| self.results(round, width, cx),
+                |round| self.results(round, main, width, cx),
             ));
         div()
             .absolute()

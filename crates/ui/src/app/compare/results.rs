@@ -1,11 +1,12 @@
 use super::*;
-use crate::components::tabbable_button;
+use crate::components::{tabbable_button, visual::TabbableButton};
 use gpui_kit::component::{Disableable as _, clipboard::Clipboard};
 
 impl Comparison {
     pub(super) fn results(
         &self,
         round: &Round,
+        main: &MainView,
         width: gpui_kit::Pixels,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
@@ -23,12 +24,9 @@ impl Comparison {
             .pb(px(12.))
             .gap(px(12.))
             .children(
-                round
-                    .replies
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| current.is_none_or(|side| side == *index))
-                    .map(|(index, reply)| self.panel(reply, index, round.hidden(), cx)),
+                (0..2)
+                    .filter(|index| current.is_none_or(|side| side == *index))
+                    .map(|index| self.panel(round, index, main, cx)),
             );
         let edit = Button::new("compare-edit")
             .debug_selector(|| "compare-edit".into())
@@ -261,12 +259,12 @@ impl Comparison {
 
     fn panel(
         &self,
-        reply: &Reply,
+        round: &Round,
         index: usize,
-        hidden: bool,
+        main: &MainView,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
-        let answer = &reply.answer;
+        let answer = &round.replies[index].answer;
         let scroll = &self.scroll[index];
         let body = div()
             .id(("comparison-answer", index))
@@ -316,18 +314,20 @@ impl Comparison {
             .border_color(cx.theme().border)
             .rounded(px(10.))
             .bg(cx.theme().background)
-            .child(Self::answer_header(reply, index, hidden, cx))
+            .child(Self::answer_header(round, index, main, cx))
             .child(body)
             .into_any_element()
     }
 
     fn answer_header(
-        reply: &Reply,
+        round: &Round,
         index: usize,
-        hidden: bool,
+        main: &MainView,
         cx: &Context<'_, MainView>,
     ) -> impl IntoElement {
+        let reply = &round.replies[index];
         let answer = &reply.answer;
+        let hidden = round.hidden();
         let status = match answer.status {
             Status::Interrupted(reason) if reason != "Stopped" => "Incomplete",
             _ => answer.status.label(),
@@ -394,26 +394,60 @@ impl Comparison {
                         .tooltip("Copy reply as Markdown"),
                 )
             })
-            .when(answer.task.is_some(), |row| {
-                row.child(tabbable_button(
-                    Button::new(("comparison-stop", index))
-                        .debug_selector(move || format!("compare-stop-{index}"))
-                        .small()
-                        .outline()
-                        .label("Stop")
-                        .accessibility_label(format!("Stop reply {}", SIDES[index]))
-                        .on_click(cx.listener(move |main, _, _, cx| {
-                            if let Some(round) = main
-                                .comparison
-                                .as_mut()
-                                .and_then(|dialog| dialog.round.as_mut())
-                            {
-                                round.replies[index].answer.stop();
-                                cx.notify();
-                            }
-                        })),
-                    true,
-                ))
-            })
+            .child(Self::reply_action(round, index, main, cx))
+    }
+
+    fn reply_action(
+        round: &Round,
+        index: usize,
+        main: &MainView,
+        cx: &Context<'_, MainView>,
+    ) -> TabbableButton {
+        let answer = &round.replies[index].answer;
+        let button = Button::new(("comparison-reply-action", index))
+            .small()
+            .outline();
+        if answer.task.is_some() {
+            return tabbable_button(
+                button
+                    .debug_selector(move || format!("compare-stop-{index}"))
+                    .label("Stop")
+                    .accessibility_label(format!("Stop reply {}", SIDES[index]))
+                    .on_click(cx.listener(move |main, _, _, cx| {
+                        if let Some(round) = main
+                            .comparison
+                            .as_mut()
+                            .and_then(|dialog| dialog.round.as_mut())
+                        {
+                            round.replies[index].answer.stop();
+                            cx.notify();
+                        }
+                    })),
+                true,
+            );
+        }
+        let label = if answer.status == Status::Complete {
+            "Rerun"
+        } else {
+            "Retry"
+        };
+        let available = round.retry_generation(index, main, cx);
+        let enabled = available.is_ok();
+        let tooltip = available
+            .err()
+            .unwrap_or("Send a new request for this reply with the same model and effort");
+        tabbable_button(
+            button
+                .debug_selector(move || format!("compare-rerun-{index}"))
+                .icon(IconName::RefreshCw)
+                .label(label)
+                .accessibility_label(format!("{label} reply {}", SIDES[index]))
+                .tooltip(tooltip)
+                .disabled(!enabled)
+                .on_click(
+                    cx.listener(move |main, _, _, cx| main.rerun_comparison_reply(index, cx)),
+                ),
+            enabled,
+        )
     }
 }

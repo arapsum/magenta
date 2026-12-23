@@ -238,6 +238,74 @@ fn blind_models_can_be_revealed_on_compact_while_replies_are_pending(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn rerunning_a_reply_reuses_its_effort_and_leaves_the_other_stream_running(
+    cx: &mut TestAppContext,
+) {
+    let ports = connected();
+    ports.models.lock().truncate(1);
+    let (left, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    complete_reply(&ports, "Original right reply".into());
+    let (stopped, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    ports
+        .streams
+        .lock()
+        .push_back(Box::pin(futures_util::stream::iter([
+            Ok(GenerationEvent::TextDelta("Incomplete retry".into())),
+            Ok(GenerationEvent::Completed(GenerationOutcome::new(
+                FinishReason::Length,
+                None,
+            ))),
+        ])));
+    complete_reply(&ports, "Replacement right reply".into());
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 1100., 760.);
+    click(&mut visual, "compare-start");
+    left.unbounded_send(Ok(GenerationEvent::TextDelta("Left reply".into())))
+        .unwrap();
+    visual.run_until_parked();
+
+    click(&mut visual, "compare-rerun-1");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 3);
+    assert!(visual.debug_bounds("compare-markdown-1").is_none());
+    assert!(visual.debug_bounds("compare-markdown-0").is_some());
+    click(&mut visual, "compare-stop-1");
+    assert!(stopped.is_closed() && !left.is_closed());
+
+    click(&mut visual, "compare-rerun-1");
+    view.read_with(cx, |main, _| {
+        let round = main.comparison.as_ref().unwrap().round.as_ref().unwrap();
+        assert_eq!(
+            round.replies[1].answer.status.label(),
+            "Output limit reached"
+        );
+        assert_eq!(round.replies[1].answer.text, "Incomplete retry");
+    });
+    click(&mut visual, "compare-rerun-1");
+    assert!(!left.is_closed());
+    left.unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+        FinishReason::Stop,
+        None,
+    ))))
+    .unwrap();
+    visual.run_until_parked();
+    view.read_with(cx, |main, _| {
+        let round = main.comparison.as_ref().unwrap().round.as_ref().unwrap();
+        for reply in &round.replies {
+            assert_eq!(reply.answer.status.label(), "Complete");
+        }
+        assert_eq!(round.replies[0].answer.text, "Left reply");
+        assert_eq!(round.replies[1].answer.text, "Replacement right reply");
+    });
+    let requests = ports.captured.lock();
+    assert_eq!(requests.len(), 5);
+    assert_ne!(requests[0].generation.effort, requests[1].generation.effort);
+    assert!(requests[2..].iter().all(|request| request == &requests[1]));
+    drop(requests);
+    assert!(ports.saves.lock().is_empty());
+}
+
+#[gpui_kit::test]
 fn each_side_uses_the_effort_selected_in_its_own_menu(cx: &mut TestAppContext) {
     let ports = connected();
     let (mut visual, view) = open_comparison(cx, ports.clone(), 1040., 760.);
@@ -353,6 +421,8 @@ fn discovery_updates_open_choices_and_sign_out_stops_both_streams(cx: &mut TestA
     });
     visual.run_until_parked();
     assert!(a.is_closed() && b.is_closed());
+    click(&mut visual, "compare-rerun-0");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
     click(&mut visual, "compare-edit");
     assert!(visual.debug_bounds("compare-unavailable").is_some());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
