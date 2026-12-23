@@ -47,6 +47,27 @@ cover finding things and making decisions.
 | 9 | Prioritize the review inbox | Separate items that need a decision from ongoing work. Use icons with state labels and distinguish an empty inbox from failed discovery. | [Linear Inbox](https://linear.app/docs/inbox) |
 | 10 | Clarify first launch | Separate chat readiness from optional project tools. Remove the repeated welcome and keep setup actions visible at laptop sizes. | [Apple onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding) |
 
+## Twelve more desktop improvements
+
+This pass follows a conversation from the first reply to the point where
+someone returns to it, reads code or shares a transcript. The ranking puts
+frequent reading and navigation tasks first.
+
+| Rank | Improvement | How to check it |
+| --- | --- | --- |
+| 1 | Simplify message controls | Keep common actions and saved state visible. Group secondary actions behind a labeled disclosure that works in a narrow split. |
+| 2 | Jump directly to a question | List short previews of the user’s questions on the current page. Jump to one without typing a search or changing the draft. |
+| 3 | Fold long code blocks | Show line counts and let readers fold an individual long block. Copy must still return the full code. |
+| 4 | Make crowded tab strips legible | Mark unsent drafts and indicate how many tabs sit outside the visible strip. Keep running and unread indicators clear. |
+| 5 | Search the composer’s model picker | Filter long catalogs by display name or identifier. Preserve the current choice until a model is selected. |
+| 6 | Explain the selected model | Show catalog information and context and output limits near the choice. Make available effort levels usable in narrow windows. |
+| 7 | Orient readers within in-chat Find | Distinguish the author and position of a match. Give searching, no results and keyboard navigation clear, compact states. |
+| 8 | Preview theme choices | Make System, Light and Dark visually distinct and selectable from Appearance settings. |
+| 9 | Preview typography | Show a live example of interface and code typography next to the font controls. |
+| 10 | Distinguish file types | Carry recognizable, restrained file icons from the explorer into open file tabs. |
+| 11 | Give the empty workbench a purpose | Offer a direct way to open a file and a path back to recently closed files when available. |
+| 12 | Clarify transcript export | Explain Markdown and JSON at the point of selection. Keep the destination, sensitive content warning and actions clear in small windows. |
+
 ## Native previews
 
 These screenshots use in-memory examples and the same GPUI views as the
