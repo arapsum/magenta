@@ -1,0 +1,98 @@
+//! Native previews of the two-reply comparison and the synthesis draft.
+use super::*;
+use futures_channel::mpsc;
+use gpui_kit::ElementId;
+
+const QUESTION: &str = "How should our team hand off an incident between shifts?";
+const FIRST: &str = "### Start with what changed\n\nPut the current impact in the first sentence. The incoming shift should know who is affected and whether the situation is improving.\n\n1. **Name the owner.** Give the outgoing and incoming leads a moment to confirm the transfer.\n2. **Record the last action.** Include the result and when it was observed.\n3. **Set the next check.** Give it a time and name the signal to watch.\n\nKeep the longer timeline in the incident log so the handoff stays easy to scan.";
+const SECOND: &str = "### Write a note the next shift can act on\n\n> Checkout latency is back below 300 ms. The queue is still draining. Priya takes over at 18:00 and will check the backlog at 18:15.\n\nFollow the summary with two short sections.\n\n- **In progress** lists work someone has started and where it stands.\n- **If it gets worse** gives a threshold and an action, such as paging the on-call lead if the queue grows for ten minutes.\n\nHave the next owner repeat the next action before the outgoing shift leaves.";
+const UPDATED: &str = "### Use a short handoff with an explicit owner\n\nLead with the incident’s current impact and the latest confirmed change. Then record the incoming owner, the next check, and the conditions that should trigger escalation.\n\nClose the handoff by asking the incoming owner to confirm the plan.";
+
+fn press(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, id: impl Into<ElementId>) {
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
+#[test]
+#[ignore = "Exports comparison workflows through the native renderer"]
+fn export_comparison_previews() {
+    for (appearance, device, viewport) in [
+        (AppearanceMode::Dark, "dark", (1260., 800.)),
+        (AppearanceMode::Light, "compact", (390., 690.)),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, viewport, false);
+        let ports = Arc::new(TestPorts::default());
+        for (answer, output_tokens) in [(FIRST, 157), (SECOND, 173)] {
+            ports
+                .streams
+                .lock()
+                .push_back(Box::pin(futures_util::stream::iter([
+                    Ok(GenerationEvent::TextDelta(answer.into())),
+                    Ok(GenerationEvent::Completed(GenerationOutcome::new(
+                        FinishReason::Stop,
+                        Some(TokenUsage {
+                            input_tokens: 21,
+                            output_tokens,
+                        }),
+                    ))),
+                ])));
+        }
+        let (retry, stream) = mpsc::unbounded();
+        ports.streams.lock().push_back(Box::pin(stream));
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.send_message = SendMessage::new(ports.clone(), ports.clone());
+                main.set_model_catalog(
+                    vec![
+                        ModelDescriptor {
+                            display_name: "GPT-6.1 Terra".into(),
+                            ..model("gpt-6.1-terra")
+                        },
+                        ModelDescriptor {
+                            display_name: "GPT-6.1 Luna".into(),
+                            default_effort: EffortLevel::High,
+                            ..model("gpt-6.1-luna")
+                        },
+                    ],
+                    window,
+                    cx,
+                );
+                main.open_comparison(QUESTION.into(), window, cx);
+            });
+        })
+        .unwrap();
+        press(&mut cx, handle, "compare-blind");
+        if device == "dark" {
+            save(&mut cx, handle, "dark-comparison-setup");
+        }
+        press(&mut cx, handle, "compare-start");
+        save(&mut cx, handle, &format!("{device}-blind-comparison"));
+        if device == "compact" {
+            continue;
+        }
+        press(&mut cx, handle, "compare-vote-a");
+        save(&mut cx, handle, "dark-comparison-revealed");
+        press(&mut cx, handle, ("comparison-reply-action", 0_usize));
+        retry
+            .unbounded_send(Ok(GenerationEvent::TextDelta(UPDATED.into())))
+            .unwrap();
+        save(&mut cx, handle, "dark-comparison-rerun");
+        retry
+            .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+                FinishReason::Stop,
+                None,
+            ))))
+            .unwrap();
+        press(&mut cx, handle, "compare-synthesis");
+        view.read_with(&cx, |main, cx| {
+            assert!(main.tab.composer.read(cx).prompt_text(cx).contains(UPDATED));
+        });
+        assert_eq!(ports.requests.load(Ordering::SeqCst), 3);
+        save(&mut cx, handle, "dark-comparison-synthesis");
+    }
+}
