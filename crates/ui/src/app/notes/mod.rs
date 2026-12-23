@@ -1,4 +1,5 @@
 mod panel;
+mod preview;
 mod render;
 mod search;
 
@@ -148,6 +149,8 @@ struct Editor {
     base: NoteRevision,
     title: Entity<InputState>,
     body: Entity<TextareaState>,
+    scroll: ScrollHandle,
+    preview: Option<preview::NotePreview>,
     show_blocks: bool,
     _subscriptions: [Subscription; 2],
 }

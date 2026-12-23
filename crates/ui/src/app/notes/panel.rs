@@ -133,6 +133,8 @@ impl NotesPanel {
             base,
             title,
             body,
+            scroll: ScrollHandle::new(),
+            preview: None,
             show_blocks: false,
             _subscriptions: subscriptions,
         });
@@ -145,6 +147,9 @@ impl NotesPanel {
         }
         self.clear_feedback();
         match &self.screen {
+            Screen::Edit(editor) if editor.preview.is_some() && !explicit => {
+                self.set_preview(false, window, cx);
+            }
             Screen::Edit(editor) if editor.dirty(cx) && !explicit => {
                 self.error =
                     Some("Save the revision or discard your changes before leaving.".into());

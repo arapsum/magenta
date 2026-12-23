@@ -315,12 +315,16 @@ impl NotesPanel {
         v_flex()
             .flex_1()
             .min_h_0()
-            .child(
+            .child(self.editor_modes(editor, busy, cx))
+            .child(if let Some(preview) = &editor.preview {
+                preview.render(cx).into_any_element()
+            } else {
                 v_flex()
                     .id("note-editor-scroll")
                     .min_h_0()
                     .flex_1()
-                    .overflow_y_scrollbar()
+                    .track_scroll(&editor.scroll)
+                    .overflow_y_scroll()
                     .p(px(16.))
                     .gap(px(10.))
                     .child(div().font_medium().child("Title"))
@@ -362,8 +366,10 @@ impl NotesPanel {
                                     .disabled(busy)
                                     .aria_label("Note Markdown"),
                             ),
-                    ),
-            )
+                    )
+                    .vertical_scrollbar(&editor.scroll)
+                    .into_any_element()
+            })
             .child(self.editor_footer(editor, busy, cx))
             .into_any_element()
     }
@@ -581,7 +587,7 @@ fn note_preview(
         )
 }
 
-fn button(id: &'static str, label: &'static str) -> Button {
+pub(super) fn button(id: &'static str, label: &'static str) -> Button {
     Button::new(id)
         .label(label)
         .small()

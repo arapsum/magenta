@@ -292,3 +292,45 @@ fn opening_a_note_draft_preserves_editor_changes_until_the_revision_is_saved(
     assert_eq!(notes[0].revisions[1].markdown, "An unsaved revision");
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
+
+#[gpui_kit::test]
+fn notes_preview_preserves_unsaved_title_markdown_and_editor_focus(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let saved = note(1, &[("Implementation", "Saved Markdown")]);
+    ports.notes.lock().push(saved.clone());
+    let (window, _) = load_page(cx, ports.clone(), page(7));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.simulate_keystrokes(OPEN_NOTES);
+    visual.run_until_parked();
+    click(&mut visual, "open-note-1");
+    click(&mut visual, "note-title");
+    visual.simulate_keystrokes(SELECT_ALL);
+    visual.simulate_input("Updated implementation");
+    click(&mut visual, "note-body");
+    visual.simulate_keystrokes(SELECT_ALL);
+    let markdown = "### Décisions\n\n- **Keep** the current draft\n- Verify the example";
+    visual.simulate_input(markdown);
+
+    click(&mut visual, "note-preview-mode");
+    assert!(visual.debug_bounds("note-preview-content").is_some());
+    assert!(visual.debug_bounds("note-body").is_none());
+    assert_eq!(*ports.notes.lock(), [saved]);
+
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("note-preview-content").is_none());
+    visual.simulate_input(" before release");
+    click(&mut visual, "note-preview-mode");
+    click(&mut visual, "note-edit-mode");
+    click(&mut visual, "note-save");
+
+    let notes = ports.notes.lock();
+    assert_eq!(notes[0].revisions.len(), 2);
+    assert_eq!(notes[0].revisions[1].title, "Updated implementation");
+    assert_eq!(
+        notes[0].revisions[1].markdown,
+        format!("{markdown} before release")
+    );
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
