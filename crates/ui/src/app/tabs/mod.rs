@@ -1,4 +1,5 @@
 mod actions;
+mod face;
 mod questions;
 mod render;
 mod sessions;

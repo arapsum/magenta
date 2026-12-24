@@ -5,6 +5,7 @@ mod inline_code;
 mod language_art;
 mod markdown;
 mod math;
+pub mod motion;
 mod premium_markdown;
 pub mod prompt_input;
 mod provider_icon;

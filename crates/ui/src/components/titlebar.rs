@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, IntoElement, ParentElement, Styled as _, div};
 mod linux {
     use std::rc::Rc;
 
-    use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
+    use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex};
     use gpui_kit::{
         AnyElement, App, Context, Decorations, Entity, Hsla, InteractiveElement, IntoElement,
         MouseButton, ParentElement, Render, RenderOnce, StatefulInteractiveElement as _, Styled,
@@ -291,8 +291,9 @@ mod linux {
 
         h_flex()
             .id(button.id())
-            .w(px(24.0))
-            .h(px(24.0))
+            .size(px(24.))
+            .border_1()
+            .border_color(cx.theme().transparent)
             .flex_shrink_0()
             .items_center()
             .justify_center()
@@ -309,7 +310,7 @@ mod linux {
                     .bg(colors.active_background)
                     .text_color(colors.hover_foreground)
             })
-            .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
+            .focus_visible(|style| style.border_color(cx.theme().ring))
             .role(gpui_kit::Role::Button)
             .aria_label(details.aria_label)
             .track_focus(&focus_handle)
@@ -323,7 +324,7 @@ mod linux {
                 cx.stop_propagation();
                 activate_control(button, on_close.as_ref(), window, cx);
             })
-            .child(Icon::new(details.icon).small())
+            .child(Icon::new(details.icon).size(px(14.)))
             .into_any_element()
     }
 
@@ -381,11 +382,9 @@ mod linux {
     }
 
     fn control_foreground(window: &Window, cx: &App) -> Hsla {
-        cx.theme().foreground.opacity(if window.is_window_active() {
-            0.72
-        } else {
-            0.38
-        })
+        cx.theme()
+            .secondary_foreground
+            .opacity(if window.is_window_active() { 1. } else { 0.55 })
     }
 
     fn activate_control(

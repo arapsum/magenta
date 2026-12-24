@@ -166,6 +166,10 @@ fn save(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, name: &str) {
         cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
             .unwrap();
     }
+    // Settle one-shot transitions in virtual time, without sleeping on the GPU.
+    cx.advance_clock(std::time::Duration::from_millis(250));
+    cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+        .unwrap();
     let path = destination.join(format!("{name}.png"));
     cx.capture_screenshot(handle.into())
         .unwrap()

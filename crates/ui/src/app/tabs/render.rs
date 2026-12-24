@@ -248,7 +248,7 @@ impl MainView {
                 .small()
                 .h(px(30.))
                 .rounded(px(6.))
-                .icon(icon)
+                .icon(icon.size(px(15.)))
                 .accessibility_label(label)
                 .text_color(cx.theme().secondary_foreground)
                 .when(labels, |button| button.label(label).px(px(9.)))
@@ -388,13 +388,13 @@ impl MainView {
         let key = label.key;
         let selected = self.tabs.index == index;
         let theme = cx.theme();
-        let hover = theme.foreground.opacity(0.06);
+
         let mut tooltip = label.accessible_title();
         if let Some(model) = &label.model {
             tooltip.push_str(" · ");
             tooltip.push_str(&model.model.0);
         }
-        h_flex()
+        let row = h_flex()
             .id(("conversation-tab", key))
             .debug_selector(move || format!("conversation-tab-{index}"))
             .role(Role::Tab)
@@ -418,12 +418,8 @@ impl MainView {
             .text_size(px(13.))
             .text_color(theme.tab_foreground)
             .when(selected, |tab| {
-                tab.bg(theme.tab_active)
-                    .border_color(theme.border)
-                    .text_color(theme.tab_active_foreground)
-                    .font_medium()
+                tab.text_color(theme.tab_active_foreground).font_medium()
             })
-            .when(!selected, |tab| tab.hover(move |tab| tab.bg(hover)))
             .on_click(cx.listener(move |main, _, window, cx| {
                 main.start_navigation(Navigation::SelectTab(key), window, cx);
             }))
@@ -462,8 +458,8 @@ impl MainView {
                         cx.stop_propagation();
                         main.start_navigation(Navigation::CloseTab(key), window, cx);
                     })),
-            )
-            .into_any_element()
+            );
+        super::face::TabFace { key, selected, row }.into_any_element()
     }
 
     pub(in crate::app) fn set_activity_view(&self, mode: ActivityView, cx: &mut Context<'_, Self>) {
