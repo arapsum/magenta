@@ -9,6 +9,8 @@ The same three places should stay recognizable throughout that sequence.
   jump to a question, check notes or split the workspace on the right.
   On a crowded title bar, the question list moves into the tabs menu.
   Notes and temporary chat shrink to icons before moving into that menu.
+  Below 696 px the tab menu also offers **Search chats** and **Account
+  and settings**. Widening the window restores the previous sidebar state.
 - **Reading column** — Type above the tools. The model, effort and send
   action keep their positions when typing begins. A starter fills a draft
   for review. Attaching a folder reveals its name, files and changes.
@@ -77,6 +79,16 @@ mode. A wide temporary chat uses 65% of that dimming.
   line height of 1.56 times that size. User text keeps the interface size
   with 1.53 leading. Code uses the configured monospace size and 1.55
   leading. Headings scale from the reading size.
+- Inline code uses monospace and accent ink. Keep its background clear
+  so two examples on consecutive lines remain separate. Fill the matching
+  characters in search results even inside the selected row. Use full
+  secondary contrast for small timestamps. When restoring a long query,
+  show the end of the text beside the caret.
+- A Markdown fence closes only on the same marker with at least as many
+  characters. Copy keeps literal math examples intact. Live updates look
+  for formulas in changed and appended replies. At capacity the renderer
+  drops obsolete keys before considering new ones. If 128 live formulas
+  occupy the cache, additional expressions retain their TeX source.
 - Use 13 px labels, 11–12 px metadata, 15 px toolbar glyphs and 6 px
   between related controls. Reserve stronger weight for the active path,
   headings and section labels.
@@ -84,6 +96,19 @@ mode. A wide temporary chat uses 65% of that dimming.
   Keyboard focus uses a separate ring. Keep focus visible even when the
   selected file and the tree cursor differ. Keep native close buttons,
   overflow menus, keyboard cycling and drag regions intact.
+- Active conversation and file tabs share the same top light and
+  contact shadow. File tabs also carry a two-pixel magenta underline.
+  Give compact file tabs equal space, reserve room for the tab menu
+  and keep the full path in the close button label and tooltip.
+  Restore natural label widths when space allows.
+- In source files a slim magenta gutter mark shows the lines Attach
+  will include. The active-line tint follows the caret. A selection
+  ending at the start of the next line excludes that line. Keep the
+  gutter width stable and the read-only lock visible in narrow panes.
+- A selection in Search chats keeps its left marker when the search
+  field owns keyboard focus. Keep the mark inside the ten-pixel label
+  inset. An unchecked switch uses a neutral track with at least 3:1
+  contrast against both the reading and floating surfaces.
 - Magenta identifies the active control, live agent, send action and
   focus. Use green and red for Git additions and deletions, alongside
   the original signs. One gutter bar covers each run of changes inside
@@ -177,6 +202,25 @@ draft beside it. In Project Tasks, check the compact feedback footer and
 the full board. In the file viewer, pin a tab, narrow the window and switch
 files from the keyboard. The active file should remain visible and the
 tree outline should follow keyboard focus.
+
+Use the [native journey fixtures](../crates/ui/test/app/design_preview/journeys.rs)
+for repeatable checks with synthetic data.
+
+- Start in **Procedural Macros in Rust**. Type one character, insert a
+  multiline question and resize through the 560 px composer breakpoint.
+  Send stays put on the first key. The narrower controls should settle
+  without waiting for a pointer event.
+- In **Hono CRUD**, open `src/app.js`, inspect Changes and return to
+  Files. Select three lines and move focus to the explorer. Check that
+  the selected excerpt still agrees with Attach and that the active
+  file stays distinct from the keyboard cursor.
+- Open **Project Tasks** from an unsent draft. Check the empty brief,
+  enter a task and save it locally. Escape should restore the original
+  focus and keep the draft. Do not run an agent for a visual check.
+- With a locked keyring, compare the initial and settled frames at
+  720 × 660. Check that Retry, the reference and the composer fit.
+  After dismissal, use the account menu to revisit setup. Check the
+  provider action and Diagnostics at 16 px in the Settings window.
 
 The native tests check text and primary-action contrast of at least
 4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid
