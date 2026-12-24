@@ -25,6 +25,7 @@ mod discuss_change;
 mod export;
 mod file_bookmarks;
 mod finder;
+mod history_activity;
 mod history_search;
 mod notes;
 mod polish;
@@ -57,6 +58,9 @@ type EditBranchResult = StorageFuture<(Option<ConversationPage>, String)>;
 #[derive(Default)]
 struct TestPorts {
     fail_initialize: AtomicBool,
+    reply_log: Mutex<Vec<magenta_core::activity::ReplyActivity>>,
+    tool_log: Mutex<Vec<magenta_core::activity::ToolActivity>>,
+    tool_filters: Mutex<Vec<magenta_core::activity::ToolFilter>>,
     fail_save: AtomicBool,
     fail_models: AtomicBool,
     model_auth_expired: AtomicBool,
@@ -149,6 +153,40 @@ impl PromptStore for TestPorts {
 }
 
 impl ConversationStore for TestPorts {
+    fn reply_activity(
+        &self,
+        since: Timestamp,
+    ) -> StorageFuture<magenta_core::activity::ActivityPage<magenta_core::activity::ReplyActivity>>
+    {
+        let mut entries = self.reply_log.lock().clone();
+        entries.retain(|r| r.created_at >= since);
+        Box::pin(async move {
+            Ok(magenta_core::activity::ActivityPage {
+                entries,
+                has_more: false,
+            })
+        })
+    }
+
+    fn tool_activity(
+        &self,
+        filter: magenta_core::activity::ToolFilter,
+    ) -> StorageFuture<magenta_core::activity::ActivityPage<magenta_core::activity::ToolActivity>>
+    {
+        let mut entries = self.tool_log.lock().clone();
+        entries.retain(|tool| {
+            tool.tool.contains(&filter.query)
+                && (!filter.problems_only || tool.status == AssistantTraceStatus::Failed)
+        });
+        self.tool_filters.lock().push(filter);
+        Box::pin(async move {
+            Ok(magenta_core::activity::ActivityPage {
+                entries,
+                has_more: false,
+            })
+        })
+    }
+
     fn initialize(&self) -> StorageFuture<()> {
         if self.fail_initialize.load(Ordering::SeqCst) {
             failure()

@@ -477,6 +477,7 @@ impl MainView {
         self.storage_ready.is_ready()
             && self.saved_provider_matches(cx)
             && self.notes.is_none()
+            && self.activity.is_none()
             && self.visible_task_board().is_none()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()

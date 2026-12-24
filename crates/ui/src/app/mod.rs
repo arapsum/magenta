@@ -1,7 +1,9 @@
 mod account;
+mod activity;
 mod commits;
 mod compare;
 mod deletion;
+mod dialogs;
 mod export;
 mod finder;
 mod generation;
@@ -125,6 +127,7 @@ pub struct MainView {
     task_queue_windows: Vec<task_queue::OpenQueue>,
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
+    activity: Option<activity::Activity>,
     comparison: Option<compare::Comparison>,
     temporary: Option<temporary::TemporaryChat>,
     review_inbox: Option<review_inbox::ReviewInbox>,
@@ -289,29 +292,6 @@ impl PanelState {
 }
 
 impl MainView {
-    /// The finder can switch scopes in place. Other dialogs need exclusive focus.
-    const fn has_dialog(&self) -> bool {
-        self.review_inbox.is_some()
-            || self.session_board_is_open()
-            || self.visible_task_board().is_some()
-            || self.notes.is_some()
-            || self.library.is_some()
-            || self.worktrees.is_some()
-            || self.commits.is_some()
-            || self.comparison.is_some()
-            || self.temporary.is_some()
-            || self.export.is_some()
-            || self.pending_deletion.is_some()
-    }
-
-    fn can_open_dialog(&self, cx: &gpui_kit::App) -> bool {
-        !self.has_dialog()
-            && !self.finder_open.is_open()
-            && !self.close_requested.is_requested()
-            && !self.sidebar.read(cx).rename_is_open()
-            && !self.tab.conversation.read(cx).attachment_preview_is_open()
-    }
-
     pub fn new(
         send_message: SendMessage,
         regenerate_message: RegenerateMessage,
@@ -385,6 +365,7 @@ impl MainView {
             task_queue_windows: Vec::new(),
             note_store: services.note_store,
             notes: None,
+            activity: None,
             comparison: None,
             temporary: None,
             review_inbox: None,

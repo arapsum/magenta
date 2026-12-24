@@ -89,6 +89,7 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     export::bind_keys(cx);
     prompts::bind_keys(cx);
     notes::bind_keys(cx);
+    activity::bind_keys(cx);
     review_inbox::bind_keys(cx);
     compare::bind_keys(cx);
     temporary::bind_keys(cx);

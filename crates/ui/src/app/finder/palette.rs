@@ -7,6 +7,8 @@ pub(super) enum Command {
     NewTab,
     Library,
     Notes,
+    Insights,
+    ToolHistory,
     Inbox,
     SessionBoard,
     JumpAttention,
@@ -43,10 +45,12 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 36] = [
+    const ALL: [Self; 38] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
+        Self::Insights,
+        Self::ToolHistory,
         Self::Inbox,
         Self::SessionBoard,
         Self::JumpAttention,
@@ -87,6 +91,8 @@ impl Command {
             Self::NewTab => "New chat tab",
             Self::Library => "Prompt library",
             Self::Notes => "Working notes",
+            Self::Insights => "Activity insights",
+            Self::ToolHistory => "Tool activity history",
             Self::Inbox => "Review inbox",
             Self::SessionBoard => "Session board",
             Self::JumpAttention => "Jump to attention",
@@ -130,6 +136,8 @@ impl Command {
             Self::NewTab => Glyph::MessageSquarePlus,
             Self::Library => Glyph::BookOpen,
             Self::Notes => Glyph::NotebookPen,
+            Self::Insights => Glyph::ChartColumn,
+            Self::ToolHistory => Glyph::Wrench,
             Self::Inbox => Glyph::Inbox,
             Self::SessionBoard => Glyph::Layers,
             Self::JumpAttention => Glyph::ArrowDown,
@@ -166,6 +174,8 @@ impl Command {
             Self::NewTab => "create conversation draft",
             Self::Library => "template saved tasks run variables",
             Self::Notes => "markdown revision document",
+            Self::Insights => "usage daily models tokens projects statistics history",
+            Self::ToolHistory => "search runs calls errors failed stopped rejected",
             Self::Inbox => "approvals running responses changes",
             Self::SessionBoard => "open chats background work running idle agent status",
             Self::JumpAttention => "next pending decision approval question workspace review",
@@ -307,6 +317,8 @@ impl MainView {
             Command::NewTab => self.on_tab_action(tabs::TabAction::New, window, cx),
             Command::Library => self.open_prompt_library(None, window, cx),
             Command::Notes => self.open_notes(None, window, cx),
+            Command::Insights => self.open_activity(activity::Scope::Insights, window, cx),
+            Command::ToolHistory => self.open_activity(activity::Scope::Tools, window, cx),
             Command::Inbox => self.open_review_inbox(window, cx),
             Command::SessionBoard => self.on_tab_action(tabs::TabAction::SessionBoard, window, cx),
             Command::JumpAttention => {

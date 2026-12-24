@@ -5,6 +5,7 @@ mod branches;
 mod code_search;
 mod commits;
 mod comparison;
+mod history_tools;
 mod notes;
 mod panels;
 mod picker;
@@ -65,6 +66,7 @@ fn preview(
     });
     let ports = Arc::new(TestPorts::default());
     panels::populate(&ports);
+    history_activity::seed_history(&ports);
     reading::populate(&ports);
     sharing::populate(&ports);
     search::populate(&ports);

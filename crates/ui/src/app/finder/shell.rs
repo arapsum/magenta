@@ -239,6 +239,21 @@ impl MainView {
             .child(div().flex_1().min_w_0().child(input))
             .when(self.finder_scope == FinderScope::Chats, |row| {
                 row.child(self.saved_search_controls(width, cx))
+                    .when(width >= px(480.), |row| {
+                        row.child(
+                            Button::new("finder-activity")
+                                .ghost()
+                                .small()
+                                .icon(Icon::new(Glyph::ChartColumn))
+                                .debug_selector(|| "finder-activity".into())
+                                .accessibility_label("Activity history")
+                                .tooltip("Activity history")
+                                .on_click(cx.listener(|main, _, window, cx| {
+                                    main.close_finder(window, cx);
+                                    main.open_activity(activity::Scope::Insights, window, cx);
+                                })),
+                        )
+                    })
             })
             .child(
                 Button::new("close-finder")

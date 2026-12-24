@@ -374,6 +374,9 @@ impl MainView {
             .when_some(self.visible_task_board(), |this, tasks| {
                 this.child(tasks.render(viewport_width, cx))
             })
+            .when_some(self.activity.as_ref(), |this, activity| {
+                this.child(activity.view.clone())
+            })
             .when_some(self.notes.as_ref(), |this, notes| {
                 this.child(notes.view.clone())
             })
