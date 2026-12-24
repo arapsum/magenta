@@ -84,6 +84,7 @@ impl MainView {
         &self,
         content: AnyElement,
         width: gpui_kit::Pixels,
+        height: gpui_kit::Pixels,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let view = cx.entity();
@@ -173,7 +174,7 @@ impl MainView {
                                     })
                                     .child(content)
                                     .into_any_element(),
-                                width,
+                                gpui_kit::size(width, height),
                                 cx,
                             ),
                         ),
@@ -337,7 +338,7 @@ impl MainView {
             .size_full()
             .bg(cx.theme().tokens.background.background)
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
-            .child(self.main_panel(content, panel_width, cx))
+            .child(self.main_panel(content, panel_width, viewport.height, cx))
             .when(self.finder_open.is_open(), |this| {
                 this.child(self.finder_overlay(viewport_width, cx))
             })
@@ -375,6 +376,9 @@ impl MainView {
             })
             .when_some(self.notes.as_ref(), |this, notes| {
                 this.child(notes.view.clone())
+            })
+            .when_some(self.render_session_board(viewport, cx), |this, board| {
+                this.child(board)
             })
             .when_some(self.render_review_inbox(cx), |this, inbox| {
                 this.child(inbox)

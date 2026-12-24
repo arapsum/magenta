@@ -292,6 +292,7 @@ impl MainView {
     /// The finder can switch scopes in place. Other dialogs need exclusive focus.
     const fn has_dialog(&self) -> bool {
         self.review_inbox.is_some()
+            || self.session_board_is_open()
             || self.visible_task_board().is_some()
             || self.notes.is_some()
             || self.library.is_some()
