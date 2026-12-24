@@ -64,10 +64,11 @@ impl AgentWorkbench {
                 diff.selected_hunk.min(hunk_lines.len().saturating_sub(1))
             });
         let diff_editor = Self::new_editor(window, cx, "diff");
-        apply_diff(&diff_editor, &diff_text, window, cx);
+        let gutter = apply_diff(&diff_editor, &diff_text, window, cx);
         self.git_review.invalidate_diff(&snapshot);
         let area = snapshot.area;
         let diff = WorkbenchDiff {
+            gutter: Some(gutter),
             editor: Some(diff_editor),
             raw: diff_text,
             call_id: String::new(),

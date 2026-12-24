@@ -220,6 +220,7 @@ impl AgentWorkbench {
             .h(px(36.))
             .px(px(4.))
             .toggled(selected)
+            .when(selected, |button| button.bg(cx.theme().sidebar_accent))
             .accessibility_label(format!(
                 "{} {tooltip}, view committed diff{}",
                 kind_label(file.kind),
@@ -290,6 +291,7 @@ impl AgentWorkbench {
                         .flex_none()
                         .gap(px(5.))
                         .py(px(8.))
+                        .bg(cx.theme().secondary)
                         .px(px(12.))
                         .border_b_1()
                         .border_color(cx.theme().border)
@@ -305,7 +307,7 @@ impl AgentWorkbench {
                                     div()
                                         .flex_1()
                                         .text_size(px(11.))
-                                        .font_medium()
+                                        .text_color(cx.theme().secondary_foreground)
                                         .child("Committed branch diff"),
                                 )
                                 .child(
@@ -327,15 +329,15 @@ impl AgentWorkbench {
                         )
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .font_medium()
+                                .text_size(crate::components::visual::LABEL_SIZE)
+                                .font_semibold()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
                                 .child(path),
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(crate::components::visual::CAPTION_SIZE)
                                 .text_color(cx.theme().muted_foreground)
                                 .whitespace_nowrap()
                                 .text_ellipsis()
@@ -399,7 +401,7 @@ impl AgentWorkbench {
                 .flex_wrap()
                 .gap(px(5.))
                 .when(preview.reviewable, |actions| {
-                    actions.child(review_button(marked, move |_, _, cx| {
+                    actions.child(review_button(marked, cx, move |_, _, cx| {
                         mark.update(cx, |workbench, cx| {
                             workbench.toggle_branch_review(&comparison, &file, cx);
                         });

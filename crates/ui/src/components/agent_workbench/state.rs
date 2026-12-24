@@ -224,11 +224,19 @@ impl AgentWorkbench {
             tab.state = TabLoadState::Ready;
             tab.install_document(&document, preview, window, cx);
 
-            if let Some(editor) = &diff_editor {
-                apply_diff(editor, &diff, window, cx);
+            // Repeated updates can share an editor. Retire its previous
+            // collection before replacing the text so bars cannot stack.
+            if same_call
+                && let Some(gutter) = tab.diff.as_ref().and_then(|diff| diff.gutter.as_ref())
+            {
+                gutter.dispose(cx);
             }
+            let gutter = diff_editor
+                .as_ref()
+                .map(|editor| apply_diff(editor, &diff, window, cx));
 
             tab.diff = Some(WorkbenchDiff {
+                gutter,
                 editor: diff_editor,
                 raw: diff,
                 call_id,
@@ -255,12 +263,13 @@ impl AgentWorkbench {
         } else {
             let editor = Self::new_editor(window, cx, "text");
 
-            if let Some(diff_editor) = &diff_editor {
-                apply_diff(diff_editor, &diff, window, cx);
-            }
+            let gutter = diff_editor
+                .as_ref()
+                .map(|editor| apply_diff(editor, &diff, window, cx));
 
             let mut tab = WorkbenchTab {
                 diff: Some(WorkbenchDiff {
+                    gutter,
                     editor: diff_editor,
                     raw: diff,
                     call_id,

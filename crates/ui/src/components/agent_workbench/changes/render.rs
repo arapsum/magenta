@@ -1,6 +1,7 @@
 use super::filters::{kind_label, path_matches, status_marker};
 use super::review_render::review_progress;
 use super::*;
+use crate::components::visual;
 use magenta_core::RepositoryChange;
 
 impl AgentWorkbench {
@@ -105,10 +106,7 @@ impl AgentWorkbench {
             .gap(px(2.))
             .p(px(2.))
             .rounded(px(6.))
-            .bg(crate::components::visual::surface(
-                crate::components::visual::SurfaceLevel::Recessed,
-                cx,
-            ))
+            .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
             .children(
                 [
                     (
@@ -133,7 +131,8 @@ impl AgentWorkbench {
                         .toggled(active)
                         .when(active, |button| {
                             button
-                                .bg(cx.theme().secondary)
+                                .bg(cx.theme().tab_active)
+                                .shadow(visual::elevation(visual::Elevation::Control, cx))
                                 .text_color(cx.theme().foreground)
                         })
                         .on_click(move |_, _, cx| {

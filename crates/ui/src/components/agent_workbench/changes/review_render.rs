@@ -41,7 +41,7 @@ impl AgentWorkbench {
                 ))
             })
             .when(can_mark, |buttons| {
-                buttons.child(review_button(marked, move |_, _, cx| {
+                buttons.child(review_button(marked, cx, move |_, _, cx| {
                     review_view.update(cx, |workbench, cx| {
                         workbench.toggle_worktree_review(Arc::clone(&mark_snapshot), cx);
                     });
@@ -59,6 +59,7 @@ impl AgentWorkbench {
                 .py(px(5.))
                 .border_b_1()
                 .border_color(cx.theme().border)
+                .bg(cx.theme().secondary)
                 .child(buttons)
                 .when_some(
                     self.git_review
@@ -307,6 +308,7 @@ impl AgentWorkbench {
 
 pub(super) fn review_button(
     marked: bool,
+    cx: &App,
     click: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     Button::new("mark-git-reviewed")
@@ -329,6 +331,11 @@ pub(super) fn review_button(
             "Mark diff reviewed"
         })
         .toggled(marked)
+        .when(marked, |button| {
+            button
+                .bg(cx.theme().success.opacity(0.13))
+                .text_color(cx.theme().success)
+        })
         .on_click(click)
         .map(|button| tabbable_button(button, true))
 }

@@ -10,6 +10,7 @@ mod explorer;
 mod file_actions;
 mod file_icons;
 mod footer;
+mod gutter;
 mod header;
 mod landmarks;
 mod locations;
@@ -33,7 +34,10 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _, Toggle, ToggleGroup},
     h_flex,
-    input::{Editor, EditorState, Input, InputEvent, InputState, Position, TabSize},
+    input::{
+        Editor, EditorState, GutterDecorationCollection, Input, InputEvent, InputState, Position,
+        TabSize,
+    },
     list::ListItem,
     resizable::{h_resizable, resizable_panel},
     scroll::ScrollableElement as _,
@@ -206,6 +210,7 @@ enum WorkbenchViewMode {
 }
 
 struct WorkbenchDiff {
+    gutter: Option<GutterDecorationCollection>,
     editor: Option<Entity<EditorState>>,
     raw: String,
     call_id: String,
@@ -375,11 +380,12 @@ fn apply_diff(
     diff: &str,
     window: &mut Window,
     cx: &mut Context<'_, AgentWorkbench>,
-) {
+) -> GutterDecorationCollection {
     editor.update(cx, |editor, cx| {
         editor.set_highlighter("diff", cx);
         editor.set_value(diff.to_owned(), window, cx);
-    });
+        editor.create_gutter_decorations_collection(gutter::marks(diff), cx)
+    })
 }
 
 fn set_diff_cursor(
