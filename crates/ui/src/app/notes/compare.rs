@@ -202,6 +202,10 @@ impl MarkdownChanges {
                 .hunk_separator(DiffHunkSeparator::Simple)
                 .syntax_highlight(false)
                 .soft_wrap(true)
+                // Keep the grid inset while the rounded wrapper draws the frame.
+                .border_0()
+                .p(px(1.))
+                .bg(theme.transparent)
                 .size_full()
                 .into_any_element(),
             Self::Unchanged => diff_notice("note-diff-unchanged", UNCHANGED, cx).into_any_element(),
