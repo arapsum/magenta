@@ -326,8 +326,14 @@ fn reused_tab_clears_late_failure_before_displaying_history(cx: &mut TestAppCont
     after_late_failure(cx, NextAction::Reuse);
 }
 
+#[gpui_kit::test]
+fn failed_history_load_keeps_the_draft_notice_until_retry(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::FailedLoad);
+}
+
 #[derive(Clone, Copy)]
 enum NextAction {
+    FailedLoad,
     QueuedSwitch,
     Reuse,
     Wait,
@@ -387,11 +393,20 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
         .join("../../assets/magenta-workbench-empty.png");
     let other = !matches!(action, NextAction::Reuse);
     let sender = remove_while_preparing(&mut visual, cx, &ports, &good, other);
-    if matches!(action, NextAction::QueuedSwitch) {
-        visual.update(|window, cx| view.update(cx, |main, cx| main.navigate(None, window, cx)));
+    if matches!(action, NextAction::QueuedSwitch | NextAction::FailedLoad) {
+        // An unseeded conversation fails to load in the test store.
+        let target = matches!(action, NextAction::FailedLoad).then_some(ConversationId(44));
+        visual.update(|window, cx| view.update(cx, |main, cx| main.navigate(target, window, cx)));
     }
     sender.send(()).unwrap();
     settle(&visual);
+    if matches!(action, NextAction::FailedLoad) {
+        view.read_with(cx, |main, cx| {
+            assert!(main.history_error.is_some());
+            assert_eq!(main.tab.key(), key);
+            assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Compare these");
+        });
+    }
     if matches!(action, NextAction::QueuedSwitch) {
         view.read_with(cx, |main, _| assert_ne!(main.tab.key(), key));
         assert_eq!(notice_count(&mut visual), 0);
@@ -426,8 +441,16 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
             assert_eq!(notice_count(&mut visual), 0);
         }
         NextAction::Switch | NextAction::QueuedSwitch => {}
-        NextAction::Resend => {
-            *ports.prepared_turn.lock() = Some(super::titles::turn("Compare these", 2));
+        NextAction::Resend | NextAction::FailedLoad => {
+            visual.simulate_input("!");
+            settle(&visual);
+            assert_eq!(notice_count(&mut visual), 1);
+            view.read_with(cx, |main, cx| {
+                let request = main.tab.composer.read(cx).request(cx).unwrap();
+                assert_eq!(request.prompt.as_ref(), "Compare these!");
+                assert_eq!(request.attachments, [good]);
+            });
+            *ports.prepared_turn.lock() = Some(super::titles::turn("Compare these!", 2));
             let _reply = super::temporary::queue(&ports);
             let _title = super::temporary::queue(&ports);
             let retry = visual.debug_bounds("prompt-submit").unwrap();
