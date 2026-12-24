@@ -71,6 +71,7 @@ pub struct PromptRequest {
 
 #[derive(Clone, Debug)]
 pub enum PromptComposerEvent {
+    ExplainError(ErrorPresentation),
     Submit(Box<PromptRequest>),
     Cancel,
     OpenPromptLibrary,

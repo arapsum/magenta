@@ -23,6 +23,7 @@ mod compare;
 mod design_preview;
 mod discuss_change;
 mod export;
+mod feedback;
 mod file_bookmarks;
 mod finder;
 mod history_activity;

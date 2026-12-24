@@ -69,23 +69,6 @@ impl MainView {
         }
     }
 
-    /// The composer immediately below the start panel already explains the
-    /// blocking error. Keep the reference with its failing setup check.
-    pub(super) fn landing_readiness(&self, cx: &App) -> SetupReadiness {
-        let mut setup = self.setup_readiness(cx);
-        if let Some(error) = self.tab.composer.read(cx).blocking_error() {
-            if let AccountState::Failed { error: account, .. } = &self.account_state
-                && *account == error
-                && crate::settings::active_backend(cx) == magenta_core::ChatBackend::OpenAi
-            {
-                setup.account.detail = format!("{}\nReference: {}", error.title, error.code);
-            } else if self.model_catalog_state == ModelCatalogState::Failed(error) {
-                setup.models.detail = format!("{}\nReference: {}", error.title, error.code);
-            }
-        }
-        setup
-    }
-
     pub(crate) fn setup_readiness(&self, cx: &App) -> SetupReadiness {
         let settings = crate::settings::current(cx);
         let backend = crate::settings::active_backend(cx);
@@ -226,6 +209,7 @@ impl MainView {
                 match result {
                     Ok(()) => {
                         crate::settings::replace(next, cx);
+                        main.sync_prompt_feedback(window, cx);
                         main.setup_error = None;
                         if focus_composer && !main.has_dialog() && !main.finder_open.is_open() {
                             main.tab.composer.update(cx, |composer, cx| {
@@ -283,7 +267,7 @@ fn account_item(state: &AccountState) -> SetupItem {
         },
         AccountState::Failed { error, .. } => SetupItem {
             title: "ChatGPT account",
-            detail: format!("{} Reference: {}", error.message, error.code),
+            detail: format!("{}\nReference: {}", error.message, error.code),
             state: SetupItemState::Attention,
         },
     }
@@ -331,7 +315,7 @@ fn model_item(
         }
         ModelCatalogState::Failed(error) => SetupItem {
             title: "Default model",
-            detail: format!("{} Reference: {}", error.message, error.code),
+            detail: format!("{}\nReference: {}", error.message, error.code),
             state: SetupItemState::Attention,
         },
     }

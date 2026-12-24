@@ -240,6 +240,7 @@ impl MainView {
                     }
                 }
                 main.apply_generation_defaults(window, cx);
+                main.sync_prompt_feedback(window, cx);
                 main.sync_settings_setup(cx);
                 cx.notify();
             });

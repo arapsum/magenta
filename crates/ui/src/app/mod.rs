@@ -5,6 +5,7 @@ mod compare;
 mod deletion;
 mod dialogs;
 mod export;
+mod feedback;
 mod finder;
 mod generation;
 mod history;
@@ -91,6 +92,7 @@ pub struct MainView {
     tab: ConversationTab,
     tabs: tabs::Tabs,
     tab_subscriptions: Vec<Subscription>,
+    feedback: feedback::PromptFeedback,
     send_message: SendMessage,
     agent: Option<RunWorkspaceAgent>,
     regenerate_message: RegenerateMessage,
@@ -327,6 +329,7 @@ impl MainView {
             tab,
             tabs,
             tab_subscriptions,
+            feedback: feedback::PromptFeedback::default(),
             send_message,
             agent: services.agent,
             regenerate_message,
@@ -453,13 +456,14 @@ impl MainView {
 
     fn subscribe_to_tab(
         tab: &ConversationTab,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Vec<Subscription> {
         let composer = &tab.composer;
         let mut draft_visible = composer.read(cx).has_draft(cx);
         let mut subscriptions = vec![
-            cx.observe(composer, move |main, composer, cx| {
+            cx.observe_in(composer, window, move |main, composer, window, cx| {
+                main.sync_prompt_feedback(window, cx);
                 let has_draft = composer.read(cx).has_draft(cx);
                 if main.tab.id.is_none() || has_draft != draft_visible {
                     cx.notify();
@@ -470,6 +474,9 @@ impl MainView {
                 composer,
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
+                    PromptComposerEvent::ExplainError(error) => {
+                        main.explain_prompt_error(*error, window, cx);
+                    }
                     PromptComposerEvent::Submit(request) => {
                         if main.has_dialog() || main.finder_open.is_open() {
                             return;

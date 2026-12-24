@@ -246,15 +246,9 @@ fn locked_keyring_keeps_recovery_and_the_composer_visible_after_resize(cx: &mut 
     assert!(recovery.top() > px(0.) && recovery.bottom() <= surface.top());
     assert!(send.bottom() <= px(660.) && send.right() <= surface.right());
     view.read_with(cx, |main, cx| {
-        let detail = main.landing_readiness(cx).account.detail;
+        let detail = main.setup_readiness(cx).account.detail;
         let error = main.tab.composer.read(cx).blocking_error().unwrap();
         assert!(detail.contains(error.code));
-        assert!(!detail.contains(error.message));
-        assert!(
-            main.setup_readiness(cx)
-                .account
-                .detail
-                .contains(error.message)
-        );
+        assert!(detail.contains(error.message));
     });
 }

@@ -545,20 +545,26 @@ struct ErrorNotification;
 #[must_use]
 pub fn notification_for_error(error: &MagentaError) -> Notification {
     let presentation = error.presentation();
+    error_toast(presentation)
+        .id1::<ErrorNotification>(presentation.code)
+        .message(format!(
+            "{} Reference: {}",
+            presentation.message, presentation.code
+        ))
+        .autohide(presentation.severity == ErrorSeverity::Warning)
+}
+
+pub fn error_toast(presentation: ErrorPresentation) -> Notification {
     let notification_type = match presentation.severity {
         ErrorSeverity::Warning => NotificationType::Warning,
         ErrorSeverity::Error => NotificationType::Error,
     };
 
     Notification::new()
-        .id1::<ErrorNotification>(presentation.code)
         .title(presentation.title)
-        .message(format!(
-            "{} Reference: {}",
-            presentation.message, presentation.code
-        ))
+        .message(presentation.message)
         .with_type(notification_type)
-        .autohide(presentation.severity == ErrorSeverity::Warning)
+        .autohide(true)
 }
 
 #[cfg(test)]

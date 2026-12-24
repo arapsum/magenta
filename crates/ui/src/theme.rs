@@ -168,6 +168,10 @@ fn apply_config(theme: Rc<ThemeConfig>, cx: &mut App) {
     }
 
     Theme::change(mode, None, cx);
+    // Keep both stack margins inside a compact 360 px window.
+    let stack = &mut Theme::global_mut(cx).notification;
+    stack.width = gpui_kit::px(320.);
+    stack.margins.top = crate::components::titlebar::TITLE_BAR_HEIGHT + gpui_kit::px(12.);
     if !has_custom_highlight {
         Theme::global_mut(cx).highlight_theme = if mode.is_dark() {
             HighlightTheme::default_dark()

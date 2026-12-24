@@ -9,13 +9,15 @@ use crate::{ErrorPresentation, MagentaError};
 impl PromptComposer {
     pub(super) fn choose_attachments(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         if self.attachments.len() >= MAX_ATTACHMENTS {
-            self.inline_error = Some(ErrorPresentation {
-                code: "MAG-ATTACHMENT-COUNT",
-                severity: crate::ErrorSeverity::Warning,
-                title: "Four images already attached",
-                message: "Remove an image before adding another attachment.",
-            });
-            cx.notify();
+            self.set_inline_error(
+                ErrorPresentation {
+                    code: "MAG-ATTACHMENT-COUNT",
+                    severity: crate::ErrorSeverity::Warning,
+                    title: "Four images already attached",
+                    message: "Remove an image before adding another attachment.",
+                },
+                cx,
+            );
             return;
         }
 
@@ -103,14 +105,15 @@ impl PromptComposer {
         let skipped = unsupported + unreadable + too_large + duplicates + overflow;
         if skipped > 0 {
             let _ = (unsupported, unreadable, too_large, duplicates, overflow);
-            self.inline_error = Some(ErrorPresentation {
+            self.set_inline_error(ErrorPresentation {
                 code: "MAG-ATTACHMENT-SKIPPED",
                 severity: crate::ErrorSeverity::Warning,
                 title: "Some images were not added",
                 message: "Some selected images were unsupported, unreadable, too large, duplicated, or beyond the four-image limit.",
-            });
+            }, cx);
+        } else {
+            cx.notify();
         }
-        cx.notify();
     }
 
     pub(super) fn remove_attachment(&mut self, path: &Path, cx: &mut Context<'_, Self>) {

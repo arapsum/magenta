@@ -258,6 +258,7 @@ impl MainView {
         self.sync_settings_setup(cx);
         self.refresh_composer_blocking_error(cx);
         self.update_composer_availability(cx);
+        self.sync_prompt_feedback(window, cx);
         cx.notify();
     }
 

@@ -1,6 +1,5 @@
 use super::*;
 use crate::components::visual::tabbable_button;
-use gpui_kit::{Role, StatefulInteractiveElement as _};
 
 impl PromptComposer {
     pub(super) fn render_input_content(&self, cx: &Context<'_, Self>) -> AnyElement {
@@ -11,50 +10,6 @@ impl PromptComposer {
             .w_full()
             .min_h_0()
             .gap(px(7.))
-            .when_some(self.inline_error(), |this, error| {
-                this.child(
-                    h_flex()
-                        .id("prompt-inline-error")
-                        .role(Role::Alert)
-                        .aria_label(format!("{}. {}", error.title, error.message))
-                        .items_start()
-                        .gap(px(6.))
-                        .text_size(px(12.))
-                        .text_color(cx.theme().danger)
-                        .child(Icon::new(IconName::CircleX).xsmall())
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .whitespace_normal()
-                                .gap(px(2.))
-                                .child(div().font_medium().child(error.title))
-                                .child(div().child(error.message)),
-                        ),
-                )
-            })
-            .when_some(self.blocking_error(), |this, error| {
-                this.child(
-                    h_flex()
-                        .id("prompt-blocking-error")
-                        .role(Role::Status)
-                        .aria_label(format!("{}. {}", error.title, error.message))
-                        .items_start()
-                        .gap(px(6.))
-                        .text_size(px(12.))
-                        .text_color(cx.theme().warning)
-                        .child(Icon::new(IconName::CircleX).xsmall())
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .whitespace_normal()
-                                .gap(px(2.))
-                                .child(div().font_medium().child(error.title))
-                                .child(div().child(error.message)),
-                        ),
-                )
-            })
             .when(self.is_model_retry(), |this| {
                 let cancel = view.clone();
                 this.child(

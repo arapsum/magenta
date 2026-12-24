@@ -308,6 +308,9 @@ impl PromptComposer {
         error: ErrorPresentation,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.inline_error == Some(error) {
+            cx.emit(PromptComposerEvent::ExplainError(error));
+        }
         self.inline_error = Some(error);
         cx.notify();
     }

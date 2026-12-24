@@ -80,7 +80,10 @@ impl PromptComposer {
             return Some("Finish the command before sending");
         }
         if self.model.is_none() || !self.active_model_available() {
-            return Some("Choose an available model");
+            return Some(
+                self.blocking_error
+                    .map_or("Choose an available model", |error| error.message),
+            );
         }
         if self.effort.is_none() || !self.active_effort_available() {
             return Some("Choose an available effort level");
@@ -211,6 +214,11 @@ impl PromptComposer {
             && let Some(request) = self.request(cx)
         {
             cx.emit(PromptComposerEvent::Submit(Box::new(request)));
+        } else if !self.is_generating()
+            && self.has_draft(cx)
+            && let Some(error) = self.blocking_error
+        {
+            cx.emit(PromptComposerEvent::ExplainError(error));
         }
     }
 
