@@ -41,6 +41,7 @@ pub(super) struct BoardView {
     refresh_error: Option<String>,
     focus: FocusHandle,
     folded: [bool; 4],
+    viewport: Option<(bool, gpui_kit::Size<Pixels>)>,
     scroll: [ScrollHandle; 4],
     stack: ScrollHandle,
 }
@@ -54,6 +55,7 @@ impl BoardView {
             refresh_error: None,
             focus: cx.focus_handle().tab_stop(true),
             folded: [false; 4],
+            viewport: None,
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             stack: ScrollHandle::new(),
         }

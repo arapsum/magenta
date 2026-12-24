@@ -1,6 +1,7 @@
 use super::*;
 use crate::components::motion;
 use crate::components::visual::{SurfaceLevel, surface};
+use gpui_kit::base::ElementExt as _;
 
 impl TaskPanel {
     fn layout_button(&self, board: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
@@ -245,6 +246,8 @@ impl TaskPanel {
             || self.confirmation.is_some()
             || self.run.as_ref().is_some_and(AgentRun::unsaved);
         let empty = columns.iter().all(Vec::is_empty);
+        let previous = self.view.viewport;
+        let view = cx.entity();
         v_flex()
             .flex_1()
             .min_h_0()
@@ -282,6 +285,23 @@ impl TaskPanel {
                         self.stack(columns, cx)
                     } else {
                         self.lanes(columns, cx)
+                    })
+                    .on_prepaint(move |bounds, window, cx| {
+                        let viewport = (stacked, bounds.size);
+                        if previous != Some(viewport) {
+                            // ScrollHandle uses the last painted viewport.
+                            // Revisit the cursor once the new layout has bounds.
+                            view.update(cx, |main, cx| {
+                                if let Some(panel) =
+                                    main.project_tasks.as_mut().filter(|p| p.on_board())
+                                {
+                                    panel.view.viewport = Some(viewport);
+                                    panel.reveal_card(panel.view.cursor);
+                                    cx.notify();
+                                }
+                            });
+                            window.request_animation_frame();
+                        }
                     }),
             })
             .when_some(

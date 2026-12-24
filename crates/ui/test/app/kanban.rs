@@ -125,6 +125,74 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn kanban_keeps_the_focused_card_visible_across_long_columns_and_resizes(cx: &mut TestAppContext) {
+    let ports = connected();
+    let root = Path::new("/test-project");
+    for index in 1..=16 {
+        let brief = format!(
+            "Task {index} — {}\nMore context for the planner",
+            "An unusually long title ".repeat(6)
+        );
+        TaskStore::update(&*ports, root, Change::Create(brief)).unwrap();
+    }
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    visual.simulate_keystrokes("end");
+    visual.run_until_parked();
+    let lane = visual.debug_bounds("kanban-lane-0").unwrap();
+    let oldest = visual.debug_bounds("kanban-card-1").unwrap();
+    assert!(lane.contains(&oldest.center()));
+    assert!(oldest.size.height < px(150.));
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "task-back-board");
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    // Deliver the redraw requested once the stack has its own viewport.
+    visual.update(|window, app| {
+        window.simulate_next_frame(app);
+    });
+    visual.run_until_parked();
+    let stack = visual.debug_bounds("kanban-stack").unwrap();
+    let card = visual.debug_bounds("kanban-card-1").unwrap();
+    assert!(stack.contains(&card.center()), "{card:?} outside {stack:?}");
+    visual.simulate_keystrokes("home");
+    visual.run_until_parked();
+    assert!(stack.contains(&visual.debug_bounds("kanban-card-16").unwrap().center()));
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_layout_preference_follows_the_full_project_path(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let other = Path::new("/another/test-project");
+    TaskStore::update(&*ports, other, Change::Create("Unrelated brief".into())).unwrap();
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    for (root, board) in [(other, false), (Path::new("/test-project"), true)] {
+        click(&mut visual, "task-close");
+        window
+            .update(cx, |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    let project = main.project_for_history(root.into(), cx);
+                    main.set_project(Some(project), window, cx);
+                });
+            })
+            .unwrap();
+        visual.run_until_parked();
+        open(&mut visual);
+        assert_eq!(visual.debug_bounds("task-kanban").is_some(), board);
+        assert_eq!(visual.debug_bounds("task-list").is_some(), !board);
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
 fn kanban_compact_menu_and_feedback_work_at_phone_width(cx: &mut TestAppContext) {
     let ports = connected();
     seed(&ports);
