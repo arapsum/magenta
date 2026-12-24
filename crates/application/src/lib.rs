@@ -17,6 +17,7 @@ pub mod project_tasks;
 mod projects;
 mod prompts;
 mod regenerate_message;
+pub mod rooms;
 mod send_message;
 mod text_files;
 pub mod trace;

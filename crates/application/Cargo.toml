@@ -16,10 +16,14 @@ async-stream.workspace = true
 futures-util.workspace = true
 hex.workspace = true
 magenta-core.workspace = true
+rand.workspace = true
+ring = "0.17.14"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 smol.workspace = true
+subtle = "2.6.1"
 tempfile.workspace = true
 thiserror.workspace = true
 
