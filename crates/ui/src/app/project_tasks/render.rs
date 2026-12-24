@@ -38,7 +38,7 @@ impl TaskPanel {
                 ("Ready to plan", cx.theme().muted_foreground)
             }
             Stage::NeedsPlan => ("Changes requested", cx.theme().warning),
-            Stage::NeedsReview => ("Ready for review", cx.theme().magenta),
+            Stage::NeedsReview => ("Ready for review", cx.theme().info),
             Stage::NeedsDecision => ("Your decision", cx.theme().magenta),
             Stage::Approved => ("Approved", cx.theme().success),
         }
