@@ -21,6 +21,7 @@ mod models;
 mod notes;
 mod project;
 mod project_search;
+pub mod project_tasks;
 mod prompts;
 mod provider_commands;
 mod repository;

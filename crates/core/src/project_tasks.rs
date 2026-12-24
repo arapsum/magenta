@@ -1,0 +1,221 @@
+//! Project-scoped work with a local human owner and two text-only agents.
+//!
+//! The durable stage follows from the accepted steps. An interrupted generation
+//! leaves the previous stage available for an explicit retry.
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::GenerationConfig;
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Contribution {
+    pub generation: GenerationConfig,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum Step {
+    Plan(Contribution),
+    Review(Contribution),
+    RequestChanges(String),
+    Approve,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Stage {
+    NeedsPlan,
+    NeedsReview,
+    NeedsDecision,
+    Approved,
+}
+
+impl Stage {
+    fn advance(self, step: &Step) -> Result<Self, BoardError> {
+        match (self, step) {
+            (Self::NeedsPlan, Step::Plan(item)) | (Self::NeedsReview, Step::Review(item)) => {
+                if item.text.trim().is_empty()
+                    || item.text.len() > 1024 * 1024
+                    || item.generation.provider.0.trim().is_empty()
+                    || item.generation.model.0.trim().is_empty()
+                {
+                    return Err(BoardError::InvalidData);
+                }
+                Ok(if self == Self::NeedsPlan {
+                    Self::NeedsReview
+                } else {
+                    Self::NeedsDecision
+                })
+            }
+            (Self::NeedsDecision, Step::RequestChanges(text)) => {
+                validate_input(text)?;
+                Ok(Self::NeedsPlan)
+            }
+            (Self::NeedsDecision, Step::Approve) => Ok(Self::Approved),
+            _ => Err(BoardError::Conflict),
+        }
+    }
+}
+
+fn validate_input(text: &str) -> Result<(), BoardError> {
+    if text.trim().is_empty() || text.len() > 32 * 1024 {
+        return Err(BoardError::InvalidInput);
+    }
+    Ok(())
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectTask {
+    id: u64,
+    brief: String,
+    steps: Vec<Step>,
+}
+
+impl ProjectTask {
+    #[must_use]
+    pub const fn id(&self) -> u64 {
+        self.id
+    }
+
+    #[must_use]
+    pub fn brief(&self) -> &str {
+        &self.brief
+    }
+
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+
+    #[must_use]
+    pub fn stage(&self) -> Stage {
+        match self.steps.last() {
+            None | Some(Step::RequestChanges(_)) => Stage::NeedsPlan,
+            Some(Step::Plan(_)) => Stage::NeedsReview,
+            Some(Step::Review(_)) => Stage::NeedsDecision,
+            Some(Step::Approve) => Stage::Approved,
+        }
+    }
+
+    /// Bind delayed responses and human decisions to the version on screen.
+    #[must_use]
+    pub const fn version(&self) -> TaskVersion {
+        TaskVersion {
+            id: self.id,
+            revision: self.steps.len(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TaskVersion {
+    id: u64,
+    revision: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Change {
+    Create(String),
+    Append(TaskVersion, Step),
+    Delete(TaskVersion),
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskBoard {
+    last_id: u64,
+    tasks: Vec<ProjectTask>,
+}
+
+impl TaskBoard {
+    #[must_use]
+    pub fn tasks(&self) -> &[ProjectTask] {
+        &self.tasks
+    }
+
+    /// Validate a board loaded from disk, including every historical transition.
+    ///
+    /// # Errors
+    /// Rejects malformed records, reordered IDs and impossible task histories.
+    pub fn validate(&self) -> Result<(), BoardError> {
+        let mut previous = 0;
+        for task in &self.tasks {
+            if task.id <= previous
+                || task.id > self.last_id
+                || validate_input(task.brief()).is_err()
+                || task
+                    .steps
+                    .iter()
+                    .try_fold(Stage::NeedsPlan, Stage::advance)
+                    .is_err()
+            {
+                return Err(BoardError::InvalidData);
+            }
+            previous = task.id;
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    /// Rejects invalid input, stale versions and actions outside the current stage.
+    pub fn apply(&mut self, change: Change) -> Result<(), BoardError> {
+        match change {
+            Change::Create(brief) => {
+                validate_input(&brief)?;
+                self.last_id = self.last_id.checked_add(1).ok_or(BoardError::Write)?;
+                self.tasks.push(ProjectTask {
+                    id: self.last_id,
+                    brief: brief.trim().to_owned(),
+                    steps: Vec::new(),
+                });
+            }
+            Change::Append(expected, step) => {
+                let index = self.position(expected)?;
+                let task = &mut self.tasks[index];
+                task.stage().advance(&step)?;
+                task.steps.push(step);
+            }
+            Change::Delete(expected) => {
+                let index = self.position(expected)?;
+                self.tasks.remove(index);
+            }
+        }
+        Ok(())
+    }
+
+    fn position(&self, expected: TaskVersion) -> Result<usize, BoardError> {
+        self.tasks
+            .iter()
+            .position(|task| task.version() == expected)
+            .ok_or(BoardError::Conflict)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum BoardError {
+    #[error("Couldn’t load project tasks.")]
+    Read,
+    #[error("Couldn’t save project tasks. Check the local data folder and try again.")]
+    Write,
+    #[error("The local task library is invalid or uses an unsupported version.")]
+    InvalidData,
+    #[error("Enter a brief or feedback between 1 byte and 32 KiB.")]
+    InvalidInput,
+    #[error("This task changed. Reopen project tasks to see the latest version.")]
+    Conflict,
+}
+
+/// Private, per-project tasks. Call from a background worker.
+pub trait TaskStore: Send + Sync {
+    /// # Errors
+    /// Returns an error when the library is unreadable or invalid.
+    fn load(&self, project: &Path) -> Result<TaskBoard, BoardError>;
+
+    /// Apply a change atomically and return the saved board for this project.
+    ///
+    /// # Errors
+    /// Rejects conflicts, invalid data and failed writes.
+    fn update(&self, project: &Path, change: Change) -> Result<TaskBoard, BoardError>;
+}
