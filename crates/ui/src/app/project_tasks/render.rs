@@ -20,19 +20,29 @@ fn title(task: &ProjectTask) -> String {
         .collect()
 }
 
-fn status(task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
-    match task.stage() {
-        Stage::NeedsPlan if task.steps().is_empty() => {
-            ("Ready to plan", cx.theme().muted_foreground)
-        }
-        Stage::NeedsPlan => ("Changes requested", cx.theme().warning),
-        Stage::NeedsReview => ("Ready for review", cx.theme().magenta),
-        Stage::NeedsDecision => ("Your decision", cx.theme().magenta),
-        Stage::Approved => ("Approved", cx.theme().success),
-    }
-}
-
 impl TaskPanel {
+    fn status(&self, task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
+        if Some(task.id()) == self.selected && self.run.as_ref().is_some_and(AgentRun::active) {
+            return (
+                if task.stage() == Stage::NeedsPlan {
+                    "Planning…"
+                } else {
+                    "Reviewing…"
+                },
+                cx.theme().magenta,
+            );
+        }
+        match task.stage() {
+            Stage::NeedsPlan if task.steps().is_empty() => {
+                ("Ready to plan", cx.theme().muted_foreground)
+            }
+            Stage::NeedsPlan => ("Changes requested", cx.theme().warning),
+            Stage::NeedsReview => ("Ready for review", cx.theme().magenta),
+            Stage::NeedsDecision => ("Your decision", cx.theme().magenta),
+            Stage::Approved => ("Approved", cx.theme().success),
+        }
+    }
+
     pub(in crate::app) fn render(&self, width: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
         let compact = width < px(780.);
         let has_tasks = self
@@ -139,18 +149,23 @@ impl TaskPanel {
                     .size(px(17.))
                     .text_color(cx.theme().magenta),
             )
-            .child(
-                div()
-                    .font_semibold()
-                    .text_size(px(15.))
-                    .child("Project tasks"),
-            )
+            .when(!compact, |row| {
+                row.child(
+                    div()
+                        .font_semibold()
+                        .text_size(px(15.))
+                        .child("Project tasks"),
+                )
+            })
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_color(cx.theme().muted_foreground)
+                    .when(compact, gpui_kit::component::StyledExt::font_semibold)
+                    .when(!compact, |label| {
+                        label.text_color(cx.theme().muted_foreground)
+                    })
                     .child(name),
             )
             .when(compact, |row| {
@@ -273,7 +288,7 @@ impl TaskPanel {
     }
 
     fn task_item(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
-        let (label, color) = status(task, cx);
+        let (label, color) = self.status(task, cx);
         let id = task.id();
         let selected = Some(id) == self.selected;
         let text = title(task);
@@ -318,8 +333,12 @@ impl TaskPanel {
     }
 
     fn toolbar(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
-        let (label, color) = status(task, cx);
         let latest = self.latest();
+        let (label, color) = if self.revision == latest {
+            self.status(task, cx)
+        } else {
+            ("Earlier revision", cx.theme().muted_foreground)
+        };
         h_flex()
             .flex_none()
             .items_center()

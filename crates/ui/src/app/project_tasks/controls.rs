@@ -170,7 +170,7 @@ impl TaskPanel {
                         true,
                         true,
                         cx,
-                        MainView::run_task_agents,
+                        |main, window, cx| main.start_task_stage(false, window, cx),
                     )),
             )
             .child(
@@ -339,6 +339,14 @@ impl TaskPanel {
                             .flex_1()
                             .child(run.answer.status.label()),
                     )
+                    .child(button(
+                        "task-minimize",
+                        "Run in background",
+                        false,
+                        true,
+                        cx,
+                        MainView::minimize_task,
+                    ))
                     .child(button(
                         "task-stop",
                         "Stop",

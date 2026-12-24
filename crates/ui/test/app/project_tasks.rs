@@ -316,3 +316,51 @@ fn project_tasks_never_append_to_a_different_project(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui_kit::test]
+fn project_tasks_background_handoff_keeps_focus_in_other_work(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    ports.streams.lock().push_back(response("No blockers"));
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-minimize");
+    assert!(visual.debug_bounds("project-tasks").is_none());
+    assert!(visual.debug_bounds("task-restore").is_some());
+    visual.simulate_keystrokes("ctrl-t");
+    visual.run_until_parked();
+    visual.simulate_input("Still typing");
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Background plan".into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    visual.run_until_parked();
+    assert_eq!(stage(&ports), Stage::NeedsDecision);
+    visual.simulate_input(" here");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Still typing here"
+        );
+    });
+    let request = ports.captured.lock()[1].messages[0].content.clone();
+    assert!(request.contains("Background plan"));
+    assert!(!request.contains("Still typing"));
+    click(&mut visual, "task-restore");
+    assert!(visual.debug_bounds("task-approve").is_some());
+    click(&mut visual, "task-approve");
+    click(&mut visual, "task-draft");
+    view.read_with(cx, |main, app| {
+        let draft = main.tab.composer.read(app).prompt_text(app);
+        assert!(draft.contains("Background plan") && !draft.contains("Still typing"));
+    });
+}

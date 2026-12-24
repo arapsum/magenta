@@ -74,11 +74,12 @@ impl TaskPanel {
 
     fn prepare_run(
         &self,
+        handoff: bool,
         main: &MainView,
         cx: &App,
     ) -> Result<(TaskVersion, bool, GenerationConfig, GenerationStream), &'static str> {
         if main.close_requested.is_requested()
-            || main.finder_project(cx).as_ref() != Some(&self.origin)
+            || (!handoff && main.finder_project(cx).as_ref() != Some(&self.origin))
             || self.revision != self.latest()
         {
             return Err("Reopen the current task in its original project.");
@@ -93,8 +94,16 @@ impl TaskPanel {
             .as_ref()
             .ok_or("Connect a model and reopen project tasks.")?;
         let available = main
-            .available_generation(cx)
+            .account_state
+            .connected()
+            .filter(|account| {
+                main.model_catalog_state.is_loaded()
+                    && crate::settings::active_backend(cx).matches(&account.provider)
+            })
             .ok_or("Wait for your model to reconnect.")?;
+        if handoff && planning {
+            return Err("The saved plan is unavailable.");
+        }
         for agent in &agents[usize::from(!planning)..] {
             if agent.provider != available.provider
                 || !main
@@ -114,7 +123,12 @@ impl TaskPanel {
 }
 
 impl MainView {
-    pub(super) fn run_task_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(super) fn start_task_stage(
+        &mut self,
+        handoff: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let Some(panel) = self
             .project_tasks
             .as_ref()
@@ -122,7 +136,7 @@ impl MainView {
         else {
             return;
         };
-        let prepared = panel.prepare_run(self, cx);
+        let prepared = panel.prepare_run(handoff, self, cx);
         let Some(panel) = &mut self.project_tasks else {
             return;
         };
@@ -183,7 +197,9 @@ impl MainView {
             answer: Answer::new(generation.model.0.clone(), task),
             generation,
         });
-        panel.focus.focus(window, cx);
+        if !panel.minimized {
+            panel.focus.focus(window, cx);
+        }
         panel.scroll.scroll_to_bottom();
         cx.notify();
     }

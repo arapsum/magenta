@@ -97,6 +97,7 @@ impl MainView {
                 self.titlebar_controls(width, cx),
                 self.titlebar_tools(width, cx),
             ))
+            .when_some(self.background_task_bar(cx), gpui_kit::ParentElement::child)
             .child(
                 div().flex().flex_1().min_h_0().min_w_0().child(
                     div()
@@ -369,7 +370,7 @@ impl MainView {
             .when_some(self.temporary.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, viewport_width, cx))
             })
-            .when_some(self.project_tasks.as_ref(), |this, tasks| {
+            .when_some(self.visible_task_board(), |this, tasks| {
                 this.child(tasks.render(viewport_width, cx))
             })
             .when_some(self.notes.as_ref(), |this, notes| {

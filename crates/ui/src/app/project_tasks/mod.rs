@@ -1,5 +1,6 @@
 //! One local project task board. Every durable change goes through the store
 //! before the next step may run.
+mod background;
 mod controls;
 mod render;
 mod run;
@@ -38,6 +39,7 @@ enum Intent {
 
 pub(super) struct TaskPanel {
     origin: (u64, PathBuf),
+    minimized: bool,
     focus: FocusHandle,
     return_focus: Option<FocusHandle>,
     input: Entity<TextareaState>,
@@ -101,9 +103,12 @@ impl TaskPanel {
         self.error = None;
         self.run = None;
         self.confirmation = None;
+        self.set_revision(self.latest(), cx);
+        if self.minimized {
+            return;
+        }
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        self.set_revision(self.latest(), cx);
         if id.is_none() {
             self.input.focus_handle(cx).focus(window, cx);
         } else {
@@ -127,6 +132,10 @@ impl TaskPanel {
 
 impl MainView {
     pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.project_tasks.is_some() {
+            self.restore_task(window, cx);
+            return;
+        }
         let Some(origin) = self.finder_project(cx).filter(|_| self.can_open_dialog(cx)) else {
             return;
         };
@@ -154,6 +163,7 @@ impl MainView {
         });
         self.project_tasks = Some(TaskPanel {
             origin,
+            minimized: false,
             focus,
             return_focus,
             input,
@@ -213,7 +223,7 @@ impl MainView {
                         panel.board = Some(board);
                         panel.select(target, window, cx);
                         if handoff {
-                            main.run_task_agents(window, cx);
+                            main.start_task_stage(true, window, cx);
                         }
                     }
                     Err(error) => {
