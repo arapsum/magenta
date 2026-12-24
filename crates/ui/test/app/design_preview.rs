@@ -5,6 +5,7 @@ mod branches;
 mod code_search;
 mod commits;
 mod comparison;
+mod feedback;
 mod history_tools;
 mod journeys;
 mod notes;
