@@ -126,3 +126,23 @@ fn indented_code_is_literal_without_fences() {
         assert!(normalize_delimiters(&source).starts_with(&code));
     }
 }
+
+#[test]
+fn list_continuations_count_indentation_from_the_text_column() {
+    for marker in ["10.", "10)", "1.", "-", "*", "+"] {
+        let padding = " ".repeat(marker.len() + 1);
+        let code = format!("{marker} Example\n\n    ~~~tex\n{padding}$$x$$\n{padding}~~~");
+        let source = format!("{code}\n\n    Now $z$.\n\n$$y$$");
+        assert!(normalize_delimiters(&source).starts_with(&code));
+        assert_eq!(
+            formulas(&source),
+            [
+                FormulaKey::new("z", MathMode::Inline),
+                FormulaKey::new("y", MathMode::Display)
+            ]
+        );
+    }
+    let nested = "1. Outer\n   - Inner\n\n         $$code$$\n\n   Value $x$.";
+    assert_eq!(formulas(nested), [FormulaKey::new("x", MathMode::Inline)]);
+    assert_eq!(normalize_delimiters(nested), nested);
+}

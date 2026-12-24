@@ -339,3 +339,13 @@ fn copying_a_shell_command_in_a_list_preserves_continuations(cx: &mut TestAppCon
         "echo one \\\n  two",
     );
 }
+
+#[gpui_kit::test]
+fn copying_list_code_with_different_fence_indents_keeps_the_literal(cx: &mut TestAppContext) {
+    assert_code_copy(
+        cx,
+        "1. Example\n\n    ~~~tex\n   $$x$$\n   ~~~\n\n$$y$$",
+        "copy-block-16",
+        "$$x$$",
+    );
+}

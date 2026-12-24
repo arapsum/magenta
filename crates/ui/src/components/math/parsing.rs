@@ -1,7 +1,7 @@
 use gpui_kit::App;
 
 use super::{FormulaKey, MathMode};
-use crate::components::markdown::{Fence, is_code_line};
+use crate::components::markdown::CodeLines;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct MathSegment {
@@ -84,12 +84,12 @@ fn canonicalize_delimiters(source: &str) -> String {
         return source.to_owned();
     }
     let mut normalized = String::with_capacity(source.len());
-    let mut code_fence = None;
+    let mut blocks = CodeLines::default();
     let mut display_open = false;
     let mut inline_open = false;
 
     for raw_line in source.split_inclusive('\n') {
-        if is_code_line(raw_line.trim_end_matches('\n'), &mut code_fence) {
+        if blocks.is_code(raw_line.trim_end_matches('\n')) {
             normalized.push_str(raw_line);
             continue;
         }
@@ -165,10 +165,10 @@ fn formulas_with_settings(source: &str, cx: Option<&App>) -> Vec<FormulaKey> {
     let mut formulas = Vec::new();
     let mut index = 0;
     let mut code_ticks = None;
-    let mut code_fence = None;
+    let mut blocks = CodeLines::default();
 
     while index < source.len() {
-        if let Some(end) = code_end(&source, index, &mut code_fence, &mut code_ticks) {
+        if let Some(end) = code_end(&source, index, &mut blocks, &mut code_ticks) {
             index = end;
             continue;
         }
@@ -208,14 +208,14 @@ fn formulas_with_settings(source: &str, cx: Option<&App>) -> Vec<FormulaKey> {
 fn code_end(
     source: &str,
     index: usize,
-    fence: &mut Option<Fence>,
+    blocks: &mut CodeLines,
     ticks: &mut Option<usize>,
 ) -> Option<usize> {
     if index == 0 || source.as_bytes()[index - 1] == b'\n' {
         let rest = &source[index..];
         let line = rest.split_once('\n').map_or(rest, |(line, _)| line);
         let end = (index + line.len() + 1).min(source.len());
-        if is_code_line(line, fence) {
+        if blocks.is_code(line) {
             return Some(end);
         }
     }
@@ -232,12 +232,12 @@ fn code_end(
 
 fn replace_display_math(source: &str) -> String {
     let mut normalized = String::with_capacity(source.len());
-    let mut code_fence = None;
+    let mut blocks = CodeLines::default();
     let mut code_ticks = None;
     let mut index = 0;
 
     while index < source.len() {
-        if let Some(end) = code_end(source, index, &mut code_fence, &mut code_ticks) {
+        if let Some(end) = code_end(source, index, &mut blocks, &mut code_ticks) {
             normalized.push_str(&source[index..end]);
             index = end;
             continue;

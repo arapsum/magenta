@@ -188,6 +188,21 @@ fn export_literal_math_previews() {
         &mut cx,
         &view,
         &[
+            (
+                MessageRole::User,
+                "Does the explanation stay with its example?",
+            ),
+            (
+                MessageRole::Assistant,
+                "10. Indent the fence with the list text.\n\n    ~~~tex\n    $$x$$\n    ~~~\n\n    Now use $z$ inside the list.\n\nThe expression outside the list renders normally.\n\n$$y$$",
+            ),
+        ],
+    );
+    save(&mut cx, handle, "dark-list-continuation");
+    load_turns(
+        &mut cx,
+        &view,
+        &[
             (MessageRole::User, "How should the copied examples look?"),
             (
                 MessageRole::Assistant,
