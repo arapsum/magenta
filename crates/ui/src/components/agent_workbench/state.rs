@@ -196,101 +196,58 @@ impl AgentWorkbench {
             previews::PreviewKind::for_path(&path).map(|kind| kind.prepare(&document.content));
         let existing_index = self.tab_index(&path);
 
-        let (same_call, previous_has_diff, previous_mode, previous_hunk, previous_editor) =
-            existing_index.map_or((false, false, WorkbenchViewMode::File, 0, None), |index| {
-                let tab = &self.tabs[index];
-                let Some(existing) = tab.diff.as_ref() else {
-                    return (false, false, tab.mode, 0, None);
-                };
-                (
-                    existing.call_id == call_id,
-                    existing.has_content(),
-                    tab.mode,
-                    existing.selected_hunk,
-                    existing.editor.clone(),
-                )
-            });
-
+        let previous = existing_index
+            .and_then(|index| self.tabs[index].diff.as_ref())
+            .filter(|existing| existing.call_id == call_id);
         let diff_editor = has_diff.then(|| {
-            same_call
-                .then_some(previous_editor)
-                .flatten()
+            previous
+                .and_then(|existing| existing.editor.clone())
                 .unwrap_or_else(|| Self::new_editor(window, cx, "diff"))
         });
-
-        if let Some(index) = existing_index {
+        // Repeated updates can share an editor. Retire its previous
+        // collection before replacing the text so bars cannot stack.
+        if let Some(gutter) = previous.and_then(|existing| existing.gutter.as_ref()) {
+            gutter.dispose(cx);
+        }
+        let keep_mode = has_diff && previous.is_some_and(WorkbenchDiff::has_content);
+        let diff = WorkbenchDiff {
+            gutter: diff_editor
+                .as_ref()
+                .map(|editor| apply_diff(editor, &diff, window, cx)),
+            editor: diff_editor,
+            raw: diff,
+            call_id,
+            kind,
+            state,
+            error,
+            selected_hunk: previous.filter(|_| has_diff).map_or(0, |existing| {
+                existing
+                    .selected_hunk
+                    .min(hunk_lines.len().saturating_sub(1))
+            }),
+            hunk_lines,
+            repository_area: None,
+            repository_diff: None,
+        };
+        let index = if let Some(index) = existing_index {
             let tab = &mut self.tabs[index];
             tab.load_generation = tab.load_generation.wrapping_add(1);
-            tab.state = TabLoadState::Ready;
-            tab.install_document(&document, preview, window, cx);
-
-            // Repeated updates can share an editor. Retire its previous
-            // collection before replacing the text so bars cannot stack.
-            if same_call
-                && let Some(gutter) = tab.diff.as_ref().and_then(|diff| diff.gutter.as_ref())
-            {
-                gutter.dispose(cx);
-            }
-            let gutter = diff_editor
-                .as_ref()
-                .map(|editor| apply_diff(editor, &diff, window, cx));
-
-            tab.diff = Some(WorkbenchDiff {
-                gutter,
-                editor: diff_editor,
-                raw: diff,
-                call_id,
-                kind,
-                state,
-                error,
-                selected_hunk: if same_call && has_diff {
-                    previous_hunk.min(hunk_lines.len().saturating_sub(1))
-                } else {
-                    0
-                },
-                hunk_lines,
-                repository_area: None,
-                repository_diff: None,
-            });
-
-            tab.mode = if has_diff && same_call && previous_has_diff {
-                previous_mode
-            } else if has_diff {
+            index
+        } else {
+            let editor = Self::new_editor(window, cx, "text");
+            self.tabs.push(WorkbenchTab::loading(path.clone(), editor));
+            self.tabs.len() - 1
+        };
+        let tab = &mut self.tabs[index];
+        tab.state = TabLoadState::Ready;
+        tab.install_document(&document, preview, window, cx);
+        tab.diff = Some(diff);
+        if !keep_mode {
+            tab.mode = if has_diff {
                 WorkbenchViewMode::Diff
             } else {
                 WorkbenchViewMode::File
             };
-        } else {
-            let editor = Self::new_editor(window, cx, "text");
-
-            let gutter = diff_editor
-                .as_ref()
-                .map(|editor| apply_diff(editor, &diff, window, cx));
-
-            let mut tab = WorkbenchTab {
-                diff: Some(WorkbenchDiff {
-                    gutter,
-                    editor: diff_editor,
-                    raw: diff,
-                    call_id,
-                    kind,
-                    state,
-                    error,
-                    hunk_lines,
-                    selected_hunk: 0,
-                    repository_area: None,
-                    repository_diff: None,
-                }),
-                mode: if has_diff {
-                    WorkbenchViewMode::Diff
-                } else {
-                    WorkbenchViewMode::File
-                },
-                state: TabLoadState::Ready,
-                ..WorkbenchTab::loading(path.clone(), editor)
-            };
-            tab.install_document(&document, preview, window, cx);
-            self.tabs.push(tab);
         }
         (path, has_diff)
     }

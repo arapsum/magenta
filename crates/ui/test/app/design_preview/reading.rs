@@ -149,7 +149,7 @@ fn export_reading_previews() {
 #[test]
 #[ignore = "Exports rich answers and a focused draft beside a saved conversation"]
 fn export_typography_previews() {
-    let answer = r#"### Reading the timing report
+    let answer = r"### Reading the timing report
 
 Start with the **median** for a typical request. The busiest routes can hide a slower path in the overall average. Check each path in `src/routes.rs` against the same sample.
 
@@ -175,7 +175,7 @@ fn median(sorted: &[u64]) -> Option<u64> {
 }
 ```
 
-For even sample counts this returns the upper middle value."#;
+For even sample counts this returns the upper middle value.";
     for (mode, name) in [
         (AppearanceMode::Dark, "dark"),
         (AppearanceMode::Light, "light"),

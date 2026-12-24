@@ -82,7 +82,10 @@ fn luminance(color: gpui_kit::Hsla) -> f32 {
             ((value + 0.055) / 1.055).powf(2.4)
         }
     };
-    0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+    0.2126_f32.mul_add(
+        linear(rgb.r),
+        0.7152_f32.mul_add(linear(rgb.g), 0.0722 * linear(rgb.b)),
+    )
 }
 
 fn contrast(a: gpui_kit::Hsla, b: gpui_kit::Hsla) -> f32 {
