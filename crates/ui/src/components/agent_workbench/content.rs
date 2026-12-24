@@ -152,15 +152,21 @@ impl AgentWorkbench {
             return self.render_empty_editor(&view, window, cx);
         };
         let editor_width = self.editor_width;
+        let tab_width = self.tab_width;
+        let count = self.tabs.len();
         let measured = view.clone();
         v_flex()
             .id("workbench-editor")
             .debug_selector(|| "workbench-editor".into())
-            .on_prepaint(move |bounds, _, cx| {
+            .on_prepaint(move |bounds, window, cx| {
                 let next = header::PaneWidth::from(bounds.size.width);
-                if next != editor_width {
+                let cap = tree::file_tab_width(bounds.size.width, count);
+                if next != editor_width || cap != tab_width {
+                    window.request_animation_frame();
                     measured.update(cx, |workbench, cx| {
                         workbench.editor_width = next;
+                        workbench.tab_width = cap;
+                        workbench.reveal_active_tab();
                         cx.notify();
                     });
                 }

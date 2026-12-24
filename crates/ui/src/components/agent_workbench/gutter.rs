@@ -1,5 +1,20 @@
 use gpui_kit::{component::input::GutterDecoration, rgb};
 
+/// Mark the attachable source lines even when focus moves to the toolbar.
+/// Match the editor’s UTF-8 selection, including a trailing line break.
+pub(super) fn mark_excerpt(
+    gutter: &super::GutterDecorationCollection,
+    selection: std::ops::Range<usize>,
+    cx: &mut gpui_kit::App,
+) {
+    if selection.is_empty() {
+        gutter.clear(cx);
+    } else {
+        let bar = GutterDecoration::new(selection).with_color(rgb(0xc9_49_87).into());
+        gutter.set(vec![bar], cx);
+    }
+}
+
 /// One bar per run of changed lines. GPUI stores literal colours on the
 /// document, so use midtones legible against both editor backgrounds even
 /// if the user changes themes with a diff open.

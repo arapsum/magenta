@@ -195,6 +195,11 @@ fn attachment_range_and_per_file_wrap_follow_the_active_editor(cx: &mut TestAppC
         .update(cx, |workbench, window, cx| {
             assert!(workbench.tabs[0].wrapped);
             assert_eq!(workbench.tabs[0].editor.read(cx).selected_range(), 6..19);
+            let gutter = workbench.tabs[0].excerpt_gutter.as_ref().unwrap();
+            assert_eq!(
+                gutter.get_ranges(cx),
+                std::iter::once(6..19).collect::<Vec<_>>()
+            );
             workbench.show_change(change("index.ts", "export {}"), window, cx);
             assert!(!workbench.tabs[1].wrapped);
         })
@@ -208,8 +213,36 @@ fn attachment_range_and_per_file_wrap_follow_the_active_editor(cx: &mut TestAppC
         .unwrap();
     visual.run_until_parked();
     assert!(visual.debug_bounds("workbench-Attach L2–3").is_some());
+    for width in [360., 940., 1300.] {
+        visual.simulate_resize(size(px(width), px(700.)));
+        visual.update(gpui_kit::Window::simulate_next_frame);
+        visual.run_until_parked();
+        if px(width) < super::super::COMPACT_WIDTH {
+            // A narrow window shows the explorer or editor one at a time.
+            assert!(visual.debug_bounds("workbench-editor-status").is_none());
+            click(&mut visual, "toggle-workbench-explorer");
+        }
+        let lock = visual.debug_bounds("workbench-read-only").unwrap();
+        let wrap = visual.debug_bounds("workbench-wrap").unwrap();
+        assert!(lock.right() < wrap.left());
+        assert!(wrap.right() <= px(width));
+    }
     click(&mut visual, "workbench-wrap");
     handle
-        .update(cx, |workbench, _, _| assert!(!workbench.tabs[0].wrapped))
+        .update(cx, |workbench, _, cx| {
+            let tab = &workbench.tabs[0];
+            assert!(!tab.wrapped);
+            let gutter = tab.excerpt_gutter.as_ref().unwrap();
+            assert_eq!(gutter.get_ranges(cx).first(), Some(&(6..19)));
+            tab.editor
+                .update(cx, |editor, cx| editor.set_selected_range(19..19, cx));
+        })
+        .unwrap();
+    visual.run_until_parked();
+    handle
+        .update(cx, |workbench, _, cx| {
+            let gutter = workbench.tabs[0].excerpt_gutter.as_ref().unwrap();
+            assert_eq!(gutter.get_ranges(cx), Vec::<std::ops::Range<usize>>::new());
+        })
         .unwrap();
 }

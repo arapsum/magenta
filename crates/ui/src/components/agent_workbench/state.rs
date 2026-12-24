@@ -60,6 +60,7 @@ impl AgentWorkbench {
             directory_tasks: HashMap::new(),
             tabs: Vec::new(),
             tab_scroll: gpui_kit::ScrollHandle::new(),
+            tab_width: tree::MAX_TAB_WIDTH,
             closed_files: Vec::new(),
             locations: FileLocations::default(),
             bookmarks: None,

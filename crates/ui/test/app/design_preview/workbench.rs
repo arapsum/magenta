@@ -446,7 +446,7 @@ fn export_project_workbench_previews() {
             })
             .unwrap();
             cx.run_until_parked();
-            if index == 0 && name == "dark" {
+            if index == 0 && matches!(name, "dark" | "light") {
                 cx.update_window(handle.into(), |_, window, cx| {
                     window.render_frame(cx);
                     for _ in 0..3 {
@@ -457,7 +457,20 @@ fn export_project_workbench_previews() {
                     }
                 })
                 .unwrap();
-                save(&mut cx, handle, "dark-api-selection");
+                save(&mut cx, handle, &format!("{name}-api-selection"));
+                cx.update_window(handle.into(), |_, window, cx| {
+                    window.click("workbench-path-src/app.js", cx);
+                })
+                .unwrap();
+                cx.run_until_parked();
+                cx.update_window(handle.into(), |_, window, cx| {
+                    window.render_frame(cx);
+                    let key =
+                        gpui_kit::Keystroke::parse_with_os("down", cx.platform_info().os).unwrap();
+                    window.dispatch_keystroke(key, cx);
+                })
+                .unwrap();
+                save(&mut cx, handle, &format!("{name}-api-tree-focus"));
             }
         }
         cx.update_window(handle.into(), |_, window, cx| {

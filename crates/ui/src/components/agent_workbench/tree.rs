@@ -2,6 +2,28 @@ use super::file_icons::file_icon;
 use super::*;
 use crate::components::visual::{self, tabbable_button};
 
+pub(super) const MAX_TAB_WIDTH: gpui_kit::Pixels = px(212.);
+
+/// Fit whole tabs before handing overflow to the native scroll strip.
+/// Reserve the menu button and leave room for the icon, title and close.
+pub(super) fn file_tab_width(width: gpui_kit::Pixels, count: usize) -> gpui_kit::Pixels {
+    let available = width - px(20.);
+    let slots = (available / px(108.)).floor().max(1.);
+    let count = f32::from(u16::try_from(count.max(1)).unwrap_or(u16::MAX));
+    if available >= px(130.) * count {
+        return MAX_TAB_WIDTH;
+    }
+    (available / count.min(slots))
+        .floor()
+        .clamp(px(108.), MAX_TAB_WIDTH)
+}
+
+fn active_file_tab(tab: Tab, cx: &App) -> Tab {
+    let mut shadows = visual::elevation(visual::Elevation::Control, cx);
+    shadows.push(gpui_kit::component::box_shadow(0., -2., 0., 0., cx.theme().magenta).inset());
+    tab.font_semibold().shadow(shadows)
+}
+
 impl AgentWorkbench {
     pub(super) fn render_tree(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
         if let Some((_, error)) = self.tree_error.clone() {
@@ -212,12 +234,14 @@ impl AgentWorkbench {
             .active_path
             .as_deref()
             .and_then(|path| self.tab_index(path));
-        let paths = self
+        let (paths, names): (Vec<_>, Vec<_>) = self
             .tabs
             .iter()
-            .map(|tab| tab.path.clone())
-            .collect::<Vec<_>>();
+            .map(|tab| (tab.path.clone(), tab.path.as_str()))
+            .unzip();
         let tab_view = view.clone();
+        let compact = self.tab_width < MAX_TAB_WIDTH;
+        let inset = px(if compact { 3. } else { 6. });
         TabBar::new("workbench-tabs")
             .track_scroll(&self.tab_scroll)
             .w_full()
@@ -226,7 +250,7 @@ impl AgentWorkbench {
             .h(px(36.))
             .bg(cx.theme().tab_bar)
             .with_size(gpui_kit::component::Size::Medium)
-            .max_width(px(212.))
+            .max_width(self.tab_width)
             .menu(true)
             .when_some(active_index, TabBar::selected_index)
             .on_click(move |index: &usize, window, cx| {
@@ -241,28 +265,26 @@ impl AgentWorkbench {
                 let path = tab.path.clone();
                 let close_path = path.clone();
                 let close_view = view.clone();
-                let accessible_label = self.tab_accessibility_label(&path);
+                let close_label: SharedString = format!("Close file {close_path}").into();
+                let label = shortest_unique_suffix(&path, &names);
+                let accessible_label = Self::tab_accessibility_label(tab, &label);
                 let status = tab
                     .diff
                     .as_ref()
                     .map(|diff| (diff.status_icon(), diff.status_color(cx)));
                 Tab::new()
-                    .label(self.tab_label(&path))
+                    .label(label)
+                    .when(compact, |tab| tab.w(self.tab_width))
                     .aria_label(accessible_label)
                     .text_size(visual::LABEL_SIZE)
                     .when(self.active_path.as_ref() == Some(&path), |tab| {
-                        let mut shadows = visual::elevation(visual::Elevation::Control, cx);
-                        shadows.push(
-                            gpui_kit::component::box_shadow(0., -2., 0., 0., cx.theme().magenta)
-                                .inset(),
-                        );
-                        tab.font_semibold().shadow(shadows)
+                        active_file_tab(tab, cx)
                     })
                     .prefix(
                         h_flex()
                             // The dock variant pads the inner label by 12 px.
                             // Return 8 px on each side to the icon and close button.
-                            .pl(px(6.))
+                            .pl(inset)
                             .mr(px(-8.))
                             .gap(px(5.))
                             .child(file_icon(&path, cx))
@@ -280,7 +302,7 @@ impl AgentWorkbench {
                     .suffix(
                         h_flex()
                             .ml(px(-8.))
-                            .pr(px(6.))
+                            .pr(inset)
                             .gap(px(4.))
                             .when_some(status, |row, (icon, color)| {
                                 row.child(Icon::new(icon).xsmall().text_color(color))
@@ -293,8 +315,8 @@ impl AgentWorkbench {
                                     .p_0()
                                     .icon(IconName::Close)
                                     .text_color(cx.theme().muted_foreground)
-                                    .accessibility_label(format!("Close file {close_path}"))
-                                    .tooltip("Close file")
+                                    .accessibility_label(close_label.clone())
+                                    .tooltip(close_label)
                                     .on_click(move |_, window, cx| {
                                         cx.stop_propagation();
                                         close_view.update(cx, |workbench, cx| {
@@ -313,28 +335,15 @@ impl AgentWorkbench {
             .into_any_element()
     }
 
-    fn tab_label(&self, path: &str) -> String {
-        let paths = self
-            .tabs
-            .iter()
-            .map(|tab| tab.path.as_str())
-            .collect::<Vec<_>>();
-        shortest_unique_suffix(path, &paths)
-    }
-
-    fn tab_accessibility_label(&self, path: &str) -> String {
-        let mut label = self.tab_label(path);
-        if self
-            .tab_index(path)
-            .is_some_and(|index| self.tabs[index].pinned)
-        {
+    fn tab_accessibility_label(tab: &WorkbenchTab, label: &str) -> String {
+        let mut label = label.to_owned();
+        if tab.pinned {
             label.push_str(", pinned");
         }
-        self.tab_index(path)
-            .and_then(|index| self.tabs[index].diff.as_ref())
-            .map_or_else(
-                || label.clone(),
-                |diff| format!("{label}, {}", diff.status_label()),
-            )
+        if let Some(diff) = &tab.diff {
+            label.push_str(", ");
+            label.push_str(&diff.status_label());
+        }
+        label
     }
 }
