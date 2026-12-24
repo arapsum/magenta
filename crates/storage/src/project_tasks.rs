@@ -57,7 +57,24 @@ impl JsonTaskStore {
 
 impl TaskStore for JsonTaskStore {
     fn load(&self, project: &Path) -> Result<TaskBoard, BoardError> {
-        Ok(self.read()?.projects.remove(project).unwrap_or_default())
+        let board = self.read()?.projects.remove(project).unwrap_or_default();
+        if board
+            .tasks()
+            .iter()
+            .all(|task| !task.portable_id().is_empty())
+        {
+            return Ok(board);
+        }
+        let writer = LibraryWriter::lock(&self.path).map_err(|_| BoardError::Write)?;
+        let mut file = self.read()?;
+        if file
+            .projects
+            .get_mut(project)
+            .is_some_and(TaskBoard::upgrade_ids)
+        {
+            writer.write(&file, false).map_err(|_| BoardError::Write)?;
+        }
+        file.projects.remove(project).ok_or(BoardError::Conflict)
     }
 
     fn update(&self, project: &Path, change: Change) -> Result<TaskBoard, BoardError> {
@@ -66,10 +83,9 @@ impl TaskStore for JsonTaskStore {
         }
         let writer = LibraryWriter::lock(&self.path).map_err(|_| BoardError::Write)?;
         let mut file = self.read()?;
-        file.projects
-            .entry(project.to_owned())
-            .or_default()
-            .apply(change)?;
+        let board = file.projects.entry(project.to_owned()).or_default();
+        board.upgrade_ids();
+        board.apply(change)?;
         writer.write(&file, false).map_err(|_| BoardError::Write)?;
         file.projects.remove(project).ok_or(BoardError::Write)
     }

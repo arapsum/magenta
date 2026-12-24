@@ -13,6 +13,10 @@ readme = "README.md"
 [dependencies]
 futures-core.workspace = true
 futures-util.workspace = true
+hex.workspace = true
+rand.workspace = true
+regex.workspace = true
+sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

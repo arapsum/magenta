@@ -14,6 +14,7 @@ mod conversation;
 pub mod conversation_title;
 mod error;
 mod generation;
+pub mod handoff;
 mod identifiers;
 mod instructions;
 mod landmarks;

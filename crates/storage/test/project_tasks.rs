@@ -100,3 +100,22 @@ fn project_tasks_never_replace_incompatible_or_invalid_history() {
         assert_eq!(fs::read_to_string(&path).unwrap(), json);
     }
 }
+
+#[test]
+fn handoff_upgrades_legacy_ids_once_before_any_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tasks.json");
+    let project = dir.path().join("old");
+    fs::write(&path, serde_json::json!({
+        "version": 1,
+        "projects": {
+            (project.to_str().unwrap()): {"last_id": 1, "tasks": [{"id": 1,"brief":"Resume","steps":[]}]}
+        }
+    }).to_string()).unwrap();
+    let load = || JsonTaskStore::new(path.clone()).load(&project).unwrap();
+    let first = load();
+    let id = first.tasks()[0].portable_id();
+    assert_eq!(id.len(), 32);
+    assert!(fs::read_to_string(&path).unwrap().contains(id));
+    assert_eq!(first, load());
+}

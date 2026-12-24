@@ -69,6 +69,8 @@ fn validate_input(text: &str) -> Result<(), BoardError> {
 #[serde(deny_unknown_fields)]
 pub struct ProjectTask {
     id: u64,
+    #[serde(default)]
+    portable_id: String,
     brief: String,
     steps: Vec<Step>,
 }
@@ -77,6 +79,11 @@ impl ProjectTask {
     #[must_use]
     pub const fn id(&self) -> u64 {
         self.id
+    }
+
+    #[must_use]
+    pub fn portable_id(&self) -> &str {
+        &self.portable_id
     }
 
     #[must_use]
@@ -120,6 +127,7 @@ pub enum Change {
     Create(String),
     Append(TaskVersion, Step),
     Delete(TaskVersion),
+    Import(Option<TaskVersion>, crate::handoff::Packet),
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -141,9 +149,13 @@ impl TaskBoard {
     /// Rejects malformed records, reordered IDs and impossible task histories.
     pub fn validate(&self) -> Result<(), BoardError> {
         let mut previous = 0;
+        let mut ids = std::collections::BTreeSet::new();
         for task in &self.tasks {
             if task.id <= previous
                 || task.id > self.last_id
+                || (!task.portable_id.is_empty()
+                    && (!crate::handoff::valid_id(&task.portable_id)
+                        || !ids.insert(task.portable_id())))
                 || validate_input(task.brief()).is_err()
                 || task
                     .steps
@@ -167,9 +179,26 @@ impl TaskBoard {
                 self.last_id = self.last_id.checked_add(1).ok_or(BoardError::Write)?;
                 self.tasks.push(ProjectTask {
                     id: self.last_id,
+                    portable_id: crate::handoff::new_id(),
                     brief: brief.trim().to_owned(),
                     steps: Vec::new(),
                 });
+            }
+            Change::Import(expected, packet) => {
+                if packet.preview(self)? != expected {
+                    return Err(BoardError::Conflict);
+                }
+                let task = if let Some(version) = expected {
+                    let index = self.position(version)?;
+                    &mut self.tasks[index]
+                } else {
+                    self.apply(Change::Create(packet.brief().to_owned()))?;
+                    let task = self.tasks.last_mut().ok_or(BoardError::Write)?;
+                    task.portable_id = packet.task_id().to_owned();
+                    task
+                };
+                let extra = packet.new_steps(task.steps.len());
+                task.steps.extend(extra);
             }
             Change::Append(expected, step) => {
                 let index = self.position(expected)?;
@@ -185,6 +214,18 @@ impl TaskBoard {
         Ok(())
     }
 
+    /// Assign portable IDs to pre-handoff records under the store's writer lock.
+    pub fn upgrade_ids(&mut self) -> bool {
+        let mut changed = false;
+        for task in &mut self.tasks {
+            if task.portable_id.is_empty() {
+                task.portable_id = crate::handoff::new_id();
+                changed = true;
+            }
+        }
+        changed
+    }
+
     fn position(&self, expected: TaskVersion) -> Result<usize, BoardError> {
         self.tasks
             .iter()
@@ -195,6 +236,16 @@ impl TaskBoard {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum BoardError {
+    #[error("This handoff is invalid, incomplete or larger than 256 KiB.")]
+    InvalidPacket,
+    #[error(
+        "This handoff looks like it contains a local path or secret. Remove sensitive text first."
+    )]
+    Sensitive,
+    #[error(
+        "This revision is already saved, conflicts with local work or belongs to an approved task."
+    )]
+    RevisionConflict,
     #[error("Couldn’t load project tasks.")]
     Read,
     #[error("Couldn’t save project tasks. Check the local data folder and try again.")]
