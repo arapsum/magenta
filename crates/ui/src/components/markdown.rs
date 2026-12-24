@@ -1,3 +1,5 @@
+pub(super) const IMAGE_PLACEHOLDER: &str = "icons/image.svg";
+
 #[derive(Clone, Copy)]
 struct Fence {
     marker: u8,

@@ -3,6 +3,7 @@ mod agent;
 mod agent_cards;
 mod agent_question;
 mod assistant;
+mod charts;
 mod passage;
 mod reply_details;
 mod workspace_review;

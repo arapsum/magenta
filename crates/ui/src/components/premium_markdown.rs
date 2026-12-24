@@ -56,7 +56,7 @@ impl MessageMarkdown {
     pub(crate) fn render(&self, cx: &App) -> TextView {
         let id = self.markdown.entity_id().as_u64();
         TextView::new(&self.markdown)
-            .image_source(|_| "icons/image-off.svg".into())
+            .image_source(|_| super::markdown::IMAGE_PLACEHOLDER.into())
             .selectable(true)
             .selection_format(gpui_kit::component::text::SelectionFormat::Source)
             .plugin(MarkdownMathPlugin::new(self.math.clone()))
@@ -228,6 +228,7 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
         for (index, item) in list.items.iter().enumerate() {
             let id = content_id(&list.source, index);
             let text = TextView::markdown(("premium-list-item", id), item.clone())
+                .image_source(|_| super::markdown::IMAGE_PLACEHOLDER.into())
                 .selectable(true)
                 .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
                 .plugin(MarkdownInlineCodePlugin)

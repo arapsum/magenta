@@ -121,6 +121,7 @@ impl ConversationView {
             .when(!message.content.is_empty(), |this| {
                 this.child(
                     TextView::new(markdown)
+                        .image_source(|_| crate::components::markdown::IMAGE_PLACEHOLDER.into())
                         .selectable(true)
                         .selection_format(gpui_kit::component::text::SelectionFormat::Source)
                         .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
@@ -132,6 +133,15 @@ impl ConversationView {
                         .w_full()
                         .text_size(px(16.))
                         .line_height(px(26.))
+                        .map(|text| {
+                            if message.status == MessageStatus::Complete {
+                                text.table_actions(move |table, window, cx| {
+                                    super::charts::table_chart(table, message_id, window, cx)
+                                })
+                            } else {
+                                text
+                            }
+                        })
                         .code_block_actions(move |code_block, _window, _cx| {
                             let code_id = code_block
                                 .span
