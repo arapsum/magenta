@@ -1,7 +1,8 @@
 use super::{
     AssistantTrace, AssistantTraceEntry, Connection, MessageId, Result, Timestamp, Transaction,
-    as_i64, db, params, parse_trace_kind, parse_trace_status, trace_kind, trace_status,
+    as_i64, db, params,
 };
+use crate::records::{parse_trace_kind, parse_trace_status, trace_kind, trace_status};
 
 pub(super) async fn read_trace(
     connection: &Connection,

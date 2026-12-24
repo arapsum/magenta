@@ -185,7 +185,7 @@ async fn scalar_i64(
     row.get(0).map_err(db)
 }
 
-fn db(error: turso::Error) -> StorageError {
+pub(super) fn db(error: turso::Error) -> StorageError {
     StorageError::new(StorageErrorKind::Unavailable, error)
 }
 
@@ -225,50 +225,6 @@ const fn run_status(value: MessageStatus) -> &'static str {
         MessageStatus::Stopped => "stopped",
         MessageStatus::Failed => "failed",
         MessageStatus::Streaming => "running",
-    }
-}
-const fn trace_kind(value: AssistantTraceKind) -> &'static str {
-    match value {
-        AssistantTraceKind::ReasoningSummary => "reasoning_summary",
-        AssistantTraceKind::Tool => "tool",
-    }
-}
-fn parse_trace_kind(value: &str) -> Result<AssistantTraceKind> {
-    match value {
-        "reasoning_summary" => Ok(AssistantTraceKind::ReasoningSummary),
-        "tool" => Ok(AssistantTraceKind::Tool),
-        _ => Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "unknown assistant trace kind",
-        )),
-    }
-}
-const fn trace_status(value: AssistantTraceStatus) -> &'static str {
-    match value {
-        AssistantTraceStatus::Streaming => "streaming",
-        AssistantTraceStatus::Requested => "requested",
-        AssistantTraceStatus::Running => "running",
-        AssistantTraceStatus::AwaitingApproval => "awaiting_approval",
-        AssistantTraceStatus::Completed => "completed",
-        AssistantTraceStatus::Rejected => "rejected",
-        AssistantTraceStatus::Failed => "failed",
-        AssistantTraceStatus::Stopped => "stopped",
-    }
-}
-fn parse_trace_status(value: &str) -> Result<AssistantTraceStatus> {
-    match value {
-        "streaming" => Ok(AssistantTraceStatus::Streaming),
-        "requested" => Ok(AssistantTraceStatus::Requested),
-        "running" => Ok(AssistantTraceStatus::Running),
-        "awaiting_approval" => Ok(AssistantTraceStatus::AwaitingApproval),
-        "completed" => Ok(AssistantTraceStatus::Completed),
-        "rejected" => Ok(AssistantTraceStatus::Rejected),
-        "failed" => Ok(AssistantTraceStatus::Failed),
-        "stopped" => Ok(AssistantTraceStatus::Stopped),
-        _ => Err(super::failure(
-            StorageErrorKind::InvalidData,
-            "unknown assistant trace status",
-        )),
     }
 }
 fn decode_optional_path(value: Option<Vec<u8>>) -> Result<Option<PathBuf>> {

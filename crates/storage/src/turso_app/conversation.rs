@@ -7,6 +7,7 @@ use super::{
     parse_mode, reading, run_status, status_name, trace, turns,
 };
 use crate::records;
+use magenta_core::activity::{ActivityPage, ReplyActivity, ToolActivity, ToolFilter};
 use magenta_core::{BranchOrigin, ConversationMatch, ConversationTranscript, TranscriptMessage};
 
 // A sibling lock stays valid across migrations that replace the database file.
@@ -92,6 +93,18 @@ impl ConversationStore for TursoAppStore {
                 .await?;
             Ok(())
         })
+    }
+
+    /// Final responses since the inclusive timestamp, newest first, excluding branch copies.
+    fn reply_activity(&self, since: Timestamp) -> StorageFuture<ActivityPage<ReplyActivity>> {
+        let query = self.run(async move |db| crate::activity::turso_replies(&db, since).await);
+        Box::pin(smol::unblock(move || smol::block_on(query)))
+    }
+
+    /// Search tool metadata across saved chats. Arguments and results stay in the reply.
+    fn tool_activity(&self, filter: ToolFilter) -> StorageFuture<ActivityPage<ToolActivity>> {
+        let query = self.run(async move |db| crate::activity::turso_tools(&db, &filter).await);
+        Box::pin(smol::unblock(move || smol::block_on(query)))
     }
 
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {

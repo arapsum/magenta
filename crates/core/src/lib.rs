@@ -6,6 +6,7 @@
 //! recent whole turns within a model budget; [`MessageFailure`] carries safe,
 //! durable failure details independently of technical error sources.
 
+pub mod activity;
 mod agent;
 mod auth;
 mod command;

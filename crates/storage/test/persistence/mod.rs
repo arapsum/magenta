@@ -10,6 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod activity;
 mod attachments;
 mod history;
 mod migration;

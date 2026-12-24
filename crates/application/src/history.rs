@@ -1,3 +1,5 @@
+use magenta_core::Timestamp;
+use magenta_core::activity::{ActivityPage, ReplyActivity, ToolActivity, ToolFilter};
 use std::sync::Arc;
 
 use magenta_core::{
@@ -32,6 +34,16 @@ impl ConversationHistory {
 
     pub fn set_archived(&self, id: ConversationId, archived: bool) -> StorageFuture<()> {
         self.store.set_archived(id, archived)
+    }
+
+    /// Final responses since the inclusive timestamp, newest first, excluding branch copies.
+    pub fn reply_activity(&self, since: Timestamp) -> StorageFuture<ActivityPage<ReplyActivity>> {
+        self.store.reply_activity(since)
+    }
+
+    /// Search tool metadata across saved chats. Arguments and results stay in the reply.
+    pub fn tool_activity(&self, filter: ToolFilter) -> StorageFuture<ActivityPage<ToolActivity>> {
+        self.store.tool_activity(filter)
     }
 
     pub fn bookmarks(

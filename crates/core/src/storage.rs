@@ -1,5 +1,6 @@
 //! Durable conversation values and the persistence port. No database types cross this boundary.
 
+use crate::activity::{ActivityPage, ReplyActivity, ToolActivity, ToolFilter};
 use std::{error::Error, future::Future, ops::Range, pin::Pin};
 
 use crate::{
@@ -207,6 +208,16 @@ pub trait ConversationStore: Send + Sync {
     fn set_archived(&self, _id: ConversationId, _archived: bool) -> StorageFuture<()> {
         unsupported_history_operation()
     }
+    /// Final responses since the inclusive timestamp, newest first, excluding branch copies.
+    fn reply_activity(&self, _since: Timestamp) -> StorageFuture<ActivityPage<ReplyActivity>> {
+        unsupported_history_operation()
+    }
+
+    /// Search tool metadata across saved chats. Arguments and results stay in the reply.
+    fn tool_activity(&self, _filter: ToolFilter) -> StorageFuture<ActivityPage<ToolActivity>> {
+        unsupported_history_operation()
+    }
+
     /// Find across the saved messages, including archived chats, in sequence order.
     fn find_in_conversation(
         &self,

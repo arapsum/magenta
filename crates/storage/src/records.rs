@@ -417,32 +417,8 @@ fn assistant_trace(
                 started_at,
                 finished_at,
             ) = row.map_err(database_error)?;
-            let kind = match kind.as_str() {
-                "reasoning_summary" => AssistantTraceKind::ReasoningSummary,
-                "tool" => AssistantTraceKind::Tool,
-                _ => {
-                    return Err(failure(
-                        magenta_core::StorageErrorKind::InvalidData,
-                        "unknown assistant trace kind",
-                    ));
-                }
-            };
-            let status = match status.as_str() {
-                "streaming" => AssistantTraceStatus::Streaming,
-                "requested" => AssistantTraceStatus::Requested,
-                "running" => AssistantTraceStatus::Running,
-                "awaiting_approval" => AssistantTraceStatus::AwaitingApproval,
-                "completed" => AssistantTraceStatus::Completed,
-                "rejected" => AssistantTraceStatus::Rejected,
-                "failed" => AssistantTraceStatus::Failed,
-                "stopped" => AssistantTraceStatus::Stopped,
-                _ => {
-                    return Err(failure(
-                        magenta_core::StorageErrorKind::InvalidData,
-                        "unknown assistant trace status",
-                    ));
-                }
-            };
+            let kind = parse_trace_kind(&kind)?;
+            let status = parse_trace_status(&status)?;
             Ok(AssistantTraceEntry {
                 key,
                 sequence: u64::try_from(sequence).map_err(invalid)?,
@@ -549,5 +525,50 @@ pub const fn status(status: MessageStatus) -> &'static str {
         MessageStatus::Streaming => "streaming",
         MessageStatus::Stopped => "stopped",
         MessageStatus::Failed => "failed",
+    }
+}
+
+pub fn parse_trace_status(value: &str) -> Result<AssistantTraceStatus> {
+    match value {
+        "streaming" => Ok(AssistantTraceStatus::Streaming),
+        "requested" => Ok(AssistantTraceStatus::Requested),
+        "running" => Ok(AssistantTraceStatus::Running),
+        "awaiting_approval" => Ok(AssistantTraceStatus::AwaitingApproval),
+        "completed" => Ok(AssistantTraceStatus::Completed),
+        "rejected" => Ok(AssistantTraceStatus::Rejected),
+        "failed" => Ok(AssistantTraceStatus::Failed),
+        "stopped" => Ok(AssistantTraceStatus::Stopped),
+        _ => Err(super::failure(
+            StorageErrorKind::InvalidData,
+            "unknown assistant trace status",
+        )),
+    }
+}
+pub const fn trace_kind(value: AssistantTraceKind) -> &'static str {
+    match value {
+        AssistantTraceKind::ReasoningSummary => "reasoning_summary",
+        AssistantTraceKind::Tool => "tool",
+    }
+}
+pub fn parse_trace_kind(value: &str) -> Result<AssistantTraceKind> {
+    match value {
+        "reasoning_summary" => Ok(AssistantTraceKind::ReasoningSummary),
+        "tool" => Ok(AssistantTraceKind::Tool),
+        _ => Err(super::failure(
+            StorageErrorKind::InvalidData,
+            "unknown assistant trace kind",
+        )),
+    }
+}
+pub const fn trace_status(value: AssistantTraceStatus) -> &'static str {
+    match value {
+        AssistantTraceStatus::Streaming => "streaming",
+        AssistantTraceStatus::Requested => "requested",
+        AssistantTraceStatus::Running => "running",
+        AssistantTraceStatus::AwaitingApproval => "awaiting_approval",
+        AssistantTraceStatus::Completed => "completed",
+        AssistantTraceStatus::Rejected => "rejected",
+        AssistantTraceStatus::Failed => "failed",
+        AssistantTraceStatus::Stopped => "stopped",
     }
 }

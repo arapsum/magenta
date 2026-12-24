@@ -5,6 +5,7 @@
 //! [`TomlSettingsStore`] preserves editable preferences and unknown TOML keys.
 //! Connections, migrations, and filesystem work are confined to blocking workers.
 
+mod activity;
 mod agent_database;
 mod attachments;
 mod bookmarks;
@@ -52,6 +53,7 @@ use magenta_core::{
     ConversationTranscript, Message, MessageId, MessagePage, MessageSequence, PreparedTurn,
     Project, ProjectStore, StorageError, StorageErrorKind, StorageFuture, Timestamp,
     TranscriptMessage,
+    activity::{ActivityPage, ReplyActivity, ToolActivity, ToolFilter},
 };
 use rusqlite::{Connection, TransactionBehavior, params};
 
@@ -207,6 +209,14 @@ impl ConversationStore for SqliteConversationStore {
             initialized.store(true, Ordering::Release);
             Ok(())
         }))
+    }
+
+    fn reply_activity(&self, since: Timestamp) -> StorageFuture<ActivityPage<ReplyActivity>> {
+        self.run(move |db| activity::replies(db, since))
+    }
+
+    fn tool_activity(&self, filter: ToolFilter) -> StorageFuture<ActivityPage<ToolActivity>> {
+        self.run(move |db| activity::tools(db, &filter))
     }
 
     fn summaries(&self) -> StorageFuture<Vec<ConversationSummary>> {
@@ -638,8 +648,8 @@ fn replace_trace(
                     message_id.0,
                     entry.key,
                     i64::try_from(entry.sequence).map_err(invalid)?,
-                    trace_kind(entry.kind),
-                    trace_status(entry.status),
+                    records::trace_kind(entry.kind),
+                    records::trace_status(entry.status),
                     entry.title,
                     entry.tool_name,
                     entry.input,
@@ -651,26 +661,6 @@ fn replace_trace(
             .map_err(database_error)?;
     }
     Ok(())
-}
-
-const fn trace_kind(kind: magenta_core::AssistantTraceKind) -> &'static str {
-    match kind {
-        magenta_core::AssistantTraceKind::ReasoningSummary => "reasoning_summary",
-        magenta_core::AssistantTraceKind::Tool => "tool",
-    }
-}
-
-const fn trace_status(status: magenta_core::AssistantTraceStatus) -> &'static str {
-    match status {
-        magenta_core::AssistantTraceStatus::Streaming => "streaming",
-        magenta_core::AssistantTraceStatus::Requested => "requested",
-        magenta_core::AssistantTraceStatus::Running => "running",
-        magenta_core::AssistantTraceStatus::AwaitingApproval => "awaiting_approval",
-        magenta_core::AssistantTraceStatus::Completed => "completed",
-        magenta_core::AssistantTraceStatus::Rejected => "rejected",
-        magenta_core::AssistantTraceStatus::Failed => "failed",
-        magenta_core::AssistantTraceStatus::Stopped => "stopped",
-    }
 }
 
 impl ProjectStore for SqliteConversationStore {
