@@ -81,6 +81,9 @@ cover both themes and compact layouts.
 | Projects | [Pinned and grouped folders](../assets/magenta-projects.png) · [Project switcher](../assets/magenta-project-switcher.png) · [Scoped chat history](../assets/magenta-project-history.png) |
 | Git projects | [Linked worktrees](../assets/magenta-worktrees.png) · [Compact creation review](../assets/magenta-worktree-review.png) · [Committed branch diff](../assets/magenta-branch-review.png) |
 | [Working in a project](desktop-projects-two.md) | [Focused group](../assets/magenta-focused-projects.png) · [Code search](../assets/magenta-project-search.png) · [File history](../assets/magenta-file-history.png) · [Line bookmarks](../assets/magenta-file-bookmarks.png) |
+| [Project previews](file-previews.md) | [Markdown](../assets/magenta-markdown-preview.png) · [CSV viewer](../assets/magenta-data-viewer.png) · [Answer chart](../assets/magenta-answer-chart.png) |
+| [Managing sessions](session-board.md) | [Session board](../assets/magenta-session-board.png) · [Chat reference](../assets/magenta-chat-reference.png) |
+| [Activity history](activity-history.md) | [Usage insights](../assets/magenta-activity-insights.png) · [Compact tool history](../assets/magenta-tool-history.png) |
 | Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
 | Moving between chats | [Model logos](../assets/magenta-tabs.png) · [Draft and overflow](../assets/magenta-compact-tabs.png) · [Question list](../assets/magenta-questions.png) |
 | Reviewing replies | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Blind comparison](../assets/magenta-blind-comparison.png) |
