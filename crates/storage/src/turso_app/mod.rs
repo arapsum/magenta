@@ -185,7 +185,7 @@ async fn scalar_i64(
     row.get(0).map_err(db)
 }
 
-pub(super) fn db(error: turso::Error) -> StorageError {
+pub fn db(error: turso::Error) -> StorageError {
     StorageError::new(StorageErrorKind::Unavailable, error)
 }
 

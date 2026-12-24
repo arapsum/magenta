@@ -1,4 +1,5 @@
 //! A local, read-only view of one explicitly chosen coding session.
+//!
 //! Only conversational text crosses into the UI. Never run a CLI, trust a
 //! recorded directory, decode images or replay calls from a session.
 use std::path::Path;

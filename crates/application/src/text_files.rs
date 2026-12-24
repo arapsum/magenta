@@ -91,7 +91,7 @@ pub fn read_text_file(path: &Path) -> Result<TextFile, TextFileError> {
     read_bounded_text(path, MAX_TEXT_FILE_BYTES)
 }
 
-pub(super) fn read_bounded_text(path: &Path, limit: u64) -> Result<TextFile, TextFileError> {
+pub fn read_bounded_text(path: &Path, limit: u64) -> Result<TextFile, TextFileError> {
     if !path.is_absolute() || path.components().any(|part| part == Component::ParentDir) {
         return Err(TextFileError::NotRegular);
     }

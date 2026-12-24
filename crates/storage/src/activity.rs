@@ -40,13 +40,12 @@ fn page<T>(mut entries: Vec<T>, limit: usize) -> ActivityPage<T> {
 fn reply(
     created_at: i64,
     generation: &str,
-    outcome: Option<String>,
+    outcome: Option<&str>,
     status: &str,
     root: Option<Vec<u8>>,
 ) -> Result<ReplyActivity> {
     let config: GenerationConfig = serde_json::from_str(generation).map_err(invalid)?;
     let usage = outcome
-        .as_deref()
         .map(serde_json::from_str::<GenerationOutcome>)
         .transpose()
         .map_err(invalid)?
@@ -102,7 +101,7 @@ impl ToolRow {
     }
 }
 
-pub(super) fn replies(
+pub fn replies(
     conn: &rusqlite::Connection,
     since: Timestamp,
 ) -> Result<ActivityPage<ReplyActivity>> {
@@ -115,7 +114,9 @@ pub(super) fn replies(
         entries.push(reply(
             row.get(0).map_err(database_error)?,
             &row.get::<_, String>(1).map_err(database_error)?,
-            row.get(2).map_err(database_error)?,
+            row.get::<_, Option<String>>(2)
+                .map_err(database_error)?
+                .as_deref(),
             &row.get::<_, String>(3).map_err(database_error)?,
             row.get(4).map_err(database_error)?,
         )?);
@@ -123,7 +124,7 @@ pub(super) fn replies(
     Ok(page(entries, MAX_ACTIVITY_REPLIES))
 }
 
-pub(super) fn tools(
+pub fn tools(
     conn: &rusqlite::Connection,
     filter: &ToolFilter,
 ) -> Result<ActivityPage<ToolActivity>> {
@@ -152,7 +153,7 @@ pub(super) fn tools(
     Ok(page(entries, MAX_TOOL_RESULTS))
 }
 
-pub(super) async fn turso_replies(
+pub async fn turso_replies(
     conn: &turso::Connection,
     since: Timestamp,
 ) -> Result<ActivityPage<ReplyActivity>> {
@@ -169,7 +170,7 @@ pub(super) async fn turso_replies(
         entries.push(reply(
             row.get(0).map_err(db)?,
             &row.get::<String>(1).map_err(db)?,
-            row.get(2).map_err(db)?,
+            row.get::<Option<String>>(2).map_err(db)?.as_deref(),
             &row.get::<String>(3).map_err(db)?,
             row.get(4).map_err(db)?,
         )?);
@@ -177,7 +178,7 @@ pub(super) async fn turso_replies(
     Ok(page(entries, MAX_ACTIVITY_REPLIES))
 }
 
-pub(super) async fn turso_tools(
+pub async fn turso_tools(
     conn: &turso::Connection,
     filter: &ToolFilter,
 ) -> Result<ActivityPage<ToolActivity>> {
