@@ -80,15 +80,18 @@ impl TaskPanel {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .when(has_tasks && !compact, |row| row.child(self.list(cx)))
+                    .when(has_tasks && !compact && self.preview.is_none(), |row| {
+                        row.child(self.list(cx))
+                    })
                     .child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .when_some(self.selected_task(), |column, task| {
-                                column.child(self.toolbar(task, cx))
-                            })
+                            .when_some(
+                                self.selected_task().filter(|_| self.preview.is_none()),
+                                |column, task| column.child(self.toolbar(task, cx)),
+                            )
                             .child(self.body(cx))
                             .when_some(self.error.as_ref(), |column, error| {
                                 column.child(
@@ -168,7 +171,17 @@ impl TaskPanel {
                     })
                     .child(name),
             )
-            .when(compact, |row| {
+            .when(self.preview.is_none(), |row| {
+                row.child(controls::button(
+                    "task-import",
+                    "Import",
+                    false,
+                    self.can_share(cx),
+                    cx,
+                    |main, window, cx| main.preview_packet(true, window, cx),
+                ))
+            })
+            .when(compact && self.preview.is_none(), |row| {
                 row.child(self.task_menu(cx)).child(self.new_button(cx))
             })
             .child(tabbable_button(
@@ -362,7 +375,15 @@ impl TaskPanel {
                     .child(self.revision_button(true, cx))
             })
             .when(self.revision == latest, |row| {
-                row.child(
+                row.child(controls::button(
+                    "task-handoff",
+                    "Handoff",
+                    false,
+                    self.can_share(cx),
+                    cx,
+                    |main, window, cx| main.preview_packet(false, window, cx),
+                ))
+                .child(
                     Clipboard::new("task-copy")
                         .value(handoff_markdown(task))
                         .tooltip("Copy task summary as Markdown"),
@@ -423,6 +444,9 @@ impl TaskPanel {
     }
 
     fn body(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        if let Some(preview) = &self.preview {
+            return preview.body(cx);
+        }
         div()
             .id("task-body")
             .track_scroll(&self.scroll)
@@ -546,7 +570,7 @@ impl TaskPanel {
             .pl(px(12.))
             .border_l_2()
             .border_color(cx.theme().magenta)
-            .child(div().font_medium().child("You requested changes"))
+            .child(div().font_medium().child("Changes requested"))
             .child(text.to_owned())
             .into_any_element()
     }
@@ -588,6 +612,11 @@ impl TaskPanel {
         cx: &App,
     ) -> AnyElement {
         let model = match step {
+            Some(Step::Review(item) | Step::Plan(item))
+                if item.generation.provider.0 == "handoff" =>
+            {
+                "Imported handoff".to_owned()
+            }
             Some(Step::Review(item) | Step::Plan(item)) => format!(
                 "{} · {} · {}",
                 item.generation.provider.0,

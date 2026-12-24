@@ -329,6 +329,9 @@ impl TaskPanel {
         if self.saving.is_some() || self.board.is_none() {
             return self.storage_status(cx);
         }
+        if let Some(preview) = &self.preview {
+            return preview.footer(cx);
+        }
         if let Some(run) = &self.run {
             if run.active() {
                 return actions()

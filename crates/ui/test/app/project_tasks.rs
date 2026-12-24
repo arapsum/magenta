@@ -364,3 +364,35 @@ fn project_tasks_background_handoff_keeps_focus_in_other_work(cx: &mut TestAppCo
         assert!(draft.contains("Background plan") && !draft.contains("Still typing"));
     });
 }
+
+#[gpui_kit::test]
+fn handoff_previews_clipboard_text_before_creating_a_local_task(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    click(&mut visual, "task-handoff");
+    assert!(visual.debug_bounds("task-handoff-preview").is_some());
+    click(&mut visual, "task-packet-confirm");
+    click(&mut visual, "task-import");
+    assert!(visual.debug_bounds("task-error").is_some());
+    click(&mut visual, "task-delete");
+    click(&mut visual, "task-confirm");
+    click(&mut visual, "task-import");
+    assert!(visual.debug_bounds("task-handoff-preview").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-input").is_some());
+    assert!(
+        ports
+            .task_boards
+            .lock()
+            .values()
+            .all(|board| board.tasks().is_empty())
+    );
+    click(&mut visual, "task-import");
+    click(&mut visual, "task-packet-confirm");
+    assert_eq!(stage(&ports), Stage::NeedsPlan);
+    assert!(visual.debug_bounds("task-run").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

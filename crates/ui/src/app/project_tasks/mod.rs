@@ -2,6 +2,7 @@
 //! before the next step may run.
 mod background;
 mod controls;
+mod handoff;
 mod render;
 mod run;
 
@@ -55,6 +56,7 @@ pub(super) struct TaskPanel {
     saving: Option<Task<()>>,
     editing_feedback: bool,
     confirmation: Option<Intent>,
+    preview: Option<handoff::Preview>,
     error: Option<String>,
 }
 
@@ -98,6 +100,7 @@ impl TaskPanel {
     }
 
     fn select(&mut self, id: Option<u64>, window: &mut Window, cx: &mut Context<'_, MainView>) {
+        self.preview = None;
         self.editing_feedback = false;
         self.selected = id;
         self.error = None;
@@ -179,6 +182,7 @@ impl MainView {
             saving: None,
             editing_feedback: false,
             confirmation: None,
+            preview: None,
             error: None,
         });
         self.update_composer_availability(cx);
@@ -193,6 +197,10 @@ impl MainView {
     ) {
         let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
             return;
+        };
+        let imported = match &change {
+            Some(Change::Import(_, packet)) => Some(packet.task_id().to_owned()),
+            _ => None,
         };
         let select_latest = !matches!(change, Some(Change::Append(..)));
         let start_review = matches!(change, Some(Change::Append(_, Step::Plan(_))));
@@ -213,7 +221,13 @@ impl MainView {
                 panel.saving = None;
                 match result {
                     Ok(board) => {
-                        let target = if select_latest {
+                        let target = if let Some(id) = &imported {
+                            board
+                                .tasks()
+                                .iter()
+                                .find(|task| task.portable_id() == id)
+                                .map(ProjectTask::id)
+                        } else if select_latest {
                             board.tasks().last().map(ProjectTask::id)
                         } else {
                             panel.selected
@@ -249,6 +263,12 @@ impl MainView {
         let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
             return;
         };
+        if panel.preview.take().is_some() {
+            panel.error = None;
+            panel.focus.focus(window, cx);
+            cx.notify();
+            return;
+        }
         if panel.confirmation.take().is_some() && !confirmed {
             panel.focus.focus(window, cx);
             cx.notify();
