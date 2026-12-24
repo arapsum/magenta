@@ -1,4 +1,5 @@
 mod checkout;
+pub(super) mod integration;
 
 use std::{
     fs, io,

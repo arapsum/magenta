@@ -9,7 +9,7 @@ use magenta_core::{
     RepositoryBranchFile, RepositoryChange, RepositoryChangeKind, RepositoryCommit,
     RepositoryCommitChanges, RepositoryCommitHistory, RepositoryDiff, RepositoryDiffArea,
     RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus, RepositoryWorktree,
-    WorktreeCreateRequest, WorktreeCreation,
+    WorktreeChange, WorktreeCreateRequest, WorktreeCreation, WorktreeHead,
 };
 
 mod branches;
@@ -124,6 +124,49 @@ impl RepositoryAccess for LocalRepository {
 
     fn create_worktree(&self, creation: WorktreeCreation) -> RepositoryFuture<PathBuf> {
         Box::pin(smol::unblock(move || worktrees::create(&creation)))
+    }
+
+    fn worktree_change(&self, creation: WorktreeCreation) -> RepositoryFuture<WorktreeChange> {
+        Box::pin(smol::unblock(move || {
+            worktrees::integration::change(&creation)
+        }))
+    }
+
+    fn worktree_change_diff(
+        &self,
+        creation: WorktreeCreation,
+        tip: String,
+        file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        Box::pin(smol::unblock(move || {
+            worktrees::integration::diff(&creation, &tip, &file)
+        }))
+    }
+
+    fn integration_target(&self, root: PathBuf) -> RepositoryFuture<WorktreeHead> {
+        Box::pin(smol::unblock(move || worktrees::integration::target(&root)))
+    }
+
+    fn apply_worktree_change(
+        &self,
+        creation: WorktreeCreation,
+        tip: String,
+        target: WorktreeHead,
+    ) -> RepositoryFuture<()> {
+        Box::pin(smol::unblock(move || {
+            worktrees::integration::apply(&creation, &tip, &target)
+        }))
+    }
+
+    fn verify_worktree_integration(
+        &self,
+        creation: WorktreeCreation,
+        tip: String,
+        target: WorktreeHead,
+    ) -> RepositoryFuture<String> {
+        Box::pin(smol::unblock(move || {
+            worktrees::integration::verify(&creation, &tip, &target)
+        }))
     }
 }
 

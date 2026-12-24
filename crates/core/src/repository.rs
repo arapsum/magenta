@@ -11,7 +11,8 @@ use branches::{
 };
 use history::{RepositoryCommitChanges, RepositoryCommitHistory};
 pub use worktrees::{
-    RepositoryWorktree, WorktreeAvailability, WorktreeCreateRequest, WorktreeCreation, WorktreeHead,
+    RepositoryWorktree, WorktreeAvailability, WorktreeChange, WorktreeCreateRequest,
+    WorktreeCreation, WorktreeHead,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -183,6 +184,46 @@ pub trait RepositoryAccess: Send + Sync {
 
     /// Create the reviewed local worktree and revalidate the resulting checkout.
     fn create_worktree(&self, _creation: WorktreeCreation) -> RepositoryFuture<PathBuf> {
+        unsupported()
+    }
+
+    /// Inspect a clean worktree whose HEAD descends from the reviewed start.
+    fn worktree_change(&self, _creation: WorktreeCreation) -> RepositoryFuture<WorktreeChange> {
+        unsupported()
+    }
+
+    /// Recheck the tip and preview one file from the committed worktree range.
+    fn worktree_change_diff(
+        &self,
+        _creation: WorktreeCreation,
+        _tip: String,
+        _file: RepositoryBranchFile,
+    ) -> RepositoryFuture<RepositoryBranchDiff> {
+        unsupported()
+    }
+
+    /// Read the original checkout's current branch and commit for integration.
+    fn integration_target(&self, _root: PathBuf) -> RepositoryFuture<WorktreeHead> {
+        unsupported()
+    }
+
+    /// Apply the reviewed patch against the exact target shown at approval.
+    fn apply_worktree_change(
+        &self,
+        _creation: WorktreeCreation,
+        _tip: String,
+        _target: WorktreeHead,
+    ) -> RepositoryFuture<()> {
+        unsupported()
+    }
+
+    /// Verify that the approved patch is present in the target's committed tree.
+    fn verify_worktree_integration(
+        &self,
+        _creation: WorktreeCreation,
+        _tip: String,
+        _target: WorktreeHead,
+    ) -> RepositoryFuture<String> {
         unsupported()
     }
 }

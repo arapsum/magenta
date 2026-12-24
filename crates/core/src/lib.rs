@@ -30,6 +30,7 @@ mod repository;
 mod saved_searches;
 mod settings;
 mod storage;
+pub mod task_queue;
 mod workspace;
 
 pub use agent::{
@@ -97,8 +98,8 @@ pub use repository::history::{
 pub use repository::{
     RepositoryAccess, RepositoryChange, RepositoryChangeKind, RepositoryCommit, RepositoryDiff,
     RepositoryDiffArea, RepositoryError, RepositoryErrorKind, RepositoryFuture, RepositoryStatus,
-    RepositoryWorktree, WorktreeAvailability, WorktreeCreateRequest, WorktreeCreation,
-    WorktreeHead,
+    RepositoryWorktree, WorktreeAvailability, WorktreeChange, WorktreeCreateRequest,
+    WorktreeCreation, WorktreeHead,
 };
 pub use saved_searches::{
     MAX_SAVED_SEARCHES, MAX_SEARCH_CHARS, SavedSearchError, SavedSearchStore,

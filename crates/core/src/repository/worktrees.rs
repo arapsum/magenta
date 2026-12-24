@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
+
+use crate::RepositoryBranchFile;
+
 /// One entry in the repository's local Git worktree list.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepositoryWorktree {
@@ -34,17 +38,26 @@ pub struct WorktreeCreateRequest {
 }
 
 /// The source commit and its checkout's branch, if HEAD is attached.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorktreeHead {
     pub branch: Option<String>,
     pub oid: String,
 }
 
 /// The values shown for confirmation before making any Git changes.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorktreeCreation {
     pub root: PathBuf,
     pub branch: String,
     pub destination: PathBuf,
     pub head: WorktreeHead,
+}
+
+/// The committed change since the worktree was created.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeChange {
+    pub tip: String,
+    pub files: Vec<RepositoryBranchFile>,
 }

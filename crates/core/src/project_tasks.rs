@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::GenerationConfig;
+use crate::task_queue::{Queue, QueueError};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -73,6 +74,8 @@ pub struct ProjectTask {
     portable_id: String,
     brief: String,
     steps: Vec<Step>,
+    #[serde(default, skip_serializing_if = "Queue::is_unused")]
+    queue: Queue,
 }
 
 impl ProjectTask {
@@ -94,6 +97,11 @@ impl ProjectTask {
     #[must_use]
     pub fn steps(&self) -> &[Step] {
         &self.steps
+    }
+
+    #[must_use]
+    pub const fn queue(&self) -> &Queue {
+        &self.queue
     }
 
     #[must_use]
@@ -128,6 +136,7 @@ pub enum Change {
     Append(TaskVersion, Step),
     Delete(TaskVersion),
     Import(Option<TaskVersion>, crate::handoff::Packet),
+    Queue(TaskVersion, crate::task_queue::Change),
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -157,6 +166,8 @@ impl TaskBoard {
                     && (!crate::handoff::valid_id(&task.portable_id)
                         || !ids.insert(task.portable_id())))
                 || validate_input(task.brief()).is_err()
+                || (!task.queue.is_unused() && task.stage() != Stage::Approved)
+                || task.queue.validate().is_err()
                 || task
                     .steps
                     .iter()
@@ -182,6 +193,7 @@ impl TaskBoard {
                     portable_id: crate::handoff::new_id(),
                     brief: brief.trim().to_owned(),
                     steps: Vec::new(),
+                    queue: Queue::default(),
                 });
             }
             Change::Import(expected, packet) => {
@@ -194,7 +206,7 @@ impl TaskBoard {
                 } else {
                     self.apply(Change::Create(packet.brief().to_owned()))?;
                     let task = self.tasks.last_mut().ok_or(BoardError::Write)?;
-                    task.portable_id = packet.task_id().to_owned();
+                    packet.task_id().clone_into(&mut task.portable_id);
                     task
                 };
                 let extra = packet.new_steps(task.steps.len());
@@ -208,7 +220,18 @@ impl TaskBoard {
             }
             Change::Delete(expected) => {
                 let index = self.position(expected)?;
+                if !self.tasks[index].queue.can_delete() {
+                    return Err(QueueError::ActiveClaims.into());
+                }
                 self.tasks.remove(index);
+            }
+            Change::Queue(expected, change) => {
+                let index = self.position(expected)?;
+                let task = &mut self.tasks[index];
+                if task.stage() != Stage::Approved {
+                    return Err(BoardError::Conflict);
+                }
+                task.queue.apply(change)?;
             }
         }
         Ok(())
@@ -236,6 +259,8 @@ impl TaskBoard {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum BoardError {
+    #[error(transparent)]
+    Queue(#[from] QueueError),
     #[error("This handoff is invalid, incomplete or larger than 256 KiB.")]
     InvalidPacket,
     #[error(
