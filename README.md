@@ -43,9 +43,9 @@ may otherwise return when you restart.
 
 Start with a question or an image. For one document,
 [insert a text file](#insert-a-text-file). To give the agent access
-to a folder, choose **Attach project** in the composer or select a project
-in the sidebar. **Files** opens the explorer
-and **Changes** shows Git changes. Use the folder name to switch projects or
+to a folder, choose **Attach project** in the composer or **… → Attach to
+current chat** beside the project. **Files** opens the explorer and **Changes**
+shows Git changes. Use the folder name in the composer to switch projects or
 **Detach project** (×) to continue without file tools. Your prompt, images,
 selected command, and explicit model and effort choices stay in place.
 
@@ -419,10 +419,13 @@ apply.
 
 ### Organize projects
 
-Register a folder with **+** beside **Projects**. Select a project name to
-attach it to the current chat. To keep the current chat and its draft intact,
-open **… → New chat in project**. Magenta returns to an unused draft for
-that folder if one is open. It never sends a message when you switch projects.
+Use **+** beside **Projects** to register a folder and open a project draft.
+Select a project name to expand or collapse its chats. For a project with
+no chats, this opens a project draft. **… → New chat in project** reuses
+an empty draft for that folder or creates one. Browsing projects preserves
+your other chats and drafts.
+To give an existing chat access to a folder, use **… → Attach to current chat**
+or **Attach project** in the composer.
 
 Use **…** on a project to pin it above recent folders, change its display
 name or move it to a group. **Reset display name** restores the folder name.
@@ -473,12 +476,59 @@ to add the plan to a draft.
 
 **Stop** cancels the active request. Reopen the board to resume from the last
 saved step. **Run review** retries the review without regenerating the plan.
-Use the copy button to share a Markdown summary yourself. **Delete task**
-asks before removing its local history. Tasks stay local to this installation.
-The [collaboration map](docs/workspace-collaboration.md) covers shared work
-and planned team features.
+Use the copy button for a Markdown summary. **Handoff → Copy packet** puts
+a versioned text packet on the clipboard after you review it. In another
+project, choose **Import** and preview the new task or steps before saving.
+A local approval, build queue and model settings stay on the sender’s machine.
+Imports never run agents. **Delete task** asks before removing local history.
+Active claims must be resolved first.
 
 ![Project tasks with a planner, a reviewer and an owner decision](assets/magenta-project-tasks.png)
+
+### Build an approved plan
+
+Open **Build queue** on an approved task, then **Add item** for each piece
+of work. Select its prerequisites. Each **Claim** reserves a separate Git
+branch and worktree. Check the base commit and location before creating it.
+**Open build chat** prepares an editable request in that checkout. Review
+the draft and send when ready. You can keep multiple builds open.
+
+Review any AgentFS changes and commit the work in the worktree. **Submit for
+review** pins that commit. Inspect the diff, **Record test result** for the
+check you ran and **Compare tests** across items. Passing results are
+owner-entered. Check overlap warnings before approval.
+
+**Review integration → Approve and apply patch** changes the original
+checkout. Review, stage and commit the changes there. Use **Confirm project
+commit** to verify the integration and unblock dependent items. **Reclaim**
+releases a stalled claim and leaves its files and branch available.
+
+![A build queue with one ready item and one waiting on it](assets/magenta-build-queue.png)
+
+### Collaborate in a project room
+
+Open **Project tasks → Project room**. Use **Start hosting**, then **People**
+to copy a single-use invitation for a viewer, reviewer or contributor.
+Share it privately. A teammate opens a local project, enters a display name
+and chooses **Join from clipboard**. Rooms use a loopback listener. For
+separate computers, use a private port forward to the address shown by the
+host. Keep the host window open while collaborating.
+
+- **Share task** publishes only the reviewed text. **Preview import** brings
+  a shared revision onto the local task board.
+- **Messages** addresses a person, planner or reviewer on one task. Reviewing
+  a model prompt, running it once and posting the answer are separate steps.
+- **Review** lets contributors preview a single Git diff before sharing it.
+  Select a line and Shift-click another to discuss a range. Reviewers can
+  add findings, reply, resolve and reopen threads.
+- In **People**, opt in with **Share my activity** or **Follow** a teammate
+  or agent in a separate pane. Starting a message ends following.
+
+The host stores shared content, including addressed messages. Read the
+[collaboration guide](docs/workspace-collaboration.md) for access levels,
+retention, reconnecting and recovery.
+
+![A teammate’s review thread on a shared Git diff](assets/magenta-project-room.png)
 
 ### Switch projects and search their chats
 
@@ -682,9 +732,15 @@ Protected paths, binary changes and passages over 8 KiB are unavailable.
 Choose **Review inbox** in the sidebar or press **Ctrl+Shift+I**
 (**Cmd+Shift+I** on macOS). Open an item to see its original message,
 including a recovered review in a closed chat. **Needs attention** groups
-permission requests, failed saves and staged edits. **In progress** shows
+owner questions, permission requests, failed saves and staged edits. **In progress** shows
 running responses. Resolve each request in the conversation. Opening an
 item grants no permissions.
+
+When an agent asks a question, read the remaining round and tool limits
+before replying. No monetary budget is enforced. Your answer resumes the
+waiting run once. Closing the conversation tab leaves it in the inbox.
+Stopping the run or quitting the app ends the question. On restart, review
+any recovered edits before starting new work.
 
 If a decision failed to save, retry it there. Magenta retries the record
 of the decision without applying the change twice. Later reviews for the
@@ -941,6 +997,7 @@ original response. After changing projects, send a new message instead.
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
 | Prompt templates | `<platform-local-data>/magenta/prompts.json` |
 | Saved searches and writer lock | `<platform-local-data>/magenta/saved-searches.json` and `<platform-local-data>/magenta/saved-searches.json.lock` |
+| Hosted room history, private keys and per-project membership | `<platform-local-data>/magenta/rooms/` and `<platform-local-data>/magenta/room-access/` |
 | Project tasks and writer lock | `<platform-local-data>/magenta/project-tasks.json` and `<platform-local-data>/magenta/project-tasks.json.lock` |
 | Working notes and writer lock | `<platform-local-data>/magenta/notes.json` and `<platform-local-data>/magenta/notes.json.lock` |
 | Daily rotating logs | `<platform-local-data>/magenta/logs/` |

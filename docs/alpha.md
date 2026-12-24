@@ -168,7 +168,9 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
 | Explicitly saved search queries and writer lock | `magenta/saved-searches.json` and `magenta/saved-searches.json.lock` in local data |
-| Project briefs, agent contributions, decisions and writer lock | Local data in `magenta/project-tasks.json` and `magenta/project-tasks.json.lock` |
+| Hosted room history and host keys, including addressed messages | Private local files under `magenta/rooms/` |
+| Per-project room access tokens and host identity pins | Private local files under `magenta/room-access/` |
+| Project briefs, agent contributions, decisions, build queues and writer lock | Local data in `magenta/project-tasks.json` and `magenta/project-tasks.json.lock` |
 | Working notes, revisions and writer lock | Local data: `magenta/notes.json` and `magenta/notes.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
@@ -235,8 +237,9 @@ clipboard history outside Magenta's control. Import is unavailable.
 Project tasks are stored as plain JSON under the app data directory, keyed by
 the local project root. The file includes the brief, completed plans and
 reviews, model and effort choices used for each response, change requests and
-approval decisions. Removing a chat, signing out or detaching a folder leaves
-these records intact. Delete a task from its project board to remove its
+approval decisions. An approved task can also contain a build queue, claimant
+names, branch names, worktree locations, commit IDs and test results.
+Removing a chat, signing out or detaching a folder leaves these records intact. Delete a task from its project board to remove its
 revisions. Protect backups and any task summaries you copy to the clipboard.
 
 Starting a planning round permits up to two text requests to the connected
@@ -245,6 +248,21 @@ save. Revision requests also include your feedback, and the planner sees the
 last review. Project files, paths, tools, conversation history and composer
 drafts are excluded unless you put their contents in the brief or feedback.
 Opening the board never resumes a run automatically.
+
+### Collaboration data
+
+A [project room](workspace-collaboration.md#host-or-join-a-project-room)
+runs on the host’s computer. Other members connect over loopback, optionally
+through a private port forward. Membership is separate from provider sign-in.
+Treat invitations, the host’s room data and each saved membership as secrets.
+These files rely on OS permissions. The host has access to every message
+and shared artifact. Closing the host window takes the room offline.
+
+A copied handoff packet contains task text. Inspect the preview for private
+details. People can keep their own copies of shared tasks, messages and
+diffs after revocation or deletion of your local task. **Forget access**
+removes the saved membership on this machine. An owner who forgets access
+loses the ability to resume hosting with that membership.
 
 ## Network and diagnostics
 
@@ -306,7 +324,11 @@ files, configuration, project databases and overlays.
 
 For a complete backup, close Magenta and copy its local-data and configuration
 directories, including database sidecars, attachments, project databases and
-overlays. Use the OS backup process for keyring credentials. Keep an untouched
+overlays. Protect room keys and membership files in backups. Restoring old
+host state can restore revoked access or spent invitations. If membership
+has changed or the backup may predate a revocation, start a fresh room.
+Back up Git checkouts and worktrees separately. Use the OS backup process
+for keyring credentials. Keep an untouched
 copy before upgrading. To downgrade, restore a matching closed-app backup
 with the old build.
 

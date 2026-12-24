@@ -168,6 +168,10 @@ Exercise the states affected by the change, including:
 - Ask a question, attach a disposable project for a follow-up, then detach
   and ask about the earlier answer. Reopen the thread and verify the full
   exchange. Check that Retry cannot give the first question access to files.
+- Expand a sidebar project while a plain chat is open. Visit a project
+  conversation and return to the original tab. Check that only the
+  project tab has a folder marker and the plain composer still offers
+  **Attach project**. Repeat with a draft and a newly registered folder.
 - Open several conversation tabs. Check title updates, overflow selection,
   closing a background tab, reopening a draft and deleting a saved chat.
   Switch during a reply and check that its text and file changes appear
@@ -207,6 +211,17 @@ Exercise the states affected by the change, including:
   approve and add to a draft. Check the project, existing text and request
   count. [Task integration tests](../crates/ui/test/app/project_tasks.rs)
   exercise these controls without a live account.
+- Copy a handoff, preview it in a second project and cancel. Import it once,
+  then reject a duplicate. Start a loopback room using a temporary profile.
+  Check invite reuse, message recipients, publication previews, following
+  a long diff and revoking access. The [native room tests](../crates/ui/test/app/project_rooms.rs)
+  use two local windows and scripted model responses.
+- Add dependent items to an approved plan in a throwaway Git project.
+  Claim one, create its worktree and commit the change. Check that the next
+  item stays blocked until a passing test result, approval and a verified
+  project commit. Try a conflicting change and confirm the project stays
+  intact. Use **Review inbox** to answer an owner question while another
+  tab is focused. Verify a second reply cannot resume the same request.
 - Attach a selection from Files and inspect the line numbers, preview and
   estimate. Modify the file externally and confirm sending fails safely.
   Try another project and check that the old attachment is gone. Save a

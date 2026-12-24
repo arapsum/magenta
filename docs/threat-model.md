@@ -34,6 +34,12 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
   and inspect the editable draft before sending it to a project with tools.
   Closing a tab does not revoke a background request. Use **View task** and
   **Stop** to interrupt it. [Task input boundaries](../crates/application/src/project_tasks.rs).
+- **Room agents.** A participant previews the exact text for one model
+  request and decides separately whether to post the draft. The provider
+  receives the brief, relevant quoted material and the participant’s
+  instructions. Other members can put misleading instructions into shared
+  material. Room agents have no tools. Incoming messages cannot start
+  model requests. [Room agent requests](../crates/ui/src/app/rooms/agent.rs).
 - **Ollama preview.** Requests go to `127.0.0.1:11434`. The adapter disables
   proxy routing and redirects, requires the server to report cloud features
   disabled, and filters installed local text models. A local failure ends that
@@ -76,6 +82,33 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
   [Tool policy](../crates/application/src/agent/tool/definition.rs),
   [desktop wiring](../crates/desktop/src/main.rs),
   [repeatable tasks](repeatable-tasks.md).
+- **Owner questions.** A reply to a waiting project run is model input.
+  The request can consume one reply. It cannot substitute for a command
+  or file approval. Stopping the run invalidates the waiting request.
+- **Build queue.** Claims and test results are local records. A claimant
+  name is a label. A passing result records a human report. Inspect the
+  pinned commits and the diff before integrating. Approval applies a
+  patch to the project working tree. Staging and committing are separate.
+  [Integration checks](../crates/workspace/src/repository/worktrees/integration.rs).
+
+## Project rooms
+
+- **Access.** A single-use invitation includes the host key pin and a
+  bearer secret. Send it privately. The host checks membership and role
+  before serving an operation. A host can revoke future access. A member
+  can retain previously received material. Polling clients can continue
+  displaying their last view until the next access check.
+  [Transport](../crates/application/src/rooms/transport.rs) and
+  [membership checks](../crates/application/src/rooms/state.rs).
+- **Trust.** The room host can read messages and controls the stored
+  history. Participants choose their own names. Independently verify
+  identities and review diffs before sharing. Other members can copy
+  published task text and diffs. Activity sharing is opt-in and limited
+  to shared diff selections and room agent steps.
+- **Imports.** The revision fingerprint supports consistency checks.
+  Verify the sender independently. Local approvals, claims and tools
+  never travel with the packet. The text can still contain sensitive
+  material. [Handoff format](../crates/core/src/handoff.rs).
 
 ## Local data and sharing
 
