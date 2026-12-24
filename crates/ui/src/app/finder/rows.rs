@@ -42,12 +42,14 @@ impl MainView {
             .w_full()
             .flex_none()
             .min_h(if has_snippet { px(58.) } else { px(40.) })
-            .px(px(10.))
+            .pl(px(2.))
+            .pr(px(10.))
             .justify_start()
             .rounded(px(8.))
             .when(selected, |this| {
                 this.bg(cx.theme().accent)
                     .text_color(cx.theme().accent_foreground)
+                    .child(crate::components::visual::selection_mark(cx))
             })
             .focus_visible(|this| this.border_1().border_color(cx.theme().ring))
             .child(content)
@@ -69,6 +71,7 @@ impl MainView {
     ) -> AnyElement {
         h_flex()
             .w_full()
+            .pl(px(8.))
             .items_center()
             .gap(px(12.))
             .child(
@@ -148,17 +151,20 @@ impl MainView {
             .accessibility_label(label)
             .w_full()
             .h(px(40.))
-            .px(px(10.))
+            .pl(px(2.))
+            .pr(px(10.))
             .justify_start()
             .rounded(px(8.))
             .when(selected, |this| {
                 this.bg(cx.theme().accent)
                     .text_color(cx.theme().accent_foreground)
+                    .child(crate::components::visual::selection_mark(cx))
             })
             .focus_visible(|this| this.border_1().border_color(cx.theme().ring))
             .child(
                 h_flex()
                     .w_full()
+                    .pl(px(8.))
                     .items_center()
                     .gap(px(12.))
                     .child(
