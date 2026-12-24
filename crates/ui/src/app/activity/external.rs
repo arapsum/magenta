@@ -288,28 +288,32 @@ impl ActivityPanel {
         )
     }
 
+    fn session_picker(&self, cx: &Context<'_, Self>) -> AnyElement {
+        let caption = "Choose a Claude Code or Codex session up to 32 MiB. Only conversation text is shown. No tools run and nothing is sent.";
+        v_flex()
+            .min_h_0()
+            .flex_1()
+            .justify_center()
+            .items_center()
+            .gap(px(12.))
+            .p(px(20.))
+            .child(
+                Icon::new(Glyph::FileText)
+                    .size(px(28.))
+                    .text_color(cx.theme().primary),
+            )
+            .child(div().font_medium().child("Read a local session"))
+            .child(hint(caption, cx).max_w(px(320.)).text_center())
+            .child(self.choose_button(cx))
+            .when(self.task.is_some(), |panel| {
+                panel.child(hint("Opening session…", cx))
+            })
+            .into_any_element()
+    }
+
     pub(super) fn show_session(&self, cx: &Context<'_, Self>) -> AnyElement {
         let Some(file) = self.reader.file.as_deref() else {
-            let caption = "Choose a Claude Code or Codex session up to 32 MiB. Only conversation text is shown. No tools run and nothing is sent.";
-            return v_flex()
-                .min_h_0()
-                .flex_1()
-                .justify_center()
-                .items_center()
-                .gap(px(12.))
-                .p(px(20.))
-                .child(
-                    Icon::new(Glyph::FileText)
-                        .size(px(28.))
-                        .text_color(cx.theme().primary),
-                )
-                .child(div().font_medium().child("Read a local session"))
-                .child(hint(caption, cx).max_w(px(320.)).text_center())
-                .child(self.choose_button(cx))
-                .when(self.task.is_some(), |panel| {
-                    panel.child(hint("Opening session…", cx))
-                })
-                .into_any_element();
+            return self.session_picker(cx);
         };
         let skipped = if file.skipped == 0 {
             String::new()
