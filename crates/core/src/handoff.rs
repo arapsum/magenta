@@ -30,9 +30,9 @@ pub(crate) fn valid_id(id: &str) -> bool {
 pub fn sensitive(text: &str) -> bool {
     static PRIVATE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
-            r"(?i)file://|(?:^|[\s('/])(?:~[/\\]|[a-z]:[/\\]|/(?:home|users|root|private|tmp|var|run|mnt|media|etc|opt|volumes)/)",
-            r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[a-z0-9_-]{8,}",
-            r"|(?:api[-_]?key|token|password|secret|authorization)\s*[:=]\s*\S+|\bbearer\s+[a-z0-9._-]+",
+            r#"(?i)file://|(?:^|[\s('/"\x60\[\{=:])(?:~[/\\]|[a-z]:[/\\]|/(?:home|users|root|private|tmp|var|run|mnt|media|etc|opt|volumes|workspaces?|srv|usr)/)"#,
+            r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[a-z0-9_-]{8,}",
+            r#"|(?:api[-_]?key|token|password|secret|authorization)["']?\s*[:=]\s*\S+|\bbearer\s+[a-z0-9._-]+"#,
             r"|://[^\s/@:]+:[^\s/@]+@",
         )).expect("static sharing rules")
     });

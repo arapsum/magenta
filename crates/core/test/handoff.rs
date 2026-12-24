@@ -111,8 +111,15 @@ fn handoff_rejects_tampering_unknown_fields_and_invalid_history() {
 
 #[test]
 fn handoff_blocks_common_local_paths_and_secrets_in_all_steps() {
+    assert!(!sensitive(
+        "Review task-dependencies in src/lib.rs and /api/tasks"
+    ));
     for private in [
         "/home/user/file",
+        "Open `/home/user/private.txt`",
+        r#"{"path":"/workspace/internal/data"}"#,
+        r#"{"api_key":"not-for-sharing"}"#,
+        "sk-example-012345",
         r"C:\Users\alice\file",
         "token=not-for-sharing",
         "Bearer private",
