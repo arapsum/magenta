@@ -7,7 +7,7 @@ impl AgentWorkbench {
         path: String,
         area: RepositoryDiffArea,
         window: &Window,
-        cx: &mut Context<'_, Self>,
+        cx: &Context<'_, Self>,
     ) {
         let Some(project) = self.project.as_ref() else {
             return;

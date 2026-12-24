@@ -88,7 +88,7 @@ impl GitReview {
 }
 
 impl AgentWorkbench {
-    pub(super) fn refresh_reviewed_diffs(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn refresh_reviewed_diffs(&mut self, cx: &Context<'_, Self>) {
         self.git_review
             .retain_paths(self.repository_status.as_ref());
         let Some(root) = self.project.as_ref().map(|project| project.root.clone()) else {

@@ -255,10 +255,10 @@ impl AgentWorkbench {
 
     pub(in crate::components::agent_workbench) fn render_branch_preview(
         &self,
-        view: Entity<Self>,
+        view: &Entity<Self>,
         cx: &App,
     ) -> Option<AnyElement> {
-        if let Some(handoff) = self.render_handoff(&view, cx) {
+        if let Some(handoff) = self.render_handoff(view, cx) {
             return Some(handoff);
         }
         let preview = self.branch_review.preview.as_ref()?;
@@ -341,17 +341,13 @@ impl AgentWorkbench {
                                 .child(comparison),
                         )
                         .when_some(
-                            self.render_branch_review_controls(preview, &view, cx),
-                            |header, controls| header.child(controls),
+                            self.render_branch_review_controls(preview, view, cx),
+                            ParentElement::child,
                         )
-                        .when_some(self.render_pending_comment(&view, cx), |header, input| {
-                            header.child(input)
-                        })
+                        .when_some(self.render_pending_comment(view, cx), ParentElement::child)
                         .when(!self.explorer_open, |header| {
                             header
-                                .when_some(self.render_review_queue(&view, cx), |header, queue| {
-                                    header.child(queue)
-                                })
+                                .when_some(self.render_review_queue(view, cx), ParentElement::child)
                         }),
                 )
                 .child(div().flex_1().min_h_0().min_w_0().child(content))
@@ -404,7 +400,7 @@ impl AgentWorkbench {
                 .when(preview.reviewable, |actions| {
                     actions.child(review_button(marked, move |_, _, cx| {
                         mark.update(cx, |workbench, cx| {
-                            workbench.toggle_branch_review(&comparison, &file, cx)
+                            workbench.toggle_branch_review(&comparison, &file, cx);
                         });
                     }))
                 })

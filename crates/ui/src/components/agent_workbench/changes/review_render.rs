@@ -167,9 +167,7 @@ impl AgentWorkbench {
                                 .xsmall()
                                 .label("Add")
                                 .on_click(move |_, _, cx| {
-                                    save.update(cx, |workbench, cx| {
-                                        workbench.add_review_comment(cx)
-                                    });
+                                    save.update(cx, Self::add_review_comment);
                                 })
                                 .map(|button| tabbable_button(button, true)),
                         )
@@ -244,7 +242,7 @@ impl AgentWorkbench {
                                 .tooltip("Add all saved comments to the current chat draft")
                                 .on_click(move |_, _, cx| {
                                     prepare.update(cx, |workbench, cx| {
-                                        workbench.prepare_review_draft(cx)
+                                        workbench.prepare_review_draft(cx);
                                     });
                                 })
                                 .map(|button| tabbable_button(button, true)),

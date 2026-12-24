@@ -420,7 +420,7 @@ fn gathers_worktree_comments_into_one_unsent_request(cx: &mut TestAppContext) {
         visual.simulate_input(feedback);
         click(&mut visual, "add-review-comment");
     }
-    assert!(prompts.lock().unwrap().is_empty());
+    assert_eq!(*prompts.lock().unwrap(), Vec::<String>::new());
     click(&mut visual, "prepare-review-draft");
     let draft = prompts.lock().unwrap();
     assert_eq!(draft.len(), 1);
