@@ -92,6 +92,12 @@ fn export_prompt_feedback_previews() {
                 main.present_composer_error(&picker, cx);
             });
             save_feedback(&mut cx, handle, "compact-prompt-alerts");
+            cx.update_window(handle.into(), |_, window, cx| {
+                use gpui_kit::component::WindowExt as _;
+                assert!(cx.reduce_motion());
+                assert_eq!(window.notifications(cx).len(), 1);
+            })
+            .unwrap();
         }
     }
 }

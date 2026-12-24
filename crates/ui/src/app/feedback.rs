@@ -3,10 +3,7 @@ use super::{AccountState, Context, MainView, Window};
 use crate::{ErrorPresentation, error::error_toast};
 use gpui_kit::component::WindowExt as _;
 
-struct AccountNotice;
-struct DraftNotice;
-
-#[derive(Default)]
+#[derive(Default, PartialEq, Eq)]
 pub(super) struct PromptFeedback {
     account: Option<(ErrorPresentation, bool)>,
     draft: Option<(u64, ErrorPresentation)>,
@@ -14,6 +11,15 @@ pub(super) struct PromptFeedback {
 
 impl MainView {
     pub(super) fn sync_prompt_feedback(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.update_prompt_notice(None, window, cx);
+    }
+
+    pub(super) fn update_prompt_notice(
+        &mut self,
+        reminder: Option<ErrorPresentation>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let composer = self.tab.composer.read(cx);
         let draft = composer.inline_error().map(|error| (self.tab.key(), error));
         let account = composer.blocking_error().map(|error| {
@@ -24,36 +30,29 @@ impl MainView {
             (error, announce)
         });
 
-        if self.feedback.account != account {
-            self.feedback.account = account;
-            if let Some((error, true)) = account {
-                window.push_notification(error_toast(error).id::<AccountNotice>(), cx);
-            } else {
-                window.remove_notification::<AccountNotice>(cx);
+        let state = PromptFeedback { account, draft };
+        let retry = reminder.is_some_and(|error| {
+            composer.blocking_error() == Some(error) || composer.inline_error() == Some(error)
+        });
+        if state == self.feedback && !retry {
+            return;
+        }
+        self.feedback = state;
+        let account = account
+            .and_then(|(error, announce)| (announce || reminder == Some(error)).then_some(error));
+        let notice = match (draft, account) {
+            // The native stack collapses older notices. Keep both recovery
+            // instructions readable without moving focus out of the editor.
+            (Some((_, error)), Some(blocker)) => error_toast(error).message(format!(
+                "{}\n{}. {}",
+                error.message, blocker.title, blocker.message
+            )),
+            (Some((_, error)), None) | (None, Some(error)) => error_toast(error),
+            (None, None) => {
+                window.remove_notification::<PromptFeedback>(cx);
+                return;
             }
-        }
-        if self.feedback.draft != draft {
-            self.feedback.draft = draft;
-            if let Some((_, error)) = draft {
-                window.push_notification(error_toast(error).id::<DraftNotice>(), cx);
-            } else {
-                window.remove_notification::<DraftNotice>(cx);
-            }
-        }
-    }
-
-    /// An explicit retry should explain the failure even after a toast timed out.
-    pub(super) fn explain_prompt_error(
-        &self,
-        error: ErrorPresentation,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        let composer = self.tab.composer.read(cx);
-        if composer.blocking_error() == Some(error) {
-            window.push_notification(error_toast(error).id::<AccountNotice>(), cx);
-        } else if composer.inline_error() == Some(error) {
-            window.push_notification(error_toast(error).id::<DraftNotice>(), cx);
-        }
+        };
+        window.push_notification(notice.id::<PromptFeedback>(), cx);
     }
 }

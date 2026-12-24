@@ -475,7 +475,7 @@ impl MainView {
                 window,
                 |main, _, event: &PromptComposerEvent, window, cx| match event {
                     PromptComposerEvent::ExplainError(error) => {
-                        main.explain_prompt_error(*error, window, cx);
+                        main.update_prompt_notice(Some(*error), window, cx);
                     }
                     PromptComposerEvent::Submit(request) => {
                         if main.has_dialog() || main.finder_open.is_open() {
