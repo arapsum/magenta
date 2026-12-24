@@ -87,15 +87,30 @@ impl MainView {
                     .flex_1()
                     .min_w_0()
                     .gap(px(2.))
+                    // Keep the timestamp beside the title so the match
+                    // has the full second line, even in a compact Finder.
                     .child(
-                        div()
+                        h_flex()
                             .w_full()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .font_medium()
-                            .text_size(px(13.))
-                            .child(title),
+                            .items_center()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_medium()
+                                    .text_size(px(13.))
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .font_family(cx.theme().mono_font_family.clone())
+                                    .text_size(px(11.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(updated),
+                            ),
                     )
                     .when(has_snippet, |this| {
                         this.child(
@@ -109,14 +124,6 @@ impl MainView {
                                 .child(snippet),
                         )
                     }),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(updated),
             )
             .into_any_element()
     }

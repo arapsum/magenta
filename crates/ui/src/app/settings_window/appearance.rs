@@ -21,7 +21,7 @@ pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
             )
             .default_value(false),
         )
-        .description("Skip transitions and keep indicators still. When off, follow the system preference where available."),
+        .description("Skip transitions. When off, follow the system setting."),
     ])
 }
 
