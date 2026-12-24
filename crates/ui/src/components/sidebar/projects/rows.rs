@@ -1,3 +1,4 @@
+use crate::components::visual;
 use std::sync::Arc;
 
 use super::{colors::color_style, state::ProjectEdit, *};
@@ -66,7 +67,7 @@ impl SidebarView {
         let group_name: SharedString = format!("project-row-{:?}", project.root.as_os_str()).into();
         let debug_root = project.root.clone();
         let active_background = cx.theme().sidebar_accent;
-        let hover_background = active_background.opacity(0.72);
+        let hover_background = visual::row_hover(emphasized, cx);
         let project_icon = if expanded && has_conversations {
             IconName::FolderOpen
         } else {
@@ -81,7 +82,9 @@ impl SidebarView {
             .h(ROW_HEIGHT)
             .items_center()
             .rounded(ROW_RADIUS)
-            .when(emphasized, |row| row.bg(active_background))
+            .when(emphasized, |row| {
+                row.bg(active_background).child(visual::selection_mark(cx))
+            })
             .hover(move |row| row.bg(hover_background))
             .child(Self::project_disclosure(
                 project,
@@ -253,7 +256,8 @@ impl SidebarView {
                             .text_ellipsis()
                             .text_size(px(13.))
                             .line_height(px(18.))
-                            .when(active, gpui_kit::component::StyledExt::font_medium)
+                            .font_medium()
+                            .when(active, gpui_kit::component::StyledExt::font_semibold)
                             .child(project.name.clone()),
                     )
                     .when_some(activity.render(cx), |row, activity| {

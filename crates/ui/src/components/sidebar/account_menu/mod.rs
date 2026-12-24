@@ -1,6 +1,6 @@
 use super::account_dropdown::AccountDropdown;
 use super::*;
-use crate::components::provider_icon;
+use crate::components::{provider_icon, visual};
 use magenta_core::ProviderId;
 
 impl SidebarView {
@@ -31,19 +31,19 @@ impl SidebarView {
             .items_center()
             .gap(px(8.))
             .p(px(8.))
-            .rounded(px(9.))
+            .rounded(visual::CONTROL_RADIUS)
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .size(px(28.))
+                    .size(px(30.))
                     .flex_none()
                     .rounded_full()
                     .bg(cx.theme().accent)
-                    .text_color(cx.theme().magenta)
+                    .text_color(cx.theme().accent_foreground)
                     .border_1()
-                    .border_color(cx.theme().magenta.opacity(0.12))
+                    .border_color(cx.theme().magenta.opacity(0.25))
                     .text_size(px(12.))
                     .font_medium()
                     .child(initial),
@@ -55,8 +55,9 @@ impl SidebarView {
                     .gap(px(1.))
                     .child(
                         div()
-                            .text_size(px(13.))
-                            .font_medium()
+                            .text_size(visual::LABEL_SIZE)
+                            .line_height(px(18.))
+                            .font_semibold()
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
@@ -64,7 +65,8 @@ impl SidebarView {
                     )
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(visual::CAPTION_SIZE)
+                            .line_height(px(16.))
                             .text_color(cx.theme().muted_foreground)
                             .overflow_hidden()
                             .whitespace_nowrap()
@@ -164,8 +166,9 @@ impl SidebarView {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .text_size(px(13.))
-                            .font_medium()
+                            .text_size(visual::LABEL_SIZE)
+                            .line_height(px(18.))
+                            .font_semibold()
                             .child(details.name.clone()),
                     )
                     .child(
@@ -173,7 +176,8 @@ impl SidebarView {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .text_size(px(11.))
+                            .text_size(visual::CAPTION_SIZE)
+                            .line_height(px(16.))
                             .text_color(cx.theme().muted_foreground)
                             .child(detail),
                     ),

@@ -172,6 +172,41 @@ pub fn elevation(level: Elevation, cx: &App) -> Vec<gpui_kit::BoxShadow> {
     }
 }
 
+pub const CONTROL_RADIUS: gpui_kit::Pixels = px(7.);
+pub const LABEL_SIZE: gpui_kit::Pixels = px(13.);
+pub const CAPTION_SIZE: gpui_kit::Pixels = px(11.);
+pub const TOOL_ICON: gpui_kit::Pixels = px(15.);
+pub const CONTROL_GAP: gpui_kit::Pixels = px(6.);
+
+pub fn well_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
+    if !cx.theme().shadow {
+        return Vec::new();
+    }
+    let strength = if cx.theme().is_dark() { 0.23 } else { 0.08 };
+    vec![box_shadow(0., 1., 3., 0., Hsla::black().opacity(strength)).inset()]
+}
+
+/// Paint inside the existing row inset without moving its label or hit area.
+pub fn selection_mark(cx: &App) -> gpui_kit::Div {
+    div()
+        .absolute()
+        .left(px(1.))
+        .top(px(7.))
+        .bottom(px(7.))
+        .w(px(2.))
+        .rounded_full()
+        .bg(cx.theme().magenta)
+}
+
+pub fn row_hover(selected: bool, cx: &App) -> Hsla {
+    let theme = cx.theme();
+    if selected {
+        theme.sidebar_accent.blend(theme.magenta.opacity(0.07))
+    } else {
+        theme.list_hover
+    }
+}
+
 pub fn floating_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
     elevation(Elevation::Floating, cx)
 }

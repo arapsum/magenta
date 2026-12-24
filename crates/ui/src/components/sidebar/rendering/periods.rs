@@ -95,9 +95,9 @@ impl SidebarView {
                 h_flex()
                     .w_full()
                     .items_center()
-                    .gap(px(6.))
+                    .gap(visual::CONTROL_GAP)
                     .text_size(px(12.))
-                    .font_medium()
+                    .font_semibold()
                     .child(title)
                     .when(collapsed && hidden > 0, |row| {
                         row.child(div().text_size(px(11.)).child(hidden.to_string()))

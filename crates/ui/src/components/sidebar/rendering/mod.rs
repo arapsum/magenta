@@ -97,11 +97,7 @@ impl SidebarView {
         let rename = self.rename.as_ref().filter(|rename| rename.id == id);
         let is_renaming = rename.is_some();
         let selected_background = cx.theme().sidebar_accent;
-        let hover_background = if selected {
-            cx.theme().sidebar_accent
-        } else {
-            cx.theme().sidebar_accent.opacity(0.72)
-        };
+        let hover_background = visual::row_hover(selected, cx);
 
         h_flex()
             .relative()
@@ -112,7 +108,8 @@ impl SidebarView {
             .rounded(ROW_RADIUS)
             .when(selected, |this| {
                 this.bg(selected_background)
-                    .text_color(cx.theme().foreground)
+                    .text_color(cx.theme().sidebar_accent_foreground)
+                    .child(visual::selection_mark(cx))
             })
             .hover(move |this| this.bg(hover_background))
             .child(rename.map_or_else(
@@ -183,7 +180,7 @@ impl SidebarView {
                     .gap(px(7.))
                     .child(
                         provider_icon(Some(&conversation.provider))
-                            .size(px(14.))
+                            .size(visual::TOOL_ICON)
                             .text_color(if selected {
                                 cx.theme().magenta
                             } else {
@@ -197,7 +194,7 @@ impl SidebarView {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .text_size(px(13.))
+                            .text_size(visual::LABEL_SIZE)
                             .line_height(px(18.))
                             .when(selected, gpui_kit::component::StyledExt::font_medium)
                             .child(conversation.title.clone()),
@@ -228,7 +225,7 @@ impl SidebarView {
                 cx.theme().ring
             })
             .bg(cx.theme().background)
-            .text_size(px(13.))
+            .text_size(visual::LABEL_SIZE)
             .accessibility_id(format!("rename-conversation-{}", id.0))
             .aria_label(if rename.invalid {
                 "Conversation title is required"
@@ -261,7 +258,7 @@ impl SidebarView {
                         .inset_0()
                         .justify_center()
                         .font_family(cx.theme().mono_font_family.clone())
-                        .text_size(px(10.))
+                        .text_size(visual::CAPTION_SIZE)
                         .text_color(cx.theme().muted_foreground)
                         .when(selected, gpui_kit::Styled::invisible)
                         .group_hover(group_name.clone(), gpui_kit::Styled::invisible)
@@ -418,9 +415,9 @@ impl SidebarView {
                             .child(
                                 div()
                                     .flex_1()
-                                    .text_size(px(13.))
+                                    .text_size(px(12.))
                                     .line_height(px(18.))
-                                    .font_medium()
+                                    .font_semibold()
                                     .child(title),
                             )
                             .child(
@@ -497,10 +494,11 @@ impl SidebarView {
             .w_full()
             .h(px(33.))
             .px(px(8.))
-            .rounded(px(7.))
+            .rounded(visual::CONTROL_RADIUS)
             .border_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.theme().input.opacity(0.76))
             .bg(cx.theme().background)
+            .shadow(visual::well_shadow(cx))
             .text_color(cx.theme().muted_foreground)
             .child(
                 h_flex()
@@ -512,7 +510,7 @@ impl SidebarView {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(13.))
+                            .text_size(visual::LABEL_SIZE)
                             .child("Search chats"),
                     )
                     .child(h_flex().gap(px(3.)).children([shortcut, "K"].map(|key| {
@@ -522,7 +520,7 @@ impl SidebarView {
                             .justify_center()
                             .px(px(4.))
                             .rounded(px(4.))
-                            .bg(cx.theme().sidebar_accent)
+                            .bg(cx.theme().secondary_hover)
                             .text_size(px(10.))
                             .text_color(cx.theme().sidebar_foreground)
                             .child(key)
@@ -544,7 +542,8 @@ impl SidebarView {
             .gap(px(3.))
             .p(px(3.))
             .rounded(px(8.))
-            .bg(cx.theme().muted)
+            .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
+            .shadow(visual::well_shadow(cx))
             .children(
                 [
                     ("active-conversations-filter", "Chats", false),
@@ -565,7 +564,7 @@ impl SidebarView {
                         .label(label)
                         .text_color(cx.theme().muted_foreground)
                         .when(selected, |this| {
-                            this.bg(cx.theme().popover)
+                            this.bg(cx.theme().tab_active)
                                 .shadow(visual::elevation(visual::Elevation::Control, cx))
                                 .text_color(cx.theme().foreground)
                         })
