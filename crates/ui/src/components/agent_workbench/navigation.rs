@@ -129,6 +129,14 @@ impl AgentWorkbench {
             .and_then(|path| self.tab_index(path))
         {
             let tab = &self.tabs[index];
+            if tab.mode == WorkbenchViewMode::Preview {
+                tab.preview
+                    .as_ref()
+                    .and_then(|preview| preview.focus(cx))
+                    .unwrap_or_else(|| self.panel_focus.clone())
+                    .focus(window, cx);
+                return;
+            }
             let editor = tab
                 .diff
                 .as_ref()
@@ -188,17 +196,14 @@ impl AgentWorkbench {
         {
             return;
         }
+        if mode == WorkbenchViewMode::Preview
+            && (tab.preview.is_none() || tab.state != TabLoadState::Ready)
+        {
+            return;
+        }
         if tab.mode != mode {
             tab.mode = mode;
-            let editor = if mode == WorkbenchViewMode::Diff {
-                tab.diff
-                    .as_ref()
-                    .and_then(|diff| diff.editor.clone())
-                    .unwrap_or_else(|| tab.editor.clone())
-            } else {
-                tab.editor.clone()
-            };
-            editor.update(cx, |editor, cx| editor.focus(window, cx));
+            self.focus_active_file(window, cx);
             cx.notify();
         }
     }
@@ -213,9 +218,16 @@ impl AgentWorkbench {
         let Some(index) = self.tab_index(path) else {
             return;
         };
-        let mode = match self.tabs[index].mode {
+        let tab = &self.tabs[index];
+        let mode = match tab.mode {
+            WorkbenchViewMode::File
+                if !tab.diff.as_ref().is_some_and(WorkbenchDiff::has_content)
+                    && tab.preview.is_some() =>
+            {
+                WorkbenchViewMode::Preview
+            }
             WorkbenchViewMode::File => WorkbenchViewMode::Diff,
-            WorkbenchViewMode::Diff => WorkbenchViewMode::File,
+            WorkbenchViewMode::Diff | WorkbenchViewMode::Preview => WorkbenchViewMode::File,
         };
         self.set_view_mode(mode, window, cx);
     }

@@ -83,7 +83,9 @@ impl AgentWorkbench {
                             (false, true) => WorkbenchViewMode::Diff,
                             (false, false) => mode,
                             (true, true) => match mode {
-                                WorkbenchViewMode::File => WorkbenchViewMode::Diff,
+                                WorkbenchViewMode::File | WorkbenchViewMode::Preview => {
+                                    WorkbenchViewMode::Diff
+                                }
                                 WorkbenchViewMode::Diff => WorkbenchViewMode::File,
                             },
                         };
@@ -182,6 +184,7 @@ impl AgentWorkbench {
         if let Some(status) = Self::render_context_status(tab, narrow, cx) {
             bar = bar.child(status);
         }
+        bar = bar.children(tab.preview_button(&view));
         if mode == WorkbenchViewMode::File && tab.state == TabLoadState::Ready {
             let attach_view = view.clone();
             let editor = tab.editor.clone();

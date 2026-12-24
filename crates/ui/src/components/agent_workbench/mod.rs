@@ -14,6 +14,7 @@ mod header;
 mod landmarks;
 mod locations;
 mod navigation;
+mod previews;
 mod state;
 #[cfg(test)]
 #[path = "../../../test/components/agent_workbench/mod.rs"]
@@ -201,6 +202,7 @@ enum WorkbenchViewMode {
     #[default]
     File,
     Diff,
+    Preview,
 }
 
 struct WorkbenchDiff {
@@ -265,6 +267,7 @@ struct WorkbenchTab {
     wrapped: bool,
     editor: Entity<EditorState>,
     diff: Option<WorkbenchDiff>,
+    preview: Option<previews::FilePreview>,
     mode: WorkbenchViewMode,
     state: TabLoadState,
     load_generation: u64,
@@ -279,6 +282,7 @@ impl WorkbenchTab {
             pinned: false,
             wrapped: false,
             diff: None,
+            preview: None,
             mode: WorkbenchViewMode::File,
             state: TabLoadState::Loading,
             load_generation: 0,

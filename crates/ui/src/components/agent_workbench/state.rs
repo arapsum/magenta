@@ -193,6 +193,8 @@ impl AgentWorkbench {
             content,
             language: language_for_path(&path),
         };
+        let preview =
+            previews::PreviewKind::for_path(&path).map(|kind| kind.prepare(&document.content));
         let existing_index = self.tab_index(&path);
 
         let (same_call, previous_has_diff, previous_mode, previous_hunk, previous_editor) =
@@ -221,7 +223,7 @@ impl AgentWorkbench {
             let tab = &mut self.tabs[index];
             tab.load_generation = tab.load_generation.wrapping_add(1);
             tab.state = TabLoadState::Ready;
-            apply_document(&tab.editor, &document, window, cx);
+            tab.install_document(&document, preview, window, cx);
 
             if let Some(editor) = &diff_editor {
                 apply_diff(editor, &diff, window, cx);
@@ -253,13 +255,12 @@ impl AgentWorkbench {
             };
         } else {
             let editor = Self::new_editor(window, cx, "text");
-            apply_document(&editor, &document, window, cx);
 
             if let Some(diff_editor) = &diff_editor {
                 apply_diff(diff_editor, &diff, window, cx);
             }
 
-            self.tabs.push(WorkbenchTab {
+            let mut tab = WorkbenchTab {
                 diff: Some(WorkbenchDiff {
                     editor: diff_editor,
                     raw: diff,
@@ -279,7 +280,9 @@ impl AgentWorkbench {
                 },
                 state: TabLoadState::Ready,
                 ..WorkbenchTab::loading(path.clone(), editor)
-            });
+            };
+            tab.install_document(&document, preview, window, cx);
+            self.tabs.push(tab);
         }
         (path, has_diff)
     }
@@ -596,9 +599,22 @@ impl AgentWorkbench {
 
         let session_generation = self.session_generation;
         let catalog = self.catalog.clone();
+        let preview_kind = previews::PreviewKind::for_path(&path);
 
         cx.spawn_in(window, async move |view, window| {
-            let result = catalog.document(project.root, path.clone()).await;
+            let result = match (
+                catalog.document(project.root, path.clone()).await,
+                preview_kind,
+            ) {
+                (Ok(document), Some(kind)) => Ok(window
+                    .background_spawn(async move {
+                        let preview = kind.prepare(&document.content);
+                        (document, Some(preview))
+                    })
+                    .await),
+                (Ok(document), None) => Ok((document, None)),
+                (Err(error), _) => Err(error),
+            };
 
             _ = view.update_in(window, |workbench, window, cx| {
                 if workbench.session_generation != session_generation {
@@ -612,10 +628,10 @@ impl AgentWorkbench {
                 }
 
                 match result {
-                    Ok(document) => {
+                    Ok((document, preview)) => {
                         let tab = &mut workbench.tabs[index];
                         tab.state = TabLoadState::Ready;
-                        apply_document(&tab.editor, &document, window, cx);
+                        tab.install_document(&document, preview, window, cx);
                         tab.reveal_position(window, cx);
                     }
                     Err(error) => {

@@ -68,6 +68,11 @@ impl AgentWorkbench {
                     .into_any_element()
             }
             TabLoadState::Ready => {
+                if tab.mode == WorkbenchViewMode::Preview
+                    && let Some(preview) = &tab.preview
+                {
+                    return preview.render(cx);
+                }
                 let editor = if tab.mode == WorkbenchViewMode::Diff {
                     tab.diff
                         .as_ref()

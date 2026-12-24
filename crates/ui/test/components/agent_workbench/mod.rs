@@ -2,6 +2,7 @@ mod changes;
 mod explorer;
 mod keyboard;
 mod locations;
+mod previews;
 
 use std::{
     path::PathBuf,
