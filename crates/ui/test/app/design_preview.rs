@@ -6,6 +6,7 @@ mod code_search;
 mod commits;
 mod comparison;
 mod history_tools;
+mod journeys;
 mod notes;
 mod panels;
 mod picker;

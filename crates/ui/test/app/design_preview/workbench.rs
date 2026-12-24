@@ -4,6 +4,7 @@ use crate::components::agent_workbench::AgentWorkbench;
 use std::path::Path;
 
 const ROOT: &str = "/workspace/magenta";
+pub(super) const HONO: &str = "/workspace/hono-crud";
 const OPEN_FILES: [&str; 4] = ["README.md", "scripts/preview.py", "theme.json", "build.rs"];
 const FILES: &[(&str, &str, &str)] = &[
     (".gitignore", "text", "/target\n"),
@@ -118,7 +119,7 @@ fn mount_project(
         cx,
         handle,
         view,
-        "Magenta",
+        ("Magenta", ROOT),
         FILES,
         Arc::new(TestPorts::default()),
     )
@@ -128,7 +129,7 @@ fn mount_files(
     cx: &mut HeadlessAppContext,
     handle: WindowHandle<Root>,
     view: &Entity<MainView>,
-    name: &str,
+    (name, root): (&str, &str),
     files: ProjectFiles,
     ports: Arc<TestPorts>,
 ) -> Entity<AgentWorkbench> {
@@ -156,7 +157,7 @@ fn mount_files(
             main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
             let project = Project {
                 name: name.into(),
-                root: PathBuf::from(ROOT),
+                root: PathBuf::from(root),
                 added_at: Timestamp(0),
                 last_opened_at: Timestamp(0),
             };
@@ -318,7 +319,7 @@ serve({ fetch: app.fetch, port }, (info) => {
     ("README.md", "markdown", "# Tasks API\n"),
 ];
 
-fn api_preview(
+pub(super) fn api_preview(
     cx: &mut HeadlessAppContext,
     handle: WindowHandle<Root>,
     view: &Entity<MainView>,
@@ -345,7 +346,7 @@ fn api_preview(
             item.updated_at = Timestamp(now - i64::try_from(index).unwrap() * 3_600_000);
             item.created_at = item.updated_at;
             if index == 0 {
-                item.workspace_root = Some(PathBuf::from(ROOT));
+                item.workspace_root = Some(PathBuf::from(HONO));
             }
             item
         })
@@ -410,7 +411,7 @@ The tasks live in memory. Restarting the server clears the list."#,
             unstaged: Some(RepositoryChangeKind::Modified),
         },
     ]);
-    mount_files(cx, handle, view, "hono-crud", API_FILES, ports)
+    mount_files(cx, handle, view, ("hono-crud", HONO), API_FILES, ports)
 }
 
 #[test]
@@ -440,7 +441,7 @@ fn export_project_workbench_previews() {
         {
             cx.update_window(handle.into(), |_, window, cx| {
                 workbench.update(cx, |workbench, cx| {
-                    assert!(workbench.quick_open(Path::new(ROOT), path.into(), None, window, cx));
+                    assert!(workbench.quick_open(Path::new(HONO), path.into(), None, window, cx));
                 });
             })
             .unwrap();
@@ -530,7 +531,7 @@ fn export_file_and_chart_previews() {
         &mut cx,
         handle,
         &view,
-        "Release checks",
+        ("Release checks", ROOT),
         FILES,
         Arc::new(TestPorts::default()),
     );
