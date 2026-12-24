@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::assets::IconName as Glyph;
 
 impl FinderScope {
@@ -291,12 +292,8 @@ impl MainView {
             .max_w(px(560.))
             .h(px(452.))
             .max_h_full()
+            .floating_panel(cx)
             .overflow_hidden()
-            .rounded(px(14.))
-            .border_1()
-            .border_color(cx.theme().input)
-            .bg(cx.theme().popover)
-            .shadow(crate::components::visual::floating_shadow(cx))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.finder_header(width, cx))
             .child(self.finder_scopes(width, cx))

@@ -593,7 +593,7 @@ impl MainView {
                 div()
                     .absolute()
                     .inset_0()
-                    .bg(cx.theme().background.opacity(0.72))
+                    .bg(cx.theme().overlay)
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         view.update(cx, |main, cx| main.close_finder(window, cx));
                     }),

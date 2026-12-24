@@ -1,5 +1,6 @@
 use super::account_dropdown::AccountDropdown;
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use crate::components::{provider_icon, visual};
 use magenta_core::ProviderId;
 
@@ -113,7 +114,7 @@ impl SidebarView {
         let mut surface = v_flex()
             .w(ACCOUNT_MENU_WIDTH)
             .popover_style(cx)
-            .rounded(px(12.))
+            .floating_menu(cx)
             .p(px(5.))
             .child(Self::account_menu_identity(details, cx))
             .child(Self::account_menu_separator(cx))

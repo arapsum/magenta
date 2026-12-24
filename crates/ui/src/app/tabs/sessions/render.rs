@@ -2,7 +2,7 @@ use gpui_kit::component::{Disableable as _, checkbox::Checkbox, input::Textarea}
 use gpui_kit::{Pixels, Size, assets::IconName as Glyph};
 
 use super::*;
-use crate::components::{tabbable_button, visual::floating_shadow};
+use crate::components::{tabbable_button, visual::FloatingSurface as _};
 
 impl SessionGroup {
     const ALL: [Self; 4] = [Self::Attention, Self::InProgress, Self::Unread, Self::Idle];
@@ -51,11 +51,7 @@ impl MainView {
             .h(viewport.height - px(24.))
             .min_h_0()
             .max_h(px(580.))
-            .rounded(px(14.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().popover)
-            .shadow(floating_shadow(cx))
+            .floating_panel(cx)
             .overflow_hidden()
             .child(
                 h_flex()
@@ -92,7 +88,7 @@ impl MainView {
                 .items_center()
                 .justify_center()
                 .p(px(12.))
-                .bg(cx.theme().background.opacity(0.72))
+                .bg(cx.theme().overlay)
                 .occlude()
                 .on_scroll(|_, _, cx| cx.stop_propagation())
                 .child(panel)

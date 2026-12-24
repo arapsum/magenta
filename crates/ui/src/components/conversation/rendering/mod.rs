@@ -8,6 +8,7 @@ mod passage;
 mod reply_details;
 mod workspace_review;
 
+use crate::components::visual::FloatingSurface as _;
 use chrono::Datelike as _;
 use gpui_kit::component::Selectable as _;
 
@@ -409,7 +410,7 @@ impl ConversationView {
                     div()
                         .absolute()
                         .inset_0()
-                        .bg(cx.theme().background.opacity(0.82))
+                        .bg(cx.theme().overlay)
                         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             backdrop_view.update(cx, |conversation, cx| {
                                 conversation.close_attachment_preview(window, cx);
@@ -450,12 +451,8 @@ impl ConversationView {
                     .aria_label(format!("Image preview: {name}"))
                     .max_w(px(960.))
                     .max_h(px(720.))
+                    .floating_panel(cx)
                     .overflow_hidden()
-                    .rounded(px(14.))
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .shadow_lg()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .track_focus(focus_handle)
                     .focus_trap("attachment-preview-trap", focus_handle)

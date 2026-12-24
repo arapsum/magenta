@@ -257,9 +257,32 @@ pub fn row_hover(selected: bool, cx: &App) -> Hsla {
     }
 }
 
-pub fn floating_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
-    elevation(Elevation::Floating, cx)
+/// Dialogs and transient menus share a material. Leave hit testing,
+/// scrolling, focus trapping and sizing to the owning native control.
+pub trait FloatingSurface: gpui_kit::Styled + Sized {
+    fn floating_panel(self, cx: &App) -> Self {
+        self.rounded(px(14.))
+            .border_1()
+            .border_color(cx.theme().input)
+            .bg(surface(SurfaceLevel::Floating, cx))
+            .shadow(elevation(Elevation::Floating, cx))
+    }
+
+    // GPUI clips child quads to a rectangle. Inset the header corners
+    // by the frame's one-pixel border to keep the outer arc clean.
+    fn panel_header(self, cx: &App) -> Self {
+        self.rounded_t(px(13.))
+            .bg(surface(SurfaceLevel::Raised, cx))
+            .border_b_1()
+            .border_color(cx.theme().border)
+    }
+
+    fn floating_menu(self, cx: &App) -> Self {
+        self.floating_panel(cx).rounded(px(10.))
+    }
 }
+
+impl<T: gpui_kit::Styled> FloatingSurface for T {}
 
 pub fn empty_state(
     icon: gpui_kit::assets::IconName,

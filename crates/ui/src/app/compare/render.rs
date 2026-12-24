@@ -1,5 +1,6 @@
 use super::*;
 use crate::components::tabbable_button;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::component::{Disableable as _, input::Textarea, select::Select, switch::Switch};
 
 impl Comparison {
@@ -39,11 +40,7 @@ impl Comparison {
             } else {
                 px(520.)
             })
-            .rounded(px(14.))
-            .shadow_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
+            .floating_panel(cx)
             .text_size(px(13.))
             .overflow_hidden()
             .child(Self::header(running, compact, show_backend, cx))
@@ -59,7 +56,7 @@ impl Comparison {
             .flex()
             .items_center()
             .justify_center()
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .child(dialog)
             .into_any_element()
     }
@@ -91,8 +88,7 @@ impl Comparison {
             .flex_none()
             .items_center()
             .gap(px(12.))
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .child(
                 div()
                     .font_semibold()

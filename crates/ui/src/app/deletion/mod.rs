@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 
 impl MainView {
     fn delete_confirmation_copy(title: &str, cx: &Context<'_, Self>) -> AnyElement {
@@ -74,11 +75,7 @@ impl MainView {
             .role(Role::AlertDialog)
             .aria_label("Delete conversation")
             .w(px(420.))
-            .rounded(px(14.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().popover)
-            .shadow_lg()
+            .floating_panel(cx)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .focus_trap("delete-conversation-trap", focus_handle)
             .child(Self::delete_confirmation_copy(title, cx))
@@ -102,7 +99,7 @@ impl MainView {
                 div()
                     .absolute()
                     .inset_0()
-                    .bg(cx.theme().background.opacity(0.72))
+                    .bg(cx.theme().overlay)
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         backdrop_view.update(cx, |main, cx| {
                             main.cancel_delete_conversation(window, cx);

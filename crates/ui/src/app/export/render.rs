@@ -1,5 +1,6 @@
 use super::*;
 use crate::components::tabbable_button;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::{
     assets::IconName as Glyph,
     component::{Disableable as _, input::Editor},
@@ -34,11 +35,7 @@ impl ExportDialog {
             .when(expanded, |dialog| {
                 dialog.h_full().max_h(px(532.)).max_w(px(640.))
             })
-            .rounded(px(14.))
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .shadow(crate::components::visual::floating_shadow(cx))
+            .floating_panel(cx)
             .overflow_hidden()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.header(cx))
@@ -83,7 +80,7 @@ impl ExportDialog {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| main.dismiss_export(window, cx)),

@@ -10,7 +10,7 @@ use gpui_kit::{
 use magenta_core::AppearanceMode;
 
 use super::SettingsWindow;
-use crate::{settings, theme::BuiltInTheme};
+use crate::{components::visual, settings, theme::BuiltInTheme};
 
 const CHOICES: [AppearanceMode; 3] = [
     AppearanceMode::System,
@@ -130,7 +130,7 @@ fn theme_card(
         .rounded(px(10.))
         .border_1()
         .border_color(if selected {
-            theme.magenta
+            theme.magenta.opacity(0.55)
         } else {
             theme.border
         })
@@ -138,6 +138,9 @@ fn theme_card(
             theme.accent
         } else {
             theme.secondary
+        })
+        .when(selected, |card| {
+            card.shadow(visual::elevation(visual::Elevation::Control, cx))
         })
         .when(!selected, |card| card.hover(move |style| style.bg(hover)))
         .focus_visible(move |style| {
@@ -242,7 +245,7 @@ fn workspace_thumbnail(theme: &Theme) -> Div {
                 .rounded_l(px(5.))
                 .border_r_1()
                 .border_color(theme.border)
-                .bg(theme.secondary)
+                .bg(theme.sidebar)
                 .p(px(5.))
                 .gap(px(6.))
                 .child(div().size(px(7.)).rounded(px(2.)).bg(theme.magenta))
@@ -301,7 +304,7 @@ fn workspace_thumbnail(theme: &Theme) -> Div {
                                 .rounded(px(4.))
                                 .border_1()
                                 .border_color(theme.border)
-                                .bg(theme.secondary)
+                                .bg(theme.group_box)
                                 .px(px(3.))
                                 .child(bar(0.42, ink.opacity(0.16)))
                                 .child(div().size(px(7.)).rounded(px(2.)).bg(theme.magenta)),

@@ -17,7 +17,7 @@ use gpui_kit::{
 use magenta_core::{RepositoryWorktree, WorktreeAvailability, WorktreeCreation};
 
 use super::{Form, LeaveWorktrees, MainView, Screen, WorktreePanel, display_path};
-use crate::components::{tabbable_button, visual::floating_shadow};
+use crate::components::{tabbable_button, visual::FloatingSurface as _};
 
 impl MainView {
     pub(in crate::app) fn render_worktrees(
@@ -52,11 +52,7 @@ impl WorktreePanel {
             .max_h(px(542.))
             .min_h_0()
             .min_w_0()
-            .rounded(px(14.))
-            .shadow(floating_shadow(cx))
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
+            .floating_panel(cx)
             .overflow_hidden()
             .text_size(px(13.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -132,7 +128,7 @@ impl WorktreePanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(cx.theme().background.opacity(0.72))
+            .bg(cx.theme().overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| main.dismiss_worktrees(window, cx)),
@@ -158,8 +154,7 @@ impl WorktreePanel {
             .gap(px(11.))
             .px(spacing)
             .py(px(12.))
-            .border_b_1()
-            .border_color(theme.border)
+            .panel_header(cx)
             .child(
                 h_flex()
                     .size(px(36.))

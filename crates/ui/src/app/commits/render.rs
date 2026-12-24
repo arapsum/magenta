@@ -19,7 +19,7 @@ use gpui_kit::{
 use magenta_core::{RepositoryCommitSummary, Timestamp};
 
 use super::{CommitAction, CommitPanel, Load, MainView};
-use crate::components::{tabbable_button, visual::floating_shadow};
+use crate::components::{tabbable_button, visual::FloatingSurface as _};
 
 impl MainView {
     pub(in crate::app) fn render_project_commits(
@@ -62,12 +62,8 @@ impl CommitPanel {
             .max_h(px(610.))
             .min_h_0()
             .min_w_0()
-            .rounded(px(14.))
-            .shadow(floating_shadow(cx))
+            .floating_panel(cx)
             .overflow_hidden()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
             .text_size(px(13.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.header(title, glyph, padding, cx))
@@ -84,7 +80,7 @@ impl CommitPanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| {
@@ -109,8 +105,7 @@ impl CommitPanel {
             .gap(px(10.))
             .px(padding)
             .py(px(12.))
-            .border_b_1()
-            .border_color(theme.border)
+            .panel_header(cx)
             .when(self.details.is_some(), |header| {
                 header.child(tabbable_button(
                     icon_button("commit-back", "Back", IconName::ChevronLeft, cx)

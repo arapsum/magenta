@@ -6,6 +6,7 @@ use super::{
     *,
 };
 use crate::components::tabbable_button;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
@@ -193,7 +194,7 @@ impl MainView {
                     div()
                         .absolute()
                         .inset_0()
-                        .bg(cx.theme().background.opacity(0.72))
+                        .bg(cx.theme().overlay)
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|main, _, window, cx| {
@@ -234,11 +235,7 @@ impl MainView {
                                     },
                                 ))
                                 .min_h_0()
-                                .rounded(px(14.))
-                                .border_1()
-                                .border_color(cx.theme().border)
-                                .bg(cx.theme().popover)
-                                .shadow(crate::components::visual::floating_shadow(cx))
+                                .floating_panel(cx)
                                 .overflow_hidden()
                                 .child(Self::review_inbox_header(
                                     (!reply_open && focus_target.is_none())

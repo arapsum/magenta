@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use crate::components::visual::tabbable_button;
 use gpui_kit::{Role, StatefulInteractiveElement as _, component::spinner::Spinner};
 
@@ -299,14 +300,7 @@ impl PromptComposer {
             .overflow_y_scroll()
             .p(px(7.))
             .gap(px(3.))
-            .rounded(px(14.))
-            .border_1()
-            .border_color(cx.theme().foreground.opacity(0.09))
-            .bg(super::super::super::visual::surface(
-                super::super::super::visual::SurfaceLevel::Floating,
-                cx,
-            ))
-            .shadow(super::super::super::visual::floating_shadow(cx))
+            .floating_menu(cx)
             .child(picker_heading("Add", cx));
 
         if show_prompt_library {

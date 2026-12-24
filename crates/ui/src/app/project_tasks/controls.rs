@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::tabbable_button;
+use crate::components::{tabbable_button, visual};
 use gpui_kit::component::{
     Disableable as _,
     input::Textarea,
@@ -20,6 +20,9 @@ pub(super) fn button(
         .debug_selector(move || id.into())
         .accessibility_id(id)
         .when(primary, Button::primary)
+        .when(primary && enabled, |button| {
+            button.shadow(visual::elevation(visual::Elevation::Control, cx))
+        })
         .when(!primary, Button::outline)
         .disabled(!enabled)
         .on_click(cx.listener(move |main, _, window, cx| action(main, window, cx)));
@@ -42,6 +45,9 @@ impl TaskPanel {
                     Textarea::new(&self.input)
                         .disabled(self.busy() || self.confirmation.is_some())
                         .aria_label(label)
+                        .rounded(visual::CONTROL_RADIUS)
+                        .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
+                        .shadow(visual::well_shadow(cx))
                         .w_full()
                         .text_size(px(14.))
                         .line_height(px(21.)),

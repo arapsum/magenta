@@ -1,7 +1,6 @@
 use super::*;
 use crate::components::{
-    prompt_input::state::model_picker::ModelOption,
-    visual::{SurfaceLevel, floating_shadow, surface},
+    prompt_input::state::model_picker::ModelOption, visual::FloatingSurface as _,
 };
 use gpui_kit::{
     Role, StatefulInteractiveElement as _, Styled,
@@ -144,11 +143,7 @@ impl PromptComposer {
             .w(width)
             .max_h(height)
             .overflow_hidden()
-            .rounded(px(11.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(surface(SurfaceLevel::Floating, cx))
-            .shadow(floating_shadow(cx))
+            .floating_menu(cx)
             .child(
                 div()
                     .debug_selector(|| "prompt-model-search".into())

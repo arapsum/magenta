@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use crate::components::{motion, tabbable_button, visual};
 use gpui_kit::component::{Disableable as _, clipboard::Clipboard, input::Textarea};
 use std::fmt::Write as _;
@@ -34,11 +35,7 @@ impl TemporaryChat {
             .max_h(px(760.))
             .min_h_0()
             .min_w_0()
-            .rounded(px(14.))
-            .shadow(visual::floating_shadow(cx))
-            .border_1()
-            .border_color(theme.input)
-            .bg(theme.background)
+            .floating_panel(cx)
             .text_size(px(13.))
             .overflow_hidden()
             .child(self.header(cx))
@@ -74,7 +71,7 @@ impl TemporaryChat {
             .items_center()
             .justify_center()
             .when(floating, gpui_kit::Styled::justify_end)
-            .bg(theme.background.opacity(if floating { 0.38 } else { 0.72 }))
+            .bg(theme.overlay.opacity(if floating { 0.65 } else { 1. }))
             .child(dialog)
             .into_any_element()
     }
@@ -90,9 +87,7 @@ impl TemporaryChat {
             .h(px(58.))
             .flex_none()
             .items_center()
-            .bg(cx.theme().secondary)
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .gap(px(10.))
             .child(
                 Icon::new(if self.side.is_some() {

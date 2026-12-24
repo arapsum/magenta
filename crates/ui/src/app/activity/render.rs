@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 
 pub(super) fn button(id: &'static str, label: &'static str) -> Button {
     Button::new(id)
@@ -29,7 +30,7 @@ impl Render for ActivityPanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .child(
                 v_flex()
                     .id("activity-panel")
@@ -49,12 +50,8 @@ impl Render for ActivityPanel {
                     .h_full()
                     .max_w(px(716.))
                     .max_h(px(632.))
-                    .bg(theme.popover)
-                    .rounded(px(14.))
+                    .floating_panel(cx)
                     .overflow_hidden()
-                    .border_1()
-                    .border_color(theme.border)
-                    .shadow(crate::components::visual::floating_shadow(cx))
                     .child(self.header(compact, cx))
                     .when_some(self.error.as_ref(), |panel, error| {
                         panel.child(
@@ -91,8 +88,7 @@ impl ActivityPanel {
             .justify_between()
             .px(px(14.))
             .py(px(10.))
-            .border_b_1()
-            .border_color(theme.border)
+            .panel_header(cx)
             .child(
                 h_flex().min_w_0().gap(px(4.)).items_center().children(
                     [

@@ -1,3 +1,4 @@
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, IconName, StyledExt as _,
     button::{Button, ButtonVariants},
@@ -400,11 +401,7 @@ impl PromptComposer {
                         composer.select_command(command, subject, window, cx);
                     });
                 })
-                .border_1()
-                .border_color(cx.theme().border)
-                .rounded(px(10.))
-                .bg(cx.theme().popover)
-                .shadow(super::super::visual::floating_shadow(cx))
+                .floating_menu(cx)
                 .child(palette)
                 .into_any_element(),
         )

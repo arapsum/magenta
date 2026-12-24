@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use crate::components::{tabbable_button, visual};
 use gpui_kit::{
     Pixels,
@@ -49,6 +50,7 @@ impl TaskPanel {
             .board
             .as_ref()
             .is_some_and(|board| !board.tasks().is_empty());
+        let show_list = has_tasks && !compact && self.preview.is_none();
         let theme = cx.theme();
         let panel = v_flex()
             .id("project-tasks")
@@ -66,11 +68,7 @@ impl TaskPanel {
             .min_h_0()
             .max_w(px(if has_tasks { 980. } else { 620. }))
             .max_h(px(if has_tasks { 716. } else { 492. }))
-            .rounded(px(14.))
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .shadow(visual::floating_shadow(cx))
+            .floating_panel(cx)
             .overflow_hidden()
             .text_size(px(13.))
             .child(self.header(compact && has_tasks, cx))
@@ -80,9 +78,7 @@ impl TaskPanel {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .when(has_tasks && !compact && self.preview.is_none(), |row| {
-                        row.child(self.list(cx))
-                    })
+                    .when(show_list, |row| row.child(self.list(cx)))
                     .child(
                         v_flex()
                             .flex_1()
@@ -114,6 +110,9 @@ impl TaskPanel {
                                     .py(px(14.))
                                     .border_t_1()
                                     .border_color(theme.border)
+                                    .rounded_br(px(13.))
+                                    .when(!show_list, |footer| footer.rounded_bl(px(13.)))
+                                    .bg(theme.secondary)
                                     .child(self.footer(cx)),
                             ),
                     ),
@@ -126,7 +125,7 @@ impl TaskPanel {
             .items_center()
             .justify_center()
             .p(px(if compact { 8. } else { 22. }))
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .child(panel)
             .into_any_element()
     }
@@ -145,8 +144,7 @@ impl TaskPanel {
             .px(px(16.))
             .h(px(52.))
             .flex_none()
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .child(
                 Icon::new(Glyph::ListTodo)
                     .size(px(17.))
@@ -278,7 +276,8 @@ impl TaskPanel {
             .gap(px(10.))
             .border_r_1()
             .border_color(cx.theme().border)
-            .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
+            .rounded_bl(px(13.))
+            .bg(visual::surface(visual::SurfaceLevel::Navigation, cx))
             .child(
                 h_flex()
                     .items_center()
@@ -320,6 +319,15 @@ impl TaskPanel {
                 .accessibility_label(format!("{text}, {label}"))
                 .ghost()
                 .selected(selected)
+                .when(selected, |button| {
+                    button
+                        .bg(cx.theme().sidebar_accent)
+                        .text_color(cx.theme().sidebar_accent_foreground)
+                        .shadow(vec![
+                            gpui_kit::component::box_shadow(2., 0., 0., 0., cx.theme().magenta)
+                                .inset(),
+                        ])
+                })
                 .disabled(self.busy())
                 .w_full()
                 .h(px(58.))
@@ -369,7 +377,7 @@ impl TaskPanel {
             .py(px(9.))
             .border_b_1()
             .border_color(cx.theme().border)
-            .child(div().text_color(color).font_medium().child(label))
+            .child(div().text_color(color).font_semibold().child(label))
             .child(
                 div()
                     .text_size(px(12.))

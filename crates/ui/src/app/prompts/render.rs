@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::assets::IconName as LibraryIcon;
 use gpui_kit::component::Disableable as _;
 
@@ -26,12 +27,8 @@ impl Render for PromptLibrary {
             .max_h(px(502.))
             .min_w_0()
             .min_h_0()
+            .floating_panel(cx)
             .overflow_hidden()
-            .rounded(px(14.))
-            .shadow(crate::components::visual::floating_shadow(cx))
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
             .text_size(px(13.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.header(compact, cx))
@@ -84,7 +81,7 @@ impl Render for PromptLibrary {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|library, _, _, cx| {
@@ -152,8 +149,7 @@ impl PromptLibrary {
             .gap(px(6.))
             .px(px(if compact { 12. } else { 18. }))
             .h(px(58.))
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .when(preview, |row| {
                 row.child(
                     icon_button(
@@ -381,7 +377,11 @@ impl PromptLibrary {
             .flex_none()
             .px(px(10.))
             .rounded(px(8.))
-            .when(selected, |row| row.bg(theme.magenta.opacity(0.09)))
+            .relative()
+            .when(selected, |row| {
+                row.bg(theme.sidebar_accent)
+                    .child(crate::components::visual::selection_mark(cx))
+            })
             .when(!selected, |row| row.hover(move |row| row.bg(hover)))
             .child(
                 Icon::new(IconName::FileText)

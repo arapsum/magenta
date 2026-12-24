@@ -1,5 +1,6 @@
 use super::*;
 use crate::components::tabbable_button;
+use crate::components::visual::FloatingSurface as _;
 use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
 
 fn excerpt(revision: &NoteRevision) -> String {
@@ -40,7 +41,7 @@ impl Render for NotesPanel {
             .items_center()
             .occlude()
             .p(px(12.))
-            .bg(theme.background.opacity(0.72))
+            .bg(theme.overlay)
             .child(
                 v_flex()
                     .id("working-notes")
@@ -63,12 +64,8 @@ impl Render for NotesPanel {
                     .max_w(px(if go_back { 780. } else { 620. }))
                     .h_full()
                     .max_h(px(if go_back { 640. } else { 508. }))
+                    .floating_panel(cx)
                     .overflow_hidden()
-                    .rounded(px(14.))
-                    .border_1()
-                    .border_color(theme.border)
-                    .shadow(crate::components::visual::floating_shadow(cx))
-                    .bg(theme.popover)
                     .child(self.header(label, go_back, busy, cx))
                     .when_some(self.error.as_ref(), |dialog, error| {
                         dialog.child(
@@ -127,8 +124,7 @@ impl NotesPanel {
             .gap(px(8.))
             .px(px(16.))
             .py(px(10.))
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .child(
                 h_flex()
                     .items_center()
@@ -274,7 +270,11 @@ impl NotesPanel {
             .flex_none()
             .pr(px(6.))
             .rounded(px(8.))
-            .when(selected, |row| row.bg(theme.magenta.opacity(0.10)))
+            .relative()
+            .when(selected, |row| {
+                row.bg(theme.sidebar_accent)
+                    .child(crate::components::visual::selection_mark(cx))
+            })
             .child(
                 Button::new(("open-note", id))
                     .debug_selector(move || format!("open-note-{id}"))
