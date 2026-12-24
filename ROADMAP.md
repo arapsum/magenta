@@ -22,6 +22,9 @@ finding project chats and reviewing work across Git branches.
 The [second Projects round](docs/desktop-projects-two.md) adds project colors,
 group focus, local code search, commit history and file navigation.
 
+The [collaboration map](docs/workspace-collaboration.md) sequences twelve
+features for human-owned tasks, direct agent handoffs and shared projects.
+
 ## Implementation status — December 22, 2026
 
 - Milestone 1 now has the Alpha candidate version, shared package metadata,
