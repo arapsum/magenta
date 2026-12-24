@@ -1,47 +1,83 @@
 use super::*;
 use gpui_kit::component::{box_shadow, tooltip::Tooltip};
-use magenta_core::task_queue::{Queue, State};
+use magenta_core::task_queue::{Queue, State, TestOutcome};
+
+#[cfg(test)]
+#[path = "../../../../test/app/kanban_delivery.rs"]
+mod tests;
+
+// Earlier variants take precedence when a plan has several work items.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Next {
+    TestsFailed,
+    Verify,
+    Review,
+    Provisioning,
+    Building,
+    Blocked(usize),
+    Ready,
+}
+
+impl Next {
+    fn label(self) -> String {
+        match self {
+            Self::TestsFailed => "Tests failed".into(),
+            Self::Verify => "Verify commit".into(),
+            Self::Review => "Needs review".into(),
+            Self::Provisioning => "Setting up".into(),
+            Self::Building => "Building".into(),
+            Self::Blocked(count) => format!("{count} blocked"),
+            Self::Ready => "Ready to claim".into(),
+        }
+    }
+}
 
 /// The approved plan can outlive many independent worktrees. Only a
 /// confirmed project commit contributes to the integrated count.
-fn delivery(queue: &Queue) -> (String, Option<String>) {
+fn delivery(queue: &Queue) -> (String, Option<Next>) {
     let total = queue.items().len();
     if total == 0 {
         return ("Plan approved".into(), None);
     }
     let (mut integrated, mut blocked) = (0, 0);
-    let mut next = None;
+    let mut next = Next::Ready;
     for item in queue.items() {
         let action = match item.state() {
             State::Integrated(..) => {
                 integrated += 1;
                 continue;
             }
-            State::Approved(..) => (0, "Verify commit"),
-            State::Reviewing(..) => (1, "Needs review"),
-            State::Provisioning(_) => (2, "Setting up"),
-            State::Building(_) => (3, "Building"),
+            State::Approved(..) => Next::Verify,
+            State::Reviewing(_, review)
+                if review
+                    .test
+                    .as_ref()
+                    .is_some_and(|test| test.outcome == TestOutcome::Failed) =>
+            {
+                Next::TestsFailed
+            }
+            State::Reviewing(..) => Next::Review,
+            State::Provisioning(_) => Next::Provisioning,
+            State::Building(_) => Next::Building,
             State::Unclaimed if queue.unfinished_prerequisites(item).next().is_some() => {
                 blocked += 1;
                 continue;
             }
-            State::Unclaimed => (5, "Ready to claim"),
+            State::Unclaimed => Next::Ready,
         };
-        next = Some(next.map_or(action, |existing| action.min(existing)));
+        next = next.min(action);
     }
     if integrated == total {
         return ("All integrated".into(), None);
     }
-    let note = match next {
-        Some((_, "Ready to claim")) | None if blocked > 0 => Some(format!("{blocked} blocked")),
-        Some((_, action)) => Some(action.to_owned()),
-        None => None,
-    };
-    (format!("{integrated} of {total} integrated"), note)
+    if blocked > 0 {
+        next = next.min(Next::Blocked(blocked));
+    }
+    (format!("{integrated} of {total} integrated"), Some(next))
 }
 
 impl TaskPanel {
-    fn card_status(&self, task: &ProjectTask, cx: &App) -> (String, Option<String>) {
+    fn card_status(&self, task: &ProjectTask, cx: &App) -> (String, Option<Next>) {
         if Some(task.id()) == self.selected
             && let Some(run) = &self.run
         {
@@ -79,7 +115,7 @@ impl TaskPanel {
         let label = format!(
             "#{id} {title}, {}, {status} {}",
             heading(task.stage()),
-            note.as_deref().unwrap_or_default()
+            note.map(Next::label).unwrap_or_default()
         );
         let cursor = self.view.cursor == Some(id);
         let theme = cx.theme();
@@ -125,8 +161,12 @@ impl TaskPanel {
                     .text_color(theme.muted_foreground)
                     .child(status)
                     .when_some(note, |row, note| {
-                        row.child("·")
-                            .child(div().text_color(theme.warning).child(note))
+                        let color = match note {
+                            Next::TestsFailed => theme.danger,
+                            Next::Blocked(_) | Next::Verify | Next::Review => theme.warning,
+                            _ => theme.muted_foreground,
+                        };
+                        row.child(div().text_color(color).child(format!("· {}", note.label())))
                     }),
             );
 
