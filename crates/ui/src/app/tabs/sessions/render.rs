@@ -327,7 +327,7 @@ impl MainView {
                                     .small()
                                     .label("Back")
                                     .on_click(cx.listener(|main, _, window, cx| {
-                                        main.discard_multi_chat_drafts(window, cx)
+                                        main.discard_multi_chat_drafts(window, cx);
                                     })),
                                 true,
                             ))
@@ -343,7 +343,7 @@ impl MainView {
                                     })
                                     .disabled(!ready)
                                     .on_click(cx.listener(|main, _, window, cx| {
-                                        main.prepare_multi_chat_drafts(window, cx)
+                                        main.prepare_multi_chat_drafts(window, cx);
                                     })),
                                 ready,
                             )),

@@ -629,16 +629,7 @@ impl MainView {
                             cx.defer_in(window, Self::open_review_inbox);
                         })),
                 )
-                .item(
-                    PopupMenuItem::new("Session board")
-                        .icon(Icon::new(Glyph::Layers))
-                        .action(Box::new(TabAction::SessionBoard))
-                        .on_click(window.listener_for(&view, |_, _, window, cx| {
-                            cx.defer_in(window, |main, window, cx| {
-                                main.open_session_board(false, window, cx);
-                            });
-                        })),
-                )
+                .item(Self::session_board_menu_item(&view, window))
                 .item(Self::notes_menu_item(&view, window))
                 .item(Self::temporary_menu_item(&view, window))
             })
@@ -668,6 +659,17 @@ impl MainView {
             .tooltip(format!("{label} ({shortcut})"))
             .when(attention, |button| button.text_color(cx.theme().warning))
             .on_click(cx.listener(|main, _, window, cx| main.open_session_board(false, window, cx)))
+    }
+
+    fn session_board_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {
+        PopupMenuItem::new("Session board")
+            .icon(Icon::new(Glyph::Layers))
+            .action(Box::new(TabAction::SessionBoard))
+            .on_click(window.listener_for(view, |_, _, window, cx| {
+                cx.defer_in(window, |main, window, cx| {
+                    main.open_session_board(false, window, cx);
+                });
+            }))
     }
 
     fn tab_order_menu_items(

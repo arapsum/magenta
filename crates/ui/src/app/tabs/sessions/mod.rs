@@ -174,7 +174,7 @@ impl MainView {
         match target {
             SessionTarget::Review(target) => self.visit_review_target(target, window, cx),
             SessionTarget::Tab { key, .. } => {
-                self.start_navigation(Navigation::SelectTab(key), window, cx)
+                self.start_navigation(Navigation::SelectTab(key), window, cx);
             }
             SessionTarget::Conversation(id) => self.navigate(Some(id), window, cx),
         }

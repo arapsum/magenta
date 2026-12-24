@@ -343,24 +343,7 @@ impl MainView {
         split: &Split,
         stacked: bool,
         cx: &Context<'_, Self>,
-    ) -> [crate::components::visual::TabbableButton; 3] {
-        let button = |id: &'static str, icon, label, action| {
-            tabbable_button(
-                Button::new(id)
-                    .debug_selector(move || id.into())
-                    .ghost()
-                    .xsmall()
-                    .size(px(24.))
-                    .p_0()
-                    .icon(Icon::new(icon))
-                    .accessibility_label(label)
-                    .tooltip(label)
-                    .on_click(cx.listener(move |main, _, window, cx| {
-                        main.on_tab_action(action, window, cx);
-                    })),
-                true,
-            )
-        };
+    ) -> impl Iterator<Item = crate::components::visual::TabbableButton> {
         let (arrangement, name) = if split.stacked {
             (Glyph::Columns2, "Use side-by-side panes when space allows")
         } else {
@@ -377,25 +360,43 @@ impl MainView {
             (Glyph::Maximize2, "Zoom focused pane")
         };
         [
-            button(
+            (
                 "stack-conversation-panes",
                 arrangement,
                 name,
                 TabAction::StackPanes,
             ),
-            button(
+            (
                 "swap-conversation-panes",
                 swap,
                 "Swap panes",
                 TabAction::SwapPanes,
             ),
-            button(
+            (
                 "zoom-conversation-pane",
                 zoom,
                 zoom_label,
                 TabAction::ZoomPane,
             ),
         ]
+        .into_iter()
+        .map(move |(id, icon, label, action)| {
+            tabbable_button(
+                Button::new(id)
+                    .debug_selector(move || id.into())
+                    .ghost()
+                    .xsmall()
+                    .size(px(24.))
+                    .p_0()
+                    .icon(Icon::new(icon))
+                    .accessibility_label(label)
+                    .tooltip(label)
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.on_tab_action(action, window, cx);
+                    })),
+                true,
+            )
+        })
     }
 
     fn reading_status(&self, other: &ConversationTab, has_draft: bool, cx: &App) -> &'static str {
