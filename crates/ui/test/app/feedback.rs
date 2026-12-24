@@ -303,6 +303,27 @@ fn image_picker_explains_the_rejection_without_exposing_paths(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 fn late_image_failure_does_not_follow_the_revised_draft(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::Wait);
+}
+
+#[gpui_kit::test]
+fn successful_resend_retires_the_previous_failure(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::Resend);
+}
+
+#[gpui_kit::test]
+fn switching_tabs_retires_the_previous_failure(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::Switch);
+}
+
+#[derive(Clone, Copy)]
+enum NextAction {
+    Wait,
+    Switch,
+    Resend,
+}
+
+fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
     let ports = super::temporary::connected();
     let (window, view) = setup(cx, ports.clone());
     cx.run_until_parked();
@@ -341,13 +362,30 @@ fn late_image_failure_does_not_follow_the_revised_draft(cx: &mut TestAppContext)
     sender.send(()).unwrap();
     settle(&visual);
     assert_eq!(notice_count(&mut visual), 1);
-    visual
-        .background_executor
-        .advance_clock(Duration::from_secs(6));
-    settle(&visual);
-    assert_eq!(notice_count(&mut visual), 0);
+    match action {
+        NextAction::Wait => {
+            visual
+                .background_executor
+                .advance_clock(Duration::from_secs(6));
+            settle(&visual);
+            assert_eq!(notice_count(&mut visual), 0);
+        }
+        NextAction::Switch => {}
+        NextAction::Resend => {
+            *ports.prepared_turn.lock() = Some(super::titles::turn("Compare these", 2));
+            let _reply = super::temporary::queue(&ports);
+            let _title = super::temporary::queue(&ports);
+            let retry = visual.debug_bounds("prompt-submit").unwrap();
+            visual.simulate_click(retry.center(), gpui_kit::Modifiers::default());
+            settle(&visual);
+            assert!(ports.requests.load(Ordering::SeqCst) > 0);
+            assert_eq!(notice_count(&mut visual), 0);
+            return;
+        }
+    }
     visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
     settle(&visual);
+    assert_eq!(notice_count(&mut visual), 0);
     visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
     settle(&visual);
     view.read_with(cx, |main, cx| {

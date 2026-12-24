@@ -1,5 +1,5 @@
 //! Keep transient errors in the window. The composer still owns validation.
-use super::{AccountState, Context, MainView, Window};
+use super::{AccountState, Context, MainView, Window, history::Operation};
 use crate::{
     ErrorPresentation, MagentaError, components::prompt_input::PromptRequest, error::error_toast,
 };
@@ -9,11 +9,14 @@ use gpui_kit::component::WindowExt as _;
 pub(super) struct PromptFeedback {
     account: Option<(ErrorPresentation, bool)>,
     draft: Option<(u64, ErrorPresentation)>,
+    previous_image_owner: Option<u64>,
 }
+
+struct PreviousImageSelection;
 
 impl MainView {
     pub(super) fn report_submit_failure(
-        &self,
+        &mut self,
         error: &MagentaError,
         submitted: &PromptRequest,
         window: &mut Window,
@@ -25,14 +28,14 @@ impl MainView {
         {
             // The store validated an earlier selection. Report the failed
             // attempt once without attaching its error to the revised draft.
-            struct PreviousImageSelection;
+            self.feedback.previous_image_owner = Some(self.tab.key());
             window.push_notification(
                 error_toast(ErrorPresentation {
                     title: "Message not sent",
                     message: "An image in the previous selection failed. Check the draft and try again.",
                     ..presentation
                 })
-                .id::<PreviousImageSelection>(),
+                .id1::<PreviousImageSelection>(self.tab.key()),
                 cx,
             );
             return;
@@ -50,6 +53,16 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        // A new attempt or a different tab ends the old send notice.
+        // Tab changes can run inside an update of the window root.
+        if let Some(owner) = self.feedback.previous_image_owner
+            && (owner != self.tab.key() || self.operation == Operation::Preparing)
+        {
+            self.feedback.previous_image_owner = None;
+            cx.defer_in(window, move |_, window, cx| {
+                window.remove_notification1::<PreviousImageSelection>(owner, cx);
+            });
+        }
         let composer = self.tab.composer.read(cx);
         let draft = composer.inline_error().map(|error| (self.tab.key(), error));
         let account = composer.blocking_error().map(|error| {
@@ -60,7 +73,11 @@ impl MainView {
             (error, announce)
         });
 
-        let state = PromptFeedback { account, draft };
+        let state = PromptFeedback {
+            account,
+            draft,
+            ..self.feedback
+        };
         let retry = reminder.is_some_and(|error| {
             composer.blocking_error() == Some(error) || composer.inline_error() == Some(error)
         });

@@ -53,7 +53,7 @@ impl TestPorts {
     }
 }
 
-fn turn(prompt: &str, answer: u64) -> PreparedTurn {
+pub(super) fn turn(prompt: &str, answer: u64) -> PreparedTurn {
     let mut chat = page(ID.0);
     chat.conversation.title = fallback_from_prompt(prompt, "");
     let user = stored_message(&chat, 1, MessageRole::User, prompt);
