@@ -404,7 +404,7 @@ const fn send_message_presentation(source: &SendMessageError) -> ErrorPresentati
                 code: "MAG-ATTACHMENT-READ",
                 severity: ErrorSeverity::Warning,
                 title: "Image unavailable",
-                message: "Magenta could not read one of the selected images.",
+                message: "Check that each image is still available, then try again.",
             },
             StorageErrorKind::UnsupportedAttachment => ErrorPresentation {
                 code: "MAG-ATTACHMENT-TYPE",

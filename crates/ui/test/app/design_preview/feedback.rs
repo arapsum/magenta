@@ -75,6 +75,9 @@ fn export_prompt_feedback_previews() {
             .unwrap();
             save_feedback(&mut cx, handle, &format!("{name}-prompt-{step}"));
         }
+        if name == "compact" {
+            revised_image_preview(&mut cx, handle, &view);
+        }
         view.update(&mut cx, |main, cx| {
             main.tab.composer.update(cx, |composer, cx| {
                 composer.set_inline_error(crate::error::PROJECT_CHANGED, cx);
@@ -100,4 +103,30 @@ fn export_prompt_feedback_previews() {
             .unwrap();
         }
     }
+}
+
+fn revised_image_preview(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    view: &Entity<MainView>,
+) {
+    let failure = crate::MagentaError::SendMessage {
+        source: magenta_application::SendMessageError::Storage(magenta_core::StorageError::new(
+            magenta_core::StorageErrorKind::AttachmentUnreadable,
+            std::io::Error::other("removed.png"),
+        )),
+    };
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |main, cx| {
+            let mut submitted = main.tab.composer.read(cx).request(cx).unwrap();
+            submitted.attachments.push("removed.png".into());
+            main.report_submit_failure(&failure, &submitted, window, cx);
+            assert!(main.tab.composer.read(cx).inline_error().is_none());
+        });
+    })
+    .unwrap();
+    save_feedback(cx, handle, "compact-prompt-revised");
+    cx.advance_clock(std::time::Duration::from_secs(6));
+    cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+        .unwrap();
 }

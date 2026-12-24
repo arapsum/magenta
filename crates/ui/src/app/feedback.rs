@@ -1,6 +1,8 @@
 //! Keep transient errors in the window. The composer still owns validation.
 use super::{AccountState, Context, MainView, Window};
-use crate::{ErrorPresentation, error::error_toast};
+use crate::{
+    ErrorPresentation, MagentaError, components::prompt_input::PromptRequest, error::error_toast,
+};
 use gpui_kit::component::WindowExt as _;
 
 #[derive(Default, PartialEq, Eq)]
@@ -10,6 +12,34 @@ pub(super) struct PromptFeedback {
 }
 
 impl MainView {
+    pub(super) fn report_submit_failure(
+        &self,
+        error: &MagentaError,
+        submitted: &PromptRequest,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let presentation = error.presentation();
+        if presentation.code.starts_with("MAG-ATTACHMENT-")
+            && !self.tab.composer.read(cx).has_submitted_images(submitted)
+        {
+            // The store validated an earlier selection. Report the failed
+            // attempt once without attaching its error to the revised draft.
+            struct PreviousImageSelection;
+            window.push_notification(
+                error_toast(ErrorPresentation {
+                    title: "Message not sent",
+                    message: "An image in the previous selection failed. Check the draft and try again.",
+                    ..presentation
+                })
+                .id::<PreviousImageSelection>(),
+                cx,
+            );
+            return;
+        }
+        self.present_composer_error(error, cx);
+    }
+
     pub(super) fn sync_prompt_feedback(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.update_prompt_notice(None, window, cx);
     }

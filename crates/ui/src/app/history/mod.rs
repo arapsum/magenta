@@ -463,7 +463,12 @@ impl MainView {
                         }
                     }
                     Err(source) => {
-                        main.present_composer_error(&MagentaError::SendMessage { source }, cx);
+                        main.report_submit_failure(
+                            &MagentaError::SendMessage { source },
+                            &submitted,
+                            window,
+                            cx,
+                        );
                         main.continue_navigation(window, cx);
                     }
                 }

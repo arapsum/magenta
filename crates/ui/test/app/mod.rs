@@ -99,6 +99,7 @@ struct TestPorts {
     earlier_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
     later_pages: Mutex<VecDeque<StorageFuture<MessagePage>>>,
     transcripts: Mutex<std::collections::HashMap<ConversationId, ConversationTranscript>>,
+    delayed_turn: Mutex<Option<StorageFuture<PreparedTurn>>>,
     prepared_turn: Mutex<Option<PreparedTurn>>,
     review_targets: Mutex<Vec<(Conversation, StoredMessage)>>,
     around_loads: Mutex<Vec<(ConversationId, MessageSequence)>>,
@@ -377,6 +378,10 @@ impl ConversationStore for TestPorts {
         self.later_pages.lock().pop_front().unwrap_or_else(failure)
     }
     fn begin_turn(&self, input: BeginTurn) -> StorageFuture<PreparedTurn> {
+        let delayed = self.delayed_turn.lock().take();
+        if let Some(turn) = delayed {
+            return turn;
+        }
         let Some(turn) = self.prepared_turn.lock().take() else {
             return failure();
         };

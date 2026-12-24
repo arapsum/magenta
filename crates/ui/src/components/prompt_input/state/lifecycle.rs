@@ -359,6 +359,13 @@ impl PromptComposer {
         cx.notify();
     }
 
+    pub(crate) fn has_submitted_images(&self, submitted: &PromptRequest) -> bool {
+        self.attachments
+            .iter()
+            .map(|image| &image.path)
+            .eq(submitted.attachments.iter())
+    }
+
     pub(crate) fn clear_submitted(
         &mut self,
         submitted: &PromptRequest,
@@ -367,11 +374,7 @@ impl PromptComposer {
     ) {
         self.instructions.turn = None;
         let same_prompt = self.prompt_text(cx).trim() == submitted.prompt.as_ref();
-        let same_attachments = self
-            .attachments
-            .iter()
-            .map(|image| &image.path)
-            .eq(submitted.attachments.iter());
+        let same_attachments = self.has_submitted_images(submitted);
         let same_command = self.selected_command == submitted.command_id;
         let same_excerpts = self.project_excerpts == submitted.project_excerpts;
         if same_prompt && same_attachments && same_command && same_excerpts {

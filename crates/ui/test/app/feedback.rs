@@ -300,3 +300,109 @@ fn image_picker_explains_the_rejection_without_exposing_paths(cx: &mut TestAppCo
         assert_eq!(notice_count(&mut visual), 1);
     }
 }
+
+#[gpui_kit::test]
+fn late_image_failure_does_not_follow_the_revised_draft(cx: &mut TestAppContext) {
+    let ports = super::temporary::connected();
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let key = visual.update(|window, cx| {
+        window.activate_window();
+        view.update(cx, |main, cx| {
+            main.tab.composer.update(cx, |composer, cx| {
+                composer.insert_prompt("Compare these", window, cx);
+                composer.focus(window, cx);
+            });
+            main.tab.key()
+        })
+    });
+    settle(&visual);
+    let good = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/magenta-workbench-empty.png");
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.png");
+    std::fs::copy(&good, &missing).unwrap();
+    pick(&mut visual, cx, vec![missing]);
+    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+    pick(&mut visual, cx, vec![good.clone()]);
+    dir.close().unwrap();
+    let (sender, receiver) = futures_channel::oneshot::channel();
+    *ports.delayed_turn.lock() = Some(Box::pin(async move {
+        receiver.await.unwrap();
+        Err(unreadable_image())
+    }));
+    let submit = visual.debug_bounds("prompt-submit").unwrap();
+    visual.simulate_click(submit.center(), gpui_kit::Modifiers::default());
+    settle(&visual);
+    assert!(visual.debug_bounds("prompt-preparing").is_some());
+    visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+    settle(&visual);
+    sender.send(()).unwrap();
+    settle(&visual);
+    assert_eq!(notice_count(&mut visual), 1);
+    visual
+        .background_executor
+        .advance_clock(Duration::from_secs(6));
+    settle(&visual);
+    assert_eq!(notice_count(&mut visual), 0);
+    visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
+    settle(&visual);
+    visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+    settle(&visual);
+    view.read_with(cx, |main, cx| {
+        let composer = main.tab.composer.read(cx);
+        assert_eq!(composer.prompt_text(cx), "Compare these");
+        assert_eq!(composer.request(cx).unwrap().attachments, [good]);
+    });
+    assert_eq!(notice_count(&mut visual), 0);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn retry_after_removing_a_valid_image_checks_the_missing_one_again(cx: &mut TestAppContext) {
+    let ports = super::temporary::connected();
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let good = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/magenta-workbench-empty.png");
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.png");
+    std::fs::copy(&good, &missing).unwrap();
+    pick(&mut visual, cx, vec![good]);
+    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+    pick(&mut visual, cx, vec![missing]);
+    dir.close().unwrap();
+    let key = view.read_with(cx, |main, _| main.tab.key());
+    for first_try in [true, false] {
+        *ports.delayed_turn.lock() = Some(Box::pin(async { Err(unreadable_image()) }));
+        let submit = visual.debug_bounds("prompt-submit").unwrap();
+        visual.simulate_click(submit.center(), gpui_kit::Modifiers::default());
+        settle(&visual);
+        assert!(ports.delayed_turn.lock().is_none());
+        assert_eq!(notice_count(&mut visual), 1);
+        view.read_with(cx, |main, cx| {
+            let error = main.tab.composer.read(cx).inline_error().unwrap();
+            assert_eq!(error.code, "MAG-ATTACHMENT-READ");
+        });
+        if first_try {
+            visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+            settle(&visual);
+            visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
+            settle(&visual);
+            visual
+                .update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+            settle(&visual);
+            assert_eq!(notice_count(&mut visual), 0);
+        }
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+fn unreadable_image() -> StorageError {
+    StorageError::new(
+        StorageErrorKind::AttachmentUnreadable,
+        std::io::Error::other("missing"),
+    )
+}
