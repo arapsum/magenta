@@ -8,6 +8,9 @@ pub(super) enum Command {
     Library,
     Notes,
     Inbox,
+    SessionBoard,
+    JumpAttention,
+    MultiChatDrafts,
     Compare,
     Temporary,
     ChatSearch,
@@ -29,6 +32,9 @@ pub(super) enum Command {
     Expanded,
     TogglePin,
     Split,
+    StackPanes,
+    SwapPanes,
+    ZoomPane,
     FocusOther,
     LatestUnread,
     Sidebar,
@@ -37,11 +43,14 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 30] = [
+    const ALL: [Self; 36] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
         Self::Inbox,
+        Self::SessionBoard,
+        Self::JumpAttention,
+        Self::MultiChatDrafts,
         Self::Compare,
         Self::Temporary,
         Self::ChatSearch,
@@ -63,6 +72,9 @@ impl Command {
         Self::Expanded,
         Self::TogglePin,
         Self::Split,
+        Self::StackPanes,
+        Self::SwapPanes,
+        Self::ZoomPane,
         Self::FocusOther,
         Self::LatestUnread,
         Self::Sidebar,
@@ -76,6 +88,9 @@ impl Command {
             Self::Library => "Prompt library",
             Self::Notes => "Working notes",
             Self::Inbox => "Review inbox",
+            Self::SessionBoard => "Session board",
+            Self::JumpAttention => "Jump to attention",
+            Self::MultiChatDrafts => "Multi-chat drafts",
             Self::Compare => "Compare models",
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
@@ -93,6 +108,9 @@ impl Command {
             Self::NextQuestion => "Next question",
             Self::Export => "Export conversation…",
             Self::Split => "Toggle split view",
+            Self::StackPanes => "Toggle stacked panes",
+            Self::SwapPanes => "Swap conversation panes",
+            Self::ZoomPane => "Toggle pane zoom",
             Self::LatestUnread => "Go to latest unread reply",
             Self::FocusOther => "Focus the other pane",
             Self::Quiet => ActivityView::Quiet.label(),
@@ -113,6 +131,9 @@ impl Command {
             Self::Library => Glyph::BookOpen,
             Self::Notes => Glyph::NotebookPen,
             Self::Inbox => Glyph::Inbox,
+            Self::SessionBoard => Glyph::Layers,
+            Self::JumpAttention => Glyph::ArrowDown,
+            Self::MultiChatDrafts => Glyph::MessageSquarePlus,
             Self::Compare => Glyph::GitCompare,
             Self::Temporary => Glyph::Clock,
             Self::ChatSearch | Self::CodeSearch | Self::Find => Glyph::Search,
@@ -128,7 +149,11 @@ impl Command {
             Self::Export => Glyph::Download,
             Self::ProjectTasks | Self::Quiet | Self::Standard | Self::Expanded => Glyph::ListTodo,
             Self::TogglePin => Glyph::Pin,
-            Self::Split | Self::FocusOther => Glyph::Columns2,
+            Self::Split
+            | Self::StackPanes
+            | Self::SwapPanes
+            | Self::ZoomPane
+            | Self::FocusOther => Glyph::Columns2,
             Self::LatestUnread => Glyph::MessageSquare,
             Self::Sidebar => Glyph::PanelLeft,
             Self::Settings => Glyph::Settings,
@@ -142,6 +167,9 @@ impl Command {
             Self::Library => "template saved tasks run variables",
             Self::Notes => "markdown revision document",
             Self::Inbox => "approvals running responses changes",
+            Self::SessionBoard => "open chats background work running idle agent status",
+            Self::JumpAttention => "next pending decision approval question workspace review",
+            Self::MultiChatDrafts => "delegate prepare prompt instruction recipients open tabs",
             Self::Compare => "answers side by side",
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
@@ -165,6 +193,9 @@ impl Command {
             Self::Expanded => "show all completed steps detailed tools",
             Self::TogglePin => "window keep",
             Self::Split => "two conversations side by side panels",
+            Self::StackPanes => "vertical horizontal orientation above below side by side",
+            Self::SwapPanes => "exchange order positions",
+            Self::ZoomPane => "maximize restore expand focused pane",
             Self::LatestUnread => "new finished failed background response",
             Self::FocusOther => "switch split pane",
             Self::Sidebar => "show hide panel",
@@ -182,6 +213,8 @@ impl Command {
             Self::Split => ("Ctrl+Alt+S", "⌥⌘S"),
             Self::LatestUnread => ("Ctrl+Shift+U", "⇧⌘U"),
             Self::FocusOther => ("F6", "F6"),
+            Self::SessionBoard => ("Ctrl+Alt+B", "⌥⌘B"),
+            Self::JumpAttention => ("F8", "F8"),
             Self::NewTab => ("Ctrl+T", "⌘T"),
             Self::Temporary => ("Ctrl+Shift+M", "⇧⌘M"),
             Self::Library => ("Ctrl+Shift+P", "⇧⌘P"),
@@ -215,8 +248,12 @@ impl Command {
                 main.finder_project(cx).is_some()
             }
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
+            Self::JumpAttention => main.has_attention(),
+            Self::MultiChatDrafts => main.can_prepare_multi_chat_drafts(cx),
             Self::Split => main.can_split_tabs(cx),
-            Self::FocusOther => main.other_pane_key().is_some(),
+            Self::StackPanes | Self::SwapPanes | Self::ZoomPane | Self::FocusOther => {
+                main.other_pane_key().is_some()
+            }
             Self::PreviousQuestion | Self::NextQuestion | Self::Find | Self::Export => {
                 main.tab.id.is_some() && main.can_edit_history()
             }
@@ -271,6 +308,13 @@ impl MainView {
             Command::Library => self.open_prompt_library(None, window, cx),
             Command::Notes => self.open_notes(None, window, cx),
             Command::Inbox => self.open_review_inbox(window, cx),
+            Command::SessionBoard => self.on_tab_action(tabs::TabAction::SessionBoard, window, cx),
+            Command::JumpAttention => {
+                self.on_tab_action(tabs::TabAction::JumpAttention, window, cx)
+            }
+            Command::MultiChatDrafts => {
+                self.on_tab_action(tabs::TabAction::MultiChatDrafts, window, cx);
+            }
             Command::Compare => {
                 let text = self.tab.composer.read(cx).prompt_text(cx);
                 self.open_comparison(text, window, cx);
@@ -310,6 +354,9 @@ impl MainView {
                 }
             }
             Command::Split => self.on_tab_action(tabs::TabAction::Split, window, cx),
+            Command::StackPanes => self.on_tab_action(tabs::TabAction::StackPanes, window, cx),
+            Command::SwapPanes => self.on_tab_action(tabs::TabAction::SwapPanes, window, cx),
+            Command::ZoomPane => self.on_tab_action(tabs::TabAction::ZoomPane, window, cx),
             Command::LatestUnread => self.on_tab_action(tabs::TabAction::LatestUnread, window, cx),
             Command::FocusOther => self.on_tab_action(tabs::TabAction::FocusOther, window, cx),
             Command::Quiet => self.set_activity_view(ActivityView::Quiet, cx),
