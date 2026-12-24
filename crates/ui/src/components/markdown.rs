@@ -86,11 +86,12 @@ impl CodeLines {
             }
             return true;
         }
-        // A spaced horizontal rule takes precedence over list markers.
-        if thematic_break(content) {
-            return false;
-        }
-        while let Some(body) = list_body(content) {
+        // Check the trailing rule once, including after nested prefixes.
+        // Rechecking every remaining suffix can be quadratic on long lists.
+        let rule = rule_suffix_len(content);
+        while content.len() > rule
+            && let Some(body) = list_body(content)
+        {
             self.list_columns.push(line.len() - body.len());
             content = body;
         }
@@ -102,17 +103,23 @@ impl CodeLines {
     }
 }
 
-fn thematic_break(line: &str) -> bool {
-    if line.starts_with("    ") {
-        return false;
-    }
-    let mut markers = line.bytes().filter(|b| !b.is_ascii_whitespace());
-    let Some(marker @ (b'*' | b'-')) = markers.next() else {
-        return false;
+/// Only '-' and '*' can be confused with list bullets. Keep their full
+/// trailing run, including spaces, so earlier list prefixes still count.
+fn rule_suffix_len(line: &str) -> usize {
+    let Some(marker @ (b'-' | b'*')) = line.trim_end().bytes().next_back() else {
+        return 0;
     };
-    markers.next() == Some(marker)
-        && markers.next() == Some(marker)
-        && markers.all(|byte| byte == marker)
+    let mut count = 0;
+    let mut length = 0;
+    for byte in line.bytes().rev() {
+        if byte == marker {
+            count += 1;
+        } else if !byte.is_ascii_whitespace() {
+            break;
+        }
+        length += 1;
+    }
+    if count >= 3 { length } else { 0 }
 }
 
 /// Skip a bullet or one to nine digits, a delimiter and the list padding.

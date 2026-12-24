@@ -226,4 +226,16 @@ fn export_literal_math_previews() {
         ],
     );
     save(&mut cx, handle, "dark-divider-code");
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (
+                MessageRole::User,
+                "How about a divider inside a numbered item?",
+            ),
+            (MessageRole::Assistant, "1. * * *\n\n       $$x$$\n\n$$y$$"),
+        ],
+    );
+    save(&mut cx, handle, "dark-list-divider");
 }

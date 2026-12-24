@@ -156,3 +156,16 @@ fn thematic_breaks_do_not_indent_subsequent_examples() {
         assert!(normalize_delimiters(&source).starts_with(&code));
     }
 }
+
+#[test]
+fn a_rule_can_follow_a_list_prefix_on_the_same_line() {
+    for marker in ["1. ", "- ", "* ", "10. ", "1. - "] {
+        for rule in ["* * *", "- - -"] {
+            let padding = " ".repeat(marker.len() + 4);
+            let code = format!("{marker}{rule}\n\n{padding}$$x$$");
+            let source = format!("{code}\n\n$$y$$");
+            assert_eq!(formulas(&source), [FormulaKey::new("y", MathMode::Display)]);
+            assert!(normalize_delimiters(&source).starts_with(&code));
+        }
+    }
+}
