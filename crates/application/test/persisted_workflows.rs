@@ -167,6 +167,8 @@ fn generated_title_is_persisted_without_overwriting_a_manual_rename() {
         let workflow = SendMessage::new(Arc::new(TitleProvider), store.clone());
         let pending = workflow.execute(input(SendTarget::New)).await.unwrap();
         let id = pending.conversation.id;
+        let saved = store.pending_title(id).await.unwrap().unwrap();
+        assert_eq!(saved.opening_prompt, "A durable conversation");
         let fallback = pending.conversation.title;
         let generation = pending.conversation.generation;
 
@@ -180,6 +182,7 @@ fn generated_title_is_persisted_without_overwriting_a_manual_rename() {
             .await
             .unwrap();
         assert_eq!(generated.as_deref(), Some("Automatic Context Budgets"));
+        assert!(store.pending_title(id).await.unwrap().is_none());
         assert_eq!(
             store.load(id).await.unwrap().conversation.title,
             generated.unwrap()
@@ -222,6 +225,7 @@ fn interrupted_tasks_reopen_as_stopped_without_replaying_and_each_run_is_indepen
         let store = Arc::new(SqliteConversationStore::new(path));
         store.initialize().await.unwrap();
         let saved = store.load(id).await.unwrap();
+        assert!(store.pending_title(id).await.unwrap().is_none());
         assert_eq!(
             saved.page.messages[1].message.status,
             MessageStatus::Stopped

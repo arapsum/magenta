@@ -11,6 +11,7 @@ mod auth;
 mod command;
 mod context;
 mod conversation;
+pub mod conversation_title;
 mod error;
 mod generation;
 mod identifiers;
@@ -108,8 +109,8 @@ pub use settings::{
 pub use storage::{
     BeginTurn, BranchOrigin, ConversationMatch, ConversationPage, ConversationSearchResult,
     ConversationStore, ConversationSummary, ConversationTranscript, HistoryFilter, MessagePage,
-    MessageSequence, PreparedTurn, StorageError, StorageErrorKind, StorageFuture, StoredMessage,
-    Timestamp, TranscriptMessage,
+    MessageSequence, PendingTitle, PreparedTurn, StorageError, StorageErrorKind, StorageFuture,
+    StoredMessage, Timestamp, TranscriptMessage,
 };
 pub use workspace::{
     WorkspaceAccess, WorkspaceError, WorkspaceFuture, WorkspaceMutation, WorkspaceOperation,

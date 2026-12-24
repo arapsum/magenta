@@ -40,6 +40,29 @@ pub fn parse_status(value: &str) -> Result<MessageStatus> {
     }
 }
 
+// Never load the transcript, tools, or managed images to repair a missing title.
+// Keep the same limit as the initial generation request, regardless of page size.
+pub const PENDING_TITLE: &str = "
+    SELECT c.title, substr(opening.content, 1, 4000), opening.generation
+    FROM conversations c
+    JOIN messages opening ON opening.conversation_id=c.id AND opening.sequence=0
+    WHERE c.id=?1 AND c.title_pending=1 AND opening.role='user'
+      AND opening.content<>''
+      AND NOT EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=c.id)
+";
+
+pub fn pending_title(
+    current: String,
+    opening_prompt: String,
+    generation: &str,
+) -> Result<magenta_core::PendingTitle> {
+    Ok(magenta_core::PendingTitle {
+        current,
+        opening_prompt,
+        generation: serde_json::from_str(generation).map_err(invalid)?,
+    })
+}
+
 pub const REPLAY_TARGET: &str = "
     SELECT assistant.sequence, assistant.role, assistant.status,
            (SELECT user.command_id FROM messages user

@@ -53,6 +53,7 @@ fn local_turso_app_store_persists_conversations_and_projects() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Turso conversation".into(),
+                title_pending: false,
                 prompt: "remember the architecture".into(),
                 command_id: Some(CommandId::new("explain")),
                 attachments: Vec::new(),
@@ -117,6 +118,7 @@ fn local_turso_agent_regeneration_can_finalize_a_replaced_answer() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Work".into(),
+                title_pending: false,
                 prompt: "Create a folder".into(),
                 command_id: None,
                 attachments: Vec::new(),
@@ -154,6 +156,7 @@ fn local_turso_finalize_waits_for_a_concurrent_trace_writer() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Concurrent writes".into(),
+                title_pending: false,
                 prompt: "Work".into(),
                 command_id: None,
                 attachments: Vec::new(),
@@ -312,6 +315,7 @@ fn local_turso_app_store_persists_ordered_assistant_traces_and_duration() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Trace conversation".into(),
+                title_pending: false,
                 prompt: "show the work".into(),
                 command_id: None,
                 attachments: Vec::new(),
@@ -668,6 +672,7 @@ fn only_the_history_owner_may_recover_streaming_messages() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Active".into(),
+                title_pending: false,
                 prompt: "Hello".into(),
                 command_id: None,
                 attachments: Vec::new(),

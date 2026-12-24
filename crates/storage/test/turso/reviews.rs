@@ -112,6 +112,7 @@ async fn turn(
         .begin_turn(BeginTurn {
             conversation_id,
             title: "Workspace changes".into(),
+            title_pending: false,
             prompt: "Review draft".into(),
             command_id: None,
             attachments: Vec::new(),

@@ -51,7 +51,7 @@ crate supplies the production locations listed in the
 ## Turso and agent data
 
 [turso_app](src/turso_app/mod.rs) implements primary conversation/project
-persistence with local Turso and `_magenta_schema` version **8**. Immediate
+persistence with local Turso and `_magenta_schema` version **9**. Immediate
 transactions retain the existing atomic turn lifecycle. Search uses portable
 `LIKE` queries. [Project history](test/attachments.rs) binds the saved root
 as bytes before applying the result limit. Both conversation adapters use
@@ -70,6 +70,13 @@ binary root, a relative UTF-8 path and a zero-based line as the key. They
 retain a name and column, without file contents. Saving or removing a
 bookmark returns the new list in the same transaction. Forgetting the
 project cascades to its [bookmarks](test/turso/landmarks.rs).
+
+Version 9 records whether an automatic title is pending in the same transaction
+as the opening turn. The [upgrade](src/migrations/titles.rs) marks older chats
+only when a failed or stopped opening still has its exact prompt-based title.
+Branches and named tasks keep their labels. A manual rename or a successful
+conditional title write clears the flag even when the text is unchanged.
+[Tests](test/persistence/titles.rs) cover both adapters.
 
 The desktop store takes an exclusive OS lock on a sibling `magenta.db.lock`
 before migration or interrupted-response recovery. Its clones and in-flight
@@ -169,13 +176,13 @@ See the [persistence and restore tests](test/bookmarks.rs).
 
 ## Schema and attachments
 
-[schema.sql](src/schema.sql) defines legacy SQLite schema version **12**.
-[migrations](src/migrations/mod.rs) upgrade versions 1–11 transactionally.
+[schema.sql](src/schema.sql) defines legacy SQLite schema version **13**.
+[migrations](src/migrations/mod.rs) upgrade versions 1–12 transactionally.
 They add managed-attachment metadata (v2), agent runs/activity (v3), projects (v4), FTS
 search (v5), omitted-context counts (v6), structured response failures (v7),
 unified assistant traces and thinking duration (v8), typed commands (v9),
-project roots on agent runs (v10), archives and branches (v11) and message
-bookmarks (v12).
+project roots on agent runs (v10), archives and branches (v11), message
+bookmarks (v12) and pending titles (v13).
 Unknown schema versions are rejected. Update both fresh schema and migrations
 when changing persisted fields.
 

@@ -8,7 +8,6 @@
 
 mod agent;
 mod commands;
-mod conversation_title;
 mod error;
 mod export;
 mod generation_defaults;

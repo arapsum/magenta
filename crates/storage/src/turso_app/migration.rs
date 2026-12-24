@@ -129,7 +129,12 @@ async fn stage_upgrade(path: &Path, version: i64) -> Result<()> {
     }
     // Older Turso ALTER TABLE operations can orphan an inline unique index.
     repair_legacy_message_index(&staged_path)?;
-    let staged = SqliteConnection::open(&staged_path).map_err(database_error)?;
+    let mut staged = SqliteConnection::open(&staged_path).map_err(database_error)?;
+    if version < 9 {
+        let transaction = staged.transaction().map_err(database_error)?;
+        crate::migrations::add_pending_titles(&transaction)?;
+        transaction.commit().map_err(database_error)?;
+    }
     turso_schema::verify_integrity(&staged)?;
     if turso_schema::version(&staged, "app")? != SCHEMA_VERSION {
         return Err(failure(

@@ -11,6 +11,7 @@ fn input(id: Option<ConversationId>) -> BeginTurn {
     BeginTurn {
         conversation_id: id,
         title: "Context and paging".into(),
+        title_pending: false,
         prompt: "latest message".into(),
         command_id: None,
         attachments: Vec::new(),

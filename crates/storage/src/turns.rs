@@ -18,6 +18,7 @@ pub fn begin(
     let BeginTurn {
         conversation_id,
         title,
+        title_pending,
         prompt,
         command_id,
         attachments: _,
@@ -39,7 +40,7 @@ pub fn begin(
     let setup = prepare_conversation(
         &transaction,
         conversation_id,
-        title,
+        (title, title_pending),
         generation_config,
         mode,
         workspace_root,
@@ -118,7 +119,7 @@ struct ConversationSetup {
 fn prepare_conversation(
     transaction: &Transaction<'_>,
     conversation_id: Option<ConversationId>,
-    title: String,
+    (title, title_pending): (String, bool),
     generation_config: GenerationConfig,
     mode: ConversationMode,
     workspace_root: Option<PathBuf>,
@@ -157,16 +158,17 @@ fn prepare_conversation(
             .execute(
                 r"
                     INSERT INTO conversations(
-                        title, generation, mode, workspace_root, created_at, updated_at
+                        title, generation, mode, workspace_root, created_at, updated_at, title_pending
                     )
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)
                 ",
                 params![
                     title,
                     generation,
                     mode_value,
                     workspace_root_value,
-                    timestamp
+                    timestamp,
+                    title_pending
                 ],
             )
             .map_err(database_error)?;

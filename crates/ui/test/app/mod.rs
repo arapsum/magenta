@@ -371,6 +371,9 @@ impl ConversationStore for TestPorts {
         self.summaries.lock().retain(|summary| summary.id != id);
         Box::pin(async { Ok(()) })
     }
+    fn pending_title(&self, _: ConversationId) -> StorageFuture<Option<PendingTitle>> {
+        Box::pin(async { Ok(None) })
+    }
     fn rename(&self, _: ConversationId, _: String) -> StorageFuture<()> {
         failure()
     }
@@ -507,6 +510,7 @@ fn summary(id: u64, title: &str) -> ConversationSummary {
     ConversationSummary {
         id: ConversationId(id),
         title: title.to_owned(),
+        title_pending: false,
         preview: format!("Preview for {title}"),
         pinned: false,
         mode: ConversationMode::Chat,

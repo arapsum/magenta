@@ -1,6 +1,7 @@
 CREATE TABLE conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
+    title_pending INTEGER NOT NULL DEFAULT 0 CHECK (title_pending IN (0, 1)),
     generation TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'chat' CHECK (mode IN ('chat', 'agent')),
     workspace_root BLOB,
@@ -127,4 +128,4 @@ CREATE TRIGGER message_fts_update AFTER UPDATE OF content ON messages BEGIN
     INSERT INTO message_fts(rowid, content) VALUES (new.id, new.content);
 END;
 
-PRAGMA user_version = 12;
+PRAGMA user_version = 13;

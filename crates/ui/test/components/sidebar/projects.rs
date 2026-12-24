@@ -34,6 +34,7 @@ fn conversation(root: &str, id: u64) -> ConversationSummary {
     ConversationSummary {
         id: ConversationId(id),
         title: "Inspect changes".into(),
+        title_pending: false,
         preview: String::new(),
         pinned: false,
         mode: ConversationMode::Agent,

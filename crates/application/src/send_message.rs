@@ -5,13 +5,13 @@ use magenta_core::{
     AssistantTrace, AttachmentDraft, BeginTurn, ChatProvider, CommandCatalog, CommandId,
     ContextBudgetReport, Conversation, ConversationId, ConversationMode, ConversationStore,
     EffortLevel, GenerationConfig, GenerationEvent, GenerationRequest, GenerationStream, Message,
-    MessageId, MessageRole, MessageStatus, ModelDescriptor, select_context,
+    MessageId, MessageRole, MessageStatus, ModelDescriptor, conversation_title, select_context,
 };
 
 use crate::trace::traced_generation_stream;
 use crate::{
     CommandResolution, CommandResolutionError, SendMessageError, TitleConversationError,
-    apply_provider_prompt, conversation_title, resolve_normal, resolve_submission,
+    apply_provider_prompt, resolve_normal, resolve_submission,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +62,7 @@ impl SendMessageInput {
             }
             None => resolve_normal(&prompt),
         };
+        let title_pending = matches!(self.target, SendTarget::New) && !prompt.is_empty();
         let (conversation_id, title) = match self.target {
             SendTarget::Task(name) => {
                 let permits = match workspace_root {
@@ -99,6 +100,7 @@ impl SendMessageInput {
         let turn = BeginTurn {
             conversation_id,
             title,
+            title_pending,
             prompt,
             command_id: command.command_id.clone(),
             attachments: self.attachments,

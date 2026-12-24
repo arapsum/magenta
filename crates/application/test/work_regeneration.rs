@@ -67,6 +67,7 @@ fn work_regeneration_uses_agent_tools_and_can_finalize() {
             .begin_turn(BeginTurn {
                 conversation_id: None,
                 title: "Work".into(),
+                title_pending: false,
                 prompt: "Create HelloExpress".into(),
                 command_id: None,
                 attachments: Vec::new(),
@@ -340,6 +341,7 @@ fn replaying_an_earlier_question_cannot_gain_tools_when_a_project_is_attached() 
         let input = BeginTurn {
             conversation_id: None,
             title: "Question".into(),
+            title_pending: false,
             prompt: "Explain a function".into(),
             command_id: None,
             attachments: Vec::new(),

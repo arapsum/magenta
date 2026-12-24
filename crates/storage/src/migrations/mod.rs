@@ -1,3 +1,4 @@
+mod titles;
 mod v1_to_v2;
 mod v2_to_v3;
 mod v3_to_v4;
@@ -8,6 +9,7 @@ mod v7_to_v8;
 mod v8_to_v9;
 mod v9_to_v10;
 
+pub use titles::add_pending_titles;
 pub use v9_to_v10::backfill_agent_workspace;
 
 use magenta_core::StorageErrorKind;
@@ -67,8 +69,8 @@ pub fn apply(version: i64, transaction: &Transaction<'_>) -> Result<()> {
             v8_to_v9::apply(transaction)
         }
         8 => v8_to_v9::apply(transaction),
-        9..=11 => Ok(()),
-        12 => return Ok(()),
+        9..=12 => Ok(()),
+        13 => return Ok(()),
         _ => Err(failure(
             StorageErrorKind::UnsupportedVersion,
             "unsupported database schema version",
@@ -82,10 +84,13 @@ pub fn apply(version: i64, transaction: &Transaction<'_>) -> Result<()> {
             .execute_batch(history::SCHEMA)
             .map_err(database_error)?;
     }
+    if version < 12 {
+        transaction
+            .execute_batch(bookmarks::SCHEMA)
+            .map_err(database_error)?;
+    }
+    add_pending_titles(transaction)?;
     transaction
-        .execute_batch(bookmarks::SCHEMA)
-        .map_err(database_error)?;
-    transaction
-        .pragma_update(None, "user_version", 12)
+        .pragma_update(None, "user_version", 13)
         .map_err(database_error)
 }

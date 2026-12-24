@@ -28,6 +28,7 @@ fn begin_turn(attachments: Vec<AttachmentDraft>) -> BeginTurn {
     BeginTurn {
         conversation_id: None,
         title: "Image attachment".into(),
+        title_pending: false,
         prompt: "What is in this image?".into(),
         command_id: None,
         attachments,
@@ -245,7 +246,7 @@ fn version_one_attachments_remain_unmanaged_and_their_sources_are_not_deleted() 
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
     });
 }
 

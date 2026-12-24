@@ -31,7 +31,7 @@ mod trace;
 mod turns;
 
 type Result<T> = std::result::Result<T, StorageError>;
-const SCHEMA_VERSION: i64 = 8;
+const SCHEMA_VERSION: i64 = 9;
 const PAGE_SIZE: usize = 50;
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS _magenta_schema(component TEXT PRIMARY KEY, version I
 CREATE TABLE IF NOT EXISTS conversations (
  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, generation TEXT NOT NULL,
  mode TEXT NOT NULL, workspace_root BLOB, pinned INTEGER NOT NULL DEFAULT 0,
+ title_pending INTEGER NOT NULL DEFAULT 0,
  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 -- Turso 0.4.4 can corrupt a secondary index when an indexed recency value is

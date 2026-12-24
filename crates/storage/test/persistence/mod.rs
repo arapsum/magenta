@@ -16,6 +16,7 @@ mod migration;
 mod paging;
 mod projects;
 mod recovery;
+mod titles;
 
 const PNG: &[u8] = &[
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -29,6 +30,7 @@ fn input(id: Option<ConversationId>) -> BeginTurn {
     BeginTurn {
         conversation_id: id,
         title: "Unicode λ and Markdown".into(),
+        title_pending: false,
         prompt: "Explain `λ`\n```rust\nfn main() {}\n```".into(),
         command_id: None,
         attachments: Vec::new(),

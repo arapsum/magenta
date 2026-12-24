@@ -117,7 +117,7 @@ impl SqliteConversationStore {
                             workspace_root,
                             created_at,
                             updated_at,
-                            json_extract(generation, '$.provider') AS provider
+                            json_extract(generation, '$.provider') AS provider, title_pending
                         FROM conversations AS conversation
                         WHERE EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversation.id) = ?1
                         ORDER BY conversation.updated_at DESC, conversation.id DESC
@@ -129,6 +129,7 @@ impl SqliteConversationStore {
                     Ok(ConversationSummary {
                         id: ConversationId(row.get(0)?),
                         title: row.get(1)?,
+                        title_pending: row.get(9)?,
                         preview: row.get(2)?,
                         pinned: row.get(3)?,
                         mode: decode_mode(&row.get::<_, String>(4)?)?,
@@ -510,11 +511,32 @@ impl ConversationStore for SqliteConversationStore {
         }))
     }
 
+    fn pending_title(
+        &self,
+        id: ConversationId,
+    ) -> StorageFuture<Option<magenta_core::PendingTitle>> {
+        self.run(move |connection| {
+            let mut statement = connection
+                .prepare(records::PENDING_TITLE)
+                .map_err(database_error)?;
+            let mut rows = statement.query([id.0]).map_err(database_error)?;
+            let Some(row) = rows.next().map_err(database_error)? else {
+                return Ok(None);
+            };
+            records::pending_title(
+                row.get(0).map_err(database_error)?,
+                row.get(1).map_err(database_error)?,
+                &row.get::<_, String>(2).map_err(database_error)?,
+            )
+            .map(Some)
+        })
+    }
+
     fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()> {
         self.run(move |connection| {
             let changed = connection
                 .execute(
-                    "UPDATE conversations SET title = ?1 WHERE id = ?2",
+                    "UPDATE conversations SET title = ?1, title_pending = 0 WHERE id = ?2",
                     params![title, id.0],
                 )
                 .map_err(database_error)?;
@@ -537,7 +559,7 @@ impl ConversationStore for SqliteConversationStore {
         self.run(move |connection| {
             let changed = connection
                 .execute(
-                    "UPDATE conversations SET title = ?1 WHERE id = ?2 AND title = ?3",
+                    "UPDATE conversations SET title = ?1, title_pending = 0 WHERE id = ?2 AND title = ?3 AND title_pending = 1",
                     params![title, id.0, current],
                 )
                 .map_err(database_error)?;

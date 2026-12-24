@@ -57,6 +57,7 @@ async fn failed_turn(
         .begin_turn(BeginTurn {
             conversation_id,
             title: "Project replays".into(),
+            title_pending: false,
             prompt: "Review this change".into(),
             command_id: Some(CommandId::new("review")),
             attachments: vec![],

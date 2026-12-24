@@ -3,6 +3,8 @@ const FALLBACK_MAX_CHARS: usize = 46;
 const GENERATED_MAX_WORDS: usize = 5;
 const GENERATED_MAX_CHARS: usize = 48;
 
+/// The temporary label saved with an opening prompt, before the provider names it.
+#[must_use]
 pub fn fallback_from_prompt(prompt: &str, empty_title: &str) -> String {
     let title = prompt
         .lines()
@@ -19,6 +21,8 @@ pub fn fallback_from_prompt(prompt: &str, empty_title: &str) -> String {
     compact_title(&title, FALLBACK_MAX_WORDS, FALLBACK_MAX_CHARS, true)
 }
 
+/// Strip presentation markup and limit the provider's suggested name.
+#[must_use]
 pub fn normalize_generated(value: &str) -> Option<String> {
     let mut title = value.split_whitespace().collect::<Vec<_>>().join(" ");
 

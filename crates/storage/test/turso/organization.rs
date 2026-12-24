@@ -139,6 +139,7 @@ async fn version_seven_project(path: &Path, project: &Project) -> ConversationId
         .begin_turn(BeginTurn {
             conversation_id: None,
             title: "Saved project chat".into(),
+            title_pending: false,
             prompt: "Find the layout file".into(),
             command_id: None,
             attachments: Vec::new(),

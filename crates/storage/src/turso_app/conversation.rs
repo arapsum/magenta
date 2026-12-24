@@ -46,7 +46,7 @@ impl TursoAppStore {
                        AND role = 'user' \
                        AND trim(content) <> '' \
                      ORDER BY sequence DESC LIMIT 1), ''), \
-                     pinned, mode, workspace_root, created_at, updated_at, generation \
+                     pinned, mode, workspace_root, created_at, updated_at, generation, title_pending \
                      FROM conversations \
                      WHERE EXISTS(SELECT 1 FROM conversation_archives a WHERE a.conversation_id=conversations.id)=?1 \
                      ORDER BY updated_at DESC, id DESC",
@@ -66,6 +66,7 @@ impl TursoAppStore {
                 result.push(ConversationSummary {
                     id: ConversationId(as_u64(row.get(0).map_err(db)?)?),
                     title: row.get(1).map_err(db)?,
+                    title_pending: row.get::<i64>(9).map_err(db)? != 0,
                     preview: row.get(2).map_err(db)?,
                     pinned: row.get::<i64>(3).map_err(db)? != 0,
                     mode: parse_mode(&row.get::<String>(4).map_err(db)?)?,
@@ -509,11 +510,33 @@ impl ConversationStore for TursoAppStore {
         })
     }
 
+    fn pending_title(
+        &self,
+        id: ConversationId,
+    ) -> StorageFuture<Option<magenta_core::PendingTitle>> {
+        self.run(async move |connection| {
+            let mut statement = connection
+                .prepare(records::PENDING_TITLE)
+                .await
+                .map_err(db)?;
+            let mut rows = statement.query([as_i64(id.0)?]).await.map_err(db)?;
+            let Some(row) = rows.next().await.map_err(db)? else {
+                return Ok(None);
+            };
+            records::pending_title(
+                row.get(0).map_err(db)?,
+                row.get(1).map_err(db)?,
+                &row.get::<String>(2).map_err(db)?,
+            )
+            .map(Some)
+        })
+    }
+
     fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()> {
         self.run(async move |connection| {
             let changed = connection
                 .execute(
-                    "UPDATE conversations SET title=?1 WHERE id=?2",
+                    "UPDATE conversations SET title=?1,title_pending=0 WHERE id=?2",
                     params![title, as_i64(id.0)?],
                 )
                 .await
@@ -538,7 +561,7 @@ impl ConversationStore for TursoAppStore {
         self.run(async move |connection| {
             Ok(connection
                 .execute(
-                    "UPDATE conversations SET title=?1 WHERE id=?2 AND title=?3",
+                    "UPDATE conversations SET title=?1,title_pending=0 WHERE id=?2 AND title=?3 AND title_pending=1",
                     params![title, as_i64(id.0)?, current],
                 )
                 .await

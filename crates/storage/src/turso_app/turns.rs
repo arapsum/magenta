@@ -15,6 +15,7 @@ pub(super) async fn begin_turn(
     let BeginTurn {
         conversation_id,
         title,
+        title_pending,
         prompt,
         command_id,
         attachments: _,
@@ -40,7 +41,7 @@ pub(super) async fn begin_turn(
     let conversation_setup = begin_turn_conversation(
         &transaction,
         conversation_id,
-        title,
+        (title, title_pending),
         generation,
         mode,
         workspace_root,
@@ -118,7 +119,7 @@ struct BeginTurnConversation {
 async fn begin_turn_conversation(
     transaction: &Transaction<'_>,
     conversation_id: Option<ConversationId>,
-    title: String,
+    (title, title_pending): (String, bool),
     generation: GenerationConfig,
     mode: ConversationMode,
     workspace_root: Option<PathBuf>,
@@ -161,8 +162,8 @@ async fn begin_turn_conversation(
     transaction
         .execute(
             "INSERT INTO conversations( \
-             title,generation,mode,workspace_root,created_at,updated_at \
-             ) VALUES (?1,?2,?3,?4,?5,?5)",
+             title,generation,mode,workspace_root,created_at,updated_at,title_pending \
+             ) VALUES (?1,?2,?3,?4,?5,?5,?6)",
             params![
                 title.as_str(),
                 generation_json.as_str(),
@@ -171,6 +172,7 @@ async fn begin_turn_conversation(
                     .as_ref()
                     .map(|path| super::records::encode_path(path)),
                 timestamp,
+                i64::from(title_pending),
             ],
         )
         .await

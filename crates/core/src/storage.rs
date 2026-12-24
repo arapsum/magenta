@@ -25,9 +25,18 @@ pub struct Timestamp(pub i64);
 pub struct MessageSequence(pub i64);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingTitle {
+    pub current: String,
+    pub opening_prompt: String,
+    pub generation: GenerationConfig,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConversationSummary {
     pub id: ConversationId,
     pub title: String,
+    /// The opening prompt is still waiting for an automatic title.
+    pub title_pending: bool,
     pub preview: String,
     pub pinned: bool,
     pub mode: ConversationMode,
@@ -129,6 +138,8 @@ pub struct ConversationPage {
 pub struct BeginTurn {
     pub conversation_id: Option<ConversationId>,
     pub title: String,
+    /// Only used when creating a conversation. Named tasks keep their own labels.
+    pub title_pending: bool,
     pub prompt: String,
     pub command_id: Option<CommandId>,
     pub attachments: Vec<AttachmentDraft>,
@@ -305,7 +316,10 @@ pub trait ConversationStore: Send + Sync {
     }
     fn finalize(&self, message: Message) -> StorageFuture<()>;
     fn delete(&self, id: ConversationId) -> StorageFuture<()>;
+    /// Read only the opening text and its model for an active chat awaiting a title.
+    fn pending_title(&self, id: ConversationId) -> StorageFuture<Option<PendingTitle>>;
     fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()>;
+    /// Settle a pending automatic title only while the original label is still current.
     fn rename_if_current(
         &self,
         id: ConversationId,

@@ -140,6 +140,13 @@ impl ConversationHistory {
         self.store.delete(id)
     }
 
+    pub fn pending_title(
+        &self,
+        id: ConversationId,
+    ) -> StorageFuture<Option<magenta_core::PendingTitle>> {
+        self.store.pending_title(id)
+    }
+
     pub fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()> {
         self.store.rename(id, title)
     }
