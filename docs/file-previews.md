@@ -42,12 +42,13 @@ truncation and shows the record number if it encounters invalid quoting.
 
 ## Chart tables in answers
 
-A completed answer with a compatible Markdown table offers **View chart**
-below the table. The first column supplies the category labels. Each remaining
-column with a heading and only finite decimal or scientific-notation values
-can be plotted. The chart supports tables with up to 40 data rows and 12
-columns. Currency signs, percentages, and unit suffixes make a column
-ineligible.
+A completed reply in a chat offers **View chart** below a compatible Markdown
+table. The first column supplies the category labels. Each remaining column
+with a heading and only finite decimal or scientific-notation values can be
+plotted. The chart supports tables with up to 40 data rows and 12 columns.
+Headers and category labels can use up to 128 UTF-8 bytes each, and numeric
+cells can use up to 32 bytes. Currency signs, percentages, and unit suffixes
+make a column ineligible.
 
 Choose a numeric column to compare its values. Bars use a zero baseline and
 show the original values alongside the labels. Longer charts have page
@@ -63,3 +64,9 @@ the annotations to an existing draft. Check that the draft can be edited and
 requires a separate send. In a completed reply with a numeric table, open the
 chart, change columns, and copy the data. Repeat with the workspace docked in a
 narrow window.
+
+The isolated appearance fixture exports examples with the native GPU renderer.
+
+```bash
+cargo test --locked -p magenta-ui export_file_and_chart_previews -- --ignored --test-threads=1
+```

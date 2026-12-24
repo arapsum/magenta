@@ -138,6 +138,7 @@ impl MarkdownViewer {
             text.clear_range_highlights(cx);
             text.set_text(source, cx);
         });
+        cx.notify();
     }
 
     pub(super) fn focus(&self, cx: &App) -> FocusHandle {

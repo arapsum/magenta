@@ -7,7 +7,7 @@ use gpui_kit::{
 
 const ROWS_PER_PAGE: usize = 16;
 const COLUMNS_PER_PAGE: usize = 6;
-const CELL_WIDTH: gpui_kit::Pixels = px(136.);
+const MIN_CELL_WIDTH: gpui_kit::Pixels = px(116.);
 const INDEX_WIDTH: gpui_kit::Pixels = px(44.);
 
 #[derive(Clone, Copy)]
@@ -162,8 +162,8 @@ impl DataViewer {
                     return div()
                         .id(("missing-cell", column))
                         .role(gpui_kit::Role::Cell)
-                        .flex_none()
-                        .w(CELL_WIDTH)
+                        .flex_1()
+                        .min_w(MIN_CELL_WIDTH)
                         .h_full()
                         .border_l_1()
                         .border_color(theme.border.opacity(0.6))
@@ -182,8 +182,8 @@ impl DataViewer {
                     } else {
                         gpui_kit::Role::Cell
                     })
-                    .flex_none()
-                    .w(CELL_WIDTH)
+                    .flex_1()
+                    .min_w(MIN_CELL_WIDTH)
                     .h_full()
                     .border_l_1()
                     .border_color(theme.border.opacity(0.6))
@@ -278,7 +278,7 @@ impl DataViewer {
         let columns = first_column..last_column;
         let track_width = columns
             .clone()
-            .fold(INDEX_WIDTH, |width, _| width + CELL_WIDTH);
+            .fold(INDEX_WIDTH, |width, _| width + MIN_CELL_WIDTH);
 
         v_flex()
             .size_full()

@@ -482,3 +482,82 @@ fn export_project_workbench_previews() {
         }
     }
 }
+
+#[test]
+#[ignore = "Exports local file previews and a reply chart with the native renderer"]
+fn export_file_and_chart_previews() {
+    const FILES: ProjectFiles = &[
+        (
+            "plan.md",
+            "markdown",
+            "# Release checklist\n\nReview the diagnostics panel before inviting testers.\n\n\
+             1. Verify the reset flow with a disposable profile.\n\
+             2. Compare launch times on Wayland and X11.\n\
+             3. Run the smoke checks and record the results.\n\n\
+             ## Verification\n\n\
+             | Area | Result |\n| --- | --- |\n| Profile reset | Passed |\n| Native launch | In review |\n",
+        ),
+        (
+            "launch-times.csv",
+            "text",
+            "Session,Before (ms),After (ms),Notes\n\
+             Wayland,930,760,\"Fresh profile, same machine\"\n\
+             X11,1010,830,\"Resized window\"\n\
+             Wayland (warm),710,685,\"Settings already loaded\"\n",
+        ),
+    ];
+    let (mut cx, handle, view) = preview(AppearanceMode::Dark, (1400., 850.), false);
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (MessageRole::User, "How did launch times change?"),
+            (
+                MessageRole::Assistant,
+                "Here are the launch timings from the disposable profiles.\n\n\
+                 | Session | Before (ms) | After (ms) |\n\
+                 | --- | ---: | ---: |\n\
+                 | Wayland | 930 | 760 |\n\
+                 | X11 | 1010 | 830 |\n\
+                 | Wayland (warm) | 710 | 685 |\n",
+            ),
+        ],
+    );
+    click_preview_control(&mut cx, handle, "table-chart-toggle");
+    save(&mut cx, handle, "dark-answer-chart");
+
+    let workbench = mount_files(
+        &mut cx,
+        handle,
+        &view,
+        "Release checks",
+        FILES,
+        Arc::new(TestPorts::default()),
+    );
+    for (path, output) in [
+        ("plan.md", "dark-markdown-preview"),
+        ("launch-times.csv", "dark-data-viewer"),
+    ] {
+        cx.update_window(handle.into(), |_, window, cx| {
+            workbench.update(cx, |workbench, cx| {
+                assert!(workbench.quick_open(Path::new(ROOT), path.into(), None, window, cx));
+            });
+        })
+        .unwrap();
+        click_preview_control(&mut cx, handle, "toggle-file-preview");
+        save(&mut cx, handle, output);
+    }
+}
+
+fn click_preview_control(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    id: &'static str,
+) {
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+}
