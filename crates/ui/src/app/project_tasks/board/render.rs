@@ -1,0 +1,293 @@
+use super::*;
+use crate::components::motion;
+use crate::components::visual::{SurfaceLevel, surface};
+
+impl TaskPanel {
+    fn layout_button(&self, board: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
+        let (id, label, icon, intent) = if board {
+            ("task-board", "Board", Glyph::Kanban, Intent::Board)
+        } else {
+            ("task-list-view", "List", Glyph::List, Intent::List)
+        };
+        let active = self.on_board() == board;
+        let enabled = !active && self.allows(intent) && self.saving.is_none();
+        let button = Button::new(id)
+            .debug_selector(move || id.into())
+            .small()
+            .ghost()
+            .icon(Icon::new(icon))
+            .label(label)
+            .accessibility_label(if board { "Kanban board" } else { "Task list" })
+            .selected(active)
+            .disabled(!active && !enabled)
+            .when(active, |button| {
+                button
+                    .bg(cx.theme().tab_active)
+                    .text_color(cx.theme().foreground)
+                    .shadow(visual::elevation(visual::Elevation::Control, cx))
+            })
+            .when(enabled, |button| {
+                button.on_click(cx.listener(move |main, _, window, cx| {
+                    main.task_intent(intent, false, window, cx);
+                }))
+            });
+        tabbable_button(button, enabled)
+    }
+
+    pub(in crate::app::project_tasks) fn layout_bar(
+        &self,
+        compact: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let count = self
+            .board
+            .iter()
+            .flat_map(TaskBoard::tasks)
+            .filter(|task| task.stage() != Stage::Approved)
+            .count();
+        let back = self.view.page == Page::Detail;
+        let mut row = h_flex()
+            .flex_none()
+            .items_center()
+            .gap(px(12.))
+            .h(px(if compact { 40. } else { 48. }))
+            .px(px(16.))
+            .border_b_1()
+            .border_color(cx.theme().border);
+        if back {
+            row = row.child(tabbable_button(
+                Button::new("task-back-board")
+                    .small()
+                    .ghost()
+                    .icon(IconName::ChevronLeft)
+                    .label("Back to board")
+                    .debug_selector(|| "task-back-board".into())
+                    .disabled(self.saving.is_some())
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.task_intent(Intent::Board, false, window, cx);
+                    })),
+                self.saving.is_none(),
+            ));
+        } else if !compact {
+            row = row.child(
+                h_flex()
+                    .gap(px(2.))
+                    .p(px(3.))
+                    .rounded(px(8.))
+                    .bg(surface(SurfaceLevel::Recessed, cx))
+                    .shadow(visual::well_shadow(cx))
+                    .child(self.layout_button(false, cx))
+                    .child(self.layout_button(true, cx)),
+            );
+        }
+        if compact {
+            row = row.child(
+                div().flex_1().min_w_0().truncate().font_medium().child(
+                    self.origin
+                        .1
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
+            );
+        }
+        row.when(!back, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(if count == 1 {
+                        "1 open plan".into()
+                    } else {
+                        format!("{count} open plans")
+                    }),
+            )
+        })
+        .when(!compact, |row| {
+            row.child(div().flex_1()).child(self.new_button(cx))
+        })
+        .into_any_element()
+    }
+
+    fn column_header(
+        &self,
+        i: usize,
+        count: usize,
+        stacked: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let stage = STAGES[i];
+        let theme = cx.theme();
+        let color = match stage {
+            Stage::NeedsPlan => theme.muted_foreground,
+            Stage::NeedsReview => theme.info,
+            Stage::NeedsDecision => theme.magenta,
+            Stage::Approved => theme.success,
+        };
+        let content = h_flex()
+            .items_center()
+            .gap(px(8.))
+            .child(div().rounded_full().size(px(8.)).bg(color))
+            .child(div().font_semibold().child(heading(stage)))
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(theme.muted_foreground)
+                    .child(count.to_string()),
+            );
+        if !stacked {
+            return content.h(px(28.)).flex_none().px(px(4.)).into_any_element();
+        }
+        let collapsed = self.view.folded[i];
+        tabbable_button(
+            Button::new(("kanban-section", i))
+                .ghost()
+                .small()
+                .debug_selector(move || format!("kanban-section-{i}"))
+                .accessibility_label(format!(
+                    "{}, {count} tasks, {}",
+                    heading(stage),
+                    if collapsed { "collapsed" } else { "expanded" }
+                ))
+                .w_full()
+                .flex_none()
+                .justify_start()
+                .icon(if collapsed {
+                    IconName::ChevronRight
+                } else {
+                    IconName::ChevronDown
+                })
+                .child(content)
+                .on_click(cx.listener(move |main, _, _, cx| main.fold_column(i, cx))),
+            true,
+        )
+        .into_any_element()
+    }
+
+    fn empty_column(cx: &App) -> AnyElement {
+        div()
+            .flex_none()
+            .px(px(4.))
+            .py(px(6.))
+            .text_size(px(12.))
+            .text_color(cx.theme().muted_foreground)
+            .child("No tasks")
+            .into_any_element()
+    }
+
+    fn stack(&self, columns: Columns<'_>, cx: &Context<'_, MainView>) -> AnyElement {
+        let handle = &self.view.stack;
+        let mut column = v_flex()
+            .id("kanban-stack")
+            .debug_selector(|| "kanban-stack".into())
+            .size_full()
+            .min_h_0()
+            .min_w_0()
+            .gap(px(10.))
+            .p(px(12.))
+            .track_scroll(handle)
+            .overflow_y_scroll();
+        for (i, tasks) in columns.into_iter().enumerate() {
+            column = column.child(self.column_header(i, tasks.len(), true, cx));
+            if !self.view.folded[i] {
+                column = column.children(tasks.into_iter().map(|task| self.card(task, true, cx)));
+            }
+        }
+        column.vertical_scrollbar(handle).into_any_element()
+    }
+
+    fn lanes(&self, columns: Columns<'_>, cx: &Context<'_, MainView>) -> AnyElement {
+        h_flex()
+            .id("kanban-columns")
+            .debug_selector(|| "kanban-columns".into())
+            .items_stretch()
+            .size_full()
+            .min_h_0()
+            .gap(px(12.))
+            .px(px(16.))
+            .py(px(12.))
+            .children(columns.into_iter().enumerate().map(|(i, tasks)| {
+                let handle = &self.view.scroll[i];
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .gap(px(8.))
+                    .child(self.column_header(i, tasks.len(), false, cx))
+                    .child(
+                        v_flex()
+                            .id(("kanban-lane", i))
+                            .debug_selector(move || format!("kanban-lane-{i}"))
+                            .flex_1()
+                            .min_h_0()
+                            .gap(px(10.))
+                            .track_scroll(handle)
+                            .overflow_y_scroll()
+                            .when(tasks.is_empty(), |column| {
+                                column.child(Self::empty_column(cx))
+                            })
+                            .children(tasks.into_iter().map(|task| self.card(task, false, cx)))
+                            .vertical_scrollbar(handle),
+                    )
+            }))
+            .into_any_element()
+    }
+
+    pub(in crate::app::project_tasks) fn board_body(
+        &self,
+        stacked: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let columns = self.columns();
+        let footer = self.busy()
+            || self.confirmation.is_some()
+            || self.run.as_ref().is_some_and(AgentRun::unsaved);
+        let empty = columns.iter().all(Vec::is_empty);
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(motion::Reveal {
+                id: "task-board-reveal".into(),
+                duration: motion::MENU,
+                content: v_flex()
+                    .id("task-kanban")
+                    .debug_selector(|| "task-kanban".into())
+                    .on_key_down(cx.listener(MainView::board_key))
+                    .flex_1()
+                    .min_h_0()
+                    .bg(surface(SurfaceLevel::Navigation, cx))
+                    .when(!footer, |body| body.rounded_b(px(13.)))
+                    .child(if empty {
+                        v_flex()
+                            .size_full()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.))
+                            .child(
+                                Icon::new(Glyph::Kanban)
+                                    .size(px(20.))
+                                    .text_color(cx.theme().magenta),
+                            )
+                            .child(div().font_semibold().child("No project tasks yet"))
+                            .child(
+                                div()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child("Choose New task to write your first brief."),
+                            )
+                            .into_any_element()
+                    } else if stacked {
+                        self.stack(columns, cx)
+                    } else {
+                        self.lanes(columns, cx)
+                    }),
+            })
+            .when_some(self.error.as_ref(), |body, error| {
+                body.child(Self::task_error(error, cx))
+            })
+            .when(footer, |body| body.child(self.task_footer(false, cx)))
+            .into_any_element()
+    }
+}

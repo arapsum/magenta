@@ -18,7 +18,7 @@ gpui_kit::assets::icon_assets!(
     [
         AppWindow, Archive, ArchiveRestore, ArrowDownUp, ArrowLeft, ArrowLeftRight, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, ChartColumn, Clock, Columns2, Command,
         ChevronLeft, ChevronRight, ChevronsDownUp, Circle, CircleAlert, CircleDot, CopyPlus, Download, Expand, FileDown, FileText, Files, FlaskConical, Focus, FolderMinus, FolderPlus, Folders,
-        GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Layers, Locate, Lock,
+        GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Kanban, Layers, List, Locate, Lock,
         Lightbulb, ListChecks, ListFilter, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
         MessageSquarePlus, MessageSquareQuote, Maximize2, Minimize2, NotebookPen, PenLine, Pencil, Pin, PinOff, Quote, RotateCcw, Rows2, Scale, ScanText, Send, Shrink,
         Sparkles, Star, TextWrap, Trash, Wrench, X,

@@ -1,0 +1,191 @@
+use super::*;
+use magenta_core::project_tasks::{Contribution, Step};
+
+fn open(visual: &mut VisualTestContext) {
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("Kanban");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("project-tasks").is_some());
+}
+
+fn seed(ports: &TestPorts) {
+    let root = Path::new("/test-project");
+    let contribution = || Contribution {
+        generation: GenerationConfig::new(
+            ProviderId::new("openai"),
+            ModelId::new("first"),
+            magenta_core::EffortLevel::Medium,
+        ),
+        text: "A saved contribution".into(),
+    };
+    for count in (0..4).rev() {
+        let mut board =
+            TaskStore::update(ports, root, Change::Create(format!("Task {count}"))).unwrap();
+        for step in [
+            Step::Plan(contribution()),
+            Step::Review(contribution()),
+            Step::Approve,
+        ]
+        .into_iter()
+        .take(count)
+        {
+            let version = board.tasks().last().unwrap().version();
+            board = TaskStore::update(ports, root, Change::Append(version, step)).unwrap();
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn kanban_groups_saved_steps_and_traverses_cards_without_sending(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Keep this draft");
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    assert!(visual.debug_bounds("kanban-columns").is_some());
+    for (card, lane) in [
+        ("kanban-card-4", "kanban-lane-0"),
+        ("kanban-card-3", "kanban-lane-1"),
+        ("kanban-card-2", "kanban-lane-2"),
+        ("kanban-card-1", "kanban-lane-3"),
+    ] {
+        let card = visual.debug_bounds(card).unwrap();
+        let lane = visual.debug_bounds(lane).unwrap();
+        assert!(lane.contains(&card.center()));
+    }
+    assert!(visual.debug_bounds("task-run").is_none());
+    visual.simulate_keystrokes("right right enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-approve").is_some());
+    click(&mut visual, "task-feedback");
+    visual.simulate_input("Please test error cases");
+    visual.run_until_parked();
+    click(&mut visual, "task-back-board");
+    assert!(visual.debug_bounds("task-confirm").is_some());
+    click(&mut visual, "task-cancel");
+    click(&mut visual, "task-save");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    let card = visual.debug_bounds("kanban-card-2").unwrap();
+    assert!(
+        visual
+            .debug_bounds("kanban-lane-0")
+            .unwrap()
+            .contains(&card.center())
+    );
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-previous").is_some());
+    click(&mut visual, "task-back-board");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("project-tasks").is_none());
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this draft"
+        );
+    });
+    open(&mut visual);
+    assert!(visual.debug_bounds("task-kanban").is_some());
+    click(&mut visual, "task-list-view");
+    assert!(visual.debug_bounds("task-list").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    click(&mut visual, "kanban-card-2");
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    click(&mut visual, "task-back-board");
+    assert!(visual.debug_bounds("kanban-stack").is_some());
+    assert!(visual.debug_bounds("kanban-columns").is_none());
+    click(&mut visual, "kanban-section-0");
+    assert!(visual.debug_bounds("kanban-card-4").is_none());
+    click(&mut visual, "kanban-card-2");
+    assert!(visual.debug_bounds("task-approve").is_some());
+    click(&mut visual, "task-back-board");
+    visual.simulate_resize(size(px(1280.), px(830.)));
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-approve").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_new_task_and_delete_round_trip_do_not_start_a_run(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    click(&mut visual, "task-new");
+    visual.simulate_input("Build a feature");
+    visual.run_until_parked();
+    click(&mut visual, "task-save");
+    click(&mut visual, "task-back-board");
+    click(&mut visual, "kanban-card-1");
+    click(&mut visual, "task-delete");
+    click(&mut visual, "task-confirm");
+    assert!(visual.debug_bounds("task-kanban").is_some());
+    assert!(visual.debug_bounds("kanban-card-1").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_keeps_a_running_pair_and_failed_save_attached_to_their_card(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    ports.streams.lock().push_back(response("No blockers"));
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-board");
+    assert!(visual.debug_bounds("task-stop").is_some());
+    click(&mut visual, "kanban-card-1");
+    assert!(visual.debug_bounds("task-minimize").is_some());
+    click(&mut visual, "task-back-board");
+    ports.fail_task_save.store(true, Ordering::SeqCst);
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Plan".into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-retry-save").is_some());
+    click(&mut visual, "kanban-card-1");
+    assert!(visual.debug_bounds("task-error").is_some());
+    click(&mut visual, "task-back-board");
+    ports.fail_task_save.store(false, Ordering::SeqCst);
+    click(&mut visual, "task-retry-save");
+    assert_eq!(stage(&ports), Stage::NeedsReview);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+    click(&mut visual, "kanban-card-1");
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-back-board");
+    assert!(
+        visual
+            .debug_bounds("kanban-lane-2")
+            .unwrap()
+            .contains(&visual.debug_bounds("kanban-card-1").unwrap().center())
+    );
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}

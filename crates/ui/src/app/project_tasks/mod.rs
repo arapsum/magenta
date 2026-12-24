@@ -1,6 +1,7 @@
 //! One local project task board. Every durable change goes through the store
 //! before the next step may run.
 mod background;
+mod board;
 mod controls;
 mod handoff;
 pub(super) use handoff::packet_contents;
@@ -11,6 +12,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::components::MessageMarkdown;
+use board::{BoardView, Page};
 use gpui_kit::{App, ScrollHandle, component::input::TextareaState};
 use magenta_application::project_tasks::{assignment, handoff_markdown, implementation_draft};
 use magenta_core::{
@@ -34,6 +36,8 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Intent {
     Close,
+    Board,
+    List,
     Delete,
     New,
     Select(u64),
@@ -47,6 +51,7 @@ pub(super) struct TaskPanel {
     input: Entity<TextareaState>,
     _subscription: Subscription,
     board: Option<TaskBoard>,
+    view: BoardView,
     selected: Option<u64>,
     revision: usize,
     plan: Option<MessageMarkdown>,
@@ -113,7 +118,9 @@ impl TaskPanel {
         }
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        if id.is_none() {
+        if self.view.page == Page::Board {
+            self.focus_board(window, cx);
+        } else if id.is_none() {
             self.input.focus_handle(cx).focus(window, cx);
         } else {
             self.focus.focus(window, cx);
@@ -166,6 +173,7 @@ impl MainView {
             [planner, reviewer]
         });
         self.project_tasks = Some(TaskPanel {
+            view: BoardView::new(self.board_projects.contains(&origin.1), cx),
             origin,
             minimized: false,
             focus,
@@ -223,6 +231,7 @@ impl MainView {
             _ => None,
         };
         let select_latest = !matches!(change, Some(Change::Append(..)));
+        let deleted = matches!(change, Some(Change::Delete(_)));
         let start_review = matches!(change, Some(Change::Append(_, Step::Plan(_))));
         let root = panel.origin.1.clone();
         let store = self.task_store.clone();
@@ -254,6 +263,11 @@ impl MainView {
                         };
                         let handoff =
                             start_review && panel.run.as_ref().is_some_and(AgentRun::handoff);
+                        if deleted && panel.view.page == Page::Detail {
+                            panel.view.page = Page::Board;
+                        } else if imported.is_some() && panel.view.page == Page::Board {
+                            panel.view.page = Page::Detail;
+                        }
                         panel.board = Some(board);
                         panel.select(target, window, cx);
                         if handoff {
@@ -280,21 +294,34 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
+        let Some(panel) = self.project_tasks.as_mut() else {
             return;
         };
+        // Looking at a running task must never re-select it. select() clears
+        // the pending answer and its handoff to the next agent.
+        if panel.saving.is_some() || !panel.allows(intent) {
+            return;
+        }
         if panel.preview.take().is_some() {
             panel.error = None;
-            panel.focus.focus(window, cx);
+            panel.focus_page(window, cx);
             cx.notify();
             return;
         }
         if panel.confirmation.take().is_some() && !confirmed {
-            panel.focus.focus(window, cx);
+            panel.focus_page(window, cx);
             cx.notify();
             return;
         }
-        if !confirmed && (intent == Intent::Delete || panel.dirty(cx)) {
+        let returning = intent == Intent::Board
+            || (panel.view.page == Page::Board
+                && panel
+                    .selected
+                    .is_some_and(|id| intent == Intent::Select(id)));
+        if !confirmed
+            && (intent == Intent::Delete
+                || (panel.dirty(cx) && !(returning && panel.run.is_some())))
+        {
             panel.confirmation = Some(intent);
             panel.focus.focus(window, cx);
             cx.notify();
@@ -311,8 +338,38 @@ impl MainView {
                     .focus(window, cx);
                 cx.notify();
             }
-            Intent::Select(id) => panel.select(Some(id), window, cx),
-            Intent::New => panel.select(None, window, cx),
+            Intent::Board => {
+                self.board_projects.insert(panel.origin.1.clone());
+                panel.view.page = Page::Board;
+                if confirmed || panel.editing_feedback {
+                    panel.select(panel.selected, window, cx);
+                } else {
+                    panel.focus_board(window, cx);
+                }
+                cx.notify();
+            }
+            Intent::List => {
+                self.board_projects.remove(&panel.origin.1);
+                panel.view.page = Page::List;
+                panel.select(panel.view.cursor.or(panel.selected), window, cx);
+            }
+            Intent::Select(id) => {
+                if panel.view.page == Page::Board {
+                    panel.view.page = Page::Detail;
+                    if panel.selected == Some(id) {
+                        panel.focus.focus(window, cx);
+                        cx.notify();
+                        return;
+                    }
+                }
+                panel.select(Some(id), window, cx);
+            }
+            Intent::New => {
+                if panel.view.page == Page::Board {
+                    panel.view.page = Page::Detail;
+                }
+                panel.select(None, window, cx);
+            }
             Intent::Delete => {
                 if let Some(task) = panel.selected_task() {
                     let change = Change::Delete(task.version());

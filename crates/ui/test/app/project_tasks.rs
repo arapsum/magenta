@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "kanban.rs"]
+mod kanban;
+
 #[path = "project_rooms.rs"]
 mod rooms;
 pub(super) use magenta_core::project_tasks::TaskBoard;

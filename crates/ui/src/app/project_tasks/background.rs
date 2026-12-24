@@ -49,6 +49,9 @@ impl MainView {
             return;
         };
         panel.minimized = false;
+        if panel.view.page == Page::Board {
+            panel.view.page = Page::Detail;
+        }
         panel.return_focus = window.focused(cx);
         panel.focus.focus(window, cx);
         self.update_composer_availability(cx);

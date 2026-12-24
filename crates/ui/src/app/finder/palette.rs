@@ -192,7 +192,7 @@ impl Command {
             Self::ChatSearch => "history conversations",
             Self::TabSearch => "drafts open projects switch running",
             Self::ProjectTasks => {
-                "team agent collaboration delegate planner reviewer handoff brief"
+                "kanban board team agent collaboration delegate planner reviewer handoff brief"
             }
             Self::ProjectSearch => "search folders group paths workspace",
             Self::IdleTabs => "clean up close inactive tabs",

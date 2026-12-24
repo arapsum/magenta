@@ -11,7 +11,7 @@ use gpui_kit::{
     },
 };
 
-fn title(task: &ProjectTask) -> String {
+pub(super) fn title(task: &ProjectTask) -> String {
     task.brief()
         .lines()
         .next()
@@ -22,7 +22,7 @@ fn title(task: &ProjectTask) -> String {
 }
 
 impl TaskPanel {
-    fn status(&self, task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
+    pub(super) fn status(&self, task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
         if Some(task.id()) == self.selected && self.run.as_ref().is_some_and(AgentRun::active) {
             return (
                 if task.stage() == Stage::NeedsPlan {
@@ -50,8 +50,19 @@ impl TaskPanel {
             .board
             .as_ref()
             .is_some_and(|board| !board.tasks().is_empty());
-        let show_list = has_tasks && !compact && self.preview.is_none();
-        let theme = cx.theme();
+        let board = self.on_board();
+        let stacked = Self::stacked(width, cx);
+        let large = has_tasks || board;
+        let show_layout = self.board.is_some()
+            && self.preview.is_none()
+            && (!compact || board || self.view.page == Page::Detail);
+        let height = if board {
+            self.board_height(stacked)
+        } else if has_tasks {
+            px(716.)
+        } else {
+            px(492.)
+        };
         let panel = v_flex()
             .id("project-tasks")
             .debug_selector(|| "project-tasks".into())
@@ -59,64 +70,38 @@ impl TaskPanel {
             .key_context("ProjectTasks")
             .focus_trap("project-task-focus", &self.focus)
             .on_action(cx.listener(|main, _: &DismissTasks, window, cx| {
-                main.task_intent(Intent::Close, false, window, cx);
+                let intent = if main
+                    .project_tasks
+                    .as_ref()
+                    .is_some_and(|p| p.view.page == Page::Detail)
+                {
+                    Intent::Board
+                } else {
+                    Intent::Close
+                };
+                main.task_intent(intent, false, window, cx);
             }))
             .role(Role::Dialog)
             .aria_label("Project tasks")
             .size_full()
             .min_w_0()
             .min_h_0()
-            .max_w(px(if has_tasks { 980. } else { 620. }))
-            .max_h(px(if has_tasks { 716. } else { 492. }))
+            .max_w(px(if large { 980. } else { 620. }))
+            .max_h(height)
             .floating_panel(cx)
             .overflow_hidden()
             .text_size(px(13.))
-            .child(self.header(compact && has_tasks, cx))
-            .child(
-                h_flex()
-                    .items_stretch()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .when(show_list, |row| row.child(self.list(cx)))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .when_some(
-                                self.selected_task().filter(|_| self.preview.is_none()),
-                                |column, task| column.child(self.toolbar(task, compact, cx)),
-                            )
-                            .child(self.body(cx))
-                            .when_some(self.error.as_ref(), |column, error| {
-                                column.child(
-                                    div()
-                                        .id("task-error")
-                                        .debug_selector(|| "task-error".into())
-                                        .role(Role::Alert)
-                                        .flex_none()
-                                        .px(px(18.))
-                                        .py(px(6.))
-                                        .text_color(theme.danger)
-                                        .child(error.clone()),
-                                )
-                            })
-                            .child(
-                                v_flex()
-                                    .flex_none()
-                                    .w_full()
-                                    .px(px(18.))
-                                    .py(px(14.))
-                                    .border_t_1()
-                                    .border_color(theme.border)
-                                    .rounded_br(px(13.))
-                                    .when(!show_list, |footer| footer.rounded_bl(px(13.)))
-                                    .bg(theme.secondary)
-                                    .child(self.footer(cx)),
-                            ),
-                    ),
-            );
+            .child(self.header(compact, cx))
+            .when(show_layout, |panel| {
+                panel.child(self.layout_bar(compact, cx))
+            })
+            .child(if board {
+                self.board_body(stacked, cx)
+            } else {
+                let list =
+                    has_tasks && !compact && self.preview.is_none() && self.view.page == Page::List;
+                self.detail(list, compact, cx)
+            });
         div()
             .absolute()
             .inset_0()
@@ -126,6 +111,58 @@ impl TaskPanel {
             .justify_center()
             .p(px(if compact { 8. } else { 22. }))
             .child(panel)
+            .into_any_element()
+    }
+
+    fn detail(&self, show_list: bool, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
+        h_flex()
+            .items_stretch()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .when(show_list, |row| row.child(self.list(cx)))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .when_some(
+                        self.selected_task().filter(|_| self.preview.is_none()),
+                        |column, task| column.child(self.toolbar(task, compact, cx)),
+                    )
+                    .child(self.body(cx))
+                    .when_some(self.error.as_ref(), |column, error| {
+                        column.child(Self::task_error(error, cx))
+                    })
+                    .child(self.task_footer(show_list, cx)),
+            )
+            .into_any_element()
+    }
+
+    pub(super) fn task_error(error: &str, cx: &App) -> impl IntoElement {
+        div()
+            .id("task-error")
+            .debug_selector(|| "task-error".into())
+            .role(Role::Alert)
+            .flex_none()
+            .px(px(18.))
+            .py(px(6.))
+            .text_color(cx.theme().danger)
+            .child(error.to_owned())
+    }
+
+    pub(super) fn task_footer(&self, show_list: bool, cx: &Context<'_, MainView>) -> AnyElement {
+        v_flex()
+            .flex_none()
+            .w_full()
+            .px(px(18.))
+            .py(px(14.))
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .rounded_br(px(13.))
+            .when(!show_list, |footer| footer.rounded_bl(px(13.)))
+            .bg(cx.theme().secondary)
+            .child(self.footer(cx))
             .into_any_element()
     }
 
@@ -139,8 +176,8 @@ impl TaskPanel {
             .into_owned();
         h_flex()
             .items_center()
-            .gap(px(10.))
-            .px(px(16.))
+            .gap(px(if compact { 4. } else { 10. }))
+            .px(px(if compact { 8. } else { 16. }))
             .h(px(52.))
             .flex_none()
             .panel_header(cx)
@@ -166,7 +203,9 @@ impl TaskPanel {
                     .when(!compact, |label| {
                         label.text_color(cx.theme().muted_foreground)
                     })
-                    .child(name),
+                    .when(!compact || self.preview.is_some(), |label| {
+                        label.child(name)
+                    }),
             )
             .when(self.preview.is_none(), |row| {
                 row.child(controls::button(
@@ -210,8 +249,8 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn new_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
-        let enabled = self.selected.is_some() && !self.busy();
+    pub(super) fn new_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let enabled = (self.on_board() || self.selected.is_some()) && !self.busy();
         tabbable_button(
             Button::new("task-new")
                 .debug_selector(|| "task-new".into())
@@ -234,15 +273,30 @@ impl TaskPanel {
             .debug_selector(|| "task-menu".into())
             .small()
             .ghost()
-            .label("Tasks")
+            .label(if self.on_board() { "Board" } else { "Tasks" })
             .icon(IconName::ChevronDown)
-            .disabled(self.busy())
+            .disabled(self.board.is_none() || self.saving.is_some())
             .dropdown_menu(move |mut menu, window, cx| {
                 menu = menu.scrollable(true);
                 if let Some(panel) = &view.read(cx).project_tasks
                     && let Some(board) = &panel.board
                 {
+                    let (label, intent) = if panel.on_board() {
+                        ("List view", Intent::List)
+                    } else {
+                        ("Kanban board", Intent::Board)
+                    };
+                    if panel.allows(intent) {
+                        menu = menu.item(PopupMenuItem::new(label).on_click(
+                            window.listener_for(&view, move |main, _, window, cx| {
+                                main.task_intent(intent, false, window, cx)
+                            }),
+                        ));
+                    }
                     for task in board.tasks().iter().rev() {
+                        if !panel.allows(Intent::Select(task.id())) {
+                            continue;
+                        }
                         let id = task.id();
                         menu = menu.item(
                             PopupMenuItem::new(title(task))
@@ -263,10 +317,6 @@ impl TaskPanel {
 
     fn list(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let tasks = self.board.as_ref().map_or(&[][..], TaskBoard::tasks);
-        let open = tasks
-            .iter()
-            .filter(|task| task.stage() != Stage::Approved)
-            .count();
         v_flex()
             .w(px(236.))
             .h_full()
@@ -278,22 +328,9 @@ impl TaskPanel {
             .rounded_bl(px(13.))
             .bg(visual::surface(visual::SurfaceLevel::Navigation, cx))
             .child(
-                h_flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(5.))
-                    .pt(px(3.))
-                    .child(
-                        div()
-                            .text_color(cx.theme().muted_foreground)
-                            .text_size(px(12.))
-                            .child(format!("{open} open")),
-                    )
-                    .child(self.new_button(cx)),
-            )
-            .child(
                 div()
                     .id("task-list")
+                    .debug_selector(|| "task-list".into())
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
