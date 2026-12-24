@@ -37,6 +37,21 @@ pub struct ResponseRunCoordinator {
 }
 
 impl ResponseRunCoordinator {
+    // Subsequent snapshots must not replace a generated or manual title
+    // with the placeholder captured when the stream started.
+    pub(super) fn rename_conversation(&mut self, id: ConversationId, title: &str) {
+        if let Some(message) = self.active_by_conversation.get(&id)
+            && let Some(run) = self.runs.get_mut(message)
+        {
+            title.clone_into(&mut run.conversation.title);
+        }
+        if let Some(queue) = self.queued_reviews.get_mut(&id) {
+            for review in queue {
+                title.clone_into(&mut review.conversation.title);
+            }
+        }
+    }
+
     pub(crate) fn run_for_conversation(
         &self,
         conversation_id: ConversationId,

@@ -106,7 +106,7 @@ pub struct MainView {
     history_task: Option<Task<()>>,
     load_task: Option<Task<()>>,
     page_task: Option<Task<()>>,
-    title_tasks: HashMap<ConversationId, Task<()>>,
+    title_tasks: HashMap<ConversationId, history::TitleTask>,
     load_generation: u64,
     loading_conversation: Option<ConversationId>,
     deferred_navigation: Option<history::Navigation>,

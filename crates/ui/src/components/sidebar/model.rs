@@ -31,6 +31,7 @@ impl ConversationPeriod {
 pub struct ConversationSummary {
     pub id: ConversationId,
     pub title: String,
+    pub title_pending: bool,
     pub preview: String,
     pub updated: String,
     pub period: ConversationPeriod,
@@ -67,6 +68,7 @@ pub enum SidebarEvent {
     NewChat,
     OpenConversation(ConversationId),
     RenameConversation(ConversationId, String),
+    GenerateTitle(ConversationId),
     OpenSettings,
     OpenSetup,
     Account(crate::app::AccountAction),
@@ -105,6 +107,7 @@ pub fn demo_conversations() -> Vec<ConversationSummary> {
     .map(|(id, title, updated, pinned)| ConversationSummary {
         id: ConversationId(id),
         title: title.to_owned(),
+        title_pending: false,
         preview: String::new(),
         updated: updated.to_owned(),
         period: if updated.ends_with('h') {
@@ -149,6 +152,7 @@ impl From<magenta_core::ConversationSummary> for ConversationSummary {
         Self {
             id: summary.id,
             title: summary.title,
+            title_pending: summary.title_pending,
             preview: summary
                 .preview
                 .split_whitespace()

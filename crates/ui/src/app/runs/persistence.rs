@@ -244,6 +244,7 @@ impl MainView {
         let Some(message) = self.response_runs.message_for_save(message_id) else {
             return;
         };
+        let completed = message.status == magenta_core::MessageStatus::Complete;
         self.response_runs.mark_saving(message_id);
         let history = self.history.clone();
         let weak = cx.weak_entity();
@@ -253,12 +254,20 @@ impl MainView {
                 main.response_runs.save_tasks.remove(&message_id);
                 match result {
                     Ok(()) => {
-                        let conversation_id = main
+                        let conversation = main
                             .response_runs
                             .run_for_message(message_id)
-                            .map(|run| run.conversation.id);
+                            .map(|run| (run.conversation.id, run.conversation.generation.clone()));
                         let removed = main.response_runs.mark_saved(message_id);
-                        if let Some(conversation_id) = conversation_id {
+                        if let Some((conversation_id, generation)) = conversation {
+                            if completed {
+                                main.request_title(
+                                    conversation_id,
+                                    super::super::history::TitleRequest::AfterReply(generation),
+                                    window,
+                                    cx,
+                                );
+                            }
                             main.sync_sidebar_activity(conversation_id, cx);
                             if removed {
                                 main.show_next_review(conversation_id, window, cx);

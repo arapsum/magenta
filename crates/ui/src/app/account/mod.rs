@@ -209,6 +209,7 @@ impl MainView {
         if let Some(comparison) = &mut self.comparison {
             comparison.stop();
         }
+        self.title_tasks.clear();
         self.account_state = state;
         self.refresh_composer_blocking_error(cx);
         self.sidebar.update(cx, |sidebar, cx| {

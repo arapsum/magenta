@@ -27,6 +27,11 @@ impl MainView {
             SidebarEvent::RenameConversation(id, title) => {
                 self.rename_conversation(*id, title.clone(), window, cx);
             }
+            SidebarEvent::GenerateTitle(id) => {
+                if self.can_edit_history() {
+                    self.request_title(*id, history::TitleRequest::Manual, window, cx);
+                }
+            }
             SidebarEvent::SetPinned(id, pinned) => {
                 self.set_pinned(*id, *pinned, window, cx);
             }

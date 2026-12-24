@@ -32,7 +32,14 @@ pub(super) struct ConversationActionData {
     pub(super) pinned: bool,
     pub(super) archived: bool,
     pub(super) activity: Option<super::ConversationActivity>,
+    pub(super) title_action: Option<TitleAction>,
     pub(super) history_actions: HistoryActionState,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum TitleAction {
+    Generate,
+    Generating,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

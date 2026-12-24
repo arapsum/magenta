@@ -326,51 +326,6 @@ impl MainView {
         );
     }
 
-    pub(super) fn generate_conversation_title(
-        &mut self,
-        id: ConversationId,
-        prompt: String,
-        current_title: String,
-        generation: magenta_core::GenerationConfig,
-        window: &Window,
-        cx: &Context<'_, Self>,
-    ) {
-        if prompt.trim().is_empty() {
-            return;
-        }
-        let workflow = self.send_message.clone();
-        self.title_tasks.insert(
-            id,
-            cx.spawn_in(window, async move |view, window| {
-                let result = workflow
-                    .generate_title(id, &prompt, current_title, generation)
-                    .await;
-                _ = view.update_in(window, |main, window, cx| {
-                    main.title_tasks.remove(&id);
-                    match result {
-                        Ok(Some(title)) => {
-                            if let Some(tab) = main.tab_for_conversation(id) {
-                                tab.conversation.update(cx, |conversation, cx| {
-                                    conversation.rename(id, title.clone(), cx);
-                                });
-                            }
-                            main.sidebar.update(cx, |sidebar, cx| {
-                                sidebar.apply_generated_title(id, title, cx);
-                            });
-                            main.refresh_summaries(window, cx);
-                        }
-                        Ok(None) => {}
-                        Err(error) => tracing::debug!(
-                            error = ?error,
-                            operation = "conversation.generate_title",
-                            "kept fallback conversation title"
-                        ),
-                    }
-                });
-            }),
-        );
-    }
-
     pub(crate) fn save_response(
         &mut self,
         message: Message,
@@ -420,6 +375,19 @@ impl MainView {
         project_enabled && config.is_some_and(|config| self.accepts_generation(&config, cx))
     }
 
+    pub(super) fn generation_available(
+        &self,
+        config: &GenerationConfig,
+        cx: &gpui_kit::App,
+    ) -> bool {
+        crate::settings::active_backend(cx).matches(&config.provider)
+            && self.model_catalog_state.is_loaded()
+            && self.models.iter().any(|m| {
+                (&m.provider, &m.id) == (&config.provider, &config.model)
+                    && m.supported_efforts.contains(&config.effort)
+            })
+    }
+
     pub(super) fn accepts_generation(
         &self,
         config: &GenerationConfig,
@@ -427,12 +395,7 @@ impl MainView {
     ) -> bool {
         let error = if !crate::settings::active_backend(cx).matches(&config.provider) {
             crate::backend::DIFFERENT_PROVIDER
-        } else if self.model_catalog_state.is_loaded()
-            && self.models.iter().any(|m| {
-                (&m.provider, &m.id) == (&config.provider, &config.model)
-                    && m.supported_efforts.contains(&config.effort)
-            })
-        {
+        } else if self.generation_available(config, cx) {
             return true;
         } else {
             crate::ErrorPresentation {

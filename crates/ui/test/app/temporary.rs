@@ -13,7 +13,7 @@ const SEND: &str = "cmd-enter";
 #[cfg(not(target_os = "macos"))]
 const SEND: &str = "ctrl-enter";
 
-fn connected() -> Arc<TestPorts> {
+pub(super) fn connected() -> Arc<TestPorts> {
     let ports = Arc::new(TestPorts::default());
     *ports.account.lock() = Some(ProviderAccount {
         provider: ProviderId::new("openai"),
@@ -32,7 +32,7 @@ fn connected() -> Arc<TestPorts> {
 
 type Sender = mpsc::UnboundedSender<Result<GenerationEvent, ProviderError>>;
 
-fn queue(ports: &TestPorts) -> Sender {
+pub(super) fn queue(ports: &TestPorts) -> Sender {
     let (sender, receiver) = mpsc::unbounded();
     ports.streams.lock().push_back(Box::pin(receiver));
     sender

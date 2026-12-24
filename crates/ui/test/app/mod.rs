@@ -40,6 +40,7 @@ mod split;
 mod tabs;
 mod temporary;
 mod thread_organization;
+mod titles;
 mod unread;
 mod workspace_review;
 mod worktrees;
@@ -69,6 +70,7 @@ struct TestPorts {
     fail_prompt_load: AtomicBool,
     fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
+    pending_titles: Mutex<std::collections::HashMap<ConversationId, PendingTitle>>,
     archived: Mutex<Vec<ConversationSummary>>,
     thread_searches: Mutex<Vec<(ConversationId, String)>>,
     thread_matches: Mutex<Vec<ConversationMatch>>,
@@ -334,12 +336,14 @@ impl ConversationStore for TestPorts {
     fn later(&self, _: ConversationId, _: MessageSequence) -> StorageFuture<MessagePage> {
         self.later_pages.lock().pop_front().unwrap_or_else(failure)
     }
-    fn begin_turn(&self, _: BeginTurn) -> StorageFuture<PreparedTurn> {
-        let turn = self.prepared_turn.lock().take();
-        match turn {
-            Some(turn) => Box::pin(async { Ok(turn) }),
-            None => failure(),
+    fn begin_turn(&self, input: BeginTurn) -> StorageFuture<PreparedTurn> {
+        let Some(turn) = self.prepared_turn.lock().take() else {
+            return failure();
+        };
+        if input.title_pending {
+            self.seed_pending_title(turn.conversation.id, &input.prompt, input.generation);
         }
+        Box::pin(async move { Ok(turn) })
     }
     fn begin_regeneration(
         &self,
@@ -356,7 +360,11 @@ impl ConversationStore for TestPorts {
         _: GenerationConfig,
         _: u64,
     ) -> StorageFuture<PreparedTurn> {
-        failure()
+        let prepared = self.prepared_turn.lock().take();
+        match prepared {
+            Some(turn) => Box::pin(async move { Ok(turn) }),
+            None => failure(),
+        }
     }
     fn finalize(&self, message: Message) -> StorageFuture<()> {
         self.saves.lock().push(message);
@@ -371,14 +379,22 @@ impl ConversationStore for TestPorts {
         self.summaries.lock().retain(|summary| summary.id != id);
         Box::pin(async { Ok(()) })
     }
-    fn pending_title(&self, _: ConversationId) -> StorageFuture<Option<PendingTitle>> {
-        Box::pin(async { Ok(None) })
+    fn pending_title(&self, id: ConversationId) -> StorageFuture<Option<PendingTitle>> {
+        let pending = self.pending_titles.lock().get(&id).cloned();
+        Box::pin(async move { Ok(pending) })
     }
-    fn rename(&self, _: ConversationId, _: String) -> StorageFuture<()> {
-        failure()
+    fn rename(&self, id: ConversationId, title: String) -> StorageFuture<()> {
+        self.write_title(id, None, title);
+        Box::pin(async { Ok(()) })
     }
-    fn rename_if_current(&self, _: ConversationId, _: String, _: String) -> StorageFuture<bool> {
-        Box::pin(async { Ok(true) })
+    fn rename_if_current(
+        &self,
+        id: ConversationId,
+        current: String,
+        title: String,
+    ) -> StorageFuture<bool> {
+        let changed = self.write_title(id, Some(&current), title);
+        Box::pin(async move { Ok(changed) })
     }
     fn set_pinned(&self, _: ConversationId, _: bool) -> StorageFuture<()> {
         failure()

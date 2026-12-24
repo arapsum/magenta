@@ -3,6 +3,9 @@ mod branch;
 mod conversation_operations;
 mod operations;
 mod paging;
+mod titles;
+
+pub(super) use titles::{TitleRequest, TitleTask};
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
@@ -432,17 +435,11 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(pending) => {
-                        let title_details = should_generate_title.then(|| {
-                            let conversation = match &pending {
-                                PendingResponse::Direct(turn) => &turn.conversation,
-                                PendingResponse::Project(turn) => &turn.conversation,
-                            };
-                            (
-                                conversation.id,
-                                submitted.prompt.to_string(),
-                                conversation.title.clone(),
-                                conversation.generation.clone(),
-                            )
+                        let opening = (should_generate_title
+                            && !submitted.prompt.trim().is_empty())
+                        .then(|| match &pending {
+                            PendingResponse::Direct(turn) => turn.conversation.clone(),
+                            PendingResponse::Project(turn) => turn.conversation.clone(),
                         });
                         main.tab.composer.update(cx, |composer, cx| {
                             composer.clear_submitted(&submitted, window, cx);
@@ -452,9 +449,16 @@ impl MainView {
                             main.set_project(Some(project), window, cx);
                         }
                         main.start_pending(pending, window, cx);
-                        if let Some((id, prompt, current, generation)) = title_details {
-                            main.generate_conversation_title(
-                                id, prompt, current, generation, window, cx,
+                        if let Some(opening) = opening {
+                            main.request_title(
+                                opening.id,
+                                TitleRequest::Opening(magenta_core::PendingTitle {
+                                    current: opening.title,
+                                    opening_prompt: submitted.prompt.trim().to_owned(),
+                                    generation: opening.generation,
+                                }),
+                                window,
+                                cx,
                             );
                         }
                     }

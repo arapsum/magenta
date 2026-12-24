@@ -1,5 +1,6 @@
 mod periods;
 
+use super::state::TitleAction;
 use super::*;
 use crate::components::provider_icon;
 
@@ -128,6 +129,17 @@ impl SidebarView {
                         pinned: conversation.pinned,
                         archived,
                         activity: conversation.activity,
+                        title_action: (conversation.title_pending
+                            && !archived
+                            && self
+                                .account
+                                .connected()
+                                .is_some_and(|account| account.provider == conversation.provider))
+                        .then_some(if self.naming.contains(&id) {
+                            TitleAction::Generating
+                        } else {
+                            TitleAction::Generate
+                        }),
                         history_actions: self.history_actions,
                     },
                     view,
@@ -279,6 +291,7 @@ impl SidebarView {
             pinned,
             archived,
             activity,
+            title_action,
             history_actions,
             ..
         } = *actions;
@@ -294,6 +307,7 @@ impl SidebarView {
             .icon(IconName::Ellipsis)
             .tooltip("Conversation options")
             .accessibility_label("Conversation options")
+            .debug_selector(move || format!("conversation-more-{}", id.0))
             .accessibility_id(format!("conversation-more-{}", id.0))
             .text_color(cx.theme().muted_foreground)
             .dropdown_menu(move |menu, window, _cx| {
@@ -313,6 +327,24 @@ impl SidebarView {
                             sidebar.start_rename(id, window, cx);
                         })),
                 )
+                .when_some(title_action, |menu, action| {
+                    let busy = matches!(action, TitleAction::Generating);
+                    menu.item(
+                        PopupMenuItem::new(if busy {
+                            "Generating title…"
+                        } else {
+                            "Generate title"
+                        })
+                        .icon(Icon::new(gpui_kit::assets::IconName::Sparkles))
+                        .disabled(!history_actions_enabled || busy)
+                        .on_click(window.listener_for(
+                            &view,
+                            move |_, _, _, cx| {
+                                cx.emit(SidebarEvent::GenerateTitle(id));
+                            },
+                        )),
+                    )
+                })
                 .item(
                     PopupMenuItem::new("Export conversation…")
                         .icon(Icon::new(gpui_kit::assets::IconName::FileDown))

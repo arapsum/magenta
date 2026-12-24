@@ -69,6 +69,7 @@ pub struct SidebarView {
     active_conversation: Option<ConversationId>,
     finder_launcher_focus: FocusHandle,
     account: AccountState,
+    naming: HashSet<ConversationId>,
     pinned_disclosure: DisclosureState,
     collapsed_periods: std::collections::BTreeSet<ConversationPeriod>,
     recency_limit: usize,
@@ -102,6 +103,7 @@ impl SidebarView {
             active_conversation: None,
             finder_launcher_focus: cx.focus_handle(),
             account: AccountState::Restoring,
+            naming: HashSet::new(),
             pinned_disclosure: DisclosureState::Expanded,
             collapsed_periods: std::collections::BTreeSet::new(),
             recency_limit: INITIAL_RECENCY_LIMIT,
@@ -207,7 +209,29 @@ impl SidebarView {
         }
     }
 
-    pub(crate) fn apply_generated_title(
+    pub(crate) fn title_pending(&self, id: ConversationId) -> Option<bool> {
+        self.conversations
+            .iter()
+            .chain(&self.archived)
+            .find(|conversation| conversation.id == id)
+            .map(|conversation| conversation.title_pending)
+    }
+
+    pub(crate) fn set_naming(
+        &mut self,
+        id: ConversationId,
+        active: bool,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if active {
+            self.naming.insert(id);
+        } else {
+            self.naming.remove(&id);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn apply_title(
         &mut self,
         id: ConversationId,
         title: String,
@@ -219,6 +243,8 @@ impl SidebarView {
             .chain(&mut self.archived)
             .find(|conversation| conversation.id == id)
         {
+            self.naming.remove(&id);
+            conversation.title_pending = false;
             conversation.title = title;
             cx.notify();
         }
@@ -426,6 +452,7 @@ impl SidebarView {
         self.conversations
             .retain(|conversation| conversation.id != id);
         self.archived.retain(|conversation| conversation.id != id);
+        self.naming.remove(&id);
         if self.rename.as_ref().is_some_and(|rename| rename.id == id) {
             self.cancel_rename(cx);
         }
@@ -450,6 +477,7 @@ impl SidebarView {
 
     pub(crate) fn set_account(&mut self, account: AccountState, cx: &mut Context<'_, Self>) {
         self.account = account;
+        self.naming.clear();
         cx.notify();
     }
 

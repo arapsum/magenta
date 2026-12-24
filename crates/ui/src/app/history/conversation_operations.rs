@@ -103,11 +103,8 @@ impl MainView {
                 main.operation = Operation::Idle;
                 match result {
                     Ok(()) => {
-                        if let Some(tab) = main.tab_for_conversation(id) {
-                            tab.conversation.update(cx, |conversation, cx| {
-                                conversation.rename(id, title, cx);
-                            });
-                        }
+                        main.title_tasks.remove(&id);
+                        main.apply_conversation_title(id, title, cx);
                         main.sidebar.update(cx, |sidebar, cx| {
                             sidebar.rename_succeeded(id, cx);
                         });
