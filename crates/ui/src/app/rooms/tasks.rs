@@ -117,7 +117,7 @@ impl Live {
 impl Selection {
     fn render(&self, cx: &Context<'_, RoomWindow>) -> AnyElement {
         let cancel = button("room-preview-cancel", "Cancel", false, cx, |room, _, cx| {
-            room.navigate(None, Page::Tasks, cx)
+            room.navigate(None, Page::Tasks, cx);
         });
         let (packet, offset, heading_text, note, label) = match self {
             Self::Local(board) => {

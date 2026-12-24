@@ -1,6 +1,8 @@
 //! Project rooms use their own window. Only explicit operations move data
 //! between a local project and the authenticated shared workspace.
+mod agent;
 mod connect;
+mod messages;
 mod render;
 mod tasks;
 
@@ -55,6 +57,7 @@ impl MainView {
             return Ok(());
         }
         let local = Local {
+            main: cx.weak_entity(),
             project: project.clone(),
             profile,
             tasks: self.task_store.clone(),
@@ -81,6 +84,7 @@ impl MainView {
 
 #[derive(Clone)]
 struct Local {
+    main: gpui_kit::WeakEntity<MainView>,
     profile: PathBuf,
     project: PathBuf,
     tasks: Arc<dyn TaskStore>,
@@ -108,11 +112,13 @@ struct Live {
     selected: Option<String>,
     preview: Option<tasks::Selection>,
     revoke: Option<String>,
+    compose: Option<messages::Compose>,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Page {
     Tasks,
+    Messages,
     People,
 }
 
@@ -127,6 +133,7 @@ impl Live {
             selected,
             preview: None,
             revoke: None,
+            compose: None,
         }
     }
 
@@ -209,7 +216,7 @@ impl RoomWindow {
         cx.notify();
     }
 
-    fn sync_later(&mut self, cx: &mut Context<'_, Self>) {
+    fn sync_later(&mut self, cx: &Context<'_, Self>) {
         let Some(live) = &self.live else { return };
         let client = live.client.clone();
         let executor = cx.background_executor().clone();

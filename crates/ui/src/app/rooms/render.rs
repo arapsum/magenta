@@ -11,7 +11,7 @@ pub(super) fn button(
     let debug = id.to_string();
     let button = Button::new(id.clone())
         .accessibility_id(id)
-        .debug_selector(move || debug.clone())
+        .debug_selector(move || debug)
         .small()
         .label(label)
         .when(primary, Button::primary)
@@ -97,7 +97,7 @@ impl Render for RoomWindow {
             .text_size(px(13.))
             .line_height(px(19.))
             .child(titlebar::render_minimize_close(title, |window, _| {
-                window.remove_window()
+                window.remove_window();
             }))
             .child(content)
             .when_some(status, |column, (text, color)| {
@@ -121,17 +121,14 @@ impl Render for RoomWindow {
 
 impl Live {
     fn workspace(&self, cx: &Context<'_, RoomWindow>) -> AnyElement {
-        let mine = &self.snapshot.member;
-        let connection = if self.host.is_some() {
-            "Hosting"
-        } else {
-            "Connected"
-        };
-        let label = format!("{}  ·  {}", mine.name, role_label(mine.role));
-        let content = match self.page {
-            Page::Tasks => self.tasks(cx),
-            Page::People => self.people(cx),
-        };
+        let content = self.compose.as_ref().map_or_else(
+            || match self.page {
+                Page::Tasks => self.tasks(cx),
+                Page::Messages => self.messages(cx),
+                Page::People => self.people(cx),
+            },
+            |compose| self.editor(compose, cx),
+        );
         h_flex()
             .items_stretch()
             .w_full()
@@ -139,41 +136,7 @@ impl Live {
             .min_h_0()
             .border_t_1()
             .border_color(cx.theme().border)
-            .child(
-                v_flex()
-                    .flex_none()
-                    .h_full()
-                    .w(px(210.))
-                    .p(px(12.))
-                    .gap(px(10.))
-                    .border_r_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .child(div().truncate().font_medium().child(label))
-                    .child(hint(
-                        format!("{connection} · {}", self.client.credentials().endpoint),
-                        cx,
-                    ))
-                    .child(button(
-                        "room-people",
-                        format!("People  ·  {}", self.snapshot.members.len()),
-                        self.page == Page::People,
-                        cx,
-                        |room, _, cx| room.navigate(None, Page::People, cx),
-                    ))
-                    .child(self.task_list(cx))
-                    .child(button(
-                        "room-leave",
-                        if self.host.is_some() {
-                            "Stop hosting"
-                        } else {
-                            "Disconnect"
-                        },
-                        false,
-                        cx,
-                        |room, _, cx| room.disconnect(cx),
-                    )),
-            )
+            .child(self.sidebar(cx))
             .child(
                 v_flex()
                     .flex_1()
@@ -192,16 +155,27 @@ impl Live {
                                 cx,
                                 |room, _, cx| room.navigate(None, Page::Tasks, cx),
                             ))
+                            .child(button(
+                                "room-messages",
+                                "Messages",
+                                self.page == Page::Messages,
+                                cx,
+                                |room, _, cx| room.navigate(None, Page::Messages, cx),
+                            ))
                             .child(div().flex_1())
-                            .when(self.snapshot.member.role.may_contribute(), |row| {
-                                row.child(button(
-                                    "room-local",
-                                    "Share task",
-                                    false,
-                                    cx,
-                                    |room, _, cx| room.choose_local(cx),
-                                ))
-                            }),
+                            .when(
+                                self.snapshot.member.role.may_contribute()
+                                    && self.compose.is_none(),
+                                |row| {
+                                    row.child(button(
+                                        "room-local",
+                                        "Share task",
+                                        false,
+                                        cx,
+                                        |room, _, cx| room.choose_local(cx),
+                                    ))
+                                },
+                            ),
                     )
                     .child(
                         div()
@@ -215,8 +189,51 @@ impl Live {
             )
             .into_any_element()
     }
-}
 
+    fn sidebar(&self, cx: &Context<'_, RoomWindow>) -> AnyElement {
+        let mine = &self.snapshot.member;
+        let connection = if self.host.is_some() {
+            "Hosting"
+        } else {
+            "Connected"
+        };
+        let label = format!("{}  ·  {}", mine.name, role_label(mine.role));
+        v_flex()
+            .flex_none()
+            .h_full()
+            .w(px(210.))
+            .p(px(12.))
+            .gap(px(10.))
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .child(div().truncate().font_medium().child(label))
+            .child(hint(
+                format!("{connection} · {}", self.client.credentials().endpoint),
+                cx,
+            ))
+            .child(button(
+                "room-people",
+                format!("People  ·  {}", self.snapshot.members.len()),
+                self.page == Page::People,
+                cx,
+                |room, _, cx| room.navigate(None, Page::People, cx),
+            ))
+            .child(self.task_list(cx))
+            .child(button(
+                "room-leave",
+                if self.host.is_some() {
+                    "Stop hosting"
+                } else {
+                    "Disconnect"
+                },
+                false,
+                cx,
+                |room, _, cx| room.disconnect(cx),
+            ))
+            .into_any_element()
+    }
+}
 impl RoomWindow {
     pub(super) fn navigate(
         &mut self,
@@ -225,6 +242,11 @@ impl RoomWindow {
         cx: &mut Context<'_, Self>,
     ) {
         if let Some(live) = &mut self.live {
+            if live.compose.is_some() {
+                self.error = Some("Send or cancel your message before switching views.".into());
+                cx.notify();
+                return;
+            }
             live.select(task_id.or_else(|| live.selected.clone()), page);
             self.error = None;
             self.notice = None;

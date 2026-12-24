@@ -23,7 +23,7 @@ impl Fixture {
         cx.update(|cx| {
             set_project_room_profile(profile.clone(), cx);
             main.update(cx, |main, cx| {
-                main.launch_room(project.clone(), cx).unwrap()
+                main.launch_room(project.clone(), cx).unwrap();
             });
         });
         cx.run_until_parked();
@@ -54,14 +54,14 @@ impl Fixture {
         )
     }
 
-    fn share(&self, cx: &mut TestAppContext) {
+    fn share(&self, cx: &TestAppContext) {
         self.ports
             .update(&self.project, Change::Create("Plan the migration".into()))
             .unwrap();
         let mut visual = VisualTestContext::from_window(self.room.into(), cx);
         click(&mut visual, "room-local");
         click(&mut visual, "room-choose-1");
-        assert!(self.client().poll().unwrap().task_events.is_empty());
+        assert_eq!(self.client().poll().unwrap().task_events, []);
         click(&mut visual, "room-preview-confirm");
         assert!(visual.debug_bounds("room-import").is_some());
     }
@@ -87,4 +87,49 @@ fn project_rooms_share_after_preview_and_reopen_with_private_access(cx: &mut Tes
     assert_eq!(client.poll().unwrap(), snapshot);
     click(&mut visual, "room-leave");
     assert_eq!(fixture.ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn project_rooms_agent_replies_require_prompt_and_post_confirmation(cx: &mut TestAppContext) {
+    use magenta_application::rooms::{AgentRole, Participant, RoomAction};
+    let fixture = Fixture::host(cx);
+    fixture.share(cx);
+    let owner = fixture.client();
+    let snapshot = owner.poll().unwrap();
+    fixture
+        .ports
+        .streams
+        .lock()
+        .push_back(response("Check rollback first."));
+    let request = RoomAction::SendMessage {
+        task_id: snapshot.task_events[0].task_id.clone(),
+        recipient: Participant {
+            member_id: snapshot.member.id.clone(),
+            agent: Some(AgentRole::Reviewer),
+        },
+        agent: Some(AgentRole::Planner),
+        reply_to: None,
+        text: "@reviewer check the rollout".into(),
+    };
+    assert_eq!(owner.send(request).unwrap(), 2);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(fixture.room.into(), cx);
+    click(&mut visual, "room-messages");
+    click(&mut visual, "room-reply-2");
+    assert!(visual.debug_bounds("room-send").is_none());
+    click(&mut visual, "room-as-reviewer");
+    assert_eq!(fixture.ports.requests.load(Ordering::SeqCst), 0);
+    click(&mut visual, "room-run-agent");
+    assert_eq!(fixture.ports.requests.load(Ordering::SeqCst), 1);
+    assert_eq!(owner.poll().unwrap().messages.len(), 1);
+    click(&mut visual, "room-post-agent");
+    let messages = owner.poll().unwrap().messages;
+    assert_eq!(messages.len(), 2);
+    assert_eq!(messages[1].author, messages[0].recipient);
+    assert_eq!(messages[1].recipient, messages[0].author);
+    assert_eq!(messages[1].thread_id, 2);
+    assert_eq!(messages[1].text, "Check rollback first.");
+    click(&mut visual, "room-leave");
 }

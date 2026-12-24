@@ -184,7 +184,7 @@ impl RoomWindow {
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
-        let form = if let Some(binding) = &self.binding {
+        let form = match &self.binding { Some(binding) => {
             let endpoint = binding.credentials.endpoint;
             let label = if binding.host {
                 "Resume hosting"
@@ -193,7 +193,7 @@ impl RoomWindow {
             };
             v_flex().gap(px(14.))
                 .child(heading("Saved membership"))
-                .child(hint(format!("Room {}  ·  {endpoint}", &binding.credentials.room_id.chars().take(8).collect::<String>()),cx))
+                .child(hint(format!("Room {}  ·  {endpoint}", binding.credentials.room_id.chars().take(8).collect::<String>()),cx))
                 .when(self.confirm_forget,|form|form.child(div().text_color(cx.theme().warning).child(
                     if binding.host{"Forgetting the host key permanently ends your ability to reopen this room."}
                     else{"You’ll need a fresh invitation to return. Previously shared content stays in the room."})))
@@ -201,7 +201,7 @@ impl RoomWindow {
                     .child(button("room-resume",label,true,cx,|room,_,cx|room.connect(false,cx)))
                     .child(button("room-forget",if self.confirm_forget{"Confirm forget"}else{"Forget access"},false,cx,|room,_,cx|room.forget(cx)))
                     .when(self.confirm_forget,|row|row.child(button("room-cancel-forget","Cancel",false,cx,|room,_,cx|{room.confirm_forget=false;cx.notify();}))))
-        } else {
+        }, None => {
             v_flex().gap(px(12.))
                 .child(heading("Collaborate on a project"))
                 .child(hint("Choose a name teammates can see. Only content you explicitly share goes into the room. Membership is saved in your local app data.",cx))
@@ -216,7 +216,7 @@ impl RoomWindow {
                     .child(h_flex().gap(px(8.))
                         .child(div().flex_1().min_w_0().child(Input::new(&self.port).aria_label("Forwarded local port").w_full()))
                         .child(button("room-join","Join from clipboard",false,cx,|room,_,cx|room.connect(false,cx)))))
-        };
+        }};
         div()
             .id("room-lobby")
             .debug_selector(|| "room-lobby".into())
