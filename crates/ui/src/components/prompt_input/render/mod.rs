@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use magenta_core::{EffortLevel, ProviderId};
 
-use crate::components::provider_icon;
+use crate::components::{motion, provider_icon, visual};
 
 use super::{MAX_ATTACHMENTS, PromptComposer, PromptComposerEvent, PromptWorkspacePanel};
 
@@ -41,6 +41,13 @@ impl Render for PromptComposer {
         let blocker = self.submission_blocker(cx);
         let submit_view = cx.entity();
         let generating = self.is_generating();
+        let focus = motion::phase(
+            "composer-focus",
+            focused && !generating,
+            motion::FOCUS,
+            window,
+            cx,
+        );
         let backend = crate::settings::active_backend(cx);
         let can_add_attachment =
             backend.accepts_images() && self.attachments.len() < MAX_ATTACHMENTS;
@@ -64,7 +71,7 @@ impl Render for PromptComposer {
             .mx_auto()
             .items_center()
             .child(
-                crate::components::visual::composer_surface(focused && !generating, cx)
+                visual::composer_surface(focus, cx)
                     .id("prompt-composer-surface")
                     .debug_selector(|| "prompt-composer-surface".into())
                     .on_prepaint(move |bounds, _, cx| {

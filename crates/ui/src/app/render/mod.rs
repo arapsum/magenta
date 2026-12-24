@@ -331,9 +331,10 @@ impl MainView {
     fn render_frame(
         &self,
         content: AnyElement,
-        viewport: gpui_kit::Size<gpui_kit::Pixels>,
-        cx: &Context<'_, Self>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
     ) -> impl IntoElement {
+        let viewport = window.viewport_size();
         let viewport_width = viewport.width;
         let show_sidebar = self.show_sidebar(viewport_width, cx);
         let panel_width = self.panel_width(viewport_width, cx);
@@ -375,7 +376,7 @@ impl MainView {
                 this.child(dialog.render(self, viewport_width, cx))
             })
             .when_some(self.temporary.as_ref(), |this, dialog| {
-                this.child(dialog.render(self, viewport_width, cx))
+                this.child(dialog.render(self, viewport_width, window, cx))
             })
             .when_some(self.visible_task_board(), |this, tasks| {
                 this.child(tasks.render(viewport_width, cx))
@@ -409,6 +410,6 @@ impl Render for MainView {
             });
         }
         let content = self.conversation_content(compact_workbench, window, cx);
-        self.render_frame(content, window.viewport_size(), cx)
+        self.render_frame(content, window, cx)
     }
 }

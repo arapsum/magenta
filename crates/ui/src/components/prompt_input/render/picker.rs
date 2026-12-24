@@ -54,8 +54,8 @@ impl PromptComposer {
             .rounded(px(6.))
             .border_1()
             .border_color(cx.theme().transparent)
-            .bg(cx.theme().transparent)
-            .child(selected_provider.size(px(15.)))
+            .bg(cx.theme().foreground.opacity(0.045))
+            .child(selected_provider.size(visual::TOOL_ICON))
             .child(
                 div()
                     .min_w_0()

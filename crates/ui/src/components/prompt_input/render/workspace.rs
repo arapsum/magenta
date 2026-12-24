@@ -137,9 +137,9 @@ impl PromptComposer {
                     .items_center()
                     .rounded(px(7.))
                     .border_1()
-                    .border_color(cx.theme().border)
+                    .border_color(cx.theme().input.opacity(0.7))
                     .pr(px(3.))
-                    .bg(cx.theme().background)
+                    .bg(visual::surface(visual::SurfaceLevel::Raised, cx))
                     .child(self.workspace_button(view.clone(), cx))
                     .child(
                         Button::new("prompt-detach-project")

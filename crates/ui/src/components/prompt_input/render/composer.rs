@@ -168,9 +168,10 @@ impl PromptComposer {
                     .relative()
                     .size(px(34.))
                     .overflow_hidden()
-                    .rounded(px(7.))
+                    .rounded(visual::CONTROL_RADIUS)
                     .border_1()
-                    .border_color(cx.theme().border)
+                    .border_color(cx.theme().input)
+                    .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
                     .child(
                         img(image_path)
                             .size_full()

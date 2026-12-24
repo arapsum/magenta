@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{tabbable_button, visual};
+use crate::components::{motion, tabbable_button, visual};
 use gpui_kit::component::{Disableable as _, clipboard::Clipboard, input::Textarea};
 use std::fmt::Write as _;
 
@@ -8,8 +8,16 @@ impl TemporaryChat {
         &self,
         main: &MainView,
         width: gpui_kit::Pixels,
-        cx: &Context<'_, MainView>,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
     ) -> AnyElement {
+        let focus = motion::phase(
+            "temporary-focus",
+            self.input.focus_handle(cx).is_focused(window) && !self.running(),
+            motion::FOCUS,
+            window,
+            cx,
+        );
         let theme = cx.theme();
         let compact = width < px(500.);
         let floating = width >= px(1040.);
@@ -52,7 +60,7 @@ impl TemporaryChat {
             .child(if self.confirming {
                 self.confirm_discard(compact, cx)
             } else {
-                self.composer(main, cx)
+                self.composer(main, focus, cx)
             });
         div()
             .absolute()
@@ -251,7 +259,7 @@ impl TemporaryChat {
             .border_color(cx.theme().border)
     }
 
-    fn composer(&self, main: &MainView, cx: &Context<'_, MainView>) -> AnyElement {
+    fn composer(&self, main: &MainView, focus: f32, cx: &Context<'_, MainView>) -> AnyElement {
         let running = self.running();
         let send_key = if cfg!(target_os = "macos") {
             "⌘Enter"
@@ -309,7 +317,7 @@ impl TemporaryChat {
                 enabled,
             )
         };
-        visual::composer_surface(false, cx)
+        visual::composer_surface(focus, cx)
             .flex_none()
             .w_auto()
             .m(px(14.))

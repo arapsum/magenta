@@ -1,6 +1,6 @@
 use gpui_kit::component::{
     ActiveTheme as _, Icon, box_shadow,
-    button::{Button, ButtonCustomVariant, ButtonVariants as _},
+    button::{Button, ButtonVariants as _},
     v_flex,
 };
 use gpui_kit::{
@@ -71,7 +71,18 @@ pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
         .into_any_element()
 }
 
-pub fn composer_surface(focused: bool, cx: &App) -> gpui_kit::Div {
+pub fn composer_surface(focus: f32, cx: &App) -> gpui_kit::Div {
+    let theme = cx.theme();
+    let paper = surface(SurfaceLevel::Composer, cx);
+    let (top, bottom) = if theme.is_dark() {
+        (paper.blend(Hsla::white().opacity(0.022)), paper)
+    } else {
+        (paper, paper.blend(theme.secondary.opacity(0.24)))
+    };
+    let mut shadows = elevation(Elevation::Composer, cx);
+    if focus > 0. {
+        shadows.push(box_shadow(0., 0., 0., 2., theme.ring.opacity(0.1 * focus)));
+    }
     v_flex()
         .w_full()
         .gap(px(8.))
@@ -79,33 +90,28 @@ pub fn composer_surface(focused: bool, cx: &App) -> gpui_kit::Div {
         .px(px(11.))
         .rounded(px(12.))
         .border_1()
-        .border_color(if focused {
-            cx.theme().ring.opacity(0.72)
-        } else {
-            cx.theme().input.opacity(0.85)
-        })
-        .bg(surface(SurfaceLevel::Composer, cx))
-        .shadow(elevation(Elevation::Composer, cx))
+        .border_color(theme.input.blend(theme.ring.opacity(0.90 * focus)))
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(top, 0.),
+            linear_color_stop(bottom, 1.),
+        ))
+        .shadow(shadows)
 }
 
 pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
-    let ink = cx.theme().foreground;
-    let paper = cx.theme().background;
+    let button = if enabled {
+        button.primary().shadow(elevation(Elevation::Control, cx))
+    } else {
+        button
+            .secondary()
+            .bg(cx.theme().foreground.opacity(0.08))
+            .text_color(cx.theme().muted_foreground)
+    };
     button
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(ink)
-                .foreground(paper)
-                .hover(ink.opacity(0.88))
-                .active(ink.opacity(0.76)),
-        )
-        // The kit tints custom button backgrounds at rest. Keep the ready
-        // state opaque so the paper-colored glyph stays legible.
-        .bg(if enabled { ink } else { ink.opacity(0.42) })
-        .text_color(paper)
         .size(px(32.))
         .p_0()
-        .rounded(px(7.))
+        .rounded(CONTROL_RADIUS)
         .icon(Icon::new(gpui_kit::assets::IconName::Send))
 }
 
@@ -167,7 +173,7 @@ pub fn elevation(level: Elevation, cx: &App) -> Vec<gpui_kit::BoxShadow> {
         Elevation::Control => vec![edge, contact],
         Elevation::Composer => vec![
             edge,
-            ambient(7., 19., -6., if dark { 0.34 } else { 0.13 }),
+            ambient(7., 19., -6., if dark { 0.34 } else { 0.09 }),
             contact,
         ],
         Elevation::Floating => vec![
