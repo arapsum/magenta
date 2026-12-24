@@ -127,7 +127,7 @@ fn choose_color(visual: &mut VisualTestContext, index: usize) {
     open_site_menu(visual);
     visual.update(|window, cx| {
         let mut menu = window.within("popup-menu");
-        menu.hover(6_usize, cx);
+        menu.hover(7_usize, cx);
         menu.within("submenu").within("popup-menu").click(index, cx);
     });
     visual.run_until_parked();
@@ -166,7 +166,7 @@ fn hiding_and_restoring_a_project_preserves_its_color_pin_group_and_chats(cx: &m
     assert!(visual.debug_bounds("project-color-/work/site").is_some());
 
     open_site_menu(&mut visual);
-    visual.update(|window, cx| window.within("popup-menu").click(8_usize, cx));
+    visual.update(|window, cx| window.within("popup-menu").click(9_usize, cx));
     visual.run_until_parked();
     assert!(visual.debug_bounds("project-row-/work/site").is_none());
     assert!(fixture.0.lock().preferences[root].hidden);

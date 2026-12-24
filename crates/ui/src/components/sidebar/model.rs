@@ -83,7 +83,7 @@ pub enum SidebarEvent {
     OpenReviewInbox,
     AddProject,
     OpenProjectSwitcher,
-    ActivateProject(magenta_core::Project),
+    AttachProject(magenta_core::Project),
     ForgetProject(std::path::PathBuf),
     NewProjectChat(magenta_core::Project),
     SearchProject(magenta_core::Project),

@@ -15,20 +15,14 @@ struct ProjectMenuSettings {
 }
 
 impl SidebarView {
-    pub(super) fn project_actions(
+    fn project_menu_settings(
         &self,
         project: &Project,
         active: bool,
         activity: ProjectActivity,
-        row_name: SharedString,
-        view: &Entity<Self>,
-        cx: &App,
-    ) -> AnyElement {
-        let project = project.clone();
-        let view = view.clone();
-        let debug_root = project.root.clone();
+    ) -> Option<ProjectMenuSettings> {
         let prefs = self.project_preferences(&project.root);
-        let settings = self.project_sidebar.loaded.then(|| ProjectMenuSettings {
+        self.project_sidebar.loaded.then(|| ProjectMenuSettings {
             enabled: self.project_sidebar.can_edit() && !self.rename_is_open(),
             pinned: prefs.is_some_and(|prefs| prefs.pinned),
             display_name: prefs.is_some_and(|prefs| prefs.display_name.is_some()),
@@ -46,7 +40,22 @@ impl SidebarView {
                 .iter()
                 .map(|group| group.name.clone())
                 .collect(),
-        });
+        })
+    }
+
+    pub(super) fn project_actions(
+        &self,
+        project: &Project,
+        active: bool,
+        activity: ProjectActivity,
+        row_name: SharedString,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
+        let project = project.clone();
+        let view = view.clone();
+        let debug_root = project.root.clone();
+        let settings = self.project_menu_settings(&project, active, activity);
         let can_chat = crate::settings::active_backend(cx).supports_projects();
         let color = cx.theme().muted_foreground;
         div()
@@ -80,6 +89,16 @@ impl SidebarView {
                                     window,
                                 )
                                 .disabled(!can_chat),
+                            )
+                            .item(
+                                event_item(
+                                    "Attach to current chat",
+                                    Glyph::FolderPlus,
+                                    SidebarEvent::AttachProject(project.clone()),
+                                    &view,
+                                    window,
+                                )
+                                .disabled(!can_chat || active),
                             )
                             .item(event_item(
                                 "Search project chats",

@@ -300,7 +300,7 @@ fn sidebar_checks_the_registration_before_attaching_and_links_to_changes(cx: &mu
         window
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
-                    main.on_sidebar_event(&SidebarEvent::ActivateProject(saved), window, cx);
+                    main.on_sidebar_event(&SidebarEvent::AttachProject(saved), window, cx);
                 });
             })
             .unwrap();
@@ -378,5 +378,134 @@ fn returning_to_a_project_refreshes_its_checkout_even_with_changes_closed(cx: &m
         let (root, label) = bench.read(app).project_git().unwrap();
         assert_eq!(root, first.root);
         assert!(label.unwrap().contains("feature/dock"));
+    });
+}
+
+#[gpui_kit::test]
+fn sidebar_project_navigation_keeps_the_previous_chat_out_of_the_project(cx: &mut TestAppContext) {
+    let ports = registered();
+    let root = project("/work/labs/app").root;
+    let mut work = summary(2, "Hono CRUD Backend");
+    work.mode = ConversationMode::Agent;
+    work.workspace_root = Some(root.clone());
+    ports.summaries.lock().extend([summary(1, "Trees"), work]);
+    let mut project_page = page(2);
+    project_page.conversation.mode = ConversationMode::Agent;
+    project_page.conversation.workspace_root = Some(root.clone());
+    for saved in [page(1), project_page] {
+        ports
+            .loads
+            .lock()
+            .push_back(Box::pin(async move { Ok(saved) }));
+    }
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1320.), px(840.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    click(&mut visual, "sidebar-conversation-1");
+    let plain_tab = view.read_with(cx, |main, _| main.tab.key());
+    click(&mut visual, "project-row-/work/labs/app");
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.open_tabs().count(), 1);
+        assert_eq!(main.tab.composer.read(app).workspace_root(), None);
+    });
+    click(&mut visual, "sidebar-conversation-2");
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.id, Some(ConversationId(2)));
+        assert_eq!(
+            main.tab.composer.read(app).workspace_root().as_ref(),
+            Some(&root)
+        );
+    });
+    click(&mut visual, "sidebar-conversation-1");
+    assert!(visual.debug_bounds("tab-project-0").is_none());
+    assert!(visual.debug_bounds("tab-project-1").is_some());
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.key(), plain_tab);
+        assert_eq!(main.tab.id, Some(ConversationId(1)));
+        assert_eq!(main.tab.composer.read(app).workspace_root(), None);
+        assert_eq!(main.tab.composer.read(app).mode(), ConversationMode::Chat);
+        assert_eq!(main.sidebar.read(app).active_project(), None);
+        assert!(!main.tab.workbench_open);
+        let work = main.tab_for_conversation(ConversationId(2)).unwrap();
+        assert_eq!(work.composer.read(app).workspace_root(), Some(root));
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn opening_an_empty_project_keeps_a_plain_draft_in_its_own_tab(cx: &mut TestAppContext) {
+    let ports = registered();
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1320.), px(840.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    click(&mut visual, "sidebar-new-chat");
+    visual.simulate_input("Why do trees grow rings?");
+    visual.run_until_parked();
+    let original = view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Why do trees grow rings?"
+        );
+        main.tab.key()
+    });
+    click(&mut visual, "project-row-/work/labs/app");
+    click(&mut visual, "project-row-/work/labs/app");
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.open_tabs().count(), 2);
+        assert_eq!(
+            main.tab.composer.read(app).workspace_root(),
+            Some("/work/labs/app".into())
+        );
+        let draft = main
+            .open_tabs()
+            .find(|tab| tab.key() == original)
+            .unwrap()
+            .composer
+            .read(app);
+        assert_eq!(draft.workspace_root(), None);
+        assert_eq!(draft.prompt_text(app), "Why do trees grow rings?");
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn adding_a_sidebar_folder_does_not_attach_it_to_the_current_chat(cx: &mut TestAppContext) {
+    use crate::components::prompt_input::AgentCapability;
+    let ports = registered();
+    ports
+        .loads
+        .lock()
+        .push_back(Box::pin(async { Ok(page(1)) }));
+    let (window, view) = setup_with_projects(cx, ports);
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.navigate(Some(ConversationId(1)), window, cx);
+            });
+        })
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.tab.composer.update(cx, |composer, cx| {
+                    composer.set_agent_capability(AgentCapability::Files, cx);
+                });
+                main.on_sidebar_event(&SidebarEvent::AddProject, window, cx);
+            });
+        })
+        .unwrap();
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| Some(vec!["/work/new".into()]));
+    cx.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.tab.id, None);
+        assert_eq!(
+            main.tab.composer.read(app).workspace_root(),
+            Some("/work/new".into())
+        );
+        let plain = main.tab_for_conversation(ConversationId(1)).unwrap();
+        assert_eq!(plain.composer.read(app).workspace_root(), None);
     });
 }

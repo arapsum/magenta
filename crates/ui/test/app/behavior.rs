@@ -526,7 +526,7 @@ fn selecting_cancelling_and_detaching_a_project_preserves_the_active_chat(cx: &m
                     main.tab.composer.read(cx).inline_error(),
                     Some(crate::error::PROJECT_CHANGED)
                 );
-                main.activate_project(another.clone(), window, cx);
+                main.attach_project(another.clone(), window, cx);
             });
         })
         .unwrap();

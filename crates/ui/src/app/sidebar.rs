@@ -49,9 +49,9 @@ impl MainView {
             }
             SidebarEvent::RetryHistory => self.load_history(window, cx),
             SidebarEvent::OpenReviewInbox => self.open_review_inbox(window, cx),
-            SidebarEvent::AddProject => self.choose_project(window, cx),
-            SidebarEvent::ActivateProject(project) => {
-                self.activate_project(project.clone(), window, cx);
+            SidebarEvent::AddProject => self.choose_sidebar_project(window, cx),
+            SidebarEvent::AttachProject(project) => {
+                self.attach_project(project.clone(), window, cx);
             }
             SidebarEvent::NewProjectChat(project) => {
                 let project = project.clone();

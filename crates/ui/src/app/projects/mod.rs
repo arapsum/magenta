@@ -10,9 +10,10 @@ use super::{
 use crate::MagentaError;
 
 enum OpenProject {
-    Add(PathBuf),
+    Register(PathBuf),
+    AttachPath(PathBuf),
     Attach(Project),
-    NewChat(PathBuf),
+    NewChat(Project),
 }
 
 impl MainView {
@@ -56,6 +57,25 @@ impl MainView {
             .update(cx, |composer, cx| composer.choose_workspace(window, cx));
     }
 
+    pub(super) fn choose_sidebar_project(&self, window: &Window, cx: &mut Context<'_, Self>) {
+        if self.project_access_available(cx) {
+            self.tab
+                .composer
+                .update(cx, |composer, cx| composer.choose_new_project(window, cx));
+        }
+    }
+
+    pub(super) fn register_project(
+        &mut self,
+        root: PathBuf,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.can_write(cx) && self.project_access_available(cx) {
+            self.resolve_project(OpenProject::Register(root), window, cx);
+        }
+    }
+
     // A saved project can be opened before the sidebar catalog finishes loading,
     // or after the user has removed its shortcut.
     pub(super) fn project_for_history(&self, root: PathBuf, cx: &App) -> Project {
@@ -87,7 +107,7 @@ impl MainView {
             self.set_project(None, window, cx);
             return;
         };
-        self.resolve_project(OpenProject::Add(root), window, cx);
+        self.resolve_project(OpenProject::AttachPath(root), window, cx);
     }
 
     pub(super) fn open_project_chat(
@@ -110,7 +130,7 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.resolve_project(OpenProject::NewChat(project.root), window, cx);
+        self.resolve_project(OpenProject::NewChat(project), window, cx);
     }
 
     fn resolve_project(
@@ -128,11 +148,14 @@ impl MainView {
         self.operation = Operation::OpeningProject;
         self.update_composer_availability(cx);
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let new_chat = matches!(action, OpenProject::NewChat(_));
+            let new_chat = matches!(action, OpenProject::NewChat(_) | OpenProject::Register(_));
             let result = match action {
-                OpenProject::Add(root) => catalog.add(root).await,
-                OpenProject::Attach(project) => catalog.touch(project).await,
-                OpenProject::NewChat(root) => catalog.open_registered(root).await,
+                OpenProject::Register(root) | OpenProject::AttachPath(root) => {
+                    catalog.add(root).await
+                }
+                OpenProject::Attach(project) | OpenProject::NewChat(project) => {
+                    catalog.touch(project).await
+                }
             };
             _ = view.update_in(window, |main, window, cx| {
                 main.operation_task = None;
@@ -198,7 +221,7 @@ impl MainView {
         cx.notify();
     }
 
-    pub(super) fn activate_project(
+    pub(super) fn attach_project(
         &mut self,
         project: Project,
         window: &Window,

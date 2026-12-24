@@ -263,7 +263,7 @@ fn project_menu_edits_display_name_without_changing_the_folder(cx: &mut TestAppC
     let sidebar = sidebar_slot.take().unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    click_site_action(&mut visual, 5);
+    click_site_action(&mut visual, 6);
     assert!(visual.debug_bounds("project-editor").is_some());
     visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_input("  Web store  ");
@@ -281,14 +281,14 @@ fn project_menu_edits_display_name_without_changing_the_folder(cx: &mut TestAppC
         Some("Web store")
     );
 
-    click_site_action(&mut visual, 4);
+    click_site_action(&mut visual, 5);
     assert!(fixture.0.lock().preferences[Path::new("/work/site")].pinned);
 
     click(&mut visual, "project-group-Client work");
     assert!(visual.debug_bounds("project-row-/work/site").is_some());
     assert!(fixture.0.lock().groups[0].collapsed);
 
-    click_site_action(&mut visual, 6);
+    click_site_action(&mut visual, 7);
     sidebar.read_with(cx, |sidebar, _| {
         assert_eq!(
             sidebar

@@ -75,6 +75,7 @@ pub enum PromptComposerEvent {
     Cancel,
     OpenPromptLibrary,
     CompareModels,
+    RegisterProject(PathBuf),
     WorkspaceChanged(Option<PathBuf>),
     OpenWorkspacePanel(PromptWorkspacePanel),
 }

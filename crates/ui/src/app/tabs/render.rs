@@ -32,6 +32,9 @@ impl TabLabel {
         let theme = cx.theme();
         let key = self.key;
         h_flex()
+            .when(self.project, |tab| {
+                tab.debug_selector(move || format!("tab-project-{index}"))
+            })
             .items_center()
             .gap(px(4.))
             .flex_none()

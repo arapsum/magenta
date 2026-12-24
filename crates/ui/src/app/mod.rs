@@ -516,6 +516,9 @@ impl MainView {
                         });
                     }
                     PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
+                    PromptComposerEvent::RegisterProject(root) => {
+                        main.register_project(root.clone(), window, cx);
+                    }
                     PromptComposerEvent::WorkspaceChanged(root) => {
                         main.change_project(root.clone(), window, cx);
                     }

@@ -90,7 +90,14 @@ impl SidebarView {
                 view,
                 cx,
             ))
-            .child(self.project_button(project, project_icon, activity, view, cx))
+            .child(self.project_button(
+                project,
+                project_icon,
+                has_conversations,
+                activity,
+                view,
+                cx,
+            ))
             .child(self.project_actions(project, active, activity, group_name, view, cx))
             .into_any_element()
     }
@@ -136,20 +143,22 @@ impl SidebarView {
             .into_any_element()
     }
 
-    fn project_button(
+    fn project_labels(
         &self,
         project: &Project,
-        icon: IconName,
+        has_conversations: bool,
+        pinned: bool,
         activity: ProjectActivity,
-        view: &Entity<Self>,
-        cx: &App,
-    ) -> Button {
-        let project_for_click = project.clone();
-        let active = self.active_project.as_ref() == Some(&project.root);
-        let pinned = self.project_is_pinned(&project.root);
-        let view = view.clone();
-        let mut tooltip = format!("Attach {} to this conversation", project.root.display());
-        let mut accessible = project.name.clone();
+    ) -> (String, String) {
+        let action = if !has_conversations {
+            "New chat in"
+        } else if self.expanded_projects.contains(&project.root) {
+            "Collapse chats in"
+        } else {
+            "Expand chats in"
+        };
+        let mut tooltip = format!("{action} {}", project.root.display());
+        let mut accessible = format!("{action} {}", project.name);
         if pinned {
             accessible.push_str(" · Pinned");
         }
@@ -169,6 +178,24 @@ impl SidebarView {
             _ = write!(&mut tooltip, " · {status}");
             _ = write!(&mut accessible, " · {status}");
         }
+        (tooltip, accessible)
+    }
+
+    fn project_button(
+        &self,
+        project: &Project,
+        icon: IconName,
+        has_conversations: bool,
+        activity: ProjectActivity,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> Button {
+        let project_for_click = project.clone();
+        let active = self.active_project.as_ref() == Some(&project.root);
+        let pinned = self.project_is_pinned(&project.root);
+        let view = view.clone();
+        let (tooltip, accessible) =
+            self.project_labels(project, has_conversations, pinned, activity);
         let debug_root = project.root.clone();
         let marker_root = project.root.clone();
 
@@ -242,7 +269,11 @@ impl SidebarView {
             )
             .on_click(move |_, _, cx| {
                 view.update(cx, |sidebar, cx| {
-                    sidebar.activate_project(project_for_click.clone(), cx);
+                    if has_conversations {
+                        sidebar.toggle_project_expanded(project_for_click.root.clone(), cx);
+                    } else {
+                        cx.emit(SidebarEvent::NewProjectChat(project_for_click.clone()));
+                    }
                 });
             })
     }
