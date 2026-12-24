@@ -143,6 +143,7 @@ impl PromptComposer {
                     )
                     .child(
                         Button::new(("remove-prompt-attachment", attachment_id))
+                            .debug_selector(|| "remove-prompt-attachment".into())
                             .ghost()
                             .accessibility_id(format!("remove-attachment-{name}"))
                             .accessibility_label(format!("Remove attachment {name}"))

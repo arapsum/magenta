@@ -322,6 +322,7 @@ impl PromptComposer {
                     "Add up to four reference images",
                     cx,
                 )
+                .debug_selector(|| "prompt-add-images".into())
                 .on_click(window.listener_for(
                     view,
                     move |composer, _, window, cx| {

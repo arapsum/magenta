@@ -76,6 +76,7 @@ impl PromptComposer {
         _window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        let before = self.attachments.len();
         let mut unsupported = 0;
         let mut unreadable = 0;
         let mut too_large = 0;
@@ -111,9 +112,25 @@ impl PromptComposer {
                 title: "Some images were not added",
                 message: "Some selected images were unsupported, unreadable, too large, duplicated, or beyond the four-image limit.",
             }, cx);
+        } else if self.attachments.len() != before {
+            self.images_changed(cx);
         } else {
             cx.notify();
         }
+    }
+
+    fn images_changed(&mut self, cx: &mut Context<'_, Self>) {
+        // A successful picker retry must not resurrect a stale toast when the
+        // draft next becomes active. Leave unrelated validation intact.
+        if self.inline_error.is_some_and(|error| {
+            matches!(
+                error.code,
+                "MAG-ATTACHMENT-SKIPPED" | "MAG-ATTACHMENT-PICKER" | "MAG-ATTACHMENT-COUNT"
+            )
+        }) {
+            self.inline_error = None;
+        }
+        cx.notify();
     }
 
     pub(super) fn remove_attachment(&mut self, path: &Path, cx: &mut Context<'_, Self>) {
@@ -121,7 +138,7 @@ impl PromptComposer {
         self.attachments
             .retain(|attachment| attachment.path != *path);
         if self.attachments.len() != before {
-            cx.notify();
+            self.images_changed(cx);
         }
     }
 }

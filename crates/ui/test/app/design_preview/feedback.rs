@@ -53,18 +53,11 @@ fn export_prompt_feedback_previews() {
         })
         .unwrap();
         save_feedback(&mut cx, handle, &format!("{name}-prompt-ready"));
-        for (state, step) in [
-            (
-                AccountState::Failed {
-                    error: crate::provider_error_presentation(
-                        magenta_core::ProviderErrorKind::Transport,
-                    ),
-                    action: AccountAction::Connect,
-                },
-                "offline",
-            ),
-            (account, "restored"),
-        ] {
+        let offline = AccountState::Failed {
+            error: crate::provider_error_presentation(magenta_core::ProviderErrorKind::Transport),
+            action: AccountAction::Connect,
+        };
+        for (state, step) in [(offline.clone(), "offline"), (account, "restored")] {
             cx.update_window(handle.into(), |_, window, cx| {
                 view.update(cx, |main, cx| {
                     main.account_state = state.clone();
@@ -88,5 +81,17 @@ fn export_prompt_feedback_previews() {
             });
         });
         save_feedback(&mut cx, handle, &format!("{name}-prompt-project-error"));
+        if name == "compact" {
+            cx.update(|cx| crate::settings::update(|s| s.reduce_motion = true, cx));
+            view.update(&mut cx, |main, cx| {
+                main.account_state = offline;
+                main.clear_model_catalog(cx);
+                let picker = crate::MagentaError::AttachmentPicker {
+                    source: anyhow::anyhow!("private picker diagnostic"),
+                };
+                main.present_composer_error(&picker, cx);
+            });
+            save_feedback(&mut cx, handle, "compact-prompt-alerts");
+        }
     }
 }

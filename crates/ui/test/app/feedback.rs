@@ -103,3 +103,83 @@ fn draft_notice_follows_only_its_owner_and_clears_on_edit(cx: &mut TestAppContex
     settle(&visual);
     assert_eq!(notice_count(&mut visual), 0);
 }
+
+#[gpui_kit::test]
+fn correcting_an_image_selection_does_not_replay_the_warning_on_return(cx: &mut TestAppContext) {
+    let (window, view) = setup(cx, super::temporary::connected());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let bad = root.join("README.md");
+    let good = root.join("../../assets/magenta-workbench-empty.png");
+    let pick = |visual: &mut VisualTestContext, paths| {
+        for name in ["prompt-add-menu-trigger", "prompt-add-images"] {
+            let button = visual.debug_bounds(name).expect(name);
+            visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+            visual.run_until_parked();
+        }
+        cx.simulate_path_prompt_response(|options| {
+            assert!(options.files && options.multiple);
+            Some(paths)
+        });
+        settle(visual);
+    };
+    let key = visual.update(|window, cx| {
+        window.activate_window();
+        view.update(cx, |main, cx| {
+            main.tab.composer.update(cx, |composer, cx| {
+                composer.insert_prompt("Describe the image", window, cx);
+            });
+            main.tab.key()
+        })
+    });
+    settle(&visual);
+    pick(&mut visual, vec![bad.clone()]);
+    assert_eq!(notice_count(&mut visual), 1);
+    pick(&mut visual, vec![good.clone()]);
+    visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
+    settle(&visual);
+    visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+    settle(&visual);
+    assert_eq!(notice_count(&mut visual), 0);
+    view.read_with(cx, |main, cx| {
+        let composer = main.tab.composer.read(cx);
+        assert!(composer.inline_error().is_none());
+        assert_eq!(composer.request(cx).unwrap().attachments, [good]);
+    });
+    let other = root.join("../../assets/magenta-compact-export.png");
+    pick(&mut visual, vec![bad, other]);
+    assert_eq!(notice_count(&mut visual), 1);
+    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+    visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+    settle(&visual);
+    assert_eq!(notice_count(&mut visual), 0);
+    view.update(cx, |main, cx| {
+        main.tab.composer.update(cx, |composer, cx| {
+            composer.set_inline_error(crate::error::PROJECT_CHANGED, cx);
+        });
+    });
+    settle(&visual);
+    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+    visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+    settle(&visual);
+    assert_eq!(notice_count(&mut visual), 1);
+}
+
+#[gpui_kit::test]
+fn send_keeps_its_inset_when_a_long_model_becomes_unavailable(cx: &mut TestAppContext) {
+    let ports = super::temporary::connected();
+    ports.models.lock()[0] = model("GPT-6.1-Terra-Long-Context");
+    let (window, view) = setup_at(cx, ports, size(px(360.), px(760.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    settle(&visual);
+    let surface = visual.debug_bounds("prompt-composer-surface").unwrap();
+    let ready = visual.debug_bounds("prompt-submit").unwrap();
+    let picker = visual.debug_bounds("prompt-model-selector").unwrap();
+    assert!(ready.right() <= surface.right() - px(10.));
+    assert!(picker.right() + px(5.) <= ready.left());
+    view.update(cx, super::super::MainView::clear_model_catalog);
+    settle(&visual);
+    assert_eq!(visual.debug_bounds("prompt-submit").unwrap(), ready);
+}

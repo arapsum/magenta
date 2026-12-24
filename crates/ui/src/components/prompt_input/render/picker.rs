@@ -48,7 +48,7 @@ impl PromptComposer {
             .tooltip(model_label.clone())
             .h(px(32.))
             .min_w_0()
-            .max_w(px(240.))
+            .max_w_full()
             .px(px(if self.narrow_layout { 5. } else { 10. }))
             .gap(px(if self.narrow_layout { 4. } else { 7. }))
             .rounded(px(6.))
@@ -86,6 +86,13 @@ impl PromptComposer {
         let open_view = view.downgrade();
         Popover::new("prompt-model-picker")
             .anchor(Anchor::BottomRight)
+            // The popover wrapper participates in footer layout. Let it
+            // shrink before the 32 px Send target loses its inset.
+            .trigger_style(
+                gpui_kit::StyleRefinement::default()
+                    .min_w_0()
+                    .max_w(px(240.)),
+            )
             .trigger(trigger)
             .track_focus(&self.model_picker.search.focus_handle(cx))
             .appearance(false)
