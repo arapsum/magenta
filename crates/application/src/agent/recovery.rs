@@ -89,7 +89,7 @@ impl RunWorkspaceAgent {
 
     // Failed restores (including missing folders) do not own a live overlay.
     // Check the durable records too before creating a new turn in this project.
-    pub(super) async fn ensure_review_available(&self, root: &Path) -> Result<(), WorkspaceError> {
+    pub(crate) async fn ensure_review_available(&self, root: &Path) -> Result<(), WorkspaceError> {
         let Some((workspace, store)) = &self.workspace_sessions else {
             return Ok(());
         };
