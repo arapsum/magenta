@@ -104,6 +104,19 @@ fn draft_notice_follows_only_its_owner_and_clears_on_edit(cx: &mut TestAppContex
     assert_eq!(notice_count(&mut visual), 0);
 }
 
+fn pick(visual: &mut VisualTestContext, cx: &TestAppContext, paths: Vec<std::path::PathBuf>) {
+    for name in ["prompt-add-menu-trigger", "prompt-add-images"] {
+        let button = visual.debug_bounds(name).expect(name);
+        visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+    }
+    cx.simulate_path_prompt_response(|options| {
+        assert!(options.files && options.multiple);
+        Some(paths)
+    });
+    settle(visual);
+}
+
 #[gpui_kit::test]
 fn correcting_an_image_selection_does_not_replay_the_warning_on_return(cx: &mut TestAppContext) {
     let (window, view) = setup(cx, super::temporary::connected());
@@ -112,18 +125,6 @@ fn correcting_an_image_selection_does_not_replay_the_warning_on_return(cx: &mut 
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let bad = root.join("README.md");
     let good = root.join("../../assets/magenta-workbench-empty.png");
-    let pick = |visual: &mut VisualTestContext, paths| {
-        for name in ["prompt-add-menu-trigger", "prompt-add-images"] {
-            let button = visual.debug_bounds(name).expect(name);
-            visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
-            visual.run_until_parked();
-        }
-        cx.simulate_path_prompt_response(|options| {
-            assert!(options.files && options.multiple);
-            Some(paths)
-        });
-        settle(visual);
-    };
     let key = visual.update(|window, cx| {
         window.activate_window();
         view.update(cx, |main, cx| {
@@ -134,9 +135,9 @@ fn correcting_an_image_selection_does_not_replay_the_warning_on_return(cx: &mut 
         })
     });
     settle(&visual);
-    pick(&mut visual, vec![bad.clone()]);
+    pick(&mut visual, cx, vec![bad.clone()]);
     assert_eq!(notice_count(&mut visual), 1);
-    pick(&mut visual, vec![good.clone()]);
+    pick(&mut visual, cx, vec![good.clone()]);
     visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
     settle(&visual);
     visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
@@ -148,7 +149,7 @@ fn correcting_an_image_selection_does_not_replay_the_warning_on_return(cx: &mut 
         assert_eq!(composer.request(cx).unwrap().attachments, [good]);
     });
     let other = root.join("../../assets/magenta-compact-export.png");
-    pick(&mut visual, vec![bad, other]);
+    pick(&mut visual, cx, vec![bad, other]);
     assert_eq!(notice_count(&mut visual), 1);
     let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
     visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
@@ -182,4 +183,120 @@ fn send_keeps_its_inset_when_a_long_model_becomes_unavailable(cx: &mut TestAppCo
     view.update(cx, super::super::MainView::clear_model_catalog);
     settle(&visual);
     assert_eq!(visual.debug_bounds("prompt-submit").unwrap(), ready);
+}
+
+#[gpui_kit::test]
+fn removing_a_failed_image_clears_send_failures_before_returning(cx: &mut TestAppContext) {
+    use magenta_application::SendMessageError;
+    use magenta_core::{StorageError, StorageErrorKind};
+
+    let (window, view) = setup(cx, super::temporary::connected());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let key = visual.update(|window, cx| {
+        window.activate_window();
+        view.update(cx, |main, cx| {
+            main.tab.composer.update(cx, |composer, cx| {
+                composer.insert_prompt("Describe this", window, cx);
+            });
+            main.tab.key()
+        })
+    });
+    settle(&visual);
+    let good = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/magenta-workbench-empty.png");
+    for (kind, keep_another) in [
+        (StorageErrorKind::AttachmentUnreadable, false),
+        (StorageErrorKind::UnsupportedAttachment, false),
+        (StorageErrorKind::AnimatedImage, false),
+        (StorageErrorKind::AttachmentTooLarge, false),
+        (StorageErrorKind::AttachmentUnreadable, true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let image = dir.path().join("example.png");
+        std::fs::copy(&good, &image).unwrap();
+        pick(&mut visual, cx, vec![image]);
+        let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+        if keep_another {
+            pick(&mut visual, cx, vec![good.clone()]);
+        }
+        dir.close().unwrap();
+        // Inject the storage failure at the same boundary as a failed send.
+        let failure = crate::MagentaError::SendMessage {
+            source: SendMessageError::Storage(StorageError::new(
+                kind,
+                std::io::Error::other("private path"),
+            )),
+        };
+        if matches!(
+            kind,
+            StorageErrorKind::UnsupportedAttachment | StorageErrorKind::AnimatedImage
+        ) {
+            assert_eq!(
+                failure.presentation().message,
+                crate::error::SUPPORTED_IMAGE_GUIDANCE
+            );
+        }
+        view.update(cx, |main, cx| main.present_composer_error(&failure, cx));
+        assert_eq!(notice_count(&mut visual), 1);
+        visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+        settle(&visual);
+        visual.update(|window, cx| view.update(cx, |main, cx| main.open_new_chat(window, cx)));
+        settle(&visual);
+        visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+        settle(&visual);
+        assert_eq!(notice_count(&mut visual), 0, "{kind:?}");
+        view.read_with(cx, |main, cx| {
+            let composer = main.tab.composer.read(cx);
+            assert_eq!(composer.prompt_text(cx), "Describe this");
+            assert_eq!(
+                composer.request(cx).unwrap().attachments,
+                if keep_another {
+                    vec![good.clone()]
+                } else {
+                    vec![]
+                }
+            );
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn image_picker_explains_the_rejection_without_exposing_paths(cx: &mut TestAppContext) {
+    let (window, view) = setup(cx, super::temporary::connected());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let image = root.join("../../assets/magenta-workbench-empty.png");
+    let dir = tempfile::tempdir().unwrap();
+    let large = dir.path().join("private.png");
+    std::fs::File::create(&large)
+        .unwrap()
+        .set_len(11 * 1024 * 1024)
+        .unwrap();
+    pick(&mut visual, cx, vec![image.clone()]);
+    for (paths, expected) in [
+        (
+            vec![dir.path().join("private.gif")],
+            vec!["PNG", "JPEG", "WebP"],
+        ),
+        (
+            vec![dir.path().join("private.txt"), large.clone()],
+            vec!["PNG", "JPEG", "WebP", "10 MiB"],
+        ),
+        (vec![image], vec!["already"]),
+        (vec![large], vec!["10 MiB"]),
+        (vec![dir.path().join("private-missing.jpeg")], vec!["read"]),
+    ] {
+        pick(&mut visual, cx, paths);
+        let error = view.read_with(cx, |main, cx| {
+            main.tab.composer.read(cx).inline_error().unwrap()
+        });
+        for text in expected {
+            assert!(error.message.contains(text), "{error:?}");
+        }
+        assert!(!error.message.contains("GIF"), "{error:?}");
+        assert!(!error.message.contains("private"));
+        assert_eq!(notice_count(&mut visual), 1);
+    }
 }

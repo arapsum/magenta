@@ -7,6 +7,8 @@ use magenta_application::{
 };
 use magenta_core::{ProviderError, ProviderId};
 
+pub const SUPPORTED_IMAGE_GUIDANCE: &str = "Choose a PNG, JPEG or WebP image.";
+
 /// The errors that can cross Magenta's subsystem boundaries.
 ///
 /// Each variant preserves its technical source for diagnostics. User-facing
@@ -408,13 +410,13 @@ const fn send_message_presentation(source: &SendMessageError) -> ErrorPresentati
                 code: "MAG-ATTACHMENT-TYPE",
                 severity: ErrorSeverity::Warning,
                 title: "Unsupported image",
-                message: "Use a PNG, JPEG, WebP, or non-animated GIF image.",
+                message: SUPPORTED_IMAGE_GUIDANCE,
             },
             StorageErrorKind::AnimatedImage => ErrorPresentation {
                 code: "MAG-ATTACHMENT-ANIMATED",
                 severity: ErrorSeverity::Warning,
                 title: "Animated GIF not supported",
-                message: "Attach a still image instead.",
+                message: SUPPORTED_IMAGE_GUIDANCE,
             },
             StorageErrorKind::AttachmentTooLarge => ErrorPresentation {
                 code: "MAG-ATTACHMENT-SIZE",

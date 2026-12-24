@@ -105,28 +105,49 @@ impl PromptComposer {
 
         let skipped = unsupported + unreadable + too_large + duplicates + overflow;
         if skipped > 0 {
-            let _ = (unsupported, unreadable, too_large, duplicates, overflow);
-            self.set_inline_error(ErrorPresentation {
-                code: "MAG-ATTACHMENT-SKIPPED",
-                severity: crate::ErrorSeverity::Warning,
-                title: "Some images were not added",
-                message: "Some selected images were unsupported, unreadable, too large, duplicated, or beyond the four-image limit.",
-            }, cx);
+            let message = if skipped == unsupported {
+                crate::error::SUPPORTED_IMAGE_GUIDANCE
+            } else if skipped == unreadable {
+                "Check that Magenta can read the selected files."
+            } else if skipped == too_large {
+                "Choose images of 10 MiB or less each."
+            } else if skipped == duplicates {
+                "The selected images are already attached."
+            } else if skipped == overflow {
+                "Remove an image first. Each message can include up to four."
+            } else {
+                "Choose up to four different, readable PNG, JPEG or WebP files of 10 MiB or less each."
+            };
+            self.set_inline_error(
+                ErrorPresentation {
+                    code: "MAG-ATTACHMENT-SKIPPED",
+                    severity: crate::ErrorSeverity::Warning,
+                    title: if skipped == 1 {
+                        "Image not added"
+                    } else {
+                        "Some images were not added"
+                    },
+                    message,
+                },
+                cx,
+            );
         } else if self.attachments.len() != before {
-            self.images_changed(cx);
+            self.images_changed(before, cx);
         } else {
             cx.notify();
         }
     }
 
-    fn images_changed(&mut self, cx: &mut Context<'_, Self>) {
-        // A successful picker retry must not resurrect a stale toast when the
-        // draft next becomes active. Leave unrelated validation intact.
+    fn images_changed(&mut self, previous_count: usize, cx: &mut Context<'_, Self>) {
+        // Adding a file can resolve a picker warning. Removing one also
+        // invalidates the previous send result for the old set of files.
+        // The next send validates the remaining images again.
+        let removed = self.attachments.len() < previous_count;
         if self.inline_error.is_some_and(|error| {
             matches!(
                 error.code,
                 "MAG-ATTACHMENT-SKIPPED" | "MAG-ATTACHMENT-PICKER" | "MAG-ATTACHMENT-COUNT"
-            )
+            ) || (removed && error.code.starts_with("MAG-ATTACHMENT-"))
         }) {
             self.inline_error = None;
         }
@@ -138,7 +159,7 @@ impl PromptComposer {
         self.attachments
             .retain(|attachment| attachment.path != *path);
         if self.attachments.len() != before {
-            self.images_changed(cx);
+            self.images_changed(before, cx);
         }
     }
 }
