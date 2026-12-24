@@ -145,3 +145,65 @@ fn export_reading_previews() {
         save(&mut cx, handle, name);
     }
 }
+
+#[test]
+#[ignore = "Exports rich answers and a focused draft beside a saved conversation"]
+fn export_typography_previews() {
+    let answer = r#"### Reading the timing report
+
+Start with the **median** for a typical request. The busiest routes can hide a slower path in the overall average. Check each path in `src/routes.rs` against the same sample.
+
+> The report includes successful requests only. Count timeouts separately.
+
+| Route | Median | 95th percentile |
+| --- | ---: | ---: |
+| List tasks | 12 ms | 49 ms |
+| Search | 31 ms | 96 ms |
+
+The arithmetic mean for $n$ samples is
+
+$$
+\bar{x} = \frac{1}{n} \sum_{i=1}^n x_i
+$$
+
+1. Sort the durations and keep duplicate values.
+2. Compare the **same route** before and after the change.
+
+```rust
+fn median(sorted: &[u64]) -> Option<u64> {
+    sorted.get(sorted.len() / 2).copied()
+}
+```
+
+For even sample counts this returns the upper middle value."#;
+    for (mode, name) in [
+        (AppearanceMode::Dark, "dark"),
+        (AppearanceMode::Light, "light"),
+    ] {
+        let (mut cx, handle, view) = preview(mode, (1440., 1000.), false);
+        load_titled_turns(
+            &mut cx,
+            &view,
+            "Route timing report",
+            &[
+                (MessageRole::User, "Which route should we look at first?"),
+                (MessageRole::Assistant, answer),
+            ],
+        );
+        save(&mut cx, handle, &format!("{name}-typography"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| main.open_split(None, window, cx));
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.input(
+                "Compare the search results.\nInclude the timeout count.",
+                cx,
+            );
+            assert!(view.read(cx).other_pane_key().is_some());
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-split-draft"));
+    }
+}
