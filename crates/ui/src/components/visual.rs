@@ -5,7 +5,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     App, FocusHandle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Window, div, linear_color_stop, linear_gradient, px, rgb, rgba,
+    Styled as _, Window, div, linear_color_stop, linear_gradient, px, rgb,
 };
 
 #[derive(IntoElement)]
@@ -84,8 +84,8 @@ pub fn composer_surface(focused: bool, cx: &App) -> gpui_kit::Div {
         } else {
             cx.theme().input.opacity(0.85)
         })
-        .bg(surface(SurfaceLevel::Raised, cx))
-        .shadow(vec![box_shadow(0., 2., 4., -1., rgba(0x0000_0012).into())])
+        .bg(surface(SurfaceLevel::Composer, cx))
+        .shadow(elevation(Elevation::Composer, cx))
 }
 
 pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
@@ -112,48 +112,68 @@ pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SurfaceLevel {
     Recessed,
+    Base,
+    Navigation,
     Raised,
+    Composer,
     Floating,
 }
 
 pub fn surface(level: SurfaceLevel, cx: &App) -> Hsla {
-    if !cx.theme().is_dark() {
-        return match level {
-            SurfaceLevel::Recessed => cx.theme().muted,
-            SurfaceLevel::Raised => cx.theme().secondary,
-            SurfaceLevel::Floating => cx.theme().popover,
-        };
-    }
-
+    let theme = cx.theme();
     match level {
-        SurfaceLevel::Recessed => cx.theme().background,
-        SurfaceLevel::Raised => cx.theme().secondary,
-        SurfaceLevel::Floating => cx.theme().popover,
+        SurfaceLevel::Recessed => theme.tab_bar_segmented,
+        SurfaceLevel::Base => theme.background,
+        SurfaceLevel::Navigation => theme.sidebar,
+        SurfaceLevel::Raised => theme.secondary,
+        SurfaceLevel::Composer => theme.group_box,
+        SurfaceLevel::Floating => theme.popover,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Elevation {
+    Control,
+    Composer,
+    Floating,
+}
+
+/// Light falls from above. A fine top edge and a short contact shadow
+/// anchor the surface even when there is little room for the penumbra.
+pub fn elevation(level: Elevation, cx: &App) -> Vec<gpui_kit::BoxShadow> {
+    let theme = cx.theme();
+    if !theme.shadow {
+        return Vec::new();
+    }
+    let dark = theme.is_dark();
+    let ink = Hsla::black();
+    let edge = box_shadow(
+        0.,
+        1.,
+        0.,
+        0.,
+        Hsla::white().opacity(if dark { 0.07 } else { 0.65 }),
+    )
+    .inset();
+    let contact = box_shadow(0., 2., 4., -1., ink.opacity(if dark { 0.28 } else { 0.09 }));
+    let ambient = |y, blur, spread, opacity| box_shadow(0., y, blur, spread, ink.opacity(opacity));
+    match level {
+        Elevation::Control => vec![edge, contact],
+        Elevation::Composer => vec![
+            edge,
+            ambient(7., 19., -6., if dark { 0.34 } else { 0.13 }),
+            contact,
+        ],
+        Elevation::Floating => vec![
+            edge,
+            ambient(16., 42., -10., if dark { 0.48 } else { 0.19 }),
+            ambient(4., 10., -3., if dark { 0.36 } else { 0.10 }),
+        ],
     }
 }
 
 pub fn floating_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
-    let dark = cx.theme().is_dark();
-    vec![
-        box_shadow(
-            0.,
-            12.,
-            32.,
-            -12.,
-            rgba(0x0000_00ff)
-                .opacity(if dark { 0.32 } else { 0.08 })
-                .into(),
-        ),
-        box_shadow(
-            0.,
-            2.,
-            6.,
-            -2.,
-            rgba(0x0000_00ff)
-                .opacity(if dark { 0.24 } else { 0.04 })
-                .into(),
-        ),
-    ]
+    elevation(Elevation::Floating, cx)
 }
 
 pub fn empty_state(

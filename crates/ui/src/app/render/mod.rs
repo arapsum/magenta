@@ -1,5 +1,7 @@
 mod recent;
 
+use crate::components::visual::{SurfaceLevel, surface};
+
 use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
@@ -107,7 +109,7 @@ impl MainView {
                         .min_h_0()
                         .min_w_0()
                         .overflow_hidden()
-                        .bg(cx.theme().tokens.background.background)
+                        .bg(surface(SurfaceLevel::Base, cx))
                         .child(
                             self.render_panes(
                                 v_flex()
@@ -340,7 +342,7 @@ impl MainView {
             .flex()
             .flex_row()
             .size_full()
-            .bg(cx.theme().tokens.background.background)
+            .bg(surface(SurfaceLevel::Base, cx))
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
             .child(self.main_panel(content, panel_width, viewport.height, cx))
             .when(self.finder_open.is_open(), |this| {

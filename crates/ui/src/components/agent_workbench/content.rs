@@ -203,7 +203,7 @@ impl AgentWorkbench {
             v_flex()
                 .size_full()
                 .bg(crate::components::visual::surface(
-                    crate::components::visual::SurfaceLevel::Raised,
+                    crate::components::visual::SurfaceLevel::Navigation,
                     cx,
                 ))
                 .child(tree)
@@ -220,7 +220,7 @@ impl AgentWorkbench {
                                 .border_r_1()
                                 .border_color(cx.theme().foreground.opacity(0.06))
                                 .bg(crate::components::visual::surface(
-                                    crate::components::visual::SurfaceLevel::Raised,
+                                    crate::components::visual::SurfaceLevel::Navigation,
                                     cx,
                                 ))
                                 .child(tree),

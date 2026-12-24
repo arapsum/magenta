@@ -2,7 +2,7 @@ mod periods;
 
 use super::state::TitleAction;
 use super::*;
-use crate::components::provider_icon;
+use crate::components::{provider_icon, visual};
 
 impl SidebarView {
     pub(super) fn brand_header(view: Entity<Self>, cx: &App) -> AnyElement {
@@ -566,7 +566,7 @@ impl SidebarView {
                         .text_color(cx.theme().muted_foreground)
                         .when(selected, |this| {
                             this.bg(cx.theme().popover)
-                                .shadow_sm()
+                                .shadow(visual::elevation(visual::Elevation::Control, cx))
                                 .text_color(cx.theme().foreground)
                         })
                         .on_click(move |_, _, cx| {
