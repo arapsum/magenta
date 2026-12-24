@@ -90,7 +90,7 @@ impl TaskPanel {
                             .h_full()
                             .when_some(
                                 self.selected_task().filter(|_| self.preview.is_none()),
-                                |column, task| column.child(self.toolbar(task, cx)),
+                                |column, task| column.child(self.toolbar(task, compact, cx)),
                             )
                             .child(self.body(cx))
                             .when_some(self.error.as_ref(), |column, error| {
@@ -353,7 +353,7 @@ impl TaskPanel {
         .into_any_element()
     }
 
-    fn toolbar(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+    fn toolbar(&self, task: &ProjectTask, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let latest = self.latest();
         let (label, color) = if self.revision == latest {
             self.status(task, cx)
@@ -374,7 +374,11 @@ impl TaskPanel {
                 div()
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!("·  #{}  ·  You own this task", task.id())),
+                    .child(if compact {
+                        format!("·  #{}", task.id())
+                    } else {
+                        format!("·  #{}  ·  You own this task", task.id())
+                    }),
             )
             .child(div().flex_1())
             .when(latest > 0, |row| {

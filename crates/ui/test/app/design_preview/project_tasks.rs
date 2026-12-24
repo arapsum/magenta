@@ -1,4 +1,4 @@
-//! Render the local board with fictitious task artifacts and no network calls.
+//! Native previews use fictional tasks and a disposable loopback room.
 use super::*;
 use magenta_core::project_tasks::{Change, Contribution, Step, TaskStore};
 use std::path::Path;
@@ -90,4 +90,108 @@ fn export_project_task_previews() {
             save(&mut cx, handle, &format!("{name}-{id}"));
         }
     }
+}
+
+#[test]
+#[ignore = "Renders a disposable local room and build queue over loopback"]
+fn export_project_collaboration_previews() {
+    use magenta_application::rooms::{RoomBinding, RoomHost};
+    use magenta_core::task_queue::{Change as QueueChange, Definition};
+    let (mut cx, handle, view) = preview(AppearanceMode::Dark, (1240., 840.), false);
+    let dir = tempfile::tempdir().unwrap();
+    let profile = dir.path().join("profile");
+    let project = dir.path().join("hono");
+    std::fs::create_dir(&project).unwrap();
+    let (host, owner) = RoomHost::create(&profile, "Hono API", "Morgan").unwrap();
+    RoomBinding {
+        credentials: owner.credentials().clone(),
+        host: true,
+    }
+    .save(&profile, &project)
+    .unwrap();
+    let (queue, room) = cx
+        .update_window(handle.into(), |_, window, cx| {
+            crate::set_project_room_profile(profile, cx);
+            view.update(cx, |main, cx| {
+                let store = main.task_store.clone();
+                sample(store.as_ref(), &project);
+                let mut board = store.load(&project).unwrap();
+                for (index, title) in ["Document task routes", "Review examples"]
+                    .into_iter()
+                    .enumerate()
+                {
+                    let work = Definition {
+                        title: title.into(),
+                        instructions: "Cover an invalid ID and verify the response code.".into(),
+                        prerequisites: (1..=u64::try_from(index).unwrap()).collect(),
+                    };
+                    board = store
+                        .update(
+                            &project,
+                            Change::Queue(board.tasks()[0].version(), QueueChange::Add(work)),
+                        )
+                        .unwrap();
+                }
+                share_preview(&owner, &board);
+                drop(host);
+                main.open_task_queue(project.clone(), board.tasks()[0].clone(), window, cx);
+                main.launch_room(project.clone(), cx).unwrap();
+                (
+                    main.task_queue_windows[0].window,
+                    crate::app::rooms::window_for(&project, cx),
+                )
+            })
+        })
+        .unwrap();
+    save(&mut cx, queue, "dark-build-queue");
+    save(&mut cx, room, "dark-room-lobby");
+    for (id, name) in [
+        ("room-resume", "tasks"),
+        ("room-review", "review"),
+        ("room-file-0", "diff"),
+        ("room-people", "people"),
+    ] {
+        cx.update_window(room.into(), |_, window, cx| window.click(id, cx))
+            .unwrap();
+        save(&mut cx, room, &format!("dark-room-{name}"));
+    }
+    cx.update_window(room.into(), |_, window, cx| window.click("room-leave", cx))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+fn share_preview(
+    owner: &magenta_application::rooms::RoomClient,
+    board: &magenta_core::project_tasks::TaskBoard,
+) {
+    use magenta_application::rooms::{LineRange, RoomAction, RoomClient, RoomRole, SharedDiff};
+    use magenta_core::handoff::Packet;
+    let reviewer = RoomClient::join(
+        owner.credentials().endpoint,
+        &owner.invite(RoomRole::Reviewer).unwrap(),
+        "Alex",
+    )
+    .unwrap();
+    for task in board.tasks() {
+        let packet = Packet::from_task(task).unwrap();
+        owner
+            .send(RoomAction::PublishTask {
+                task_id: packet.task_id().into(),
+                revision_id: packet.revision_id().into(),
+                packet: packet.encode().unwrap(),
+            })
+            .unwrap();
+    }
+    let task_id = board.tasks().last().unwrap().portable_id();
+    let diff=SharedDiff{
+        task_id:task_id.into(),path:"src/app.js".into(),version:"5d7349b8".into(),
+        text:"@@ -6,3 +6,6 @@\n const tasks = new Map();\n+app.patch('/tasks/:id', async c => {\n+  const task = tasks.get(c.req.param('id'));\n+  if (!task) return c.notFound();\n+  return c.json(task);\n+});".into(),
+    };
+    owner
+        .send(RoomAction::PublishDiff {
+            diff: diff.clone(),
+            expected_version: None,
+        })
+        .unwrap();
+    reviewer.send(RoomAction::AddFinding{task_id:task_id.into(),path:diff.path,version:diff.version,range:LineRange{start:4,end:6},agent:None,text:"Validate the request before changing the task. Can we cover a missing title in a regression test?".into()}).unwrap();
 }
