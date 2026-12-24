@@ -23,9 +23,13 @@ impl MainView {
         } else {
             accessibility_label
         };
-        let title = highlighted_text(result.title.clone(), result.title_highlights.clone());
+        let title = highlighted_text(result.title.clone(), result.title_highlights.clone(), cx);
         let has_snippet = !result.snippet.is_empty();
-        let snippet = highlighted_text(result.snippet.clone(), result.snippet_highlights.clone());
+        let snippet = highlighted_text(
+            result.snippet.clone(),
+            result.snippet_highlights.clone(),
+            cx,
+        );
         let selected_result = result;
         let content = self.finder_conversation_content(title, snippet, has_snippet, updated, cx);
         Button::new((prefix, id))

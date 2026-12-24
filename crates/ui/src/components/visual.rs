@@ -262,7 +262,6 @@ pub fn inline_highlight(cx: &App) -> gpui_kit::HighlightStyle {
     let theme = cx.theme();
     gpui_kit::HighlightStyle {
         color: Some(theme.accent_foreground),
-        background_color: Some(theme.secondary.blend(theme.magenta.opacity(0.065))),
         ..Default::default()
     }
 }

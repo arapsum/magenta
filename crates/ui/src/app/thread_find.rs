@@ -435,6 +435,7 @@ impl MainView {
                         .child(super::finder::highlighted_text(
                             hit.snippet.clone(),
                             hit.snippet_highlights.clone(),
+                            cx,
                         )),
                 );
         }

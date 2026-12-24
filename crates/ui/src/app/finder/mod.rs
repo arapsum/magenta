@@ -610,7 +610,11 @@ impl MainView {
     }
 }
 
-pub(super) fn highlighted_text(text: String, ranges: Vec<std::ops::Range<usize>>) -> StyledText {
+pub(super) fn highlighted_text(
+    text: String,
+    ranges: Vec<std::ops::Range<usize>>,
+    cx: &gpui_kit::App,
+) -> StyledText {
     // Preserve the byte offsets used by the search highlights. A Markdown
     // block still gets one preview line in the finder and the thread bar.
     let breaks = ['\n', '\r', '\t'];
@@ -623,6 +627,8 @@ pub(super) fn highlighted_text(text: String, ranges: Vec<std::ops::Range<usize>>
         (
             range,
             HighlightStyle {
+                color: Some(cx.theme().accent_foreground),
+                background_color: Some(cx.theme().accent),
                 font_weight: Some(FontWeight::BOLD),
                 ..Default::default()
             },
