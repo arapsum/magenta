@@ -351,3 +351,58 @@ fn activity_modes_change_completed_timelines_and_keep_exceptions(cx: &mut TestAp
         })
         .unwrap();
 }
+
+#[gpui_kit::test]
+fn live_math_only_queues_new_and_replaced_assistant_messages(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::settings::init(cx);
+    });
+    let window = cx.open_window(size(px(900.), px(640.)), |window, cx| {
+        let composer = cx.new(|cx| PromptComposer::new(window, cx));
+        ConversationView::new(composer, window, cx)
+    });
+    window
+        .update(cx, |view, _, cx| {
+            let history = (1..=32)
+                .map(|id| message(id, MessageRole::Assistant, MessageStatus::Complete))
+                .collect();
+            view.load(
+                ConversationThread {
+                    conversation: conversation(),
+                    messages: history,
+                },
+                cx,
+            );
+            // A distinct uncached formula in every history row exposes a rescan.
+            for (index, row) in view.messages.iter_mut().enumerate() {
+                row.message.content = format!("$x_{index}$");
+            }
+            for (step, formula) in ["$a$", "$b$"].into_iter().enumerate() {
+                let mut reply = message(33, MessageRole::Assistant, MessageStatus::Streaming);
+                reply.content = formula.into();
+                view.apply_live_run(
+                    LiveRunSnapshot {
+                        conversation: conversation(),
+                        messages: vec![LiveRunMessage {
+                            message: reply,
+                            sequence: Some(magenta_core::MessageSequence(33)),
+                            created_at: magenta_core::Timestamp(33),
+                            generation: conversation().generation,
+                            omitted_context_messages: 0,
+                            replaces: None,
+                        }],
+                        streaming_message: Some(MessageId(33)),
+                        generation_progress: None,
+                        agent_controller: None,
+                        workspace_review_status: None,
+                        pending_agent_approval: None,
+                        live_commands: HashMap::new(),
+                    },
+                    cx,
+                );
+                assert_eq!(view.math_tasks.len(), step + 1);
+            }
+        })
+        .unwrap();
+}

@@ -310,6 +310,7 @@ enum TraceDisclosureOverride {
 
 struct RenderedMessage {
     message: Message,
+    math_keys: Vec<FormulaKey>,
     created_at: magenta_core::Timestamp,
     markdown: Option<Entity<TextViewState>>,
     markdown_source: Option<String>,

@@ -171,8 +171,6 @@ impl ConversationView {
         }
         self.pending_agent_approval = snapshot.pending_agent_approval;
         self.live_commands = snapshot.live_commands;
-        self.queue_math_for_messages(0..self.messages.len(), cx);
-
         if self.messages.len() > old_count {
             self.list_state
                 .splice(old_count..old_count, self.messages.len() - old_count);
@@ -181,6 +179,16 @@ impl ConversationView {
         }
         changed_indices.sort_unstable();
         changed_indices.dedup();
+        // A live snapshot only owns the current turn. Keep history out of
+        // the parser even if the formula render cache already has its keys.
+        self.queue_math_for_messages(
+            changed_indices
+                .iter()
+                .copied()
+                .filter(|&index| index < old_count)
+                .chain(old_count..self.messages.len()),
+            cx,
+        );
         for index in changed_indices {
             self.list_state.remeasure_items(index..index + 1);
         }
@@ -610,6 +618,7 @@ impl ConversationView {
         };
         RenderedMessage {
             message,
+            math_keys: Vec::new(),
             created_at: magenta_core::Timestamp(chrono::Local::now().timestamp_millis()),
             markdown,
             markdown_source,

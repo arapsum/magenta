@@ -1,7 +1,7 @@
 mod parsing;
 
 use std::{
-    collections::{HashMap, hash_map::DefaultHasher},
+    collections::{HashMap, HashSet, hash_map::DefaultHasher},
     hash::{Hash, Hasher},
     sync::Arc,
 };
@@ -98,22 +98,44 @@ pub(super) struct MathCache {
 }
 
 impl MathCache {
-    pub(super) fn begin(&self, key: FormulaKey) -> bool {
+    pub(super) fn begin<'a>(
+        &self,
+        key: FormulaKey,
+        live_keys: impl FnOnce() -> HashSet<&'a FormulaKey>,
+    ) -> bool {
         let mut formulas = self.formulas.lock();
         if formulas.contains_key(&key) {
             return false;
         }
 
         if formulas.len() >= MAX_CACHE_ENTRIES {
-            formulas.clear();
+            // Reclaim superseded stream fragments before evicting anything
+            // still in the transcript. Leave a full page of live formulas
+            // intact and use the existing TeX fallback for excess keys.
+            drop(formulas);
+            let live = live_keys();
+            formulas = self.formulas.lock();
+            formulas.retain(|key, _| live.contains(key));
+            if formulas.len() >= MAX_CACHE_ENTRIES {
+                return false;
+            }
         }
         formulas.insert(key, FormulaState::Pending);
         true
     }
 
-    pub(super) fn complete(&self, key: FormulaKey, result: Result<RenderedFormula, MathError>) {
+    pub(super) fn complete(
+        &self,
+        key: &FormulaKey,
+        result: Result<RenderedFormula, MathError>,
+    ) -> bool {
         let state = result.map_or(FormulaState::Failed, FormulaState::Ready);
-        self.formulas.lock().insert(key, state);
+        // A discarded fragment can finish after reclamation.
+        if let Some(entry) = self.formulas.lock().get_mut(key) {
+            *entry = state;
+            return true;
+        }
+        false
     }
 
     fn rendered(&self, key: &FormulaKey) -> Option<RenderedFormula> {
