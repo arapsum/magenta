@@ -19,6 +19,7 @@ mod prompts;
 mod regenerate_message;
 pub mod rooms;
 mod send_message;
+pub mod session_reader;
 pub mod task_queue;
 mod text_files;
 pub mod trace;

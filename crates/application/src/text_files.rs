@@ -88,6 +88,10 @@ impl TextFileError {
 ///
 /// Returns an error for unreadable, protected, non-regular, oversized, or non-text files.
 pub fn read_text_file(path: &Path) -> Result<TextFile, TextFileError> {
+    read_bounded_text(path, MAX_TEXT_FILE_BYTES)
+}
+
+pub(super) fn read_bounded_text(path: &Path, limit: u64) -> Result<TextFile, TextFileError> {
     if !path.is_absolute() || path.components().any(|part| part == Component::ParentDir) {
         return Err(TextFileError::NotRegular);
     }
@@ -95,12 +99,12 @@ pub fn read_text_file(path: &Path) -> Result<TextFile, TextFileError> {
     if protected_text_path(path) {
         return Err(TextFileError::Protected);
     }
-    check_metadata(&fs::symlink_metadata(path)?)?;
+    check_metadata(&fs::symlink_metadata(path)?, limit)?;
     let file = open_file(path)?;
-    check_metadata(&file.metadata()?)?;
+    check_metadata(&file.metadata()?, limit)?;
     let mut bytes = Vec::new();
-    file.take(MAX_TEXT_FILE_BYTES + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_TEXT_FILE_BYTES {
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
         return Err(TextFileError::TooLarge);
     }
     let text = String::from_utf8(bytes).map_err(|_| TextFileError::NotText)?;
@@ -118,11 +122,11 @@ pub fn read_text_file(path: &Path) -> Result<TextFile, TextFileError> {
     Ok(TextFile { name, text })
 }
 
-fn check_metadata(metadata: &fs::Metadata) -> Result<(), TextFileError> {
+fn check_metadata(metadata: &fs::Metadata, limit: u64) -> Result<(), TextFileError> {
     if !metadata.is_file() {
         return Err(TextFileError::NotRegular);
     }
-    if metadata.len() > MAX_TEXT_FILE_BYTES {
+    if metadata.len() > limit {
         return Err(TextFileError::TooLarge);
     }
     Ok(())
@@ -204,7 +208,7 @@ fn open_file(path: &Path) -> Result<File, TextFileError> {
         }
     }
     let file = File::open(path)?;
-    check_metadata(&fs::symlink_metadata(path)?)?;
+    check_metadata(&fs::symlink_metadata(path)?, u64::MAX)?;
     Ok(file)
 }
 
