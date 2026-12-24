@@ -202,7 +202,7 @@ impl MarkdownViewer {
         self.hovered_selection = None;
         self.status = None;
         self.show_notes = false;
-        self.text.update(cx, |text, cx| text.clear_selection(cx));
+        self.text.update(cx, TextViewState::clear_selection);
         self.highlight_notes(cx);
         cx.notify();
     }
@@ -355,7 +355,7 @@ impl MarkdownViewer {
             })
     }
 
-    fn editor_panel(&self, editor: &AnnotationEditor, cx: &Context<'_, Self>) -> AnyElement {
+    fn editor_panel(editor: &AnnotationEditor, cx: &Context<'_, Self>) -> AnyElement {
         let value = editor.input.read(cx).value();
         let valid = !value.trim().is_empty()
             && value.trim().len() <= MAX_NOTE_BYTES
@@ -578,7 +578,7 @@ impl Render for MarkdownViewer {
             .children(
                 self.editor
                     .as_ref()
-                    .map(|editor| self.editor_panel(editor, cx)),
+                    .map(|editor| Self::editor_panel(editor, cx)),
             )
             .when(self.show_notes && !self.annotations.is_empty(), |pane| {
                 pane.child(self.notes_panel(cx))

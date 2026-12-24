@@ -123,7 +123,7 @@ impl AgentWorkbench {
     }
 
     fn render_editor_pane(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
-        if let Some(preview) = self.render_branch_preview(view.clone(), cx) {
+        if let Some(preview) = self.render_branch_preview(&view, cx) {
             return preview;
         }
         let Some(index) = self
@@ -171,7 +171,7 @@ impl AgentWorkbench {
             .child(self.render_context_bar(view.clone(), window, cx))
             .when_some(
                 self.render_worktree_review(&self.tabs[index], &view, cx),
-                |pane, review| pane.child(review),
+                gpui_kit::ParentElement::child,
             )
             .child(
                 div()

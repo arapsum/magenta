@@ -90,7 +90,7 @@ impl DataViewer {
             let button_id = format!("table-{action}-{id}-page");
             tabbable_button(
                 Button::new(button_id.clone())
-                    .debug_selector(move || button_id.clone())
+                    .debug_selector(move || button_id)
                     .ghost()
                     .compact()
                     .xsmall()
@@ -137,7 +137,7 @@ impl DataViewer {
             .flex_none()
             .border_b_1()
             .border_color(theme.border.opacity(0.6))
-            .bg(if header || row % 2 == 0 {
+            .bg(if header || row.is_multiple_of(2) {
                 theme.muted.opacity(if header { 0.95 } else { 0.28 })
             } else {
                 theme.transparent

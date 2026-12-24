@@ -186,7 +186,6 @@ impl AgentWorkbench {
         } = change;
         let has_diff = !diff.trim().is_empty();
         let hunk_lines = parse_hunk_lines(&diff);
-        let hunk_count = hunk_lines.len();
 
         let document = WorkspaceDocument {
             path: path.clone(),
@@ -236,12 +235,12 @@ impl AgentWorkbench {
                 kind,
                 state,
                 error,
-                hunk_lines,
                 selected_hunk: if same_call && has_diff {
-                    previous_hunk.min(hunk_count.saturating_sub(1))
+                    previous_hunk.min(hunk_lines.len().saturating_sub(1))
                 } else {
                     0
                 },
+                hunk_lines,
                 repository_area: None,
                 repository_diff: None,
             });
