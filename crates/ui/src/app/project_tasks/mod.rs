@@ -1,0 +1,333 @@
+//! One local project task board. Every durable change goes through the store
+//! before the next step may run.
+mod controls;
+mod render;
+mod run;
+
+use std::path::PathBuf;
+
+use super::*;
+use crate::components::MessageMarkdown;
+use gpui_kit::{App, ScrollHandle, component::input::TextareaState};
+use magenta_application::project_tasks::{assignment, handoff_markdown, implementation_draft};
+use magenta_core::{
+    GenerationConfig,
+    project_tasks::{Change, ProjectTask, Stage, Step, TaskBoard},
+};
+use run::AgentRun;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta)]
+struct DismissTasks;
+
+pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
+    cx.bind_keys([KeyBinding::new(
+        "escape",
+        DismissTasks,
+        Some("ProjectTasks || (ProjectTasks > Input)"),
+    )]);
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Intent {
+    Close,
+    Delete,
+    New,
+    Select(u64),
+}
+
+pub(super) struct TaskPanel {
+    origin: (u64, PathBuf),
+    focus: FocusHandle,
+    return_focus: Option<FocusHandle>,
+    input: Entity<TextareaState>,
+    _subscription: Subscription,
+    board: Option<TaskBoard>,
+    selected: Option<u64>,
+    revision: usize,
+    plan: Option<MessageMarkdown>,
+    review: Option<MessageMarkdown>,
+    scroll: ScrollHandle,
+    agents: Option<[GenerationConfig; 2]>,
+    run: Option<AgentRun>,
+    saving: Option<Task<()>>,
+    editing_feedback: bool,
+    confirmation: Option<Intent>,
+    error: Option<String>,
+}
+
+impl TaskPanel {
+    fn selected_task(&self) -> Option<&ProjectTask> {
+        let id = self.selected?;
+        self.board
+            .as_ref()?
+            .tasks()
+            .iter()
+            .find(|task| task.id() == id)
+    }
+
+    fn latest(&self) -> usize {
+        self.selected_task().map_or(0, |task| {
+            task.steps().len() / 3 - usize::from(task.stage() == Stage::Approved)
+        })
+    }
+
+    fn current_steps(&self) -> &[Step] {
+        self.selected_task().map_or(&[], |task| {
+            let start = self.revision * 3;
+            &task.steps()[start..(start + 3).min(task.steps().len())]
+        })
+    }
+
+    fn set_revision(&mut self, revision: usize, cx: &mut Context<'_, MainView>) {
+        self.revision = revision.min(self.latest());
+        let steps = self.current_steps();
+        let plan = match steps.first() {
+            Some(Step::Plan(item)) => Some(MessageMarkdown::new(&item.text, cx)),
+            _ => None,
+        };
+        self.review = match steps.get(1) {
+            Some(Step::Review(item)) => Some(MessageMarkdown::new(&item.text, cx)),
+            _ => None,
+        };
+        self.plan = plan;
+        self.scroll = ScrollHandle::new();
+        cx.notify();
+    }
+
+    fn select(&mut self, id: Option<u64>, window: &mut Window, cx: &mut Context<'_, MainView>) {
+        self.editing_feedback = false;
+        self.selected = id;
+        self.error = None;
+        self.run = None;
+        self.confirmation = None;
+        self.input
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.set_revision(self.latest(), cx);
+        if id.is_none() {
+            self.input.focus_handle(cx).focus(window, cx);
+        } else {
+            self.focus.focus(window, cx);
+        }
+    }
+
+    fn busy(&self) -> bool {
+        self.saving.is_some() || self.run.as_ref().is_some_and(AgentRun::active)
+    }
+
+    fn dirty(&self, cx: &App) -> bool {
+        !self.input.read(cx).value().trim().is_empty()
+            || self.run.as_ref().is_some_and(AgentRun::unsaved)
+    }
+
+    pub(super) fn blocks_close(&self, cx: &App) -> bool {
+        self.busy() || self.dirty(cx)
+    }
+}
+
+impl MainView {
+    pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(origin) = self.finder_project(cx).filter(|_| self.can_open_dialog(cx)) else {
+            return;
+        };
+        self.close_thread_find(false, window, cx);
+        let input = cx.new(|cx| TextareaState::new(window, cx).rows(4));
+        let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        let return_focus = window.focused(cx);
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let agents = self.available_generation(cx).map(|planner| {
+            let reviewer = self
+                .models
+                .iter()
+                .filter(|model| model.provider == planner.provider)
+                .find(|model| model.id != planner.model)
+                .map_or_else(
+                    || planner.clone(),
+                    |model| run::configuration(model, &planner.effort),
+                );
+            [planner, reviewer]
+        });
+        self.project_tasks = Some(TaskPanel {
+            origin,
+            focus,
+            return_focus,
+            input,
+            _subscription: subscription,
+            board: None,
+            selected: None,
+            revision: 0,
+            plan: None,
+            review: None,
+            scroll: ScrollHandle::new(),
+            agents,
+            run: None,
+            saving: None,
+            editing_feedback: false,
+            confirmation: None,
+            error: None,
+        });
+        self.update_composer_availability(cx);
+        self.persist_tasks(None, window, cx);
+    }
+
+    fn persist_tasks(
+        &mut self,
+        change: Option<Change>,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
+            return;
+        };
+        let select_latest = !matches!(change, Some(Change::Append(..)));
+        let start_review = matches!(change, Some(Change::Append(_, Step::Plan(_))));
+        let root = panel.origin.1.clone();
+        let store = self.task_store.clone();
+        panel.error = None;
+        panel.saving = Some(cx.spawn_in(window, async move |view, window| {
+            let result = window
+                .background_executor()
+                .spawn(async move {
+                    change.map_or_else(|| store.load(&root), |change| store.update(&root, change))
+                })
+                .await;
+            _ = view.update_in(window, |main, window, cx| {
+                let Some(panel) = &mut main.project_tasks else {
+                    return;
+                };
+                panel.saving = None;
+                match result {
+                    Ok(board) => {
+                        let target = if select_latest {
+                            board.tasks().last().map(ProjectTask::id)
+                        } else {
+                            panel.selected
+                        };
+                        let handoff =
+                            start_review && panel.run.as_ref().is_some_and(AgentRun::handoff);
+                        panel.board = Some(board);
+                        panel.select(target, window, cx);
+                        if handoff {
+                            main.run_task_agents(window, cx);
+                        }
+                    }
+                    Err(error) => {
+                        panel.error = Some(error.to_string());
+                        if let Some(run) = &mut panel.run {
+                            run.cancel_handoff();
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn task_intent(
+        &mut self,
+        intent: Intent,
+        confirmed: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
+            return;
+        };
+        if panel.confirmation.take().is_some() && !confirmed {
+            panel.focus.focus(window, cx);
+            cx.notify();
+            return;
+        }
+        if !confirmed && (intent == Intent::Delete || panel.dirty(cx)) {
+            panel.confirmation = Some(intent);
+            panel.focus.focus(window, cx);
+            cx.notify();
+            return;
+        }
+        match intent {
+            Intent::Close => {
+                let focus = panel.return_focus.clone();
+                self.project_tasks = None;
+                self.update_composer_availability(cx);
+                focus
+                    .as_ref()
+                    .unwrap_or(&self.focus_handle)
+                    .focus(window, cx);
+                cx.notify();
+            }
+            Intent::Select(id) => panel.select(Some(id), window, cx),
+            Intent::New => panel.select(None, window, cx),
+            Intent::Delete => {
+                if let Some(task) = panel.selected_task() {
+                    let change = Change::Delete(task.version());
+                    self.persist_tasks(Some(change), window, cx);
+                }
+            }
+        }
+    }
+
+    fn save_task_input(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        let Some(panel) = &self.project_tasks else {
+            return;
+        };
+        let text = panel.input.read(cx).value().trim().to_owned();
+        let change = match panel.selected_task() {
+            None => Change::Create(text),
+            Some(task)
+                if task.stage() == Stage::NeedsDecision && panel.revision == panel.latest() =>
+            {
+                Change::Append(task.version(), Step::RequestChanges(text))
+            }
+            _ => return,
+        };
+        self.persist_tasks(Some(change), window, cx);
+    }
+
+    fn approve_task(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        let Some(panel) = &self.project_tasks else {
+            return;
+        };
+        if let Some(task) = panel.selected_task()
+            && task.stage() == Stage::NeedsDecision
+            && panel.revision == panel.latest()
+            && !panel.dirty(cx)
+        {
+            self.persist_tasks(
+                Some(Change::Append(task.version(), Step::Approve)),
+                window,
+                cx,
+            );
+        }
+    }
+
+    fn draft_approved_task(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(panel) = self.project_tasks.take() else {
+            return;
+        };
+        if let Some(draft) = panel.selected_task().and_then(implementation_draft)
+            && panel.revision == panel.latest()
+            && self.finder_project(cx).as_ref() == Some(&panel.origin)
+            && self.can_open_dialog(cx)
+            && self.can_write(cx)
+            && !self.tab.composer.read(cx).is_model_retry()
+        {
+            self.update_composer_availability(cx);
+            self.reveal_chat(window, cx);
+            self.tab.composer.update(cx, |composer, cx| {
+                composer.append_follow_up(&draft, window, cx);
+            });
+        } else {
+            self.project_tasks = Some(TaskPanel {
+                error: Some("Return to an editable draft in this project to add the plan.".into()),
+                ..panel
+            });
+        }
+        cx.notify();
+    }
+}

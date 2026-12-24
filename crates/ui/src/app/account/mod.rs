@@ -203,6 +203,9 @@ impl MainView {
         if let Some(chat) = &mut self.temporary {
             chat.disconnect();
         }
+        if let Some(panel) = &mut self.project_tasks {
+            panel.disconnect();
+        }
         if let Some(comparison) = &mut self.comparison {
             comparison.stop();
         }

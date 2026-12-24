@@ -369,6 +369,9 @@ impl MainView {
             .when_some(self.temporary.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, viewport_width, cx))
             })
+            .when_some(self.project_tasks.as_ref(), |this, tasks| {
+                this.child(tasks.render(viewport_width, cx))
+            })
             .when_some(self.notes.as_ref(), |this, notes| {
                 this.child(notes.view.clone())
             })

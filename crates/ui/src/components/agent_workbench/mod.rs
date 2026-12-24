@@ -102,6 +102,7 @@ pub enum AgentWorkbenchEvent {
         root: PathBuf,
         selection: Option<String>,
     },
+    ProjectTasks(PathBuf),
     ProjectCommits {
         root: PathBuf,
         path: Option<String>,

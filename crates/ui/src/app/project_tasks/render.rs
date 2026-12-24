@@ -1,0 +1,588 @@
+use super::*;
+use crate::components::{tabbable_button, visual};
+use gpui_kit::{
+    Pixels,
+    assets::IconName as Glyph,
+    component::{
+        Disableable as _,
+        clipboard::Clipboard,
+        menu::{DropdownMenu as _, PopupMenuItem},
+    },
+};
+
+fn title(task: &ProjectTask) -> String {
+    task.brief()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .take(100)
+        .collect()
+}
+
+fn status(task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
+    match task.stage() {
+        Stage::NeedsPlan if task.steps().is_empty() => {
+            ("Ready to plan", cx.theme().muted_foreground)
+        }
+        Stage::NeedsPlan => ("Changes requested", cx.theme().warning),
+        Stage::NeedsReview => ("Ready for review", cx.theme().magenta),
+        Stage::NeedsDecision => ("Your decision", cx.theme().magenta),
+        Stage::Approved => ("Approved", cx.theme().success),
+    }
+}
+
+impl TaskPanel {
+    pub(in crate::app) fn render(&self, width: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
+        let compact = width < px(780.);
+        let has_tasks = self
+            .board
+            .as_ref()
+            .is_some_and(|board| !board.tasks().is_empty());
+        let theme = cx.theme();
+        let panel = v_flex()
+            .id("project-tasks")
+            .debug_selector(|| "project-tasks".into())
+            .track_focus(&self.focus)
+            .key_context("ProjectTasks")
+            .focus_trap("project-task-focus", &self.focus)
+            .on_action(cx.listener(|main, _: &DismissTasks, window, cx| {
+                main.task_intent(Intent::Close, false, window, cx);
+            }))
+            .role(Role::Dialog)
+            .aria_label("Project tasks")
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .max_w(px(if has_tasks { 980. } else { 620. }))
+            .max_h(px(if has_tasks { 716. } else { 492. }))
+            .rounded(px(14.))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .shadow(visual::floating_shadow(cx))
+            .overflow_hidden()
+            .text_size(px(13.))
+            .child(self.header(compact && has_tasks, cx))
+            .child(
+                h_flex()
+                    .items_stretch()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .when(has_tasks && !compact, |row| row.child(self.list(cx)))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .when_some(self.selected_task(), |column, task| {
+                                column.child(self.toolbar(task, cx))
+                            })
+                            .child(self.body(cx))
+                            .when_some(self.error.as_ref(), |column, error| {
+                                column.child(
+                                    div()
+                                        .id("task-error")
+                                        .debug_selector(|| "task-error".into())
+                                        .role(Role::Alert)
+                                        .flex_none()
+                                        .px(px(18.))
+                                        .py(px(6.))
+                                        .text_color(theme.danger)
+                                        .child(error.clone()),
+                                )
+                            })
+                            .child(
+                                v_flex()
+                                    .flex_none()
+                                    .w_full()
+                                    .px(px(18.))
+                                    .py(px(14.))
+                                    .border_t_1()
+                                    .border_color(theme.border)
+                                    .child(self.footer(cx)),
+                            ),
+                    ),
+            );
+        div()
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(if compact { 8. } else { 22. }))
+            .bg(theme.background.opacity(0.72))
+            .child(panel)
+            .into_any_element()
+    }
+
+    fn header(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
+        let name = self
+            .origin
+            .1
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        h_flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(16.))
+            .h(px(52.))
+            .flex_none()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                Icon::new(Glyph::ListTodo)
+                    .size(px(17.))
+                    .text_color(cx.theme().magenta),
+            )
+            .child(
+                div()
+                    .font_semibold()
+                    .text_size(px(15.))
+                    .child("Project tasks"),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(name),
+            )
+            .when(compact, |row| {
+                row.child(self.task_menu(cx)).child(self.new_button(cx))
+            })
+            .child(tabbable_button(
+                Button::new("task-close")
+                    .debug_selector(|| "task-close".into())
+                    .ghost()
+                    .small()
+                    .icon(IconName::Close)
+                    .accessibility_label("Close project tasks")
+                    .tooltip(if self.busy() {
+                        "Wait for saving or stop the active run first"
+                    } else {
+                        "Close (Esc)"
+                    })
+                    .disabled(self.busy())
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.task_intent(Intent::Close, false, window, cx);
+                    })),
+                !self.busy(),
+            ))
+            .into_any_element()
+    }
+
+    fn new_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let enabled = self.selected.is_some() && !self.busy();
+        tabbable_button(
+            Button::new("task-new")
+                .debug_selector(|| "task-new".into())
+                .small()
+                .outline()
+                .icon(IconName::Plus)
+                .label("New task")
+                .disabled(!enabled)
+                .on_click(cx.listener(|main, _, window, cx| {
+                    main.task_intent(Intent::New, false, window, cx);
+                })),
+            enabled,
+        )
+        .into_any_element()
+    }
+
+    fn task_menu(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let view = cx.entity();
+        Button::new("task-menu")
+            .debug_selector(|| "task-menu".into())
+            .small()
+            .ghost()
+            .label("Tasks")
+            .icon(IconName::ChevronDown)
+            .disabled(self.busy())
+            .dropdown_menu(move |mut menu, window, cx| {
+                menu = menu.scrollable(true);
+                if let Some(panel) = &view.read(cx).project_tasks
+                    && let Some(board) = &panel.board
+                {
+                    for task in board.tasks().iter().rev() {
+                        let id = task.id();
+                        menu = menu.item(
+                            PopupMenuItem::new(title(task))
+                                .checked(panel.selected == Some(id))
+                                .on_click(window.listener_for(
+                                    &view,
+                                    move |main, _, window, cx| {
+                                        main.task_intent(Intent::Select(id), false, window, cx);
+                                    },
+                                )),
+                        );
+                    }
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
+    fn list(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let tasks = self.board.as_ref().map_or(&[][..], TaskBoard::tasks);
+        let open = tasks
+            .iter()
+            .filter(|task| task.stage() != Stage::Approved)
+            .count();
+        v_flex()
+            .w(px(236.))
+            .h_full()
+            .flex_none()
+            .p(px(10.))
+            .gap(px(10.))
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
+            .child(
+                h_flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(5.))
+                    .pt(px(3.))
+                    .child(
+                        div()
+                            .text_color(cx.theme().muted_foreground)
+                            .text_size(px(12.))
+                            .child(format!("{open} open")),
+                    )
+                    .child(self.new_button(cx)),
+            )
+            .child(
+                div()
+                    .id("task-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(
+                        v_flex()
+                            .gap(px(4.))
+                            .children(tasks.iter().rev().map(|task| self.task_item(task, cx))),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn task_item(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+        let (label, color) = status(task, cx);
+        let id = task.id();
+        let selected = Some(id) == self.selected;
+        let text = title(task);
+        let enabled = !self.busy() && !selected;
+        tabbable_button(
+            Button::new(("task-item", id))
+                .debug_selector(move || format!("task-item-{id}"))
+                .accessibility_label(format!("{text}, {label}"))
+                .ghost()
+                .selected(selected)
+                .disabled(self.busy())
+                .w_full()
+                .h(px(58.))
+                .px(px(10.))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .min_w_0()
+                        .gap(px(5.))
+                        .child(div().w_full().truncate().font_medium().child(text))
+                        .child(
+                            h_flex()
+                                .gap(px(7.))
+                                .items_center()
+                                .child(div().size(px(6.)).rounded_full().bg(color))
+                                .child(
+                                    div()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .text_size(px(12.))
+                                        .child(label),
+                                ),
+                        ),
+                )
+                .when(enabled, |button| {
+                    button.on_click(cx.listener(move |main, _, window, cx| {
+                        main.task_intent(Intent::Select(id), false, window, cx);
+                    }))
+                }),
+            enabled,
+        )
+        .into_any_element()
+    }
+
+    fn toolbar(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+        let (label, color) = status(task, cx);
+        let latest = self.latest();
+        h_flex()
+            .flex_none()
+            .items_center()
+            .flex_wrap()
+            .gap(px(8.))
+            .px(px(17.))
+            .py(px(9.))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(div().text_color(color).font_medium().child(label))
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("·  #{}  ·  You own this task", task.id())),
+            )
+            .child(div().flex_1())
+            .when(latest > 0, |row| {
+                row.child(self.revision_button(false, cx))
+                    .child(format!("v{} of {}", self.revision + 1, latest + 1))
+                    .child(self.revision_button(true, cx))
+            })
+            .when(self.revision == latest, |row| {
+                row.child(
+                    Clipboard::new("task-copy")
+                        .value(handoff_markdown(task))
+                        .tooltip("Copy task summary as Markdown"),
+                )
+            })
+            .child(tabbable_button(
+                Button::new("task-delete")
+                    .debug_selector(|| "task-delete".into())
+                    .small()
+                    .ghost()
+                    .icon(Icon::new(Glyph::Trash))
+                    .accessibility_label("Delete task")
+                    .tooltip("Delete task")
+                    .disabled(self.busy())
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.task_intent(Intent::Delete, false, window, cx);
+                    })),
+                !self.busy(),
+            ))
+            .into_any_element()
+    }
+
+    fn revision_button(&self, next: bool, cx: &Context<'_, MainView>) -> AnyElement {
+        let (id, label, icon) = if next {
+            ("task-next", "Next revision", IconName::ChevronRight)
+        } else {
+            ("task-previous", "Previous revision", IconName::ChevronLeft)
+        };
+        let revision = if next {
+            self.revision + 1
+        } else {
+            self.revision.saturating_sub(1)
+        };
+        let enabled = revision != self.revision
+            && revision <= self.latest()
+            && !self.busy()
+            && !self.editing_feedback
+            && !self.dirty(cx);
+        tabbable_button(
+            Button::new(id)
+                .debug_selector(move || id.into())
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .accessibility_label(label)
+                .tooltip(label)
+                .disabled(!enabled)
+                .on_click(cx.listener(move |main, _, _, cx| {
+                    if let Some(panel) = &mut main.project_tasks
+                        && enabled
+                    {
+                        panel.set_revision(revision, cx);
+                    }
+                })),
+            enabled,
+        )
+        .into_any_element()
+    }
+
+    fn body(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        div()
+            .id("task-body")
+            .track_scroll(&self.scroll)
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .w_full()
+            .overflow_y_scroll()
+            .child(
+                v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .p(px(20.))
+                    .gap(px(19.))
+                    .when(self.board.is_some() && self.selected.is_none(), |body| {
+                        body.child(
+                            div()
+                                .text_size(px(18.))
+                                .font_semibold()
+                                .child("New project task"),
+                        )
+                        .child(div().text_color(cx.theme().muted_foreground).child(
+                            "Describe the goal, constraints and how you’ll know the work is done.",
+                        ))
+                        .child(self.editor(cx))
+                        .child(Self::workflow(cx))
+                    })
+                    .when_some(self.selected_task(), |body, task| {
+                        body.child(self.details(task, cx))
+                    }),
+            )
+            .vertical_scrollbar(&self.scroll)
+            .into_any_element()
+    }
+
+    fn workflow(cx: &App) -> AnyElement {
+        v_flex().gap(px(8.))
+            .child(h_flex().gap(px(8.)).items_center()
+                .child(Icon::new(Glyph::Sparkles).size(px(15.)).text_color(cx.theme().magenta))
+                .child("Planner").child(Icon::new(IconName::ChevronRight).xsmall())
+                .child("Reviewer").child(Icon::new(IconName::ChevronRight).xsmall()).child("You"))
+            .child(div().text_size(px(12.)).text_color(cx.theme().muted_foreground)
+                .child("You choose when agents run. They get task text only, without files, tools or chat history."))
+            .into_any_element()
+    }
+
+    fn details(&self, task: &ProjectTask, cx: &App) -> AnyElement {
+        let older = self.revision != self.latest();
+        let steps = self.current_steps();
+        v_flex()
+            .gap(px(18.))
+            .w_full()
+            .min_w_0()
+            .child(
+                div()
+                    .font_semibold()
+                    .text_size(px(16.))
+                    .line_height(px(23.))
+                    .child(task.brief().to_owned()),
+            )
+            .when_some(
+                self.revision
+                    .checked_mul(3)
+                    .and_then(|start| start.checked_sub(1))
+                    .and_then(|i| task.steps().get(i)),
+                |column, feedback| {
+                    if let Step::RequestChanges(text) = feedback {
+                        column.child(Self::feedback(text, cx))
+                    } else {
+                        column
+                    }
+                },
+            )
+            .when(steps.is_empty() && self.run.is_none(), |column| {
+                column.child(Self::workflow(cx))
+            })
+            .when_some(self.plan.as_ref(), |column, markdown| {
+                column.child(Self::contribution("Planner", steps.first(), markdown, cx))
+            })
+            .when_some(self.review.as_ref(), |column, markdown| {
+                column.child(Self::contribution("Reviewer", steps.get(1), markdown, cx))
+            })
+            .when_some(steps.get(2), |column, step| {
+                if let Step::RequestChanges(text) = step {
+                    column.child(Self::feedback(text, cx))
+                } else {
+                    column
+                }
+            })
+            .when_some(self.run.as_ref().filter(|_| !older), |column, run| {
+                let role = if task.stage() == Stage::NeedsPlan {
+                    "Planner"
+                } else {
+                    "Reviewer"
+                };
+                column.child(
+                    v_flex()
+                        .gap(px(10.))
+                        .w_full()
+                        .child(Self::role(role, &run.answer.model, cx))
+                        .when_some(run.answer.formatted.as_ref(), |section, body| {
+                            section.child(body.render(cx))
+                        })
+                        .when(!run.active() && !run.unsaved(), |section| {
+                            section.child(
+                                div()
+                                    .id("task-interrupted")
+                                    .role(Role::Status)
+                                    .text_color(cx.theme().warning)
+                                    .child(run.answer.status.label()),
+                            )
+                        }),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn feedback(text: &str, cx: &App) -> AnyElement {
+        v_flex()
+            .gap(px(6.))
+            .pl(px(12.))
+            .border_l_2()
+            .border_color(cx.theme().magenta)
+            .child(div().font_medium().child("You requested changes"))
+            .child(text.to_owned())
+            .into_any_element()
+    }
+
+    fn role(role: &'static str, model: &str, cx: &App) -> AnyElement {
+        let glyph = if role == "Planner" {
+            Glyph::ListTodo
+        } else {
+            Glyph::ListChecks
+        };
+        h_flex()
+            .w_full()
+            .items_center()
+            .gap(px(8.))
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .pt(px(14.))
+            .child(
+                Icon::new(glyph)
+                    .size(px(15.))
+                    .text_color(cx.theme().magenta),
+            )
+            .child(div().font_semibold().child(role))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(model.to_owned()),
+            )
+            .into_any_element()
+    }
+
+    fn contribution(
+        role: &'static str,
+        step: Option<&Step>,
+        body: &MessageMarkdown,
+        cx: &App,
+    ) -> AnyElement {
+        let model = match step {
+            Some(Step::Review(item) | Step::Plan(item)) => format!(
+                "{} · {} · {}",
+                item.generation.provider.0,
+                item.generation.model.0,
+                item.generation.effort.label()
+            ),
+            _ => String::new(),
+        };
+        v_flex()
+            .min_w_0()
+            .w_full()
+            .gap(px(10.))
+            .child(Self::role(role, &model, cx))
+            .child(body.render(cx))
+            .into_any_element()
+    }
+}

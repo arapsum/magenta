@@ -1,0 +1,419 @@
+use super::*;
+use crate::components::tabbable_button;
+use gpui_kit::component::{
+    Disableable as _,
+    input::Textarea,
+    menu::{DropdownMenu as _, PopupMenuItem},
+};
+
+pub(super) fn button(
+    id: &'static str,
+    label: &'static str,
+    primary: bool,
+    enabled: bool,
+    cx: &Context<'_, MainView>,
+    action: impl Fn(&mut MainView, &mut Window, &mut Context<'_, MainView>) + 'static,
+) -> AnyElement {
+    let button = Button::new(id)
+        .small()
+        .label(label)
+        .debug_selector(move || id.into())
+        .accessibility_id(id)
+        .when(primary, Button::primary)
+        .when(!primary, Button::outline)
+        .disabled(!enabled)
+        .on_click(cx.listener(move |main, _, window, cx| action(main, window, cx)));
+    tabbable_button(button, enabled).into_any_element()
+}
+
+impl TaskPanel {
+    pub(super) fn editor(&self, cx: &App) -> impl IntoElement {
+        let label = if self.editing_feedback {
+            "What should change?"
+        } else {
+            "Task brief"
+        };
+        v_flex()
+            .w_full()
+            .gap(px(8.))
+            .child(div().font_medium().child(label))
+            .child(
+                div().debug_selector(|| "task-input".into()).child(
+                    Textarea::new(&self.input)
+                        .disabled(self.busy() || self.confirmation.is_some())
+                        .aria_label(label)
+                        .w_full()
+                        .text_size(px(14.))
+                        .line_height(px(21.)),
+                ),
+            )
+            .when(self.input.read(cx).value().len() > 32 * 1024, |editor| {
+                editor.child(
+                    div()
+                        .text_color(cx.theme().danger)
+                        .child("Shorten this text to 32 KiB."),
+                )
+            })
+    }
+
+    fn picker(
+        agent: usize,
+        generation: &GenerationConfig,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let (id, role) = if agent == 0 {
+            ("task-planner", "Planner")
+        } else {
+            ("task-reviewer", "Reviewer")
+        };
+        let label = format!("{} · {}", generation.model.0, generation.effort.label());
+        let view = cx.entity();
+        let selected = generation.clone();
+        v_flex()
+            .flex_1()
+            .min_w(px(128.))
+            .gap(px(3.))
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(role),
+            )
+            .child(
+                Button::new(id)
+                    .debug_selector(move || id.into())
+                    .small()
+                    .outline()
+                    .w_full()
+                    .accessibility_label(format!("{role} model and effort, {label}"))
+                    .tooltip(label.clone())
+                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .child(Icon::new(IconName::ChevronDown).xsmall())
+                    .dropdown_menu(move |mut menu, window, cx| {
+                        menu = menu.scrollable(true);
+                        for model in view
+                            .read(cx)
+                            .models
+                            .iter()
+                            .filter(|model| model.provider == selected.provider)
+                        {
+                            let efforts = if model.supported_efforts.is_empty() {
+                                std::slice::from_ref(&model.default_effort)
+                            } else {
+                                &model.supported_efforts
+                            };
+                            for effort in efforts {
+                                let choice = run::configuration(model, effort);
+                                menu = menu.item(
+                                    PopupMenuItem::new(format!(
+                                        "{} · {}",
+                                        model.display_name,
+                                        effort.label()
+                                    ))
+                                    .checked(choice == selected)
+                                    .on_click(
+                                        window.listener_for(&view, move |main, _, _, cx| {
+                                            if let Some(panel) =
+                                                main.project_tasks.as_mut().filter(|p| !p.busy())
+                                                && let Some(agents) = &mut panel.agents
+                                            {
+                                                agents[agent] = choice.clone();
+                                                panel.error = None;
+                                                cx.notify();
+                                            }
+                                        }),
+                                    ),
+                                );
+                            }
+                        }
+                        menu
+                    }),
+            )
+            .into_any_element()
+    }
+
+    fn launch(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+        let review = task.stage() == Stage::NeedsReview;
+        let label = if review {
+            "Run review"
+        } else if task.steps().is_empty() {
+            "Plan & review"
+        } else {
+            "Revise & review"
+        };
+        let Some(agents) = &self.agents else {
+            return div()
+                .child("Connect a model and reopen project tasks to run agents.")
+                .into_any_element();
+        };
+        let scope = if review {
+            "1 request · Brief, owner feedback and plan only"
+        } else if task.steps().is_empty() {
+            "2 requests · The planner receives your brief. The reviewer also gets the plan."
+        } else {
+            "2 requests · The planner revises using your feedback and the last review."
+        };
+        v_flex()
+            .w_full()
+            .gap(px(10.))
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_end()
+                    .flex_wrap()
+                    .gap(px(10.))
+                    .when(!review, |row| row.child(Self::picker(0, &agents[0], cx)))
+                    .child(Self::picker(1, &agents[1], cx))
+                    .child(button(
+                        "task-run",
+                        label,
+                        true,
+                        true,
+                        cx,
+                        MainView::run_task_agents,
+                    )),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(scope),
+            )
+            .into_any_element()
+    }
+
+    fn confirmation(intent: Intent, cx: &Context<'_, MainView>) -> AnyElement {
+        let (message, label) = if intent == Intent::Delete {
+            ("Delete this task and all its revisions?", "Delete task")
+        } else {
+            ("Discard unsaved work on this task?", "Discard")
+        };
+        actions()
+            .child(div().flex_1().min_w(px(140.)).child(message))
+            .child(button(
+                "task-cancel",
+                "Cancel",
+                false,
+                true,
+                cx,
+                |main, window, cx| {
+                    main.task_intent(Intent::Close, false, window, cx);
+                },
+            ))
+            .child(button(
+                "task-confirm",
+                label,
+                true,
+                true,
+                cx,
+                move |main, window, cx| {
+                    main.task_intent(intent, true, window, cx);
+                },
+            ))
+            .into_any_element()
+    }
+
+    fn save_input(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let feedback = self.editing_feedback;
+        let value = self.input.read(cx).value();
+        let enabled = !value.trim().is_empty() && value.len() <= 32 * 1024;
+        let label = if feedback {
+            "Save feedback"
+        } else {
+            "Create task"
+        };
+        v_flex()
+            .gap(px(12.))
+            .w_full()
+            .when(feedback, |column| column.child(self.editor(cx)))
+            .child(
+                actions()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(100.))
+                            .text_size(px(12.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Saves locally · No requests"),
+                    )
+                    .when(feedback, |row| {
+                        row.child(button(
+                            "task-cancel-feedback",
+                            "Cancel",
+                            false,
+                            true,
+                            cx,
+                            |main, window, cx| {
+                                if let Some(panel) = &mut main.project_tasks {
+                                    panel.editing_feedback = false;
+                                    panel
+                                        .input
+                                        .update(cx, |input, cx| input.set_value("", window, cx));
+                                    panel.focus.focus(window, cx);
+                                    cx.notify();
+                                }
+                            },
+                        ))
+                    })
+                    .child(button(
+                        "task-save",
+                        label,
+                        true,
+                        enabled,
+                        cx,
+                        |main, window, cx| {
+                            main.save_task_input(window, cx);
+                        },
+                    )),
+            )
+            .into_any_element()
+    }
+
+    fn decision(cx: &Context<'_, MainView>) -> AnyElement {
+        actions()
+            .child(button(
+                "task-feedback",
+                "Request changes",
+                false,
+                true,
+                cx,
+                |main, window, cx| {
+                    if let Some(panel) = &mut main.project_tasks {
+                        panel.editing_feedback = true;
+                        panel.input.focus_handle(cx).focus(window, cx);
+                        cx.notify();
+                    }
+                },
+            ))
+            .child(button(
+                "task-approve",
+                "Approve plan",
+                true,
+                true,
+                cx,
+                |main, window, cx| {
+                    main.approve_task(window, cx);
+                },
+            ))
+            .into_any_element()
+    }
+
+    fn storage_status(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        if self.saving.is_some() {
+            return div()
+                .id("task-progress")
+                .role(Role::Status)
+                .child(if self.board.is_none() {
+                    "Opening project tasks…"
+                } else {
+                    "Saving locally…"
+                })
+                .into_any_element();
+        }
+        button(
+            "task-reload",
+            "Try again",
+            false,
+            true,
+            cx,
+            |main, window, cx| {
+                main.persist_tasks(None, window, cx);
+            },
+        )
+    }
+
+    pub(super) fn footer(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        if let Some(intent) = self.confirmation {
+            return Self::confirmation(intent, cx);
+        }
+        if self.saving.is_some() || self.board.is_none() {
+            return self.storage_status(cx);
+        }
+        if let Some(run) = &self.run {
+            if run.active() {
+                return actions()
+                    .child(
+                        div()
+                            .id("task-progress")
+                            .role(Role::Status)
+                            .flex_1()
+                            .child(run.answer.status.label()),
+                    )
+                    .child(button(
+                        "task-stop",
+                        "Stop",
+                        false,
+                        true,
+                        cx,
+                        |main, _, cx| {
+                            if let Some(panel) = &mut main.project_tasks {
+                                panel.stop();
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .into_any_element();
+            }
+            if run.unsaved() {
+                return button(
+                    "task-retry-save",
+                    "Retry save",
+                    true,
+                    true,
+                    cx,
+                    |main, window, cx| {
+                        main.save_contribution(window, cx);
+                    },
+                );
+            }
+        }
+        let Some(task) = self.selected_task() else {
+            return self.save_input(cx);
+        };
+        if self.revision != self.latest() {
+            return button(
+                "task-latest",
+                "Back to latest",
+                false,
+                true,
+                cx,
+                |main, _, cx| {
+                    if let Some(panel) = &mut main.project_tasks {
+                        panel.set_revision(panel.latest(), cx);
+                    }
+                },
+            );
+        }
+        match task.stage() {
+            Stage::NeedsPlan | Stage::NeedsReview => self.launch(task, cx),
+            Stage::NeedsDecision if self.editing_feedback => self.save_input(cx),
+            Stage::NeedsDecision => Self::decision(cx),
+            Stage::Approved => actions()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(120.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("Review the draft before sending."),
+                )
+                .child(button(
+                    "task-draft",
+                    "Add to project draft",
+                    true,
+                    true,
+                    cx,
+                    MainView::draft_approved_task,
+                ))
+                .into_any_element(),
+        }
+    }
+}
+
+fn actions() -> gpui_kit::Div {
+    h_flex()
+        .w_full()
+        .items_center()
+        .justify_end()
+        .flex_wrap()
+        .gap(px(8.))
+}

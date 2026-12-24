@@ -8,6 +8,7 @@ mod comparison;
 mod notes;
 mod panels;
 mod picker;
+mod project_tasks;
 mod projects;
 mod quotes;
 mod reading;
@@ -124,6 +125,7 @@ fn preview(
                         saved_search_store: ports.clone(),
                         prompt_store: ports.clone(),
                         note_store: ports.clone(),
+                        task_store: ports.clone(),
                         agent: None,
                         projects: Some(project_catalog),
                         repository: Some(ports),

@@ -7,6 +7,7 @@ mod finder;
 mod generation;
 mod history;
 mod notes;
+mod project_tasks;
 mod projects;
 mod prompts;
 mod render;
@@ -116,6 +117,8 @@ pub struct MainView {
     library: Option<prompts::OpenLibrary>,
     commits: Option<commits::CommitPanel>,
     worktrees: Option<worktrees::WorktreePanel>,
+    task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
+    project_tasks: Option<project_tasks::TaskPanel>,
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
     comparison: Option<compare::Comparison>,
@@ -166,6 +169,7 @@ pub struct MainServices {
     pub instruction_store: Option<Arc<dyn magenta_core::ProjectInstructionStore>>,
     pub saved_search_store: Arc<dyn magenta_core::SavedSearchStore>,
     pub prompt_store: Arc<dyn magenta_core::PromptStore>,
+    pub task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
     pub note_store: Arc<dyn magenta_core::NoteStore>,
     pub agent: Option<RunWorkspaceAgent>,
     pub projects: Option<ProjectCatalog>,
@@ -284,6 +288,7 @@ impl MainView {
     /// The finder can switch scopes in place. Other dialogs need exclusive focus.
     const fn has_dialog(&self) -> bool {
         self.review_inbox.is_some()
+            || self.project_tasks.is_some()
             || self.notes.is_some()
             || self.library.is_some()
             || self.worktrees.is_some()
@@ -371,6 +376,8 @@ impl MainView {
             library: None,
             commits: None,
             worktrees: None,
+            task_store: services.task_store,
+            project_tasks: None,
             note_store: services.note_store,
             notes: None,
             comparison: None,
@@ -553,6 +560,13 @@ impl MainView {
                         && main.tab.composer.read(cx).workspace_root().as_ref() == Some(root)
                     {
                         main.ask_on_side(passage, window, cx);
+                    }
+                }
+                AgentWorkbenchEvent::ProjectTasks(root) => {
+                    if main.tab.workbench_open
+                        && main.tab.composer.read(cx).workspace_root().as_ref() == Some(root)
+                    {
+                        main.open_project_tasks(window, cx);
                     }
                 }
                 AgentWorkbenchEvent::ProjectCommits { root, path } => {

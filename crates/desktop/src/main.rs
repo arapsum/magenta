@@ -379,6 +379,9 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
                     command_catalog: Arc::clone(&command_catalog),
                     settings_store: Arc::clone(&settings_store),
                     instruction_store: Some(agent_data.clone()),
+                    task_store: Arc::new(magenta_storage::JsonTaskStore::new(
+                        data_dir.join("project-tasks.json"),
+                    )),
                     note_store: Arc::new(magenta_storage::JsonNoteStore::new(
                         data_dir.join("notes.json"),
                     )),

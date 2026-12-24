@@ -14,6 +14,24 @@ impl AgentWorkbench {
         h_flex()
             .flex_none()
             .gap(px(2.))
+            .child(
+                Button::new("workbench-project-tasks")
+                    .debug_selector(|| "workbench-project-tasks".into())
+                    .ghost()
+                    .with_size(self.header_button_size())
+                    .icon(Icon::new(Glyph::ListTodo))
+                    .when(self.panel_width == header::PaneWidth::Wide, |button| {
+                        button.label("Tasks")
+                    })
+                    .accessibility_label("Project tasks")
+                    .tooltip("Plan and review work with agents")
+                    .on_click(cx.listener(|workbench, _, _, cx| {
+                        if let Some(project) = &workbench.project {
+                            cx.emit(AgentWorkbenchEvent::ProjectTasks(project.root.clone()));
+                        }
+                    }))
+                    .map(|button| tabbable_button(button, true)),
+            )
             .when(self.catalog.supports_landmarks(), |row| {
                 row.child(
                     Button::new("workbench-file-bookmarks")

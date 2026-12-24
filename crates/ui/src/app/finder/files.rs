@@ -106,7 +106,7 @@ impl FileSearch {
 }
 
 impl MainView {
-    pub(super) fn finder_project(&self, cx: &App) -> Option<(u64, PathBuf)> {
+    pub(in crate::app) fn finder_project(&self, cx: &App) -> Option<(u64, PathBuf)> {
         self.tab.workbench.as_ref()?;
         self.projects.as_ref()?;
         if !crate::settings::active_backend(cx).supports_projects() {

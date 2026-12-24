@@ -13,6 +13,7 @@ pub(super) enum Command {
     ChatSearch,
     TabSearch,
     ProjectSearch,
+    ProjectTasks,
     IdleTabs,
     QuickOpen,
     CodeSearch,
@@ -36,7 +37,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 29] = [
+    const ALL: [Self; 30] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -46,6 +47,7 @@ impl Command {
         Self::ChatSearch,
         Self::TabSearch,
         Self::ProjectSearch,
+        Self::ProjectTasks,
         Self::IdleTabs,
         Self::QuickOpen,
         Self::CodeSearch,
@@ -78,6 +80,7 @@ impl Command {
             Self::Temporary => "Temporary chat",
             Self::ChatSearch => "Search chats",
             Self::TabSearch => "Search open tabs",
+            Self::ProjectTasks => "Project tasks",
             Self::ProjectSearch => "Switch projects",
             Self::IdleTabs => "Review idle tabs",
             Self::QuickOpen => "Quick open project file",
@@ -123,7 +126,7 @@ impl Command {
             Self::PreviousQuestion => Glyph::ArrowUp,
             Self::NextQuestion => Glyph::ArrowDown,
             Self::Export => Glyph::Download,
-            Self::Quiet | Self::Standard | Self::Expanded => Glyph::ListTodo,
+            Self::ProjectTasks | Self::Quiet | Self::Standard | Self::Expanded => Glyph::ListTodo,
             Self::TogglePin => Glyph::Pin,
             Self::Split | Self::FocusOther => Glyph::Columns2,
             Self::LatestUnread => Glyph::MessageSquare,
@@ -143,6 +146,9 @@ impl Command {
             Self::Temporary => "private session unsaved discard",
             Self::ChatSearch => "history conversations",
             Self::TabSearch => "drafts open projects switch running",
+            Self::ProjectTasks => {
+                "team agent collaboration delegate planner reviewer handoff brief"
+            }
             Self::ProjectSearch => "search folders group paths workspace",
             Self::IdleTabs => "clean up close inactive tabs",
             Self::QuickOpen => "search paths files workbench",
@@ -205,7 +211,9 @@ impl Command {
                     && main.finder_project(cx).is_some()
             }
             Self::ProjectSearch => main.projects.is_some(),
-            Self::CodeSearch | Self::CommitHistory => main.finder_project(cx).is_some(),
+            Self::CodeSearch | Self::CommitHistory | Self::ProjectTasks => {
+                main.finder_project(cx).is_some()
+            }
             Self::LatestUnread => main.response_runs.latest_unread().is_some(),
             Self::Split => main.can_split_tabs(cx),
             Self::FocusOther => main.other_pane_key().is_some(),
@@ -279,6 +287,7 @@ impl MainView {
             }
             Command::QuickOpen => self.on_finder_action(&FinderAction::Files, window, cx),
             Command::CodeSearch => self.open_project_search(None, window, cx),
+            Command::ProjectTasks => self.open_project_tasks(window, cx),
             Command::CommitHistory => self.open_project_commits(None, window, cx),
             Command::IdleTabs => {
                 self.on_finder_action(&FinderAction::Tabs, window, cx);

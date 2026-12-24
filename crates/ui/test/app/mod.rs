@@ -29,6 +29,7 @@ mod history_search;
 mod notes;
 mod polish;
 mod project_ports;
+mod project_tasks;
 mod projects;
 mod prompts;
 mod questions;
@@ -63,6 +64,8 @@ struct TestPorts {
     fail_settings_save: AtomicBool,
     prompts: Mutex<Vec<PromptTemplate>>,
     notes: Mutex<Vec<WorkingNote>>,
+    task_boards: Mutex<std::collections::HashMap<std::path::PathBuf, project_tasks::TaskBoard>>,
+    fail_task_save: AtomicBool,
     fail_prompt_load: AtomicBool,
     fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,
@@ -574,6 +577,7 @@ fn setup_with_project_agent(
                     saved_search_store: ports.clone(),
                     prompt_store: ports.clone(),
                     note_store: ports.clone(),
+                    task_store: ports.clone(),
                     agent,
                     projects: Some(project_catalog),
                     repository: Some(ports.clone()),
@@ -616,6 +620,7 @@ fn setup_at(
                     saved_search_store: ports.clone(),
                     prompt_store: ports.clone(),
                     note_store: ports.clone(),
+                    task_store: ports.clone(),
                     agent: None,
                     projects: None,
                     repository: None,

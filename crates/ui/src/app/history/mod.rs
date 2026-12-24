@@ -473,6 +473,7 @@ impl MainView {
         self.storage_ready.is_ready()
             && self.saved_provider_matches(cx)
             && self.notes.is_none()
+            && self.project_tasks.is_none()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()
             && !self.response_runs.has_active_for(self.tab.id)
@@ -512,6 +513,13 @@ impl MainView {
     }
 
     pub(super) fn request_close(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
+        if self
+            .project_tasks
+            .as_ref()
+            .is_some_and(|tasks| tasks.blocks_close(cx))
+        {
+            return false;
+        }
         if self
             .notes
             .as_ref()
