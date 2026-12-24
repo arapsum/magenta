@@ -9,6 +9,8 @@ pub(super) enum Command {
     Notes,
     Insights,
     ToolHistory,
+    ReferenceChat,
+    OpenSession,
     Inbox,
     SessionBoard,
     JumpAttention,
@@ -45,12 +47,14 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 38] = [
+    const ALL: [Self; 40] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
         Self::Insights,
         Self::ToolHistory,
+        Self::ReferenceChat,
+        Self::OpenSession,
         Self::Inbox,
         Self::SessionBoard,
         Self::JumpAttention,
@@ -93,6 +97,8 @@ impl Command {
             Self::Notes => "Working notes",
             Self::Insights => "Activity insights",
             Self::ToolHistory => "Tool activity history",
+            Self::ReferenceChat => "Reference another chat",
+            Self::OpenSession => "Open external session",
             Self::Inbox => "Review inbox",
             Self::SessionBoard => "Session board",
             Self::JumpAttention => "Jump to attention",
@@ -133,27 +139,26 @@ impl Command {
     const fn icon(self) -> gpui_kit::assets::IconName {
         use gpui_kit::assets::IconName as Glyph;
         match self {
-            Self::NewTab => Glyph::MessageSquarePlus,
+            Self::NewTab | Self::MultiChatDrafts => Glyph::MessageSquarePlus,
             Self::Library => Glyph::BookOpen,
             Self::Notes => Glyph::NotebookPen,
             Self::Insights => Glyph::ChartColumn,
             Self::ToolHistory => Glyph::Wrench,
+            Self::ReferenceChat => Glyph::MessageSquareQuote,
+            Self::OpenSession => Glyph::FileText,
             Self::Inbox => Glyph::Inbox,
-            Self::SessionBoard => Glyph::Layers,
-            Self::JumpAttention => Glyph::ArrowDown,
-            Self::MultiChatDrafts => Glyph::MessageSquarePlus,
+            Self::SessionBoard | Self::IdleTabs => Glyph::Layers,
+            Self::JumpAttention | Self::NextQuestion => Glyph::ArrowDown,
             Self::Compare => Glyph::GitCompare,
             Self::Temporary => Glyph::Clock,
             Self::ChatSearch | Self::CodeSearch | Self::Find => Glyph::Search,
             Self::TabSearch => Glyph::AppWindow,
             Self::ProjectSearch => Glyph::Folder,
-            Self::IdleTabs => Glyph::Layers,
             Self::QuickOpen => Glyph::Files,
             Self::ReopenFile => Glyph::FolderOpen,
             Self::CommitHistory => Glyph::GitCommitHorizontal,
             Self::Bookmarks => Glyph::Star,
             Self::PreviousQuestion => Glyph::ArrowUp,
-            Self::NextQuestion => Glyph::ArrowDown,
             Self::Export => Glyph::Download,
             Self::ProjectTasks | Self::Quiet | Self::Standard | Self::Expanded => Glyph::ListTodo,
             Self::TogglePin => Glyph::Pin,
@@ -176,6 +181,8 @@ impl Command {
             Self::Notes => "markdown revision document",
             Self::Insights => "usage daily models tokens projects statistics history",
             Self::ToolHistory => "search runs calls errors failed stopped rejected",
+            Self::ReferenceChat => "quote saved digest conversation excerpt history context",
+            Self::OpenSession => "claude code codex jsonl history reader local log",
             Self::Inbox => "approvals running responses changes",
             Self::SessionBoard => "open chats background work running idle agent status",
             Self::JumpAttention => "next pending decision approval question workspace review",
@@ -319,10 +326,12 @@ impl MainView {
             Command::Notes => self.open_notes(None, window, cx),
             Command::Insights => self.open_activity(activity::Scope::Insights, window, cx),
             Command::ToolHistory => self.open_activity(activity::Scope::Tools, window, cx),
+            Command::ReferenceChat => self.open_activity(activity::Scope::Chats, window, cx),
+            Command::OpenSession => self.open_activity(activity::Scope::Session, window, cx),
             Command::Inbox => self.open_review_inbox(window, cx),
             Command::SessionBoard => self.on_tab_action(tabs::TabAction::SessionBoard, window, cx),
             Command::JumpAttention => {
-                self.on_tab_action(tabs::TabAction::JumpAttention, window, cx)
+                self.on_tab_action(tabs::TabAction::JumpAttention, window, cx);
             }
             Command::MultiChatDrafts => {
                 self.on_tab_action(tabs::TabAction::MultiChatDrafts, window, cx);

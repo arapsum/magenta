@@ -127,7 +127,7 @@ fn compact_history_has_an_escape_route_and_preserves_the_draft(cx: &mut TestAppC
         assert_eq!(
             main.tab.composer.read(app).prompt_text(app),
             "Keep my draft"
-        )
+        );
     });
     visual.simulate_keystrokes("f1");
     visual.simulate_input("activity insights");
@@ -147,4 +147,189 @@ fn compact_history_has_an_escape_route_and_preserves_the_draft(cx: &mut TestAppC
             "Keep my draft"
         );
     });
+}
+
+fn open_in_draft(visual: &mut VisualTestContext, action: &str) {
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-t"
+    } else {
+        "ctrl-t"
+    });
+    visual.run_until_parked();
+    visual.simulate_input("Keep my draft");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input(action);
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("activity-panel").is_some());
+}
+
+pub(super) fn seed_reference(ports: &TestPorts) {
+    let mut chat = summary(39, "Checkout design");
+    chat.workspace_root = Some("/private/source".into());
+    ports.summaries.lock().push(chat);
+    ports.transcripts.lock().insert(
+        ConversationId(39),
+        ConversationTranscript {
+            title: "Checkout design".into(),
+            messages: vec![
+                TranscriptMessage {
+                    role: MessageRole::User,
+                    status: MessageStatus::Complete,
+                    content: "What should happen after a payment fails?".into(),
+                    image_count: 1,
+                },
+                TranscriptMessage {
+                    role: MessageRole::Assistant,
+                    status: MessageStatus::Complete,
+                    content: "Keep the **cart** intact and offer a retry.".into(),
+                    image_count: 0,
+                },
+            ],
+        },
+    );
+}
+
+#[gpui_kit::test]
+fn saved_chat_preview_returns_to_the_list_and_only_quotes_on_request(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    seed_reference(&ports);
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open_in_draft(&mut visual, "Reference another chat");
+    click(&mut visual, "reference-match-0");
+    click(&mut visual, "reference-raw");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reference-preview").is_none());
+    assert!(visual.debug_bounds("reference-match-0").is_some());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "reference-copy");
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep my draft"
+        );
+    });
+    click(&mut visual, "reference-quote");
+    view.read_with(cx, |main, app| {
+        assert!(main.activity.is_none());
+        let composer = main.tab.composer.read(app);
+        let text = composer.prompt_text(app);
+        assert!(
+            text.starts_with("Keep my draft\n\n> From chat “Checkout design”"),
+            "{text}"
+        );
+        assert!(text.contains("> Keep the **cart** intact"));
+        assert!(!text.contains("/private/source"));
+        assert_eq!(composer.workspace_root(), None);
+        assert_eq!(main.tab.id, None);
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn a_changed_draft_destination_blocks_reference_insertion(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    seed_reference(&ports);
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open_in_draft(&mut visual, "Reference another chat");
+    click(&mut visual, "reference-match-0");
+    // Simulate a pending navigation finishing after the preview was shown.
+    view.update(cx, |main, _| main.tab.id = Some(ConversationId(91)));
+    click(&mut visual, "reference-quote");
+    view.read_with(cx, |main, app| {
+        assert!(main.activity.is_some());
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep my draft"
+        );
+    });
+    click(&mut visual, "activity-close");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+fn codex_line(text: &str) -> String {
+    serde_json::json!({"type":"event_msg","payload":{"type":"agent_message","message":text}})
+        .to_string()
+}
+
+#[gpui_kit::test]
+fn external_session_pages_searches_and_quotes_only_the_visible_part(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("private-rollout.jsonl");
+    let mut lines = (0..24)
+        .map(|index| codex_line(&format!("Message {index}")))
+        .collect::<Vec<_>>();
+    lines.push(codex_line(&format!(
+        "{}Needle in the final part",
+        "λ".repeat(4096)
+    )));
+    std::fs::write(&path, lines.join("\n")).unwrap();
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_at(cx, ports.clone(), size(px(388.), px(602.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open_in_draft(&mut visual, "Open external session");
+    click(&mut visual, "session-choose");
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| Some(vec![path]));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("session-result-0").is_some());
+    click(&mut visual, "session-next");
+    click(&mut visual, "session-result-24");
+    click(&mut visual, "session-next-part");
+    click(&mut visual, "session-previous-part");
+    click(&mut visual, "reference-back");
+    visual.simulate_input("needle");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("session-result-0").is_none());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "reference-quote");
+    view.read_with(cx, |main, app| {
+        let text = main.tab.composer.read(app).prompt_text(app);
+        assert!(
+            text.starts_with(
+                "Keep my draft\n\n> From Codex · Assistant · message 25 · part 2 of 2"
+            ),
+            "{text}"
+        );
+        assert!(text.contains("Needle in the final part"));
+        assert!(!text.contains('λ'));
+        assert!(!text.contains("private-rollout"));
+        assert!(main.activity.is_none());
+        assert_eq!(main.tab.id, None);
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn cancelling_a_session_picker_or_switching_views_leaves_the_draft_alone(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup(cx, ports.clone());
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open_in_draft(&mut visual, "Open external session");
+    click(&mut visual, "session-choose");
+    cx.simulate_path_prompt_response(|_| None);
+    visual.run_until_parked();
+    click(&mut visual, "activity-chats");
+    click(&mut visual, "activity-session");
+    assert!(visual.debug_bounds("session-choose").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert!(main.activity.is_none());
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep my draft"
+        );
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

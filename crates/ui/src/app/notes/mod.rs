@@ -89,10 +89,6 @@ impl MainView {
         cx.notify();
     }
 
-    fn can_quote_in_draft(&self, cx: &Context<'_, Self>) -> bool {
-        self.can_write(cx) && !self.tab.composer.read(cx).is_model_retry()
-    }
-
     fn finish_notes(
         &mut self,
         event: &NotesEvent,

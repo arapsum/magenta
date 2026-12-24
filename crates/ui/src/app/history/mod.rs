@@ -473,6 +473,10 @@ impl MainView {
         }));
     }
 
+    pub(super) fn can_quote_in_draft(&self, cx: &Context<'_, Self>) -> bool {
+        self.can_write(cx) && !self.tab.composer.read(cx).is_model_retry()
+    }
+
     pub(super) fn can_write(&self, cx: &Context<'_, Self>) -> bool {
         self.storage_ready.is_ready()
             && self.saved_provider_matches(cx)
