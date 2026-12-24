@@ -316,11 +316,53 @@ fn switching_tabs_retires_the_previous_failure(cx: &mut TestAppContext) {
     after_late_failure(cx, NextAction::Switch);
 }
 
+#[gpui_kit::test]
+fn queued_switch_explains_late_failure_once_on_return(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::QueuedSwitch);
+}
+
+#[gpui_kit::test]
+fn reused_tab_clears_late_failure_before_displaying_history(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::Reuse);
+}
+
 #[derive(Clone, Copy)]
 enum NextAction {
+    QueuedSwitch,
+    Reuse,
     Wait,
     Switch,
     Resend,
+}
+
+fn remove_while_preparing(
+    visual: &mut VisualTestContext,
+    cx: &TestAppContext,
+    ports: &TestPorts,
+    good: &std::path::Path,
+    keep_other: bool,
+) -> futures_channel::oneshot::Sender<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.png");
+    std::fs::copy(good, &missing).unwrap();
+    pick(visual, cx, vec![missing]);
+    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
+    if keep_other {
+        pick(visual, cx, vec![good.to_path_buf()]);
+    }
+    dir.close().unwrap();
+    let (sender, receiver) = futures_channel::oneshot::channel();
+    *ports.delayed_turn.lock() = Some(Box::pin(async move {
+        receiver.await.unwrap();
+        Err(unreadable_image())
+    }));
+    let submit = visual.debug_bounds("prompt-submit").unwrap();
+    visual.simulate_click(submit.center(), gpui_kit::Modifiers::default());
+    settle(visual);
+    assert!(visual.debug_bounds("prompt-preparing").is_some());
+    visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
+    settle(visual);
+    sender
 }
 
 fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
@@ -332,7 +374,9 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
         window.activate_window();
         view.update(cx, |main, cx| {
             main.tab.composer.update(cx, |composer, cx| {
-                composer.insert_prompt("Compare these", window, cx);
+                if !matches!(action, NextAction::Reuse) {
+                    composer.insert_prompt("Compare these", window, cx);
+                }
                 composer.focus(window, cx);
             });
             main.tab.key()
@@ -341,28 +385,39 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
     settle(&visual);
     let good = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../assets/magenta-workbench-empty.png");
-    let dir = tempfile::tempdir().unwrap();
-    let missing = dir.path().join("missing.png");
-    std::fs::copy(&good, &missing).unwrap();
-    pick(&mut visual, cx, vec![missing]);
-    let remove = visual.debug_bounds("remove-prompt-attachment").unwrap();
-    pick(&mut visual, cx, vec![good.clone()]);
-    dir.close().unwrap();
-    let (sender, receiver) = futures_channel::oneshot::channel();
-    *ports.delayed_turn.lock() = Some(Box::pin(async move {
-        receiver.await.unwrap();
-        Err(unreadable_image())
-    }));
-    let submit = visual.debug_bounds("prompt-submit").unwrap();
-    visual.simulate_click(submit.center(), gpui_kit::Modifiers::default());
-    settle(&visual);
-    assert!(visual.debug_bounds("prompt-preparing").is_some());
-    visual.simulate_click(remove.center(), gpui_kit::Modifiers::default());
-    settle(&visual);
+    let other = !matches!(action, NextAction::Reuse);
+    let sender = remove_while_preparing(&mut visual, cx, &ports, &good, other);
+    if matches!(action, NextAction::QueuedSwitch) {
+        visual.update(|window, cx| view.update(cx, |main, cx| main.navigate(None, window, cx)));
+    }
     sender.send(()).unwrap();
     settle(&visual);
+    if matches!(action, NextAction::QueuedSwitch) {
+        view.read_with(cx, |main, _| assert_ne!(main.tab.key(), key));
+        assert_eq!(notice_count(&mut visual), 0);
+        visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+        settle(&visual);
+    }
     assert_eq!(notice_count(&mut visual), 1);
     match action {
+        NextAction::Reuse => {
+            let loaded = page(44);
+            let id = loaded.conversation.id;
+            ports
+                .loads
+                .lock()
+                .push_back(Box::pin(async move { Ok(loaded) }));
+            visual.update(|window, cx| {
+                view.update(cx, |main, cx| main.navigate(Some(id), window, cx));
+            });
+            settle(&visual);
+            view.read_with(cx, |main, _| {
+                assert_eq!(main.tab.key(), key);
+                assert_eq!(main.tab.id, Some(id));
+            });
+            assert_eq!(notice_count(&mut visual), 0);
+            return;
+        }
         NextAction::Wait => {
             visual
                 .background_executor
@@ -370,7 +425,7 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
             settle(&visual);
             assert_eq!(notice_count(&mut visual), 0);
         }
-        NextAction::Switch => {}
+        NextAction::Switch | NextAction::QueuedSwitch => {}
         NextAction::Resend => {
             *ports.prepared_turn.lock() = Some(super::titles::turn("Compare these", 2));
             let _reply = super::temporary::queue(&ports);

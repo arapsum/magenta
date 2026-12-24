@@ -9,7 +9,7 @@ use gpui_kit::component::WindowExt as _;
 pub(super) struct PromptFeedback {
     account: Option<(ErrorPresentation, bool)>,
     draft: Option<(u64, ErrorPresentation)>,
-    previous_image_owner: Option<u64>,
+    previous_image_owner: Option<(u64, Option<magenta_core::ConversationId>)>,
 }
 
 struct PreviousImageSelection;
@@ -19,7 +19,7 @@ impl MainView {
         &mut self,
         error: &MagentaError,
         submitted: &PromptRequest,
-        window: &mut Window,
+        window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
         let presentation = error.presentation();
@@ -28,16 +28,14 @@ impl MainView {
         {
             // The store validated an earlier selection. Report the failed
             // attempt once without attaching its error to the revised draft.
-            self.feedback.previous_image_owner = Some(self.tab.key());
-            window.push_notification(
-                error_toast(ErrorPresentation {
-                    title: "Message not sent",
-                    message: "An image in the previous selection failed. Check the draft and try again.",
-                    ..presentation
-                })
-                .id1::<PreviousImageSelection>(self.tab.key()),
-                cx,
-            );
+            self.tab.pending_send_notice = Some(ErrorPresentation {
+                title: "Message not sent",
+                message: "An image in the previous selection failed. Check the draft and try again.",
+                ..presentation
+            });
+            // Queued navigation runs as preparation finishes. Leave an
+            // unseen notice with its tab until that draft is visible.
+            cx.defer_in(window, Self::sync_prompt_feedback);
             return;
         }
         self.present_composer_error(error, cx);
@@ -45,6 +43,14 @@ impl MainView {
 
     pub(super) fn sync_prompt_feedback(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.update_prompt_notice(None, window, cx);
+        if self.deferred_navigation.is_none()
+            && self.loading_conversation.is_none()
+            && let Some(notice) = self.tab.pending_send_notice.take()
+        {
+            let key = self.tab.key();
+            self.feedback.previous_image_owner = Some((key, self.tab.id));
+            window.push_notification(error_toast(notice).id1::<PreviousImageSelection>(key), cx);
+        }
     }
 
     pub(super) fn update_prompt_notice(
@@ -56,11 +62,11 @@ impl MainView {
         // A new attempt or a different tab ends the old send notice.
         // Tab changes can run inside an update of the window root.
         if let Some(owner) = self.feedback.previous_image_owner
-            && (owner != self.tab.key() || self.operation == Operation::Preparing)
+            && (owner != (self.tab.key(), self.tab.id) || self.operation == Operation::Preparing)
         {
             self.feedback.previous_image_owner = None;
             cx.defer_in(window, move |_, window, cx| {
-                window.remove_notification1::<PreviousImageSelection>(owner, cx);
+                window.remove_notification1::<PreviousImageSelection>(owner.0, cx);
             });
         }
         let composer = self.tab.composer.read(cx);

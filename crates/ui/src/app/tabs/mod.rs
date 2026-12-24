@@ -18,6 +18,7 @@ pub(super) struct ConversationTab {
     pub(super) id: Option<ConversationId>,
     pub(super) pinned: bool,
     pub(super) composer: Entity<PromptComposer>,
+    pub(super) pending_send_notice: Option<crate::ErrorPresentation>,
     pub(super) conversation: Entity<ConversationView>,
     pub(super) workbench: Option<Entity<AgentWorkbench>>,
     pub(super) workbench_open: bool,
@@ -109,6 +110,7 @@ impl Tabs {
         ConversationTab {
             id: None,
             pinned: false,
+            pending_send_notice: None,
             composer,
             conversation,
             workbench,
@@ -258,7 +260,7 @@ impl MainView {
         self.sync_settings_setup(cx);
         self.refresh_composer_blocking_error(cx);
         self.update_composer_availability(cx);
-        self.sync_prompt_feedback(window, cx);
+        cx.defer_in(window, Self::sync_prompt_feedback);
         cx.notify();
     }
 
@@ -395,6 +397,7 @@ impl MainView {
         if !self.tab.is_empty(cx) {
             self.append_tab(window, cx);
         }
+        self.tab.pending_send_notice = None;
         self.tab.id = Some(id);
         self.load_branch_origin(id, cx);
         let draft = self.tabs.take_draft(Some(id));
