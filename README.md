@@ -479,7 +479,21 @@ conversations in place.
 ### Plan and review a project task
 
 Attach a folder, then choose **Tasks** in the project toolbar or press **F1**
-and choose **Project tasks**. This opens the task board for that folder.
+and search for **Project tasks** or **Kanban**. Use **List** to read a brief
+beside the task list, or **Board** to see the whole project at once. In a
+narrow window, switch layouts from the **Tasks** or **Board** menu. Magenta
+remembers your choice for each folder while the window stays open.
+
+The [Kanban board](docs/project-kanban.md) groups briefs by their last saved
+step. **To plan** includes new briefs and requested changes. **Plan review**
+holds saved plans awaiting a critique. **Your decision** holds reviewed
+plans. **Approved** shows build progress when a plan has work items.
+Approving the plan leaves the work of integrating changes to the Build queue.
+
+Click a card or use the arrow keys and **Enter** to open it. Use **Back to
+board** or **Esc** to return, then **Esc** to close. If space is tight,
+expand or collapse each group by its heading. Cards move when you save a
+step. Browsing the board never sends a request or approves work.
 
 1. Write a brief with a goal, constraints and acceptance checks. **Create task**
    saves it locally. You stay the owner.

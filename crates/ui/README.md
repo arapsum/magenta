@@ -275,8 +275,10 @@ files, navigation and the bookmark panel. Run
 from the empty editor through a line selection, five tabs, a hidden
 explorer and expanded code. The narrow split and compact examples enable
 word wrap. The fixture uses reduced motion for stable tab indicators.
-Use `export_project_task_previews` for a local task board, role selection,
-a new brief and compact review feedback.
+Use `export_project_task_previews` for the project task list, role selection,
+a new brief and compact review feedback. Run `export_kanban_previews` for
+[the same tasks in Board](../../docs/project-kanban.md), including the
+decision view and collapsible groups at 420 and 360 pixels in both themes.
 
 The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
