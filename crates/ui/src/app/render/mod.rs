@@ -9,6 +9,7 @@ use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
 impl MainView {
+    pub(super) const SIDEBAR_MIN_WIDTH: gpui_kit::Pixels = px(696.);
     pub(super) const WORKBENCH_SPLIT_WIDTH: gpui_kit::Pixels = px(920.);
 
     fn titlebar_controls(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
@@ -19,9 +20,10 @@ impl MainView {
             .min_w_0()
             .gap(px(6.))
             .px(px(8.))
-            .when(self.sidebar.read(cx).is_collapsed(), |this| {
-                this.child(SidebarView::toggle_button(self.sidebar.clone(), true))
-            })
+            .when(
+                width >= Self::SIDEBAR_MIN_WIDTH && self.sidebar.read(cx).is_collapsed(),
+                |this| this.child(SidebarView::toggle_button(self.sidebar.clone(), true)),
+            )
             .child(self.conversation_tabs(width, cx))
             .into_any_element()
     }
@@ -35,7 +37,7 @@ impl MainView {
         let conversation = if self.tab.id.is_some() {
             self.tab.conversation.clone().into_any_element()
         } else {
-            let readiness = self.setup_readiness(cx);
+            let readiness = self.landing_readiness(cx);
             let setup =
                 (!readiness.acknowledged).then_some((readiness, self.setup_checks_expanded));
             let name = self
@@ -230,8 +232,8 @@ impl MainView {
             )
     }
 
-    fn show_sidebar(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> bool {
-        width >= px(696.) && !self.sidebar.read(cx).is_collapsed()
+    pub(super) fn show_sidebar(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> bool {
+        width >= Self::SIDEBAR_MIN_WIDTH && !self.sidebar.read(cx).is_collapsed()
     }
 
     fn panel_width(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> gpui_kit::Pixels {

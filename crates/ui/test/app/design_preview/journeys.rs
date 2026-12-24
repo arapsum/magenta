@@ -132,3 +132,20 @@ fn export_hono_journey_previews() {
     })
     .unwrap();
 }
+
+#[test]
+#[ignore = "Renders the tab menu when sidebar navigation cannot fit"]
+fn export_compact_navigation_previews() {
+    for (theme, width, name) in [
+        (AppearanceMode::Light, 660., "light-tab-navigation"),
+        (AppearanceMode::Dark, 360., "compact-tab-navigation"),
+    ] {
+        let (mut cx, handle, _) = preview(theme, (width, 620.), false);
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click("conversation-tab-menu", cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, name);
+    }
+}

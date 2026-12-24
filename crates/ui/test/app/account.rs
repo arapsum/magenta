@@ -230,3 +230,31 @@ fn a_removed_local_model_cannot_replace_a_saved_answer(cx: &mut TestAppContext) 
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert!(ports.saves.lock().is_empty());
 }
+
+#[gpui_kit::test]
+fn locked_keyring_keeps_recovery_and_the_composer_visible_after_resize(cx: &mut TestAppContext) {
+    let ports = saved_account();
+    ports.keyring_locked.store(true, Ordering::SeqCst);
+    let (window, view) = setup_at(cx, ports, size(px(1220.), px(800.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(720.), px(660.)));
+    visual.run_until_parked();
+    let recovery = visual.debug_bounds("setup-primary-action").unwrap();
+    let surface = visual.debug_bounds("prompt-composer-surface").unwrap();
+    let send = visual.debug_bounds("prompt-submit").unwrap();
+    assert!(recovery.top() > px(0.) && recovery.bottom() <= surface.top());
+    assert!(send.bottom() <= px(660.) && send.right() <= surface.right());
+    view.read_with(cx, |main, cx| {
+        let detail = main.landing_readiness(cx).account.detail;
+        let error = main.tab.composer.read(cx).blocking_error().unwrap();
+        assert!(detail.contains(error.code));
+        assert!(!detail.contains(error.message));
+        assert!(
+            main.setup_readiness(cx)
+                .account
+                .detail
+                .contains(error.message)
+        );
+    });
+}

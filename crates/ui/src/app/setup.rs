@@ -69,6 +69,23 @@ impl MainView {
         }
     }
 
+    /// The composer immediately below the start panel already explains the
+    /// blocking error. Keep the reference with its failing setup check.
+    pub(super) fn landing_readiness(&self, cx: &App) -> SetupReadiness {
+        let mut setup = self.setup_readiness(cx);
+        if let Some(error) = self.tab.composer.read(cx).blocking_error() {
+            if let AccountState::Failed { error: account, .. } = &self.account_state
+                && *account == error
+                && crate::settings::active_backend(cx) == magenta_core::ChatBackend::OpenAi
+            {
+                setup.account.detail = format!("{}\nReference: {}", error.title, error.code);
+            } else if self.model_catalog_state == ModelCatalogState::Failed(error) {
+                setup.models.detail = format!("{}\nReference: {}", error.title, error.code);
+            }
+        }
+        setup
+    }
+
     pub(crate) fn setup_readiness(&self, cx: &App) -> SetupReadiness {
         let settings = crate::settings::current(cx);
         let backend = crate::settings::active_backend(cx);

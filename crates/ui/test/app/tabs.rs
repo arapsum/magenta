@@ -626,3 +626,21 @@ fn every_new_chat_entry_point_reuses_the_blank_tab_and_keeps_focus(cx: &mut Test
     });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
+
+#[gpui_kit::test]
+fn narrow_navigation_preserves_a_collapsed_sidebar_until_widened(cx: &mut TestAppContext) {
+    let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(900.), px(720.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    let toggle = "titlebar-sidebar-toggle";
+    let button = visual.debug_bounds(toggle).unwrap();
+    visual.simulate_click(button.center(), gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    for width in [660., 360., 900.] {
+        visual.simulate_resize(size(px(width), px(720.)));
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds(toggle).is_some(), width >= 696.);
+        assert!(visual.debug_bounds("account-dropdown-trigger").is_none());
+        assert!(visual.debug_bounds("conversation-tab-menu").is_some());
+    }
+}

@@ -7,8 +7,8 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Styled as _, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Styled,
+    div, prelude::FluentBuilder as _, px,
 };
 use magenta_core::ConversationMode;
 
@@ -35,7 +35,11 @@ fn render_landing_content(
         .debug_selector(|| "new-chat-start-content".into())
         .w_full()
         .max_w(px(660.))
-        .gap(px(if has_setup { 16. } else { 26. }))
+        .gap(px(match (has_setup, compact_setup) {
+            (true, true) => 10.,
+            (true, false) => 16.,
+            (false, _) => 26.,
+        }))
         .child(
             v_flex()
                 .w_full()
@@ -46,7 +50,7 @@ fn render_landing_content(
                 .child(
                     div()
                         .text_size(px(if compact_setup { 29. } else { 36. }))
-                        .line_height(px(44.))
+                        .line_height(px(if has_setup && compact_setup { 36. } else { 44. }))
                         .font_family(crate::settings::display_font(cx))
                         .text_color(cx.theme().foreground)
                         .child(if has_setup {
@@ -365,9 +369,7 @@ fn render_setup_item(
                     div()
                         .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
+                        .when(item.state != SetupItemState::Attention, Styled::truncate)
                         .child(item.detail.clone()),
                 ),
         )
@@ -400,8 +402,14 @@ fn render_landing_shell(
                         .items_center()
                         .justify_center()
                         .px(px(32.))
-                        .pt(px(24.))
-                        .pb(px(if setup || recent.is_some() { 32. } else { 116. }))
+                        .pt(px(if setup { 12. } else { 24. }))
+                        .pb(px(if setup {
+                            16.
+                        } else if recent.is_some() {
+                            32.
+                        } else {
+                            116.
+                        }))
                         .child(
                             v_flex()
                                 .w_full()

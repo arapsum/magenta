@@ -395,8 +395,7 @@ impl MainView {
         });
         if let Some(return_focus) = self.finder_return_focus.take() {
             return_focus.focus(window, cx);
-        } else if !self.sidebar.read(cx).is_collapsed() && window.viewport_size().width >= px(696.)
-        {
+        } else if self.show_sidebar(window.viewport_size().width, cx) {
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.focus_finder_launcher(window, cx));
         } else {

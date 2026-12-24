@@ -199,7 +199,7 @@ impl MainView {
 
     // The sidebar toggle moves into the title bar only when explicitly collapsed.
     fn tab_strip_width(&self, width: Pixels, cx: &App) -> Pixels {
-        let reserved = if self.sidebar.read(cx).is_collapsed() {
+        let reserved = if width >= Self::SIDEBAR_MIN_WIDTH && self.sidebar.read(cx).is_collapsed() {
             TITLEBAR_RESERVED + SIDEBAR_TOGGLE
         } else {
             TITLEBAR_RESERVED
@@ -596,6 +596,7 @@ impl MainView {
                 for action in Self::tab_order_menu_items(main, &view, window) {
                     menu = menu.item(action);
                 }
+                menu = Self::compact_navigation(menu, &view, window);
                 let nothing_to_reopen = main.tabs.closed.is_empty();
                 let current = main.tab.conversation.read(cx).activity_view();
                 let target = view.clone();
@@ -655,6 +656,26 @@ impl MainView {
             .tooltip(format!("{label} ({shortcut})"))
             .when(attention, |button| button.text_color(cx.theme().warning))
             .on_click(cx.listener(|main, _, window, cx| main.open_session_board(false, window, cx)))
+    }
+
+    fn compact_navigation(menu: PopupMenu, view: &Entity<Self>, window: &Window) -> PopupMenu {
+        if window.viewport_size().width >= Self::SIDEBAR_MIN_WIDTH {
+            return menu;
+        }
+        menu.item(
+            PopupMenuItem::new("Search chats")
+                .icon(Icon::new(Glyph::Search))
+                .on_click(window.listener_for(view, |_, _, window, cx| {
+                    cx.defer_in(window, Self::open_finder);
+                })),
+        )
+        .item(
+            PopupMenuItem::new("Account and settings")
+                .icon(Icon::new(Glyph::Settings))
+                .on_click(window.listener_for(view, |_, _, window, cx| {
+                    cx.defer_in(window, |main, window, cx| main.open_setup(window, cx));
+                })),
+        )
     }
 
     fn session_board_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {
