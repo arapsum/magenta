@@ -15,6 +15,20 @@ use super::{
     success, validate_path,
 };
 
+const DIFF_OPTIONS: &[&str] = &[
+    "--patch",
+    "--full-index",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--no-relative",
+    "--no-renames",
+    "--ignore-submodules=dirty",
+    "--submodule=short",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
 struct DiffSource {
     root: PathBuf,
     index: PathBuf,
@@ -48,22 +62,7 @@ impl DiffSource {
         area: RepositoryDiffArea,
     ) -> Result<RepositoryDiff, RepositoryError> {
         let mut command = self.command();
-        command.args([
-            "diff",
-            "--patch",
-            "--raw",
-            "-z",
-            "--full-index",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-color",
-            "--no-relative",
-            "--no-renames",
-            "--ignore-submodules=dirty",
-            "--submodule=short",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
-        ]);
+        command.args(["diff", "--raw", "-z"]).args(DIFF_OPTIONS);
         if area == RepositoryDiffArea::Staged {
             command.arg("--cached");
             let head = git_output(inspection_git(&self.root).args([
@@ -90,6 +89,14 @@ impl DiffSource {
         let mut fields = output.splitn(3, |byte| *byte == 0);
         let raw = fields.next().unwrap_or_default();
         let literal_path = fields.next().unwrap_or_default();
+        if area == RepositoryDiffArea::Unstaged
+            && literal_path == path.as_bytes()
+            && (raw.starts_with(b"::") || raw.ends_with(b" U"))
+        {
+            // Git's combined raw output can omit the patch. Read it separately
+            // for inspection and keep conflict hunks out of the index action.
+            return self.conflict_diff(path);
+        }
         let patch = fields.next().and_then(|field| field.strip_prefix(b"\0"));
         let Some(patch) = patch.filter(|_| literal_path == path.as_bytes()) else {
             return Err(error(
@@ -116,6 +123,24 @@ impl DiffSource {
             text.to_owned(),
             binary,
             hunk_staging,
+        ))
+    }
+
+    fn conflict_diff(&self, path: &str) -> Result<RepositoryDiff, RepositoryError> {
+        let patch = bounded_output(
+            self.command()
+                .args(["diff", "--cc"])
+                .args(DIFF_OPTIONS)
+                .args(["--", path]),
+        )?
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+        let binary = patch.is_none();
+        Ok(diff_result(
+            path,
+            RepositoryDiffArea::Unstaged,
+            patch.unwrap_or_default(),
+            binary,
+            false,
         ))
     }
 

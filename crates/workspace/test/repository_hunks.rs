@@ -187,3 +187,32 @@ fn untracked_symbolic_links_do_not_expose_target_contents() {
     assert!(review.unified_diff.is_empty());
     assert!(!review.hunk_staging);
 }
+
+#[test]
+fn conflicting_paths_keep_the_combined_read_only_preview() {
+    let (temp, _, _) = fixture();
+    let root = temp.path();
+    git(root, &["branch", "other"]);
+    fs::write(root.join(FILE), "current branch\n").unwrap();
+    git(root, &["commit", "-qam", "current"]);
+    let current = git(root, &["branch", "--show-current"]);
+    git(root, &["checkout", "-q", "other"]);
+    fs::write(root.join(FILE), "other branch\n").unwrap();
+    git(root, &["commit", "-qam", "other"]);
+    let merge = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["merge", current.trim()])
+        .output()
+        .unwrap();
+    assert!(!merge.status.success());
+
+    let review = diff(root, FILE, RepositoryDiffArea::Unstaged).unwrap();
+    assert!(review.unified_diff.contains("current branch"));
+    assert!(review.unified_diff.contains("other branch"));
+    assert!(!review.hunk_staging);
+    assert_eq!(
+        apply_hunk(root, &review, 0).unwrap_err().kind,
+        RepositoryErrorKind::Unsupported,
+    );
+}
