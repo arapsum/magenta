@@ -399,3 +399,58 @@ fn handoff_previews_clipboard_text_before_creating_a_local_task(cx: &mut TestApp
     assert!(visual.debug_bounds("task-run").is_some());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
+
+fn wait_for_queue(visual: &mut VisualTestContext) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        visual.run_until_parked();
+        if visual.debug_bounds("queue-progress").is_none() {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "queue did not finish saving"
+        );
+        std::thread::yield_now();
+    }
+    assert!(visual.debug_bounds("queue-error").is_none());
+}
+
+#[gpui_kit::test]
+fn project_tasks_queue_allows_approved_work_and_blocks_a_dependent_item(cx: &mut TestAppContext) {
+    let ports = connected();
+    ports
+        .streams
+        .lock()
+        .extend([response("Split API and client."), response("Agreed.")]);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    assert!(visual.debug_bounds("task-queue").is_none());
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-approve");
+    // The queue writes through smol's blocking I/O pool, which wakes GPUI
+    // from a worker thread. The wait below still bounds every operation.
+    cx.executor().allow_parking();
+    click(&mut visual, "task-queue");
+    let queue = cx.update(|cx| view.read(cx).task_queue_windows[0].window);
+    let mut visual = VisualTestContext::from_window(queue.into(), cx);
+    wait_for_queue(&mut visual);
+    for title in ["API", "Client"] {
+        click(&mut visual, "queue-add-item");
+        visual.simulate_input(title);
+        click(&mut visual, "queue-instructions");
+        visual.simulate_input("Cover both error and success responses");
+        if title == "Client" {
+            click(&mut visual, "queue-prerequisite-1");
+        }
+        click(&mut visual, "queue-save-item");
+        wait_for_queue(&mut visual);
+    }
+    let board = TaskStore::load(ports.as_ref(), Path::new("/test-project")).unwrap();
+    let queue = board.tasks()[0].queue();
+    assert_eq!(queue.items().len(), 2);
+    assert_eq!(queue.items()[0].definition().title, "API");
+    assert!(queue.items()[1].definition().prerequisites.contains(&1));
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}

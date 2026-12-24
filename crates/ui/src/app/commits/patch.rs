@@ -1,5 +1,5 @@
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, Focusable as _, Window,
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, Window,
     component::{
         ActiveTheme as _,
         diff::{Diff, DiffFile, DiffState},
@@ -9,19 +9,19 @@ use gpui_kit::{
 };
 use magenta_core::RepositoryBranchDiff;
 
-use super::{MainView, render::notice};
+use super::render::notice;
 
-pub(super) enum PatchPreview {
+pub(in crate::app) enum PatchPreview {
     Unified(Entity<DiffState>),
     Raw(Entity<EditorState>),
     Notice(&'static str),
 }
 
 impl PatchPreview {
-    pub(super) fn new(
+    pub(in crate::app) fn new<V: 'static>(
         patch: RepositoryBranchDiff,
         window: &mut Window,
-        cx: &mut Context<'_, MainView>,
+        cx: &mut Context<'_, V>,
     ) -> Self {
         let text = match patch {
             RepositoryBranchDiff::Binary => return Self::Notice("This file has binary changes."),
@@ -55,7 +55,7 @@ impl PatchPreview {
         Self::Raw(editor)
     }
 
-    pub(super) fn render(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(in crate::app) fn render(&self, cx: &App) -> AnyElement {
         match self {
             Self::Unified(state) => Diff::new(state)
                 .header_visible(false)

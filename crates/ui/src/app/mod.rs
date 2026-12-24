@@ -19,6 +19,7 @@ pub mod setup;
 mod shortcuts;
 mod sidebar;
 mod tabs;
+mod task_queue;
 mod temporary;
 #[cfg(test)]
 #[path = "../../test/app/mod.rs"]
@@ -121,6 +122,7 @@ pub struct MainView {
     worktrees: Option<worktrees::WorktreePanel>,
     task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
     project_tasks: Option<project_tasks::TaskPanel>,
+    task_queue_windows: Vec<task_queue::OpenQueue>,
     note_store: Arc<dyn magenta_core::NoteStore>,
     notes: Option<notes::Notes>,
     comparison: Option<compare::Comparison>,
@@ -339,8 +341,7 @@ impl MainView {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         shortcuts::bind(cx);
-        let mut subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
-        subscriptions.push(thread_find.subscribe(window, cx));
+        let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
             sidebar,
@@ -380,6 +381,7 @@ impl MainView {
             worktrees: None,
             task_store: services.task_store,
             project_tasks: None,
+            task_queue_windows: Vec::new(),
             note_store: services.note_store,
             notes: None,
             comparison: None,
@@ -420,6 +422,8 @@ impl MainView {
     }
 
     fn initialize_window(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        self.subscriptions
+            .push(self.thread_find.subscribe(window, cx));
         self.load_history(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {

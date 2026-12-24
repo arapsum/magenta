@@ -399,24 +399,47 @@ impl TaskPanel {
             Stage::NeedsPlan | Stage::NeedsReview => self.launch(task, cx),
             Stage::NeedsDecision if self.editing_feedback => self.save_input(cx),
             Stage::NeedsDecision => Self::decision(cx),
-            Stage::Approved => actions()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(120.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child("Review the draft before sending."),
-                )
-                .child(button(
-                    "task-draft",
-                    "Add to project draft",
-                    true,
-                    true,
-                    cx,
-                    MainView::draft_approved_task,
-                ))
-                .into_any_element(),
+            Stage::Approved => Self::approved(cx),
         }
+    }
+
+    fn approved(cx: &Context<'_, MainView>) -> AnyElement {
+        actions()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(120.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Review the draft before sending."),
+            )
+            .child(button(
+                "task-queue",
+                "Build queue",
+                false,
+                true,
+                cx,
+                |main, window, cx| {
+                    if let Some(panel) = main
+                        .project_tasks
+                        .as_ref()
+                        .filter(|panel| panel.can_share(cx))
+                        && let Some(task) = panel
+                            .selected_task()
+                            .filter(|task| task.stage() == Stage::Approved)
+                    {
+                        main.open_task_queue(panel.origin.1.clone(), task.clone(), window, cx);
+                    }
+                },
+            ))
+            .child(button(
+                "task-draft",
+                "Add to project draft",
+                true,
+                true,
+                cx,
+                MainView::draft_approved_task,
+            ))
+            .into_any_element()
     }
 }
 

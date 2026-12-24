@@ -1,4 +1,4 @@
-mod patch;
+pub(super) mod patch;
 mod render;
 
 use std::{path::PathBuf, sync::Arc};
