@@ -217,66 +217,7 @@ fn chart_body(
                     })),
             )
         })
-        .children((first..end).map(|index| {
-            let row = &table.rows[index];
-            let value = &row[series_view.column];
-            let zero = series_view.position(0.);
-            let end = series_view.position(series_view.values[index]);
-            let label = format!("{}: {value}", row[0]);
-            h_flex()
-                .id(("chart-row", index))
-                .debug_selector(move || format!("chart-row-{index}"))
-                .items_center()
-                .min_w_0()
-                .gap(px(8.))
-                .aria_label(label.clone())
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
-                })
-                .child(
-                    div()
-                        .w(relative(0.3))
-                        .truncate()
-                        .text_size(px(12.))
-                        .child(row[0].clone()),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .relative()
-                        .h(px(10.))
-                        .rounded(px(3.))
-                        .overflow_hidden()
-                        .bg(cx.theme().border.opacity(0.66))
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left(relative(zero.min(end)))
-                                .size_full()
-                                .w(relative((end - zero).abs()))
-                                .bg(cx.theme().primary),
-                        )
-                        .child(
-                            div()
-                                .absolute()
-                                .left(relative(zero))
-                                .w(px(1.))
-                                .h_full()
-                                .bg(cx.theme().muted_foreground),
-                        ),
-                )
-                .child(
-                    div()
-                        .w(relative(0.26))
-                        .truncate()
-                        .text_right()
-                        .text_size(px(12.))
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .child(value.clone()),
-                )
-        }))
+        .children((first..end).map(|index| chart_row(index, &table.rows[index], series_view, cx)))
         .when(pages > 1, |body| {
             body.child(
                 h_flex()
@@ -296,6 +237,66 @@ fn chart_body(
                     )),
             )
         })
+}
+
+fn chart_row(index: usize, row: &[String], series: &Series, cx: &App) -> impl IntoElement {
+    let value = &row[series.column];
+    let zero = series.position(0.);
+    let end = series.position(series.values[index]);
+    let label = format!("{}: {value}", row[0]);
+    h_flex()
+        .id(("chart-row", index))
+        .debug_selector(move || format!("chart-row-{index}"))
+        .items_center()
+        .min_w_0()
+        .gap(px(8.))
+        .aria_label(label.clone())
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
+        })
+        .child(
+            div()
+                .w(relative(0.3))
+                .truncate()
+                .text_size(px(12.))
+                .child(row[0].clone()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .relative()
+                .h(px(10.))
+                .rounded(px(3.))
+                .overflow_hidden()
+                .bg(cx.theme().border.opacity(0.66))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left(relative(zero.min(end)))
+                        .size_full()
+                        .w(relative((end - zero).abs()))
+                        .bg(cx.theme().primary),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(relative(zero))
+                        .w(px(1.))
+                        .h_full()
+                        .bg(cx.theme().muted_foreground),
+                ),
+        )
+        .child(
+            div()
+                .w(relative(0.26))
+                .truncate()
+                .text_right()
+                .text_size(px(12.))
+                .font_family(cx.theme().mono_font_family.clone())
+                .child(value.clone()),
+        )
 }
 
 fn page_button(
