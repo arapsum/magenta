@@ -203,25 +203,33 @@ fn a_compact_tab_strip_reveals_the_active_file_after_pinning(cx: &mut TestAppCon
         "first-source-file.rs",
         "second-source-file.rs",
         "third-source-file.rs",
+        "fourth-source-file.rs",
+        "fifth-source-file.rs",
     ];
     let handle = setup_with_size(cx, files(&paths), size(px(360.), px(580.)));
     for path in paths {
         jump(handle, cx, path, 0);
     }
-    for index in [2, 0] {
+    let last = paths.len() - 1;
+    for index in [last, 0] {
         handle
             .update(cx, |workbench, _, _| {
                 let scroll = &workbench.tab_scroll;
                 let tab = scroll.bounds_for_item(index).unwrap();
                 let offset = scroll.offset().x;
+                assert_eq!(workbench.active_path.as_deref(), Some(paths[last]));
+                if index == last {
+                    assert!(tab.right() > scroll.bounds().right());
+                    assert!(offset < px(0.));
+                }
                 assert!(tab.left() + offset >= scroll.bounds().left() - px(1.));
                 assert!(tab.right() + offset <= scroll.bounds().right() + px(1.));
             })
             .unwrap();
-        if index == 2 {
+        if index == last {
             handle
                 .update(cx, |workbench, _, cx| {
-                    workbench.toggle_file_pin(paths[2], cx);
+                    workbench.toggle_file_pin(paths[last], cx);
                 })
                 .unwrap();
             cx.run_until_parked();

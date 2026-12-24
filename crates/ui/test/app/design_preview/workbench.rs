@@ -447,6 +447,9 @@ fn export_project_workbench_previews() {
             .unwrap();
             cx.run_until_parked();
             if index == 0 && matches!(name, "dark" | "light") {
+                cx.update_window(handle.into(), |_, window, _| window.activate_window())
+                    .unwrap();
+                cx.run_until_parked();
                 cx.update_window(handle.into(), |_, window, cx| {
                     window.render_frame(cx);
                     for _ in 0..3 {
@@ -467,10 +470,17 @@ fn export_project_workbench_previews() {
                     window.render_frame(cx);
                     let key =
                         gpui_kit::Keystroke::parse_with_os("down", cx.platform_info().os).unwrap();
-                    window.dispatch_keystroke(key, cx);
+                    assert!(window.dispatch_keystroke(key, cx));
                 })
                 .unwrap();
                 save(&mut cx, handle, &format!("{name}-api-tree-focus"));
+                cx.update_window(handle.into(), |_, window, cx| {
+                    let key =
+                        gpui_kit::Keystroke::parse_with_os("down", cx.platform_info().os).unwrap();
+                    assert!(window.dispatch_keystroke(key, cx));
+                })
+                .unwrap();
+                save(&mut cx, handle, &format!("{name}-api-tree-next"));
             }
         }
         cx.update_window(handle.into(), |_, window, cx| {
