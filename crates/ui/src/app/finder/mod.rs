@@ -623,12 +623,16 @@ pub(super) fn highlighted_text(
     } else {
         text
     };
+    // Rows already use the accent pair for keyboard selection. Keep the
+    // matching characters distinct as the cursor moves between results.
+    let theme = cx.theme();
+    let match_fill = theme.accent.blend(theme.magenta.opacity(0.24));
     let highlights = ranges.into_iter().map(|range| {
         (
             range,
             HighlightStyle {
-                color: Some(cx.theme().accent_foreground),
-                background_color: Some(cx.theme().accent),
+                color: Some(theme.foreground),
+                background_color: Some(match_fill),
                 font_weight: Some(FontWeight::BOLD),
                 ..Default::default()
             },

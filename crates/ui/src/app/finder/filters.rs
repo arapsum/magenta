@@ -93,8 +93,8 @@ impl MainView {
     ) {
         self.finder_input.update(cx, |input, cx| {
             input.set_value(query, window, cx);
-            input.focus_handle(cx).focus(window, cx);
         });
+        self.focus_history_query(window, cx);
         self.finder_selected = 0;
         self.schedule_finder_search(window, cx);
     }

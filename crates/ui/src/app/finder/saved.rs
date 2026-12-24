@@ -80,16 +80,25 @@ impl MainView {
         cx.notify();
     }
 
+    pub(super) fn focus_history_query(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.finder_input.update(cx, |input, cx| {
+            input.focus_handle(cx).focus(window, cx);
+            // Restoring a single-line value resets its viewport. The Saved
+            // button also changes the available width. GPUI clamps after
+            // layout, so keep the end visible only when the caret is there.
+            if input.cursor() == input.text().len() {
+                input.set_scroll_offset(gpui_kit::point(-gpui_kit::Pixels::MAX, px(0.)), cx);
+            }
+        });
+    }
+
     pub(super) fn toggle_saved_searches(
         &mut self,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         self.finder_selected = 0;
-        self.finder_input
-            .read(cx)
-            .focus_handle(cx)
-            .focus(window, cx);
+        self.focus_history_query(window, cx);
         if self.finder_saved.open {
             self.schedule_finder_search(window, cx);
         } else {

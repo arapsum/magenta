@@ -115,7 +115,7 @@ impl MainView {
                     .flex_none()
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_size(px(11.))
-                    .text_color(cx.theme().muted_foreground.opacity(0.8))
+                    .text_color(cx.theme().muted_foreground)
                     .child(updated),
             )
             .into_any_element()

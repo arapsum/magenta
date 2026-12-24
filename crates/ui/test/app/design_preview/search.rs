@@ -56,21 +56,54 @@ fn export_history_previews() {
     ] {
         let (mut cx, handle, view) = preview(appearance, viewport, false);
         cx.update_window(handle.into(), |_, window, cx| {
-            view.update(cx, |main, cx| {
-                main.open_finder(window, cx);
-                main.finder_input.update(cx, |input, cx| {
-                    input.set_value("from:assistant has:code layout", window, cx);
-                });
-                main.schedule_finder_search(window, cx);
-            });
+            view.update(cx, |main, cx| main.open_finder(window, cx));
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click("saved-searches", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("run-search", 0_usize), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, _, cx| {
+            let query = view.read(cx).finder_input.read(cx);
+            assert_eq!(query.value(), "from:assistant has:code layout");
+            let end = query.value().len();
+            assert_eq!(query.selected_range(), end..end);
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-history-filters"));
+        if name == "compact" {
+            view.read_with(&cx, |main, cx| {
+                assert!(main.finder_input.read(cx).scroll_offset().x < px(0.));
+            });
+        }
         cx.update_window(handle.into(), |_, window, cx| {
             window.click("saved-searches", cx);
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-saved-searches"));
+        if name == "compact" {
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.click("saved-searches", cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            cx.update_window(handle.into(), |_, window, cx| {
+                let key =
+                    gpui_kit::Keystroke::parse_with_os("down", cx.platform_info().os).unwrap();
+                window.dispatch_keystroke(key, cx);
+            })
+            .unwrap();
+            save(&mut cx, handle, "compact-history-next");
+        }
     }
 }
 
