@@ -231,13 +231,10 @@ fn stage_workspace_review_in_child() {
 
 async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
     let root = directory.join("project");
-    let host = TestHost::open(
-        directory,
-        StagingProvider {
-            ask_owner: checkpoint == Checkpoint::OwnerQuestion,
-        },
-    )
-    .await;
+    let provider = StagingProvider {
+        ask_owner: checkpoint == Checkpoint::OwnerQuestion,
+    };
+    let host = TestHost::open(directory, provider).await;
     let mut pending = host
         .agent
         .execute(
@@ -260,13 +257,8 @@ async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
     let mut staged = Vec::new();
     let mut content = String::new();
     loop {
-        match pending
-            .stream
-            .next()
-            .await
-            .expect("provider event")
-            .unwrap()
-        {
+        let event = pending.stream.next().await.expect("provider event");
+        match event.unwrap() {
             AgentRunEvent::ApprovalRequired(request) => assert!(
                 pending
                     .controller

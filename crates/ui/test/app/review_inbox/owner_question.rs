@@ -169,7 +169,7 @@ fn owner_question_can_resume_once_from_review_inbox_after_closing_the_tab(cx: &m
     let mut visual = VisualTestContext::from_window(run.window.into(), cx);
     visual.update(|window, cx| {
         run.view.update(cx, |main, cx| {
-            main.close_tab(main.tab.key(), true, window, cx)
+            main.close_tab(main.tab.key(), true, window, cx);
         });
     });
     visual.simulate_keystrokes(OPEN_INBOX);

@@ -1,7 +1,7 @@
 use std::{cmp::Reverse, path::Path};
 
 use magenta_application::AgentApprovalController;
-use magenta_core::{ConversationId, MessageId, MessageSequence, Timestamp};
+use magenta_core::{AgentOwnerQuestion, ConversationId, MessageId, MessageSequence, Timestamp};
 
 use super::{ResponseRun, ResponseRunCoordinator, RunSaveState};
 use crate::components::conversation::{WorkspaceReviewAction, WorkspaceReviewStatus};
@@ -63,8 +63,27 @@ pub(in crate::app) struct ReviewItem<'a> {
     pub(in crate::app) state: ReviewState,
     pub(in crate::app) title: &'a str,
     pub(in crate::app) project: Option<&'a Path>,
-    pub(in crate::app) also_unsaved: bool,
+    also_unsaved: bool,
+    question: Option<&'a AgentOwnerQuestion>,
     created_at: Timestamp,
+}
+
+impl ReviewItem<'_> {
+    pub(in crate::app) fn label(&self) -> String {
+        let state = self.state.label();
+        self.question
+            .and_then(|question| question.prompt.lines().next())
+            .map_or_else(
+                || {
+                    if self.also_unsaved {
+                        format!("{state} · Response not saved")
+                    } else {
+                        state.to_owned()
+                    }
+                },
+                |prompt| format!("{state} · {prompt}"),
+            )
+    }
 }
 
 impl ResponseRun {
@@ -126,6 +145,7 @@ impl ResponseRunCoordinator {
                 title: &run.conversation.title,
                 project: run.conversation.workspace_root.as_deref(),
                 also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
+                question: run.owner_question(),
                 created_at: run.assistant.created_at,
             })
         });
@@ -143,6 +163,7 @@ impl ResponseRunCoordinator {
                 title: &queued.conversation.title,
                 project: queued.conversation.workspace_root.as_deref(),
                 also_unsaved: false,
+                question: None,
                 created_at: queued.assistant.created_at,
             });
         let mut items = active.chain(waiting).collect::<Vec<_>>();

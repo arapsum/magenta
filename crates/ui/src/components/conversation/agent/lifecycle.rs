@@ -332,19 +332,13 @@ impl ConversationView {
                 stream,
                 chunk,
             } => {
-                let updated = if let Some(command) =
-                    self.live_commands.get_mut(&(assistant_id, call_id.clone()))
+                if let Some(command) = self.live_commands.get_mut(&(assistant_id, call_id.clone()))
                 {
                     let output = match stream {
                         WorkspaceCommandOutputStream::Stdout => &mut command.stdout,
                         WorkspaceCommandOutputStream::Stderr => &mut command.stderr,
                     };
                     super::trace::append_bounded(output, &chunk);
-                    true
-                } else {
-                    false
-                };
-                if updated {
                     self.append_tool_trace_output(generation, assistant_id, &call_id, &chunk, cx);
                     self.list_state.remeasure_items(0..self.messages.len());
                     cx.notify();

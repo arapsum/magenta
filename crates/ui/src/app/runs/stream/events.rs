@@ -1,9 +1,9 @@
 use std::time::Instant;
 
 use magenta_core::{
-    AgentRunEvent, AgentToolOutput, AssistantTextPhase, AssistantTrace, AssistantTraceEntry,
-    AssistantTraceKind, AssistantTraceStatus, GenerationEvent, MessageId, MessageStatus,
-    WorkspaceCommandOutputStream, WorkspaceCommandResult,
+    AgentOwnerQuestion, AgentRunEvent, AgentToolOutput, AssistantTextPhase, AssistantTrace,
+    AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, GenerationEvent, MessageId,
+    MessageStatus, WorkspaceCommandOutputStream, WorkspaceCommandResult,
 };
 
 use super::super::{ResponseRun, ResponseRunCoordinator};
@@ -131,17 +131,7 @@ impl ResponseRunCoordinator {
                     Some(approval.reason),
                 );
             }
-            AgentRunEvent::OwnerQuestion(question) => {
-                update_tool(
-                    &mut run.assistant.message.assistant_trace,
-                    &question.tool_call_id,
-                    "ask_owner",
-                    AssistantTraceStatus::Requested,
-                    Some(question.prompt.clone()),
-                    None,
-                );
-                run.progress.owner_question = Some(question);
-            }
+            AgentRunEvent::OwnerQuestion(question) => apply_owner_question(run, question),
             AgentRunEvent::ToolResult(result) => apply_tool_result(run, &result),
             AgentRunEvent::WorkspaceChange(change) => {
                 return RunEventResult::WorkspaceChange(change);
@@ -191,6 +181,18 @@ fn mark_provider_started(run: &mut ResponseRun) {
         run.progress.provider_started_at = Some(Instant::now());
         run.progress.phase = GenerationPhase::Thinking;
     }
+}
+
+fn apply_owner_question(run: &mut ResponseRun, question: AgentOwnerQuestion) {
+    update_tool(
+        &mut run.assistant.message.assistant_trace,
+        &question.tool_call_id,
+        "ask_owner",
+        AssistantTraceStatus::Requested,
+        Some(question.prompt.clone()),
+        None,
+    );
+    run.progress.owner_question = Some(question);
 }
 
 fn append_text(run: &mut ResponseRun, chunk: &str, phase: Option<AssistantTextPhase>) {

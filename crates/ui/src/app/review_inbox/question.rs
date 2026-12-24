@@ -138,7 +138,7 @@ impl MainView {
                             .small()
                             .label("Back to inbox")
                             .on_click(cx.listener(|main, _, window, cx| {
-                                main.close_question_reply(window, cx)
+                                main.close_question_reply(window, cx);
                             }))
                             .map(|button| tabbable_button(button, true)),
                     )
@@ -243,11 +243,9 @@ impl MainView {
                             .outline()
                             .small()
                             .label("Stop run")
-                            .on_click(
-                                cx.listener(|main, _, window, cx| {
-                                    main.stop_question_run(window, cx)
-                                }),
-                            )
+                            .on_click(cx.listener(|main, _, window, cx| {
+                                main.stop_question_run(window, cx);
+                            }))
                             .map(|button| tabbable_button(button, true)),
                     )
                     .child(
@@ -258,7 +256,7 @@ impl MainView {
                             .label("Reply and resume")
                             .disabled(!valid)
                             .on_click(cx.listener(|main, _, window, cx| {
-                                main.send_question_reply(window, cx)
+                                main.send_question_reply(window, cx);
                             }))
                             .map(|button| tabbable_button(button, valid)),
                     ),

@@ -331,21 +331,7 @@ impl MainView {
     fn review_inbox_row(&self, item: &ReviewItem<'_>, cx: &Context<'_, Self>) -> Button {
         let target = item.target;
         let state = item.state;
-        let question = self
-            .response_runs
-            .run_for_message(target.message)
-            .and_then(super::runs::ResponseRun::owner_question);
-        let label = if let Some(question) = question {
-            format!(
-                "{} · {}",
-                state.label(),
-                question.prompt.lines().next().unwrap_or_default()
-            )
-        } else if item.also_unsaved {
-            format!("{} · Response not saved", state.label())
-        } else {
-            state.label().to_owned()
-        };
+        let label = item.label();
         let project = item.project.map(|path| path.display().to_string());
         let title = self
             .sidebar
