@@ -16,12 +16,12 @@ pub mod theme;
 gpui_kit::assets::icon_assets!(
     pub UiIcons,
     [
-        AppWindow, Archive, ArchiveRestore, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, Clock, Columns2, Command,
-        ChevronsDownUp, Circle, CircleAlert, CircleDot, CopyPlus, Download, Expand, FileDown, Files, FlaskConical, Focus, FolderMinus, FolderPlus, Folders,
+        AppWindow, Archive, ArchiveRestore, ArrowDownUp, ArrowLeft, ArrowLeftRight, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, ChartColumn, Clock, Columns2, Command,
+        ChevronLeft, ChevronRight, ChevronsDownUp, Circle, CircleAlert, CircleDot, CopyPlus, Download, Expand, FileDown, FileText, Files, FlaskConical, Focus, FolderMinus, FolderPlus, Folders,
         GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Layers, Locate, Lock,
         Lightbulb, ListChecks, ListFilter, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
-        MessageSquarePlus, NotebookPen, PenLine, Pencil, Pin, PinOff, Quote, RotateCcw, Scale, ScanText, Send, Shrink,
-        Sparkles, Star, TextWrap, Trash, X,
+        MessageSquarePlus, MessageSquareQuote, Maximize2, Minimize2, NotebookPen, PenLine, Pencil, Pin, PinOff, Quote, RotateCcw, Rows2, Scale, ScanText, Send, Shrink,
+        Sparkles, Star, TextWrap, Trash, Wrench, X,
     ]
 );
 
