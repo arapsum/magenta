@@ -58,6 +58,20 @@ fn message(
 }
 
 #[test]
+fn restart_waits_for_a_closing_listener_without_switching_ports() {
+    let closing = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let endpoint = closing.local_addr().unwrap();
+    let listener = thread::scope(|scope| {
+        scope.spawn(move || {
+            thread::sleep(std::time::Duration::from_millis(50));
+            drop(closing);
+        });
+        client::bind(endpoint).unwrap()
+    });
+    assert_eq!(listener.local_addr().unwrap(), endpoint);
+}
+
+#[test]
 fn single_use_invites_and_revocation_survive_restart() {
     let profile = tempfile::tempdir().unwrap();
     let (host, owner) = create_room(profile.path());

@@ -303,8 +303,22 @@ impl Drop for RoomHost {
     }
 }
 
-fn bind(endpoint: SocketAddr) -> Result<TcpListener, RoomError> {
-    let listener = TcpListener::bind(endpoint).map_err(|_| RoomError::Unavailable)?;
+pub(super) fn bind(endpoint: SocketAddr) -> Result<TcpListener, RoomError> {
+    // An immediately restarted room can still have a closing listener, for
+    // example while a concurrent Git process is between fork and exec. Keep
+    // the saved endpoint and retry only that transient failure. The caller
+    // already holds the room lock and has verified the owner and host pin.
+    let mut result = TcpListener::bind(endpoint);
+    if endpoint.port() != 0 {
+        for delay in [10, 20, 40, 80, 160, 320] {
+            if !matches!(&result, Err(error) if error.kind() == std::io::ErrorKind::AddrInUse) {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(delay));
+            result = TcpListener::bind(endpoint);
+        }
+    }
+    let listener = result.map_err(|_| RoomError::Unavailable)?;
     listener
         .set_nonblocking(true)
         .map_err(|_| RoomError::Unavailable)?;
