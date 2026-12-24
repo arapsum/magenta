@@ -184,7 +184,7 @@ fn untracked_symbolic_links_do_not_expose_target_contents() {
 
     let review = diff(temp.path(), "link.txt", RepositoryDiffArea::Unstaged).unwrap();
     assert!(review.binary);
-    assert!(review.unified_diff.is_empty());
+    assert_eq!(review.unified_diff, "");
     assert!(!review.hunk_staging);
 }
 

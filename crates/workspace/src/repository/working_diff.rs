@@ -97,14 +97,14 @@ impl DiffSource {
             // for inspection and keep conflict hunks out of the index action.
             return self.conflict_diff(path);
         }
-        let patch = fields.next().and_then(|field| field.strip_prefix(b"\0"));
-        let Some(patch) = patch.filter(|_| literal_path == path.as_bytes()) else {
+        let diff_bytes = fields.next().and_then(|field| field.strip_prefix(b"\0"));
+        let Some(diff_bytes) = diff_bytes.filter(|_| literal_path == path.as_bytes()) else {
             return Err(error(
                 RepositoryErrorKind::Unsupported,
                 "Git did not return a single diff for this exact path.",
             ));
         };
-        let Ok(text) = std::str::from_utf8(patch) else {
+        let Ok(text) = std::str::from_utf8(diff_bytes) else {
             return Ok(diff_result(path, area, String::new(), true, false));
         };
         let binary = text.lines().any(|line| line.starts_with("Binary files "));
@@ -127,18 +127,18 @@ impl DiffSource {
     }
 
     fn conflict_diff(&self, path: &str) -> Result<RepositoryDiff, RepositoryError> {
-        let patch = bounded_output(
+        let conflict = bounded_output(
             self.command()
                 .args(["diff", "--cc"])
                 .args(DIFF_OPTIONS)
                 .args(["--", path]),
         )?
         .and_then(|bytes| String::from_utf8(bytes).ok());
-        let binary = patch.is_none();
+        let binary = conflict.is_none();
         Ok(diff_result(
             path,
             RepositoryDiffArea::Unstaged,
-            patch.unwrap_or_default(),
+            conflict.unwrap_or_default(),
             binary,
             false,
         ))
@@ -240,7 +240,7 @@ pub(super) fn apply_hunk(
         command.arg("--reverse");
     }
     success(git_output(command.arg("-").stdin(input))?)?;
-    let refreshed = DiffSource::new(source.root.clone(), index.clone(), &reviewed.path)?;
+    let refreshed = DiffSource::new(source.root, index.clone(), &reviewed.path)?;
     if refreshed.snapshot(&reviewed.path, reviewed.area)? != current {
         return Err(stale());
     }
