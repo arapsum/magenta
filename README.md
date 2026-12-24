@@ -1225,8 +1225,9 @@ In **Settings → Appearance**, choose **System**, **Light** or **Dark**
 from the theme previews. Use the live samples to compare interface text
 and code as you adjust each font family and size.
 
-Turn on **Reduce motion** for a static progress indicator. The desktop
-motion preference also applies. In the workbench, press Tab to reach the
+Turn on **Reduce motion** to skip transitions and keep the progress
+indicator still. Magenta also follows the desktop motion preference
+where available. In the workbench, press Tab to reach the
 file tree. Use the arrow keys to navigate and press Enter to open a file
 or toggle a folder.
 

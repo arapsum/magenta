@@ -28,6 +28,78 @@ which ideas fit a desktop app that also reads and edits files.
 | [NeuroNest on Behance](https://www.behance.net/gallery/230621009/NeuroNest-Startup-LLM-AI-SaaS-Tool-Dashboard-Design) | Float temporary conversations on the right when there is room to see the original workspace. Keep the provider and retention notice visible. |
 | [Pinterest’s guide to chat themes](https://guide.pinterest.com/design/messenger-theme-ai-ideas/) | Check everyday messages, code, controls and longer replies together. Reserve saturated color for identity, focus and meaningful states. |
 
+### Developer workspace references
+
+| Study | Decision for Magenta |
+| --- | --- |
+| [Zeron](https://zeron.sh/) and the [Ghostex window tour](https://ghostex.dev/docs/basics/the-window) | Keep the writing area conspicuous against the quieter transcript. Use a raised composer with a stable row of tools. |
+| [MonoCode](https://github.com/hardbeat920/monocode), [Orca](https://github.com/stablyai/orca) and [Herdr](https://herdr.dev/) | Separate the tree, editor and active tab with tone. Keep path, status and close controls on compact lines. |
+| [Reviu](https://reviu.dev/) and [Condr](https://github.com/condrdev/condr) | Keep review actions close to their file. Use aligned gutter marks to help the eye find the next edit. |
+| [Wake](https://github.com/iAmCorey/Wake), [Zoes](https://zoes.dev/) and [Vibex](https://github.com/vibex-ai/vibex) | Keep context visible during a decision. Separate current activity from supporting details and keep shortcuts near the action. |
+
+### Surfaces and light
+
+Use [the bundled theme](../themes/magenta.json) for color and
+[the shared surface helpers](../crates/ui/src/components/visual.rs) for
+depth. A recessed well sits inside its parent, so contrast against that
+parent matters more than its position in a global scale.
+
+| Role | Dark | Light | Where to use it |
+| --- | --- | --- | --- |
+| Base | `#101014` | `#FBFBFD` | Reading column and start screen |
+| Editor | `#121216` | `#FFFFFF` | File contents and fenced code |
+| Recessed | `#131318` | `#E6E6EE` | Segmented tracks and embedded input wells |
+| Title bar | `#15151A` | `#F5F5F9` | Window controls and status strips |
+| Navigation | `#19191F` | `#F1F1F6` | Sidebar and project explorer |
+| Raised | `#1D1D24` | `#F2F2F7` | Toolbars, panel headers and code headers |
+| Composer | `#23232B` | `#FFFFFF` | Draft and project tools |
+| Floating | `#27272F` | `#FFFFFF` | Dialogs, search and menus |
+| Active tab | `#303038` | `#FFFFFF` | Current chat and selected project file |
+
+Light comes from above. Controls have a one-pixel upper edge and a short
+contact shadow. The composer adds a soft downward shadow and a small tonal
+change across the writing area. Floating panels use a wider shadow and an
+input-colored outline. In light mode the paper surfaces share white, so
+the surrounding tones, borders and shadows carry more of the distinction.
+
+Use 7 px corners on compact controls, 10 px on menus, 12 px on the
+composer and 14 px on dialogs. Inset the colored header and footer corners
+by the one-pixel frame. GPUI clips child backgrounds to a rectangle.
+In Project Tasks the list shares the navigation surface, the decision
+stays at the bottom and the brief sits in a recessed field. A single
+backdrop dims the workspace by about 50% in dark mode and 22% in light
+mode. A wide temporary chat uses 65% of that dimming.
+
+### Type, selection and feedback
+
+- Keep the serif welcome and user-selected interface and monospace families.
+  Assistant text uses the interface size plus one pixel and a rounded
+  line height of 1.56 times that size. User text keeps the interface size
+  with 1.53 leading. Code uses the configured monospace size and 1.55
+  leading. Headings scale from the reading size.
+- Use 13 px labels, 11–12 px metadata, 15 px toolbar glyphs and 6 px
+  between related controls. Reserve stronger weight for the active path,
+  headings and section labels.
+- Hover is temporary. Selection uses a muted tint and a two-pixel edge.
+  Keyboard focus uses a separate ring. Keep focus visible even when the
+  selected file and the tree cursor differ. Keep native close buttons,
+  overflow menus, keyboard cycling and drag regions intact.
+- Magenta identifies the active control, live agent, send action and
+  focus. Use green and red for Git additions and deletions, alongside
+  the original signs. One gutter bar covers each run of changes inside
+  a hunk. The document keeps its original text and byte offsets.
+- Use the [motion helpers](../crates/ui/src/components/motion.rs) for
+  short ease-out transitions. The pressed shadow takes 80 ms, tab hover
+  120 ms, menus 140 ms, composer focus 150 ms, code copy feedback 160 ms,
+  tab selection 165 ms, disclosures 170 ms, dialogs 195 ms and sidebar
+  appearance 210 ms. Keep the final geometry and hit targets throughout.
+  Close a dialog and restore focus immediately while its backdrop fades.
+  Sidebar collapse also frees the space immediately.
+- Respect both **Settings → Appearance → Reduce motion** and the system
+  preference. Transitions settle immediately and the active grid stays
+  still. The progress timer can still update. Idle controls request no
+  further animation frames.
+
 ## Ten desktop improvements
 
 These ten changes are implemented. The ranking reflects how often people
@@ -85,6 +157,7 @@ cover both themes and compact layouts.
 | [Managing sessions](session-board.md) | [Session board](../assets/magenta-session-board.png) · [Chat reference](../assets/magenta-chat-reference.png) |
 | [Activity history](activity-history.md) | [Usage insights](../assets/magenta-activity-insights.png) · [Compact tool history](../assets/magenta-tool-history.png) |
 | Reading and working | [Conversation](../assets/magenta-conversation.png) · [Activity](../assets/magenta-activity.png) · [Workbench](../assets/magenta-code-workbench.png) |
+| Reading and drafting | [Table, math and code](../assets/magenta-typography.png) · [Multiline draft beside a reply](../assets/magenta-split-draft.png) |
 | Moving between chats | [Model logos](../assets/magenta-tabs.png) · [Draft and overflow](../assets/magenta-compact-tabs.png) · [Question list](../assets/magenta-questions.png) |
 | Reviewing replies | [Reply menu and code](../assets/magenta-reply-menu.png) · [Find](../assets/magenta-find.png) · [Blind comparison](../assets/magenta-blind-comparison.png) |
 | Sharing a conversation | [Export](../assets/magenta-export.png) · [Compact export](../assets/magenta-compact-export.png) · [Choose messages](../assets/magenta-export-selection.png) · [Review the output](../assets/magenta-export-preview.png) |
@@ -96,6 +169,19 @@ cover both themes and compact layouts.
 | Reviewing and following up | [Review inbox](../assets/magenta-inbox.png) · [Temporary chat in dark](../assets/magenta-temporary.png) or [light](../assets/magenta-temporary-light.png) |
 
 ## Checking a change
+
+Use the same fixture, window dimensions and theme on both sides of a
+comparison. In the rich reply, inspect the quote rule, right-aligned
+numbers, equation, list and copy action. Compare the focused multiline
+draft beside it. In Project Tasks, check the compact feedback footer and
+the full board. In the file viewer, pin a tab, narrow the window and switch
+files from the keyboard. The active file should remain visible and the
+tree outline should follow keyboard focus.
+
+The native tests check text and primary-action contrast of at least
+4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid
+surfaces. They also exercise reduced motion and a canceled Send press.
+Check actual window decorations and pointer feedback on the target desktop.
 
 Recent chats appear after setup in a single chat pane at least 680 pixels
 wide in a window at least 700 pixels tall, with the workbench closed.

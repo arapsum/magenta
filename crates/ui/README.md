@@ -212,11 +212,15 @@ Zig code fences and `.zig` workbench files use the bundled Tree-sitter Zig gramm
 Math has separate style and size settings. See the
 [root settings reference](../../README.md#local-data-and-settings).
 
-Use neutral surfaces to separate navigation, content, and floating controls.
-Keep magenta for selection, branding, and primary actions. Surface and shadow
-helpers live in [visual.rs](src/components/visual.rs); the small native mark is
-bundled by the desktop asset source. Keep corner radii and spacing consistent
-between the start screen, conversation, and workbench.
+Choose a semantic surface in [visual.rs](src/components/visual.rs).
+Use `FloatingSurface` for dialogs and menus and `Elevation` for smaller
+controls. Keep the native focus handle and reserve the border width before
+focus changes. The desktop asset source supplies the small brand mark.
+[Motion helpers](src/components/motion.rs) use the GPUI clock and the
+effective reduced-motion preference. Apply transitions to paint while the
+layout and focus tree follow the interaction immediately. See the
+[desktop design guide](../../docs/desktop-design.md#surfaces-and-light) for
+the palette, type scale and interaction timings.
 
 ## Workflow tests
 
@@ -247,6 +251,11 @@ The activity exporter adds loading and all four detail views in dark, light,
 and compact layouts. Its visual reference is [Beautiful UI](https://www.beautifului.dev/).
 Search adds the action palette down to a 344 × 456 window. Panels cover
 the prompt library, working notes, a mixed review inbox and an empty inbox.
+Use `export_typography_previews` for a structured reply with a quote, table,
+equation, list and code, then a multiline draft beside it in both themes.
+The exporter settles one-shot transitions using 250 ms of virtual time
+before capture. Export into separate `MAGENTA_PREVIEW_DIR` directories for
+before and after comparisons. Project room fixtures require local loopback.
 Use `export_reading_previews` for message menus, code, question navigation,
 tabs, Find and transcript export. Run `export_quote_previews` to compare the
 same passage in a side chat, a draft, the Markdown editor and a saved
