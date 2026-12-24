@@ -213,9 +213,9 @@ struct WorkbenchDiff {
     hunk_lines: Vec<usize>,
     selected_hunk: usize,
     repository_area: Option<RepositoryDiffArea>,
+    repository_diff: Option<Arc<magenta_core::RepositoryDiff>>,
 }
 
-    repository_diff: Option<Arc<magenta_core::RepositoryDiff>>,
 impl WorkbenchDiff {
     fn has_content(&self) -> bool {
         self.editor.is_some() && !self.raw.trim().is_empty()
@@ -322,11 +322,11 @@ pub struct AgentWorkbench {
     worktree_filter: ChangeFilter,
     branch_filter: ChangeFilter,
     branch_review: BranchReview,
+    git_review: GitReview,
     repository_status: Option<RepositoryStatus>,
     tree_status: Arc<explorer::TreeStatus>,
     repository_error: Option<String>,
     repository_loading: bool,
-    git_review: GitReview,
     repository_generation: u64,
     repository_task: Option<Task<()>>,
     repository_poll_task: Option<Task<()>>,
