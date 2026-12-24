@@ -113,6 +113,13 @@ model family’s logo or the provider’s icon. Hover over a tab title for the
 saved model ID. A blue pen marks unsent drafts. A count beside the arrow
 tells you how many tabs are hidden.
 
+Magenta uses the opening words as a temporary title. If naming is
+interrupted, Magenta tries again after a successful reply. To name the
+chat without sending another message, connect its original provider,
+open **…** beside the chat in the sidebar and choose **Generate title**.
+The action appears only for chats awaiting a name outside the archive.
+**Rename** sets your own title and ends automatic naming for that chat.
+
 Click a date heading in the sidebar to fold that group for this window.
 Its count shows how many chats are hidden. Ongoing work and pending reviews
 stay visible. Search still finds chats in folded groups.

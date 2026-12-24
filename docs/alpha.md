@@ -261,11 +261,18 @@ indexed during the download. Each project turn can also add a missing
 search vector to one active project memory. Building dependencies can
 also download native inference runtime binaries.
 
-The active provider also handles model discovery, title generation from
-the opening prompt and both requests in a model comparison. Claude uses
-the Anthropic API key supplied in the launch environment. Magenta does
-not write that key to settings, history or the ChatGPT keyring. Treat it
-as a secret. Only start Magenta with the key when using that preview.
+Opening history keeps interrupted conversations local. When a chat still
+needs a title, a successful saved reply can trigger one more naming attempt
+with the model that answered. **Generate title** in the sidebar uses the
+opening model. Both paths require the original provider. A title request
+contains up to 4,000 characters of the first question. It excludes images,
+other messages, project context and tools.
+
+The active provider also handles model discovery and both requests in a
+model comparison. Claude uses the Anthropic API key supplied in the launch
+environment. Magenta does not write that key to settings, history or the
+ChatGPT keyring. Treat it as a secret. Only start Magenta with the key when
+using that preview.
 
 The local chat preview uses the Ollama server on the same machine.
 Use a trusted server. Magenta checks its reported cloud setting and
