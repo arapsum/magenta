@@ -27,6 +27,13 @@ Magenta should do.
 | 11 | **Line-level review threads** · [GitHub pull request reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews) | Attach a human or agent finding to a diff version and range. Carry it forward when the range still matches, mark it outdated otherwise, and let a reviewer resolve or reopen it. |
 | 12 | **Follow a teammate or agent** · [Zed pane following](https://zed.dev/docs/collaboration/channels) | Follow a shared file, selection or agent step in one pane. Keep the other pane independent. Editing, leaving or losing permission ends follow mode immediately. |
 
+## Implementation status
+
+The [local project board](../README.md#plan-and-review-a-project-task)
+implements steps 1–4 for the person using this installation. It also covers
+the copyable Markdown summary in step 5. Portable import, authenticated
+teammates, background agent queues and shared sessions are future work.
+
 ## First workflow
 
 For a Hono service, write “Add task updates. Invalid titles must return 400.

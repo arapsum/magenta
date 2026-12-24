@@ -27,6 +27,13 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
   [Provider wiring](../crates/desktop/src/backends.rs),
   [agent requests](../crates/application/src/agent/run.rs),
   [Claude adapter](../crates/providers/src/anthropic/mod.rs).
+- **Project tasks.** One planning round can send two requests. The reviewer
+  reads a saved plan. For a revision the planner reads the previous plan,
+  review and owner feedback. These contributions can contain misleading
+  instructions. Both roles have text-only access. Treat the result as advice
+  and inspect the editable draft before sending it to a project with tools.
+  Closing a tab does not revoke a background request. Use **View task** and
+  **Stop** to interrupt it. [Task input boundaries](../crates/application/src/project_tasks.rs).
 - **Ollama preview.** Requests go to `127.0.0.1:11434`. The adapter disables
   proxy routing and redirects, requires the server to report cloud features
   disabled, and filters installed local text models. A local failure ends that
@@ -73,7 +80,7 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
 ## Local data and sharing
 
 - **History and saved work.** Local conversations, image copies, project
-  databases, logs, backups, templates and working notes are unencrypted.
+  databases, logs, backups, templates, task boards and working notes are unencrypted.
   Traces and caches can hold tool arguments and results. Bookmarks link to a
   saved message; deleting that message removes its live bookmark. Branches
   keep their copied messages and managed images independently of the source

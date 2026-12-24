@@ -251,6 +251,9 @@ files, navigation and the bookmark panel. Run
 from the empty editor through a line selection, five tabs, a hidden
 explorer and expanded code. The narrow split and compact examples enable
 word wrap. The fixture uses reduced motion for stable tab indicators.
+Use `export_project_task_previews` for a local task board, role selection,
+a new brief and compact review feedback.
+
 The other suites are `export_design_previews`,
 `export_activity_previews`, `export_search_previews`, `export_panel_previews`,
 `export_appearance_previews`, `export_picker_previews` and

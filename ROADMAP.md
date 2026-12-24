@@ -25,7 +25,12 @@ group focus, local code search, commit history and file navigation.
 The [collaboration map](docs/workspace-collaboration.md) sequences twelve
 features for human-owned tasks, direct agent handoffs and shared projects.
 
-## Implementation status — December 22, 2026
+## Implementation status — December 24, 2026
+
+- [Project tasks](README.md#plan-and-review-a-project-task) now support a
+  local human owner, a planner, an independent reviewer and a versioned
+  approval history. A confirmed pair can finish while you work in another
+  tab. The owner can then add the approved plan to a project draft.
 
 - Milestone 1 now has the Alpha candidate version, shared package metadata,
   contribution guide, changelog, issue forms, and [support/privacy contract](docs/alpha.md).

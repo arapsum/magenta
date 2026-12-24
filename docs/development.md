@@ -201,6 +201,12 @@ Exercise the states affected by the change, including:
   detached, View source selects the saved turn and deleting either copy
   leaves the other readable. Compare a question using a scripted provider.
   Count zero requests before confirmation, two after it. Stop one side.
+- With a disposable project and scripted models, create a task, run the pair
+  in the background and type in a different tab. Stop during review, reopen
+  and retry just the reviewer. Request changes, verify earlier revisions,
+  approve and add to a draft. Check the project, existing text and request
+  count. [Task integration tests](../crates/ui/test/app/project_tasks.rs)
+  exercise these controls without a live account.
 - Attach a selection from Files and inspect the line numbers, preview and
   estimate. Modify the file externally and confirm sending fails safely.
   Try another project and check that the old attachment is gone. Save a

@@ -434,7 +434,44 @@ For an inactive folder, use **… → Hide from sidebar**. Open **Hidden
 projects → Restore** to bring it back with its name, color, pins, group
 and bookmarks intact. Hidden folders remain available in the switcher.
 Forgetting a project removes its shortcut, preferences and file bookmarks.
-It leaves the folder, Git branches, worktrees and saved conversations in place.
+It leaves the folder, Git branches, worktrees, project tasks and saved
+conversations in place.
+
+### Plan and review a project task
+
+Attach a folder, then choose **Tasks** in the project toolbar or press **F1**
+and choose **Project tasks**. This opens the task board for that folder.
+
+1. Write a brief with a goal, constraints and acceptance checks. **Create task**
+   saves it locally. You stay the owner.
+2. Choose a model and effort for **Planner** and **Reviewer**. **Plan & review**
+   authorizes up to two requests. The planner gets the brief. After the plan
+   saves, the reviewer gets the brief and that plan in a fresh context.
+   The same model can take both roles. Neither gets file access, tools,
+   chat history or your current draft.
+3. Read the plan and critique. **Request changes** saves your feedback.
+   **Revise & review** sends the previous plan and critique to the planner
+   with the brief and feedback, then asks the reviewer about the new plan.
+   Use the revision arrows to revisit earlier versions.
+4. **Approve plan** records your decision. **Add to project draft** appends
+   the brief, requested changes and approved plan to the current draft.
+   Edit it before sending. Normal project tools and approval rules apply
+   only once you send the project message.
+
+Choose **Run in background** to keep working in another tab. A status strip
+shows the project and current stage. **View task** returns to the original
+project tab if it is still available. One agent pair can run on the board
+at a time. If you closed that tab, reopen the project and its task board
+to add the plan to a draft.
+
+**Stop** cancels the active request. Reopen the board to resume from the last
+saved step. **Run review** retries the review without regenerating the plan.
+Use the copy button to share a Markdown summary yourself. **Delete task**
+asks before removing its local history. Tasks stay local to this installation.
+The [collaboration map](docs/workspace-collaboration.md) covers shared work
+and planned team features.
+
+![Project tasks with a planner, a reviewer and an owner decision](assets/magenta-project-tasks.png)
 
 ### Switch projects and search their chats
 
@@ -897,6 +934,7 @@ original response. After changing projects, send a new message instead.
 | Cached embedding models | `<platform-local-data>/magenta/models/` |
 | Prompt templates | `<platform-local-data>/magenta/prompts.json` |
 | Saved searches and writer lock | `<platform-local-data>/magenta/saved-searches.json` and `<platform-local-data>/magenta/saved-searches.json.lock` |
+| Project tasks and writer lock | `<platform-local-data>/magenta/project-tasks.json` and `<platform-local-data>/magenta/project-tasks.json.lock` |
 | Working notes and writer lock | `<platform-local-data>/magenta/notes.json` and `<platform-local-data>/magenta/notes.json.lock` |
 | Daily rotating logs | `<platform-local-data>/magenta/logs/` |
 | User preferences | `<platform-config>/magenta/settings.toml` |

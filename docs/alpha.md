@@ -168,6 +168,7 @@ usually means `~/.config`. `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override them.
 | History migration backups | Local data: `magenta/app-db-backup-*/` |
 | Named prompt templates and writer lock | Local data: `magenta/prompts.json` and `magenta/prompts.json.lock` |
 | Explicitly saved search queries and writer lock | `magenta/saved-searches.json` and `magenta/saved-searches.json.lock` in local data |
+| Project briefs, agent contributions, decisions and writer lock | Local data in `magenta/project-tasks.json` and `magenta/project-tasks.json.lock` |
 | Working notes, revisions and writer lock | Local data: `magenta/notes.json` and `magenta/notes.json.lock` |
 | Managed image copies | Local data: `magenta/attachments/` |
 | Project memory, code index, content cache, session records | Local data: `magenta/projects/<root-hash>/agent.db` and sidecars |
@@ -228,6 +229,22 @@ omits image files, tool traces, project
 metadata, draft state and account details. A saved export is unencrypted.
 Deleting the conversation or signing out leaves these copies and any
 clipboard history outside Magenta's control. Import is unavailable.
+
+### Project task data
+
+Project tasks are stored as plain JSON under the app data directory, keyed by
+the local project root. The file includes the brief, completed plans and
+reviews, model and effort choices used for each response, change requests and
+approval decisions. Removing a chat, signing out or detaching a folder leaves
+these records intact. Delete a task from its project board to remove its
+revisions. Protect backups and any task summaries you copy to the clipboard.
+
+Starting a planning round permits up to two text requests to the connected
+provider. The second receives the completed plan after a successful local
+save. Revision requests also include your feedback, and the planner sees the
+last review. Project files, paths, tools, conversation history and composer
+drafts are excluded unless you put their contents in the brief or feedback.
+Opening the board never resumes a run automatically.
 
 ## Network and diagnostics
 
