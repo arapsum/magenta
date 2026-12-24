@@ -1,5 +1,5 @@
 use std::{
-    fs, io,
+    io,
     path::{Component, Path, PathBuf},
     process::{Command, Output},
 };
@@ -17,6 +17,7 @@ mod committed_diff;
 mod history;
 mod isolated_git;
 mod passive_status;
+mod working_diff;
 mod worktrees;
 
 const MAX_DIFF_FILE_BYTES: u64 = 1024 * 1024;
@@ -35,7 +36,9 @@ impl RepositoryAccess for LocalRepository {
         path: String,
         area: RepositoryDiffArea,
     ) -> RepositoryFuture<RepositoryDiff> {
-        Box::pin(smol::unblock(move || diff(&root, &path, area)))
+        Box::pin(smol::unblock(move || {
+            working_diff::diff(&root, &path, area)
+        }))
     }
 
     fn stage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()> {
@@ -44,6 +47,17 @@ impl RepositoryAccess for LocalRepository {
 
     fn unstage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()> {
         Box::pin(smol::unblock(move || unstage(&root, &paths)))
+    }
+
+    fn apply_hunk(
+        &self,
+        root: PathBuf,
+        reviewed: RepositoryDiff,
+        hunk: usize,
+    ) -> RepositoryFuture<()> {
+        Box::pin(smol::unblock(move || {
+            working_diff::apply_hunk(&root, &reviewed, hunk)
+        }))
     }
 
     fn commit(&self, root: PathBuf, message: String) -> RepositoryFuture<RepositoryCommit> {
@@ -285,89 +299,6 @@ const fn status_kind(code: char, untracked: bool) -> Option<RepositoryChangeKind
         'U' => Some(RepositoryChangeKind::Conflicted),
         _ => None,
     }
-}
-
-fn diff(
-    root: &Path,
-    path: &str,
-    area: RepositoryDiffArea,
-) -> Result<RepositoryDiff, RepositoryError> {
-    repository_root(root)?;
-    validate_path(Path::new(path))?;
-
-    let state = status(root)?
-        .changes
-        .into_iter()
-        .find(|change| change.path == path);
-    if area == RepositoryDiffArea::Unstaged
-        && state.as_ref().and_then(|change| change.unstaged)
-            == Some(RepositoryChangeKind::Untracked)
-    {
-        return untracked_diff(root, path);
-    }
-
-    let mut args = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
-    if area == RepositoryDiffArea::Staged {
-        args.push("--cached");
-    }
-
-    args.extend(["--", path]);
-    let output = success(git(root, &args)?)?;
-    let text = String::from_utf8_lossy(&output.stdout).into_owned();
-    let binary = text.contains("Binary files ") || text.contains("GIT binary patch");
-
-    Ok(RepositoryDiff {
-        path: path.to_owned(),
-        area,
-        unified_diff: text,
-        binary,
-    })
-}
-
-fn untracked_diff(root: &Path, path: &str) -> Result<RepositoryDiff, RepositoryError> {
-    let file = root.join(path);
-    let metadata = fs::metadata(&file).map_err(other)?;
-
-    if metadata.len() > MAX_DIFF_FILE_BYTES {
-        return Ok(RepositoryDiff {
-            path: path.to_owned(),
-            area: RepositoryDiffArea::Unstaged,
-            unified_diff: String::new(),
-            binary: true,
-        });
-    }
-
-    let bytes = fs::read(&file).map_err(other)?;
-
-    if bytes.contains(&0) {
-        return Ok(RepositoryDiff {
-            path: path.to_owned(),
-            area: RepositoryDiffArea::Unstaged,
-            unified_diff: String::new(),
-            binary: true,
-        });
-    }
-
-    let content = String::from_utf8(bytes).map_err(other)?;
-    let mut unified = format!(
-        "--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n",
-        content.lines().count()
-    );
-    for line in content.split_inclusive('\n') {
-        unified.push('+');
-        unified.push_str(line);
-    }
-
-    if !content.is_empty() && !content.ends_with('\n') {
-        unified.push_str("\n\\ No newline at end of file\n");
-    }
-
-    Ok(RepositoryDiff {
-        path: path.to_owned(),
-        area: RepositoryDiffArea::Unstaged,
-        unified_diff: unified,
-        binary: false,
-    })
 }
 
 fn mutate_paths(root: &Path, operation: &str, paths: &[String]) -> Result<(), RepositoryError> {

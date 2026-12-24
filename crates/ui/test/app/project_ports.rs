@@ -104,6 +104,7 @@ impl RepositoryAccess for TestPorts {
                 area,
                 unified_diff,
                 binary: false,
+                hunk_staging: false,
             })
         })
     }

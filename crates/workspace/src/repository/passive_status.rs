@@ -15,59 +15,8 @@ use super::{
 };
 
 pub(super) fn status(root: &Path) -> Result<RepositoryStatus, RepositoryError> {
-    let root = root.canonicalize().map_err(other)?;
-    let discovered = git_output(inspection_git(&root).args(["rev-parse", "--show-toplevel"]))?;
-    if !discovered.status.success() {
-        return Err(command_error_kind(
-            &discovered,
-            RepositoryErrorKind::NotRepository,
-        ));
-    }
-    if git_path(&discovered.stdout)?
-        .canonicalize()
-        .map_err(other)?
-        != root
-    {
-        return Err(error(
-            RepositoryErrorKind::WorkspaceIsNotRepositoryRoot,
-            "Open the Git repository root as a project.",
-        ));
-    }
-    let common_dir = git_location(&root, &["--path-format=absolute", "--git-common-dir"])?;
-    let config = success(git_output(inspection_git(&root).args([
-        "config",
-        "--includes",
-        "--null",
-        "--list",
-    ]))?)?;
-    let options = status_options(&root, &config.stdout)?;
-    let control = IsolatedGit::new(&root, &common_dir)?;
-
-    let parent_info = control.path().join("info");
-    fs::create_dir_all(&parent_info).map_err(other)?;
-    for name in ["attributes", "exclude", "sparse-checkout"] {
-        let key = format!("info/{name}");
-        copy_optional(
-            &git_location(&root, &["--path-format=absolute", "--git-path", &key])?,
-            &parent_info.join(name),
-        )?;
-    }
-    let shared = success(git_output(inspection_git(&root).args([
-        "rev-parse",
-        "--path-format=absolute",
-        "--shared-index-path",
-    ]))?)?;
-    if !shared.stdout.is_empty() {
-        let path = git_path(&shared.stdout)?;
-        let name = path.file_name().ok_or_else(|| {
-            error(
-                RepositoryErrorKind::InvalidPath,
-                "Invalid shared Git index path",
-            )
-        })?;
-        copy_optional(&root.join(&path), &control.path().join(name))?;
-    }
-
+    let root = checked_root(root)?;
+    let (control, options) = worktree(&root, None)?;
     let head = git_output(inspection_git(&root).args(["rev-parse", "--verify", "HEAD^{commit}"]))?;
     let branch = git_output(inspection_git(&root).args(["symbolic-ref", "--quiet", "HEAD"]))?;
     let branch = if branch.status.code() == Some(1) {
@@ -88,9 +37,7 @@ pub(super) fn status(root: &Path) -> Result<RepositoryStatus, RepositoryError> {
         ));
     }
 
-    // Git reads the real working tree and index under a config that contains
-    // only passive options. The status computation cannot run clean filters,
-    // filesystem-monitor commands, or refresh the original index.
+    // Use passive config so status cannot run filters or refresh the original index.
     let index = git_location(&root, &["--path-format=absolute", "--git-path", "index"])?;
     let output = success(git_output(
         control
@@ -112,7 +59,70 @@ pub(super) fn status(root: &Path) -> Result<RepositoryStatus, RepositoryError> {
     Ok(snapshot)
 }
 
-fn inspection_git(root: &Path) -> Command {
+pub(super) fn checked_root(root: &Path) -> Result<PathBuf, RepositoryError> {
+    let root = root.canonicalize().map_err(other)?;
+    let discovered = git_output(inspection_git(&root).args(["rev-parse", "--show-toplevel"]))?;
+    if !discovered.status.success() {
+        return Err(command_error_kind(
+            &discovered,
+            RepositoryErrorKind::NotRepository,
+        ));
+    }
+    if git_path(&discovered.stdout)?
+        .canonicalize()
+        .map_err(other)?
+        != root
+    {
+        return Err(error(
+            RepositoryErrorKind::WorkspaceIsNotRepositoryRoot,
+            "Open the Git repository root as a project.",
+        ));
+    }
+    Ok(root)
+}
+
+pub(super) fn worktree(
+    root: &Path,
+    path: Option<&str>,
+) -> Result<(IsolatedGit, Vec<String>), RepositoryError> {
+    let common_dir = git_location(root, &["--path-format=absolute", "--git-common-dir"])?;
+    let config = success(git_output(inspection_git(root).args([
+        "config",
+        "--includes",
+        "--null",
+        "--list",
+    ]))?)?;
+    let options = status_options(root, &config.stdout, path)?;
+    let control = IsolatedGit::new(root, &common_dir)?;
+
+    let parent_info = control.path().join("info");
+    fs::create_dir_all(&parent_info).map_err(other)?;
+    for name in ["attributes", "exclude", "sparse-checkout"] {
+        let key = format!("info/{name}");
+        copy_optional(
+            &git_location(root, &["--path-format=absolute", "--git-path", &key])?,
+            &parent_info.join(name),
+        )?;
+    }
+    let shared = success(git_output(inspection_git(root).args([
+        "rev-parse",
+        "--path-format=absolute",
+        "--shared-index-path",
+    ]))?)?;
+    if !shared.stdout.is_empty() {
+        let path = git_path(&shared.stdout)?;
+        let name = path.file_name().ok_or_else(|| {
+            error(
+                RepositoryErrorKind::InvalidPath,
+                "Invalid shared Git index path",
+            )
+        })?;
+        copy_optional(&root.join(&path), &control.path().join(name))?;
+    }
+    Ok((control, options))
+}
+
+pub(super) fn inspection_git(root: &Path) -> Command {
     let mut git = local_git(root);
     // Config and attribute inspection can safely read the user's effective
     // config. Only allowlisted values reach the command that computes status.
@@ -121,7 +131,7 @@ fn inspection_git(root: &Path) -> Command {
     git
 }
 
-fn git_location(root: &Path, args: &[&str]) -> Result<PathBuf, RepositoryError> {
+pub(super) fn git_location(root: &Path, args: &[&str]) -> Result<PathBuf, RepositoryError> {
     let output = success(git_output(
         inspection_git(root).arg("rev-parse").args(args),
     )?)?;
@@ -136,7 +146,11 @@ fn copy_optional(source: &Path, target: &Path) -> Result<(), RepositoryError> {
     }
 }
 
-fn status_options(root: &Path, config: &[u8]) -> Result<Vec<String>, RepositoryError> {
+fn status_options(
+    root: &Path,
+    config: &[u8],
+    path: Option<&str>,
+) -> Result<Vec<String>, RepositoryError> {
     let mut options = Vec::new();
     let mut filters = HashSet::new();
     for entry in config
@@ -175,28 +189,35 @@ fn status_options(root: &Path, config: &[u8]) -> Result<Vec<String>, RepositoryE
             options.extend(["-c".to_owned(), format!("{key}={value}")]);
         }
     }
-    reject_active_filters(root, &filters)?;
+    reject_active_filters(root, &filters, path)?;
     Ok(options)
 }
 
-fn reject_active_filters(root: &Path, filters: &HashSet<&[u8]>) -> Result<(), RepositoryError> {
+fn reject_active_filters(
+    root: &Path,
+    filters: &HashSet<&[u8]>,
+    path: Option<&str>,
+) -> Result<(), RepositoryError> {
     if filters.is_empty() {
         return Ok(());
     }
-    let tracked = success(git_output(
-        inspection_git(root).args(["ls-files", "-z", "--cached"]),
-    )?)?;
-    if tracked.stdout.is_empty() {
-        return Ok(());
+    let mut command = inspection_git(root);
+    command.args(["check-attr", "-z"]);
+    if let Some(path) = path {
+        command.args(["filter", "--", path]);
+    } else {
+        let tracked = success(git_output(
+            inspection_git(root).args(["ls-files", "-z", "--cached"]),
+        )?)?;
+        if tracked.stdout.is_empty() {
+            return Ok(());
+        }
+        let mut input = tempfile::tempfile().map_err(other)?;
+        input.write_all(&tracked.stdout).map_err(other)?;
+        input.rewind().map_err(other)?;
+        command.args(["--stdin", "filter"]).stdin(input);
     }
-    let mut input = tempfile::tempfile().map_err(other)?;
-    input.write_all(&tracked.stdout).map_err(other)?;
-    input.rewind().map_err(other)?;
-    let attrs = success(git_output(
-        inspection_git(root)
-            .args(["check-attr", "-z", "--stdin", "filter"])
-            .stdin(input),
-    )?)?;
+    let attrs = success(git_output(&mut command)?)?;
     if attrs
         .stdout
         .split(|byte| *byte == 0)
@@ -206,7 +227,11 @@ fn reject_active_filters(root: &Path, filters: &HashSet<&[u8]>) -> Result<(), Re
     {
         return Err(error(
             RepositoryErrorKind::Unsupported,
-            "Status is unavailable because tracked files use external Git filters.",
+            if path.is_some() {
+                "This diff is unavailable because the file uses an external Git filter."
+            } else {
+                "Status is unavailable because tracked files use external Git filters."
+            },
         ));
     }
     Ok(())

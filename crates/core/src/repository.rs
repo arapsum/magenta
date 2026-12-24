@@ -41,7 +41,7 @@ pub struct RepositoryStatus {
     pub changes: Vec<RepositoryChange>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum RepositoryDiffArea {
     Staged,
     Unstaged,
@@ -53,6 +53,8 @@ pub struct RepositoryDiff {
     pub area: RepositoryDiffArea,
     pub unified_diff: String,
     pub binary: bool,
+    /// Whether an individual text hunk may be transferred to or from the index.
+    pub hunk_staging: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -108,6 +110,17 @@ pub trait RepositoryAccess: Send + Sync {
     ) -> RepositoryFuture<RepositoryDiff>;
     fn stage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()>;
     fn unstage(&self, root: PathBuf, paths: Vec<String>) -> RepositoryFuture<()>;
+    /// Stage an unstaged hunk or unstage a staged hunk by zero-based ordinal.
+    /// Implementations must revalidate the complete displayed diff and apply
+    /// only a locally generated patch to the index.
+    fn apply_hunk(
+        &self,
+        _root: PathBuf,
+        _reviewed: RepositoryDiff,
+        _hunk: usize,
+    ) -> RepositoryFuture<()> {
+        unsupported()
+    }
     fn commit(&self, root: PathBuf, message: String) -> RepositoryFuture<RepositoryCommit>;
 
     fn local_branches(&self, _root: PathBuf) -> RepositoryFuture<Vec<String>> {

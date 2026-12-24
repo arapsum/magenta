@@ -96,6 +96,7 @@ impl RepositoryAccess for TestRepository {
                 area,
                 unified_diff: String::new(),
                 binary: false,
+                hunk_staging: false,
             })
         })
     }
