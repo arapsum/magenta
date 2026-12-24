@@ -74,12 +74,7 @@ fn project_tasks_preserve_the_review_trail_and_reject_stale_decisions() {
         write(Change::Append(task.version(), Step::Plan(output("Late")))),
         Err(BoardError::Conflict)
     );
-    assert!(
-        write(Change::Delete(task.version()))
-            .unwrap()
-            .tasks()
-            .is_empty()
-    );
+    assert_eq!(write(Change::Delete(task.version())).unwrap().tasks(), []);
     let replacement = write(Change::Create("New".into())).unwrap();
     assert_ne!(first, replacement.tasks()[0].version());
     assert_eq!(

@@ -14,6 +14,7 @@ mod export;
 mod generation_defaults;
 mod history;
 mod notes;
+pub mod project_tasks;
 mod projects;
 mod prompts;
 mod regenerate_message;
