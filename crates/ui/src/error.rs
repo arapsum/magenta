@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::notification::{Notification, NotificationType};
+use gpui_kit::{
+    InteractiveElement as _, IntoElement as _, Role, SharedString, StatefulInteractiveElement as _,
+    Styled as _, div,
+};
 use magenta_application::{
     CommandResolutionError, ProjectExcerptError, RegenerateMessageError, RetryMessageError,
     SendMessageError,
@@ -547,24 +551,42 @@ struct ErrorNotification;
 #[must_use]
 pub fn notification_for_error(error: &MagentaError) -> Notification {
     let presentation = error.presentation();
-    error_toast(presentation)
+    let message = format!("{} Reference: {}", presentation.message, presentation.code);
+    error_toast_with_message(presentation, message)
         .id1::<ErrorNotification>(presentation.code)
-        .message(format!(
-            "{} Reference: {}",
-            presentation.message, presentation.code
-        ))
         .autohide(presentation.severity == ErrorSeverity::Warning)
 }
 
 pub fn error_toast(presentation: ErrorPresentation) -> Notification {
+    error_toast_with_message(presentation, presentation.message)
+}
+
+pub fn error_toast_with_message(
+    presentation: ErrorPresentation,
+    message: impl Into<SharedString>,
+) -> Notification {
     let notification_type = match presentation.severity {
         ErrorSeverity::Warning => NotificationType::Warning,
         ErrorSeverity::Error => NotificationType::Error,
     };
 
+    let message = message.into();
+    let label: SharedString = format!("{}. {message}", presentation.title).into();
     Notification::new()
         .title(presentation.title)
-        .message(presentation.message)
+        .message(message)
+        // GPUI exposes the alert and Close, but its text runs have no nodes.
+        // Keep the native title and body for layout and system delivery.
+        .content(move |_, _, _| {
+            div()
+                .id("error-guidance")
+                .absolute()
+                .inset_0()
+                .role(Role::Label)
+                // AccessKit derives a Label node’s name from its value.
+                .aria_value(label.clone())
+                .into_any_element()
+        })
         .with_type(notification_type)
         .autohide(true)
 }

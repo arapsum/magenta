@@ -30,6 +30,12 @@ pub struct SetupItem {
     pub(crate) state: SetupItemState,
 }
 
+impl SetupItem {
+    pub(crate) fn accessible_label(&self) -> String {
+        format!("{}. {}", self.title, self.detail)
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SetupReadiness {
     pub(crate) acknowledged: bool,

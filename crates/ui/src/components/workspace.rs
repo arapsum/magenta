@@ -7,8 +7,8 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Styled,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px,
 };
 use magenta_core::ConversationMode;
 
@@ -122,6 +122,8 @@ fn render_setup_panel(
     let dismiss_view = cx.entity();
     v_flex()
         .id("setup-readiness-panel")
+        .role(gpui_kit::Role::Group)
+        .aria_label("Chat setup")
         .debug_selector(|| "setup-readiness-panel".into())
         .w_full()
         .gap(px(8.))
@@ -164,14 +166,19 @@ fn render_setup_panel(
                 .child(render_setup_item("setup-models", &setup.models, None, cx)),
         )
         .when_some(setup.error, |this, error| {
+            let guidance: gpui_kit::SharedString =
+                format!("{} Reference: {}", error.message, error.code).into();
             this.child(
                 h_flex()
+                    .id("setup-save-error")
+                    .role(gpui_kit::Role::Alert)
+                    .aria_label(guidance.clone())
                     .items_start()
                     .gap(px(7.))
                     .text_size(px(11.))
                     .text_color(cx.theme().danger)
                     .child(Icon::new(IconName::CircleX).xsmall())
-                    .child(format!("{} Reference: {}", error.message, error.code)),
+                    .child(guidance),
             )
         })
         .child(render_setup_actions(
@@ -250,6 +257,7 @@ fn render_project_checks(
                         .ghost()
                         .small()
                         .label("Choose…")
+                        .accessibility_label("Choose a project folder")
                         .tooltip("Choose a project folder")
                         .on_click(move |_, window, cx| {
                             workspace_view.update(cx, |main, cx| {
@@ -351,6 +359,8 @@ fn render_setup_item(
 
     h_flex()
         .id(id)
+        .role(gpui_kit::Role::Group)
+        .aria_label(item.accessible_label())
         .debug_selector(move || id.into())
         .w_full()
         .min_h(px(38.))

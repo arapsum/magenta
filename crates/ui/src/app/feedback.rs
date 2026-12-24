@@ -1,7 +1,9 @@
 //! Keep transient errors in the window. The composer still owns validation.
 use super::{AccountState, Context, MainView, Window, history::Operation};
 use crate::{
-    ErrorPresentation, MagentaError, components::prompt_input::PromptRequest, error::error_toast,
+    ErrorPresentation, MagentaError,
+    components::prompt_input::PromptRequest,
+    error::{error_toast, error_toast_with_message},
 };
 use gpui_kit::component::WindowExt as _;
 
@@ -96,10 +98,10 @@ impl MainView {
         let notice = match (draft, account) {
             // The native stack collapses older notices. Keep both recovery
             // instructions readable without moving focus out of the editor.
-            (Some((_, error)), Some(blocker)) => error_toast(error).message(format!(
-                "{}\n{}. {}",
-                error.message, blocker.title, blocker.message
-            )),
+            (Some((_, error)), Some(blocker)) => error_toast_with_message(
+                error,
+                format!("{}\n{}. {}", error.message, blocker.title, blocker.message),
+            ),
             (Some((_, error)), None) | (None, Some(error)) => error_toast(error),
             (None, None) => {
                 window.remove_notification::<PromptFeedback>(cx);

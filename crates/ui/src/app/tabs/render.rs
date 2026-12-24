@@ -367,6 +367,7 @@ impl MainView {
                     } else {
                         "New tab (Ctrl+T)"
                     })
+                    .accessibility_label("New conversation tab")
                     .accessibility_id("new-conversation-tab")
                     .on_click(cx.listener(|main, _, window, cx| {
                         main.on_tab_action(TabAction::New, window, cx);
@@ -454,6 +455,7 @@ impl MainView {
                     .icon(IconName::Close)
                     .text_color(theme.muted_foreground)
                     .tooltip("Close tab")
+                    .accessibility_label(format!("Close tab, {}", label.title))
                     .accessibility_id(format!("close-conversation-tab-{index}"))
                     .on_click(cx.listener(move |main, _, window, cx| {
                         cx.stop_propagation();

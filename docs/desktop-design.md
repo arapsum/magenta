@@ -229,6 +229,15 @@ for repeatable checks with synthetic data.
   guidance fit in one toast with reduced motion. Remove a missing image
   from a pair, switch tabs and return. The valid image and text remain
   and the old warning stays cleared. Repeat with storage still pending.
+- Check a blocked send in a native accessibility inspector. After Enter,
+  the notification should contain one text label with the same safe title
+  and recovery instructions as the visible toast, plus Close. AccessKit
+  takes a label’s text from its value. Tab should reach Add context and
+  Shift+Tab should return to the draft. Confirm the notification leaves
+  the tree on expiry. Check the names of New conversation tab, Close tab
+  and the account menu, and read the setup guidance before using Retry.
+  Toggle Appearance twice in the account menu. Its accessible name should
+  reflect both the current theme and the theme the action will select.
 - Start in **Procedural Macros in Rust**. Type one character, insert a
   multiline question and resize through the 560 px composer breakpoint.
   Send stays put on the first key. The narrower controls should settle

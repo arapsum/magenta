@@ -6,7 +6,8 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    App, Entity, IntoElement, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    App, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 use super::super::setup::{SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness};
@@ -149,6 +150,9 @@ fn status_setting(
         };
         let action = action.map(|(id, label, event)| event_button(id, label, event, &action_view));
         h_flex()
+            .id(item.title)
+            .role(gpui_kit::Role::Group)
+            .aria_label(item.accessible_label())
             .w_full()
             .items_center()
             .gap(px(10.))

@@ -26,6 +26,7 @@ impl SidebarView {
         let trigger = Button::new("sidebar-account-menu-trigger")
             .ghost()
             .accessibility_id("sidebar-account-menu")
+            .accessibility_label(format!("Account and settings, {name}, {detail}"))
             .tooltip(tooltip)
             .w_full()
             .h(px(54.))
@@ -226,6 +227,11 @@ impl SidebarView {
             false,
             cx,
         )
+        .accessibility_label(if is_dark {
+            "Appearance, Dark. Switch to Light"
+        } else {
+            "Appearance, Light. Switch to Dark"
+        })
         .on_click(move |_, window, cx| {
             Self::emit_account_event(
                 &theme_view,
@@ -297,6 +303,7 @@ impl SidebarView {
             Button::new("account-plan")
                 .ghost()
                 .accessibility_id("manage-account-plan")
+                .accessibility_label(format!("Manage {plan}"))
                 .w_full()
                 .h(px(54.))
                 .px(px(9.))
@@ -395,6 +402,7 @@ impl SidebarView {
         Button::new(id)
             .ghost()
             .accessibility_id(id)
+            .accessibility_label(label)
             .w_full()
             .h(px(34.))
             .px(px(8.))
