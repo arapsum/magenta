@@ -144,6 +144,15 @@ pub trait RepositoryAccess: Send + Sync {
         unsupported()
     }
 
+    /// Read recent commit subjects from the pinned merge-base-to-HEAD range.
+    fn branch_commit_summaries(
+        &self,
+        _root: PathBuf,
+        _comparison: RepositoryBranchComparison,
+    ) -> RepositoryFuture<Vec<RepositoryCommit>> {
+        unsupported()
+    }
+
     /// Read recent commits on the checkout, optionally following a literal file path.
     fn commit_history(
         &self,

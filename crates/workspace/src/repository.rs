@@ -89,6 +89,16 @@ impl RepositoryAccess for LocalRepository {
         }))
     }
 
+    fn branch_commit_summaries(
+        &self,
+        root: PathBuf,
+        comparison: RepositoryBranchComparison,
+    ) -> RepositoryFuture<Vec<RepositoryCommit>> {
+        Box::pin(smol::unblock(move || {
+            branches::commit_summaries(&root, &comparison)
+        }))
+    }
+
     fn commit_history(
         &self,
         root: PathBuf,

@@ -6,7 +6,7 @@ use std::{
 
 use magenta_core::{
     RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff,
-    RepositoryBranchFile, RepositoryError, RepositoryErrorKind,
+    RepositoryBranchFile, RepositoryCommit, RepositoryError, RepositoryErrorKind,
 };
 
 use super::{
@@ -94,6 +94,54 @@ pub(super) fn branch_diff(
         &[&comparison.merge_base_oid, &comparison.head_oid],
         file,
     )
+}
+
+pub(super) fn commit_summaries(
+    root: &Path,
+    comparison: &RepositoryBranchComparison,
+) -> Result<Vec<RepositoryCommit>, RepositoryError> {
+    super::passive_status::checked_root(root)?;
+    if !is_oid(&comparison.merge_base_oid) || !is_oid(&comparison.head_oid) {
+        return Err(error(
+            RepositoryErrorKind::Other,
+            "Refresh the branch comparison to load its commits.",
+        ));
+    }
+    let range = format!("{}..{}", comparison.merge_base_oid, comparison.head_oid);
+    let output = success(git(
+        root,
+        &[
+            "log",
+            "-z",
+            "--max-count=41",
+            "--no-decorate",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--format=%H%x00%s",
+            &range,
+            "--",
+        ],
+    )?)?;
+    if output.stdout.is_empty() {
+        return Ok(Vec::new());
+    }
+    let output = output.stdout.strip_suffix(b"\0").unwrap_or(&output.stdout);
+    let fields = output.split(|byte| *byte == 0).collect::<Vec<_>>();
+    fields
+        .chunks(2)
+        .map(|pair| {
+            let [oid, summary] = pair else {
+                return Err(error(
+                    RepositoryErrorKind::Other,
+                    "Git returned an incomplete commit record.",
+                ));
+            };
+            Ok(RepositoryCommit {
+                oid: parse_oid(oid)?,
+                summary: String::from_utf8_lossy(summary).into_owned(),
+            })
+        })
+        .collect()
 }
 
 fn comparison_git(root: &Path) -> Command {

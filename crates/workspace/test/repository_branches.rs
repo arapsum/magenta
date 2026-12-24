@@ -93,6 +93,13 @@ fn divergent_branch_diff_uses_committed_merge_base_and_pinned_head() {
         let file = &snapshot.files[0];
         assert_eq!(file.path, Path::new("shared.txt"));
         assert_eq!(file.kind, RepositoryChangeKind::Modified);
+        let commits = repo
+            .branch_commit_summaries(root.into(), snapshot.comparison.clone())
+            .await
+            .unwrap();
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].oid, snapshot.comparison.head_oid);
+        assert_eq!(commits[0].summary, "Advance feature");
 
         let patch = branch_text(
             repo.branch_diff(root.into(), snapshot.comparison.clone(), file.clone())
@@ -109,6 +116,12 @@ fn divergent_branch_diff_uses_committed_merge_base_and_pinned_head() {
         );
 
         commit_all(root, "Advance HEAD again");
+        assert_eq!(
+            repo.branch_commit_summaries(root.into(), snapshot.comparison.clone())
+                .await
+                .unwrap(),
+            commits,
+        );
         let pinned_patch = branch_text(
             repo.branch_diff(root.into(), snapshot.comparison, file.clone())
                 .await
