@@ -92,11 +92,84 @@ fn export_project_task_previews() {
     }
 }
 
+fn sample_with_queue(
+    store: &dyn TaskStore,
+    project: &Path,
+) -> magenta_core::project_tasks::TaskBoard {
+    use magenta_core::task_queue::{Change as QueueChange, Definition};
+    sample(store, project);
+    let mut board = store.load(project).unwrap();
+    for (index, title) in ["Document task routes", "Review examples"]
+        .into_iter()
+        .enumerate()
+    {
+        let work = Definition {
+            title: title.into(),
+            instructions: "Cover an invalid ID and verify the response code.".into(),
+            prerequisites: (1..=u64::try_from(index).unwrap()).collect(),
+        };
+        board = store
+            .update(
+                project,
+                Change::Queue(board.tasks()[0].version(), QueueChange::Add(work)),
+            )
+            .unwrap();
+    }
+
+    board
+}
+
+#[test]
+#[ignore = "Exports the native project Kanban, its detail and narrow layout"]
+fn export_kanban_previews() {
+    for (appearance, name) in [
+        (AppearanceMode::Dark, "dark"),
+        (AppearanceMode::Light, "light"),
+    ] {
+        let (mut cx, handle, view) = preview(appearance, (1280., 830.), false);
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let root = PathBuf::from("/workspace/hono-crud");
+                sample_with_queue(main.task_store.as_ref(), &root);
+                let project = main.project_for_history(root, cx);
+                main.set_project(Some(project), window, cx);
+                main.tab.workbench_open = true;
+                main.open_project_tasks(window, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-task-list"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.click("task-board", cx)
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            let key = gpui_kit::Keystroke::parse_with_os("enter", cx.platform_info().os).unwrap();
+            window.dispatch_keystroke(key, cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban-detail"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.click("task-back-board", cx);
+            window.resize(size(px(420.), px(680.)));
+            window.bounds_changed(cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban-compact"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.resize(size(px(360.), px(600.)));
+            window.bounds_changed(cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban-narrow"));
+    }
+}
+
 #[test]
 #[ignore = "Renders a disposable local room and build queue over loopback"]
 fn export_project_collaboration_previews() {
     use magenta_application::rooms::{RoomBinding, RoomHost};
-    use magenta_core::task_queue::{Change as QueueChange, Definition};
     let (mut cx, handle, view) = preview(AppearanceMode::Dark, (1240., 840.), false);
     let dir = tempfile::tempdir().unwrap();
     let profile = dir.path().join("profile");
@@ -114,24 +187,7 @@ fn export_project_collaboration_previews() {
             crate::set_project_room_profile(profile, cx);
             view.update(cx, |main, cx| {
                 let store = main.task_store.clone();
-                sample(store.as_ref(), &project);
-                let mut board = store.load(&project).unwrap();
-                for (index, title) in ["Document task routes", "Review examples"]
-                    .into_iter()
-                    .enumerate()
-                {
-                    let work = Definition {
-                        title: title.into(),
-                        instructions: "Cover an invalid ID and verify the response code.".into(),
-                        prerequisites: (1..=u64::try_from(index).unwrap()).collect(),
-                    };
-                    board = store
-                        .update(
-                            &project,
-                            Change::Queue(board.tasks()[0].version(), QueueChange::Add(work)),
-                        )
-                        .unwrap();
-                }
+                let board = sample_with_queue(store.as_ref(), &project);
                 share_preview(&owner, &board);
                 drop(host);
                 main.open_task_queue(project.clone(), board.tasks()[0].clone(), window, cx);
