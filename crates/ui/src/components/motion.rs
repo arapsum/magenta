@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 use std::time::Duration;
 
+pub const PRESS: Duration = Duration::from_millis(80);
 pub const MENU: Duration = Duration::from_millis(140);
 pub const DISCLOSURE: Duration = Duration::from_millis(170);
 pub const DIALOG: Duration = Duration::from_millis(195);

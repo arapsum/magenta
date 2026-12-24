@@ -312,8 +312,7 @@ impl MainView {
             .gap(px(8.))
             .px(px(18.))
             .py(px(10.))
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .panel_header(cx)
             .child(
                 h_flex()
                     .items_center()

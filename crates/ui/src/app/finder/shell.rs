@@ -165,7 +165,8 @@ impl MainView {
             .items_center()
             .border_t_1()
             .border_color(cx.theme().border)
-            .bg(cx.theme().muted.opacity(0.4))
+            .rounded_b(px(13.))
+            .bg(cx.theme().secondary)
             .text_size(px(11.))
             .text_color(cx.theme().muted_foreground)
             .when(count > 0 && width >= px(395.), |row| {

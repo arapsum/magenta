@@ -582,7 +582,7 @@ impl PromptComposer {
                             }
                         });
                     })
-                    .map(|button| tabbable_button(button, ready || generating)),
+                    .map(|button| tabbable_button(button, ready || generating).raised(ready)),
             )
             .into_any_element()
     }

@@ -20,13 +20,12 @@ pub(super) fn button(
         .debug_selector(move || id.into())
         .accessibility_id(id)
         .when(primary, Button::primary)
-        .when(primary && enabled, |button| {
-            button.shadow(visual::elevation(visual::Elevation::Control, cx))
-        })
         .when(!primary, Button::outline)
         .disabled(!enabled)
         .on_click(cx.listener(move |main, _, window, cx| action(main, window, cx)));
-    tabbable_button(button, enabled).into_any_element()
+    tabbable_button(button, enabled)
+        .raised(primary)
+        .into_any_element()
 }
 
 impl TaskPanel {

@@ -179,3 +179,43 @@ fn folding_repeated_code_is_local_and_copy_keeps_all_lines(cx: &mut TestAppConte
     reuse_prompt::click(&mut visual, "fold-code-0");
     assert!(visual.debug_bounds("code-body-0").is_some());
 }
+
+#[gpui_kit::test]
+fn releasing_send_outside_keeps_the_multiline_draft_and_controls(cx: &mut TestAppContext) {
+    use gpui_kit::{Modifiers, MouseButton, VisualTestContext};
+    let ports = super::temporary::connected();
+    let (window, view) = setup_at(cx, ports.clone(), size(px(400.), px(620.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        window.activate_window();
+        view.read(cx)
+            .tab
+            .composer
+            .clone()
+            .update(cx, |composer, cx| composer.focus(window, cx));
+    });
+    visual.simulate_input("First line");
+    visual.simulate_keystrokes("shift-enter");
+    visual.simulate_input("Second line");
+    visual.run_until_parked();
+    let send = visual.debug_bounds("prompt-submit").unwrap();
+    let surface = visual.debug_bounds("prompt-composer-surface").unwrap();
+    visual.simulate_mouse_down(send.center(), MouseButton::Left, Modifiers::default());
+    visual.run_until_parked();
+    cx.executor()
+        .advance_clock(crate::components::motion::PRESS);
+    assert_eq!(visual.debug_bounds("prompt-submit"), Some(send));
+    visual.simulate_mouse_move(surface.center(), MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(surface.center(), MouseButton::Left, Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(
+        visual.debug_bounds("prompt-composer-surface"),
+        Some(surface)
+    );
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    view.read_with(cx, |main, cx| {
+        let request = main.tab.composer.read(cx).request(cx).unwrap();
+        assert_eq!(request.prompt.as_ref(), "First line\nSecond line");
+    });
+}

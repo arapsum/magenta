@@ -310,6 +310,7 @@ impl TemporaryChat {
                     .on_click(cx.listener(|main, _, window, cx| main.send_temporary(window, cx))),
                 enabled,
             )
+            .raised(true)
         };
         visual::composer_surface(focus, cx)
             .flex_none()

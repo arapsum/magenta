@@ -13,6 +13,7 @@ pub struct TabbableButton {
     button: Button,
     enabled: bool,
     focus: Option<FocusHandle>,
+    raised: bool,
 }
 
 pub const fn tabbable_button(button: Button, enabled: bool) -> TabbableButton {
@@ -20,10 +21,16 @@ pub const fn tabbable_button(button: Button, enabled: bool) -> TabbableButton {
         button,
         enabled,
         focus: None,
+        raised: false,
     }
 }
 
 impl TabbableButton {
+    pub const fn raised(mut self, raised: bool) -> Self {
+        self.raised = raised;
+        self
+    }
+
     pub fn with_focus(mut self, focus: Option<&FocusHandle>) -> Self {
         self.focus = focus.cloned();
         self
@@ -32,13 +39,16 @@ impl TabbableButton {
 
 impl RenderOnce for TabbableButton {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let id = self
+            .button
+            .interactivity()
+            .element_id
+            .clone()
+            .expect("a button has an element ID");
+        if self.enabled && self.raised {
+            self.button = raised_action(self.button, id.clone(), window, cx);
+        }
         let focus = self.focus.unwrap_or_else(|| {
-            let id = self
-                .button
-                .interactivity()
-                .element_id
-                .clone()
-                .expect("a button has an element ID");
             window
                 .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
                 .read(cx)
@@ -47,6 +57,43 @@ impl RenderOnce for TabbableButton {
         // GPUI uses the tracked handle directly, so set the tab stop on it.
         self.button.track_focus(&focus.tab_stop(self.enabled))
     }
+}
+
+/// Native buttons still own activation, focus and the pressed colour.
+fn raised_action(
+    button: Button,
+    id: gpui_kit::ElementId,
+    window: &mut Window,
+    cx: &mut App,
+) -> Button {
+    use super::motion;
+    use gpui_kit::MouseButton;
+
+    let key = gpui_kit::ElementId::NamedChild(id.into(), "press".into());
+    let held = window.use_keyed_state(key.clone(), cx, |_, _| false);
+    let amount = motion::phase((key, "depth"), *held.read(cx), motion::PRESS, window, cx);
+    let mut shadows = elevation(Elevation::Control, cx);
+    if amount > 0. && !shadows.is_empty() {
+        for shadow in &mut shadows {
+            shadow.color = shadow.color.opacity(1. - amount);
+        }
+        shadows.push(box_shadow(0., 1., 3., 0., Hsla::black().opacity(amount * 0.20)).inset());
+    }
+    let set = move |down, cx: &mut App| {
+        if *held.read(cx) != down {
+            held.update(cx, |current, cx| {
+                *current = down;
+                cx.notify();
+            });
+        }
+    };
+    let press = set.clone();
+    let release = set.clone();
+    button
+        .shadow(shadows)
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| press(true, cx))
+        .on_mouse_up(MouseButton::Left, move |_, _, cx| release(false, cx))
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| set(false, cx))
 }
 
 pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
@@ -101,7 +148,7 @@ pub fn composer_surface(focus: f32, cx: &App) -> gpui_kit::Div {
 
 pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
     let button = if enabled {
-        button.primary().shadow(elevation(Elevation::Control, cx))
+        button.primary()
     } else {
         button
             .secondary()

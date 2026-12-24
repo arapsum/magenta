@@ -21,7 +21,7 @@ pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
             )
             .default_value(false),
         )
-        .description("Keep animated indicators still. When off, Magenta follows the system preference where available."),
+        .description("Skip transitions and keep indicators still. When off, follow the system preference where available."),
     ])
 }
 
