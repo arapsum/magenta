@@ -15,6 +15,14 @@ pub struct RoomBinding {
 }
 
 impl RoomBinding {
+    /// Check that the profile is outside the project before opening a room.
+    ///
+    /// # Errors
+    /// Returns an error if a path is invalid or the profile is inside the checkout.
+    pub fn check_location(profile: &Path, project: &Path) -> Result<(), RoomError> {
+        check_profile(profile, &checked_project(project)?)
+    }
+
     /// Load the room connected to a local project.
     ///
     /// # Errors
@@ -36,18 +44,7 @@ impl RoomBinding {
     pub fn save(&self, profile: &Path, project: &Path) -> Result<(), RoomError> {
         self.credentials.validate()?;
         let project = checked_project(project)?;
-        if profile.starts_with(&project) {
-            return Err(RoomError::Invalid);
-        }
-        // Canonicalize the closest existing ancestor before creating folders.
-        if let Some(ancestor) = profile.ancestors().find(|ancestor| ancestor.exists())
-            && ancestor
-                .canonicalize()
-                .map_err(|_| RoomError::Storage)?
-                .starts_with(&project)
-        {
-            return Err(RoomError::Invalid);
-        }
+        check_profile(profile, &project)?;
         let directory =
             PrivateDirectory::open(profile, "room-access", true)?.ok_or(RoomError::Storage)?;
         let name = binding_name(&project);
@@ -74,6 +71,23 @@ impl RoomBinding {
         let _lock = directory.lock(&format!("{name}.lock"))?;
         directory.remove(&name)
     }
+}
+
+fn check_profile(profile: &Path, project: &Path) -> Result<(), RoomError> {
+    PrivateDirectory::validate_profile(profile)?;
+    if profile.starts_with(project) {
+        return Err(RoomError::Invalid);
+    }
+    // Resolve the nearest existing ancestor before creating folders.
+    if let Some(ancestor) = profile.ancestors().find(|ancestor| ancestor.exists())
+        && ancestor
+            .canonicalize()
+            .map_err(|_| RoomError::Storage)?
+            .starts_with(project)
+    {
+        return Err(RoomError::Invalid);
+    }
+    Ok(())
 }
 
 fn read(directory: &PrivateDirectory, name: &str) -> Result<Option<RoomBinding>, RoomError> {

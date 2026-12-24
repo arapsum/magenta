@@ -21,6 +21,14 @@ impl PrivateDirectory {
         child: &str,
         create: bool,
     ) -> Result<Option<Self>, RoomError> {
+        Self::validate_profile(profile)?;
+        if create {
+            fs::create_dir_all(profile).map_err(|_| RoomError::Storage)?;
+        }
+        Self::open_child(profile, child, create)
+    }
+
+    pub(super) fn validate_profile(profile: &Path) -> Result<(), RoomError> {
         if !profile.is_absolute()
             || profile
                 .components()
@@ -28,10 +36,7 @@ impl PrivateDirectory {
         {
             return Err(RoomError::Invalid);
         }
-        if create {
-            fs::create_dir_all(profile).map_err(|_| RoomError::Storage)?;
-        }
-        Self::open_child(profile, child, create)
+        Ok(())
     }
 
     pub(super) fn lock(&self, name: &str) -> Result<File, RoomError> {

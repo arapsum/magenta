@@ -17,6 +17,7 @@ enum Connect {
 
 impl Connect {
     fn open(self, local: &Local) -> Result<(RoomBinding, Live), RoomError> {
+        RoomBinding::check_location(&local.profile, &local.project)?;
         let (host, client) = match self {
             Self::Host { project, name } => {
                 if magenta_core::handoff::sensitive(&project)

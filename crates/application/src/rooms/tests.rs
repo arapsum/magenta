@@ -447,6 +447,10 @@ fn credential_binding_is_private_and_project_scoped() {
             .host
     );
     assert_eq!(
+        RoomBinding::check_location(&first_project.join("profile"), &first_project),
+        Err(RoomError::Invalid)
+    );
+    assert_eq!(
         binding.save(&first_project.join("profile"), &first_project),
         Err(RoomError::Invalid)
     );
