@@ -29,7 +29,7 @@ fn load_chats(cx: &mut TestAppContext) -> (TestWindow, Arc<TestPorts>) {
         window
             .update(cx, |_, window, cx| {
                 view.update(cx, |main, cx| {
-                    main.navigate(Some(ConversationId(id)), window, cx)
+                    main.navigate(Some(ConversationId(id)), window, cx);
                 });
             })
             .unwrap();
@@ -137,7 +137,7 @@ fn a_stale_multi_chat_recipient_leaves_every_draft_intact(cx: &mut TestAppContex
                 .unwrap()
                 .composer
                 .update(cx, |composer, cx| {
-                    composer.prepare_draft("Newer draft", window, cx)
+                    composer.prepare_draft("Newer draft", window, cx);
                 });
             cx.notify();
         });

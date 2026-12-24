@@ -372,7 +372,7 @@ fn sends_the_selected_hunk_and_invalidates_a_mark_when_the_diff_changes(cx: &mut
     click(&mut visual, "view-change-Unstaged-src/shared.rs");
     click(&mut visual, "move-reviewed-hunk");
     {
-        let requests = repository.moved_hunks.lock().unwrap();
+        let requests = repository.moved_hunks.lock().unwrap().clone();
         let [(diff, hunk)] = requests.as_slice() else {
             panic!("expected one hunk operation");
         };
@@ -422,7 +422,7 @@ fn gathers_worktree_comments_into_one_unsent_request(cx: &mut TestAppContext) {
     }
     assert_eq!(*prompts.lock().unwrap(), Vec::<String>::new());
     click(&mut visual, "prepare-review-draft");
-    let draft = prompts.lock().unwrap();
+    let draft = prompts.lock().unwrap().clone();
     assert_eq!(draft.len(), 1);
     assert!(draft[0].contains("src/shared.rs (Working tree, -1 +1)"));
     assert!(draft[0].contains("src/shared.rs (Staged, -1 +1)"));

@@ -154,7 +154,10 @@ mod tests {
                 vec!["", ""]
             ]
         );
-        assert!(parse("\u{feff}", '\t').unwrap().records.is_empty());
+        assert_eq!(
+            parse("\u{feff}", '\t').unwrap().records,
+            Vec::<Vec<String>>::new()
+        );
     }
 
     #[test]

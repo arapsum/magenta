@@ -27,7 +27,10 @@ fn source(path: &'static str, content: String) -> Arc<TestProjects> {
             Ok(WorkspaceDocument {
                 path: path.to_owned(),
                 content,
-                language: if path.ends_with(".md") {
+                language: if std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+                {
                     "markdown"
                 } else {
                     "text"

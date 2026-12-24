@@ -27,14 +27,8 @@ async fn verify(store: &dyn ConversationStore, root: &Path) {
     turn.mode = ConversationMode::Agent;
     turn.workspace_root = Some(root.to_owned());
     let first = store.begin_turn(turn).await.unwrap();
-    assert!(
-        store
-            .reply_activity(Timestamp(0))
-            .await
-            .unwrap()
-            .entries
-            .is_empty()
-    );
+    let empty = store.reply_activity(Timestamp(0)).await.unwrap();
+    assert_eq!(empty.entries, []);
     let id = first.conversation.id;
     let mut reply = first.assistant_message;
     let message = reply.id;
@@ -85,14 +79,8 @@ async fn verify(store: &dyn ConversationStore, root: &Path) {
     assert_eq!(project.model.0, "test-model");
     assert_eq!(activity.entries[0].usage, None);
     assert_eq!(activity.entries[0].workspace_root, None);
-    assert!(
-        store
-            .reply_activity(Timestamp(i64::MAX))
-            .await
-            .unwrap()
-            .entries
-            .is_empty()
-    );
+    let empty = store.reply_activity(Timestamp(i64::MAX)).await.unwrap();
+    assert_eq!(empty.entries, []);
 
     let all = store.tool_activity(ToolFilter::default()).await.unwrap();
     assert_eq!(all.entries.len(), 2);
