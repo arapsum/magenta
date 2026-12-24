@@ -5,7 +5,7 @@ use super::{
 use chrono::{DateTime, Local};
 use magenta_core::AssistantTraceStatus;
 
-fn label(status: AssistantTraceStatus) -> &'static str {
+const fn label(status: AssistantTraceStatus) -> &'static str {
     match status {
         AssistantTraceStatus::Streaming => "Streaming",
         AssistantTraceStatus::Requested => "Requested",
@@ -47,7 +47,7 @@ impl ActivityPanel {
                     Err(_) => {
                         panel.error = Some(
                             "Couldn’t read saved tool activity. Reopen Tools to try again.".into(),
-                        )
+                        );
                     }
                 }
                 cx.notify();
@@ -57,7 +57,6 @@ impl ActivityPanel {
     }
 
     pub(super) fn tool_history(&self, cx: &Context<'_, Self>) -> AnyElement {
-        let theme = cx.theme();
         let tools = self.tools.as_ref();
         let caption = tools.map_or_else(
             || {
@@ -118,86 +117,90 @@ impl ActivityPanel {
                         list.when(page.entries.is_empty(), |list| {
                             list.child(div().p(px(20.)).child("No tool events match this view."))
                         })
-                        .children(page.entries.iter().enumerate().map(|(index, item)| {
-                            let time = DateTime::from_timestamp_millis(item.time.0)
-                                .map(|d| {
-                                    d.with_timezone(&Local).format("%b %-d · %H:%M").to_string()
-                                })
-                                .unwrap_or_default();
-                            let tool = if item.tool.is_empty() {
-                                &item.title
-                            } else {
-                                &item.tool
-                            };
-                            let status = label(item.status);
-                            let description =
-                                format!("{tool} · {status} · {}", item.conversation_title);
-                            let item_id = item.message_id;
-                            let title = if item.title.is_empty() || item.title == *tool {
-                                item.conversation_title.clone()
-                            } else {
-                                format!("{} · {}", item.conversation_title, item.title)
-                            };
-                            let color = match item.status {
-                                AssistantTraceStatus::Failed | AssistantTraceStatus::Rejected => {
-                                    theme.danger
-                                }
-                                AssistantTraceStatus::Completed => theme.success,
-                                _ => theme.muted_foreground,
-                            };
-                            let row = Button::new(("activity-tool", index))
-                                .ghost()
-                                .w_full()
-                                .h(px(62.))
-                                .overflow_hidden()
-                                .px(px(8.))
-                                .debug_selector(move || format!("activity-tool-{index}"))
-                                .accessibility_label(description)
-                                .child(
-                                    v_flex()
-                                        .min_w_0()
-                                        .flex_1()
-                                        .gap(px(4.))
-                                        .items_start()
-                                        .child(
-                                            h_flex()
-                                                .w_full()
-                                                .min_w_0()
-                                                .gap(px(8.))
-                                                .items_center()
-                                                .child(
-                                                    div()
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .truncate()
-                                                        .font_medium()
-                                                        .child(tool.clone()),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex_none()
-                                                        .text_size(px(12.))
-                                                        .text_color(color)
-                                                        .child(status),
-                                                )
-                                                .child(hint(time, cx).flex_none()),
-                                        )
-                                        .child(hint(title, cx).w_full().truncate()),
-                                )
-                                .on_click(cx.listener(move |panel, _, _, cx| {
-                                    if let Some(event) = panel
-                                        .tools
-                                        .as_ref()
-                                        .and_then(|tools| tools.entries.get(index))
-                                        && event.message_id == item_id
-                                    {
-                                        cx.emit(Event::Open(event.clone()));
-                                    }
-                                }));
-                            tabbable_button(row, true)
-                        }))
+                        .children(
+                            page.entries
+                                .iter()
+                                .enumerate()
+                                .map(|(index, item)| Self::tool_row(index, item, cx)),
+                        )
                     }),
             )
             .into_any_element()
+    }
+
+    fn tool_row(index: usize, item: &ToolActivity, cx: &Context<'_, Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let time = DateTime::from_timestamp_millis(item.time.0)
+            .map(|d| d.with_timezone(&Local).format("%b %-d · %H:%M").to_string())
+            .unwrap_or_default();
+        let tool = if item.tool.is_empty() {
+            &item.title
+        } else {
+            &item.tool
+        };
+        let status = label(item.status);
+        let description = format!("{tool} · {status} · {}", item.conversation_title);
+        let item_id = item.message_id;
+        let title = if item.title.is_empty() || item.title == *tool {
+            item.conversation_title.clone()
+        } else {
+            format!("{} · {}", item.conversation_title, item.title)
+        };
+        let color = match item.status {
+            AssistantTraceStatus::Failed | AssistantTraceStatus::Rejected => theme.danger,
+            AssistantTraceStatus::Completed => theme.success,
+            _ => theme.muted_foreground,
+        };
+        let row = Button::new(("activity-tool", index))
+            .ghost()
+            .w_full()
+            .h(px(62.))
+            .flex_none()
+            .overflow_hidden()
+            .px(px(8.))
+            .debug_selector(move || format!("activity-tool-{index}"))
+            .accessibility_label(description)
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .flex_1()
+                    .gap(px(4.))
+                    .items_start()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap(px(8.))
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_medium()
+                                    .child(tool.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(12.))
+                                    .text_color(color)
+                                    .child(status),
+                            )
+                            .child(hint(time, cx).flex_none()),
+                    )
+                    .child(hint(title, cx).w_full().truncate()),
+            )
+            .on_click(cx.listener(move |panel, _, _, cx| {
+                if let Some(event) = panel
+                    .tools
+                    .as_ref()
+                    .and_then(|tools| tools.entries.get(index))
+                    && event.message_id == item_id
+                {
+                    cx.emit(Event::Open(event.clone()));
+                }
+            }));
+        tabbable_button(row, true)
     }
 }

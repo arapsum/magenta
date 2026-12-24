@@ -15,6 +15,16 @@ struct Counts {
     output: u128,
 }
 
+fn grouped(value: u128) -> String {
+    let mut digits = value.to_string();
+    let mut end = digits.len();
+    while end > 3 {
+        end -= 3;
+        digits.insert(end, ',');
+    }
+    digits
+}
+
 impl Counts {
     fn record(&mut self, event: &ReplyActivity) {
         self.replies += 1;
@@ -29,7 +39,7 @@ impl Counts {
         if self.reported == 0 {
             "—".to_owned()
         } else {
-            count.to_string()
+            grouped(count)
         }
     }
 }
@@ -146,29 +156,85 @@ impl Report {
             )
     }
 
-    fn view(&self, compact: bool, cx: &App) -> gpui_kit::Div {
-        let theme = cx.theme();
-        let total = &self.total;
-        let range = self
-            .dates
+    fn date_range(&self) -> String {
+        self.dates
             .first()
             .zip(self.dates.last())
             .map(|((from, _), (to, _))| {
                 format!("{} – {}", from.format("%b %-d"), to.format("%b %-d"))
             })
-            .unwrap_or_default();
-        let mut body=v_flex().w_full().gap(px(14.)).p(px(18.))
-            .child(h_flex().w_full().flex_wrap().gap(px(18.))
-                .children([("Replies",total.replies.to_string()),("Failed",total.failed.to_string()),
-                    ("Input tokens",total.tokens(total.input)),("Output tokens",total.tokens(total.output))]
-                    .into_iter().map(|(key,value)|v_flex().flex_1().min_w(px(if compact{102.}else{116.})).gap(px(3.))
-                        .child(hint(key,cx)).child(div().text_size(px(21.)).font_semibold().child(value)))))
-            .child(hint(format!("Usage reported for {} of {} replies. Counts cover the final request of each reply.",total.reported,total.replies),cx))
-            .when(self.partial,|body|body.child(hint("Showing the latest 20,000 replies in this period.",cx)))
-            .child(v_flex().border_1().border_color(theme.border).rounded(px(9.)).p(px(14.)).gap(px(8.))
-                .child(h_flex().justify_between().items_center().child(div().font_medium().child("Daily replies")).child(hint(range,cx)))
-                .child(self.chart(cx)));
-        if total.replies == 0 {
+            .unwrap_or_default()
+    }
+
+    fn overview(&self, compact: bool, cx: &App) -> gpui_kit::Div {
+        let total = &self.total;
+        let metrics = [
+            ("Replies", grouped(total.replies.into())),
+            ("Failed", grouped(total.failed.into())),
+            ("Input tokens", total.tokens(total.input)),
+            ("Output tokens", total.tokens(total.output)),
+        ];
+        let summary = h_flex()
+            .w_full()
+            .flex_wrap()
+            .gap(px(18.))
+            .children(metrics.into_iter().map(|(key, value)| {
+                v_flex()
+                    .flex_1()
+                    .min_w(px(if compact { 102. } else { 116. }))
+                    .gap(px(3.))
+                    .child(hint(key, cx))
+                    .child(
+                        div()
+                            .id(key)
+                            .text_size(px(21.))
+                            .font_semibold()
+                            .truncate()
+                            .child(value.clone())
+                            .tooltip(move |window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(value.clone())
+                                    .build(window, cx)
+                            }),
+                    )
+            }));
+        let coverage = format!(
+            "Usage reported for {} of {} replies. Counts cover the final request of each reply.",
+            grouped(total.reported.into()),
+            grouped(total.replies.into())
+        );
+        let chart = v_flex()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded(px(9.))
+            .p(px(14.))
+            .gap(px(8.))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .items_center()
+                    .child(div().font_medium().child("Daily replies"))
+                    .child(hint(self.date_range(), cx)),
+            )
+            .child(self.chart(cx));
+        v_flex()
+            .w_full()
+            .gap(px(14.))
+            .p(px(18.))
+            .child(summary)
+            .child(hint(coverage, cx))
+            .when(self.partial, |body| {
+                body.child(hint(
+                    "Showing the latest 20,000 replies in this period.",
+                    cx,
+                ))
+            })
+            .child(chart)
+    }
+
+    fn view(&self, compact: bool, cx: &App) -> gpui_kit::Div {
+        let theme = cx.theme();
+        let mut body = self.overview(compact, cx);
+        if self.total.replies == 0 {
             return body.child(hint(
                 "No saved replies in this period. Try a longer range.",
                 cx,
@@ -234,7 +300,7 @@ impl Report {
                                         div()
                                             .w(px(60.))
                                             .text_right()
-                                            .child(stats.replies.to_string()),
+                                            .child(grouped(stats.replies.into())),
                                     )
                                     .child(
                                         div()
@@ -294,7 +360,7 @@ impl ActivityPanel {
                     Ok(report) => panel.report = Some(report),
                     Err(_) => {
                         panel.error =
-                            Some("Couldn’t read activity. Select a date range to retry.".into())
+                            Some("Couldn’t read activity. Select a date range to retry.".into());
                     }
                 }
                 cx.notify();
@@ -406,5 +472,7 @@ mod tests {
         assert_eq!(report.projects[1].1.tokens(0), "0");
         assert_eq!(report.dates[0].1.replies, 2);
         assert!(report.partial);
+        assert_eq!(grouped(123_456_789), "123,456,789");
+        assert_eq!(grouped(999), "999");
     }
 }
