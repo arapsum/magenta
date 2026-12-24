@@ -133,3 +133,44 @@ fn project_rooms_agent_replies_require_prompt_and_post_confirmation(cx: &mut Tes
     assert_eq!(messages[1].text, "Check rollback first.");
     click(&mut visual, "room-leave");
 }
+
+#[gpui_kit::test]
+fn project_rooms_review_a_selected_git_diff_and_reopen_its_thread(cx: &mut TestAppContext) {
+    let fixture = Fixture::host(cx);
+    fixture.share(cx);
+    let owner = fixture.client();
+    fixture
+        .ports
+        .checkout_changes
+        .lock()
+        .push(RepositoryChange {
+            path: "src/api.rs".into(),
+            original_path: None,
+            staged: None,
+            unstaged: Some(RepositoryChangeKind::Modified),
+        });
+    *fixture.ports.checkout_patch.lock() = "@@ -1 +1 @@\n-before\n+after".into();
+    let mut visual = VisualTestContext::from_window(fixture.room.into(), cx);
+    click(&mut visual, "room-review");
+    click(&mut visual, "room-share-diff");
+    click(&mut visual, "room-unstaged-0");
+    assert_eq!(owner.poll().unwrap().diffs, []);
+    click(&mut visual, "room-publish-diff");
+    click(&mut visual, "room-line-3");
+    click(&mut visual, "room-add-finding");
+    visual.simulate_input("Missing error handling");
+    click(&mut visual, "room-send");
+    let snapshot = owner.poll().unwrap();
+    assert_eq!(snapshot.findings[0].range.start, 3);
+    assert_eq!(snapshot.findings[0].version, snapshot.diffs[0].version);
+    click(&mut visual, "room-comment-3");
+    visual.simulate_input("Added a test.");
+    click(&mut visual, "room-send");
+    click(&mut visual, "room-resolve-3");
+    assert!(owner.poll().unwrap().findings[0].resolved);
+    click(&mut visual, "room-resolve-3");
+    let thread = &owner.poll().unwrap().findings[0];
+    assert!(!thread.resolved);
+    assert_eq!(thread.replies[0].text, "Added a test.");
+    click(&mut visual, "room-leave");
+}

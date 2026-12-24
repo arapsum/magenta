@@ -78,6 +78,7 @@ struct TestPorts {
     projects: Mutex<Vec<Project>>,
     checkout_branch: Mutex<Option<String>>,
     checkout_changes: Mutex<Vec<magenta_core::RepositoryChange>>,
+    checkout_patch: Mutex<String>,
     project_roots: Mutex<VecDeque<WorkspaceFuture<std::path::PathBuf>>>,
     project_paths: Mutex<VecDeque<WorkspaceFuture<WorkspaceFiles>>>,
     code_searches: Mutex<Vec<(std::path::PathBuf, ProjectSearchQuery)>>,

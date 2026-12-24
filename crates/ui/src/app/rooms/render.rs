@@ -125,6 +125,7 @@ impl Live {
             || match self.page {
                 Page::Tasks => self.tasks(cx),
                 Page::Messages => self.messages(cx),
+                Page::Review => self.review_page(cx),
                 Page::People => self.people(cx),
             },
             |compose| self.editor(compose, cx),
@@ -161,6 +162,13 @@ impl Live {
                                 self.page == Page::Messages,
                                 cx,
                                 |room, _, cx| room.navigate(None, Page::Messages, cx),
+                            ))
+                            .child(button(
+                                "room-review",
+                                "Review",
+                                self.page == Page::Review,
+                                cx,
+                                |room, _, cx| room.navigate(None, Page::Review, cx),
                             ))
                             .child(div().flex_1())
                             .when(

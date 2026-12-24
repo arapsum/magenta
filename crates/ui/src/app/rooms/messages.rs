@@ -16,6 +16,12 @@ pub(super) struct Compose {
 
 #[derive(Clone)]
 pub(super) enum Destination {
+    Finding {
+        path: String,
+        version: String,
+        range: magenta_application::rooms::LineRange,
+    },
+    Comment(u64),
     Message {
         recipient: Participant,
         reply_to: Option<u64>,
@@ -188,21 +194,63 @@ impl Live {
                 .child(div().min_w_0().flex_1().child(heading(title)))
                 .child(cancel),
         );
+        if actions.is_empty() {
+            return form
+                .child(hint(
+                    "The shared version or access changed. Cancel and select the current lines.",
+                    cx,
+                ))
+                .into_any_element();
+        }
         if let Some(draft) = &compose.draft {
             return form.child(draft.render(cx)).into_any_element();
         }
-        form.when_some(compose.context(self),|form,text|form.child(div().p(px(10.)).bg(cx.theme().popover).rounded(px(8.)).child(text)))
-            .child(hint(if agent_only{"Give your agent instructions. Review the exact prompt before making one model request."}
-                else{"Write up to 8 KiB. Check your message for sensitive details before sharing."},cx))
-            .child(div().debug_selector(||"room-compose-input".into())
-                .child(Textarea::new(&compose.input).aria_label("Message or agent instructions").w_full()))
-            .child(h_flex().gap(px(8.)).flex_wrap().children(actions.into_iter().map(|role|{
-                match role { Some(role)=>{
-                    let id=match role{AgentRole::Planner=>"room-as-planner",AgentRole::Reviewer=>"room-as-reviewer"};
-                    button(id,format!("Draft as {}",role_name(role)),agent_only,cx,move |room,_,cx|room.preview_agent(role,cx))
-                }, None => button("room-send","Send",true,cx,|room,_,cx|room.send_composed(cx)),
-                }
-            }))).into_any_element()
+        let note = if agent_only {
+            "Give your agent instructions. Review the exact prompt before making one model request."
+        } else {
+            "Write up to 8 KiB. Check your message for sensitive details before sharing."
+        };
+        let controls = actions.into_iter().map(|role| {
+            role.map_or_else(
+                || {
+                    button("room-send", "Send", true, cx, |room, _, cx| {
+                        room.send_composed(cx)
+                    })
+                },
+                |role| {
+                    let id = match role {
+                        AgentRole::Planner => "room-as-planner",
+                        AgentRole::Reviewer => "room-as-reviewer",
+                    };
+                    button(
+                        id,
+                        format!("Draft as {}", role_name(role)),
+                        agent_only,
+                        cx,
+                        move |room, _, cx| room.preview_agent(role, cx),
+                    )
+                },
+            )
+        });
+        form.when_some(compose.context(self), |form, text| {
+            form.child(
+                div()
+                    .p(px(10.))
+                    .bg(cx.theme().popover)
+                    .rounded(px(8.))
+                    .child(text),
+            )
+        })
+        .child(hint(note, cx))
+        .child(
+            div().debug_selector(|| "room-compose-input".into()).child(
+                Textarea::new(&compose.input)
+                    .aria_label("Message or agent instructions")
+                    .w_full(),
+            ),
+        )
+        .child(h_flex().gap(px(8.)).flex_wrap().children(controls))
+        .into_any_element()
     }
 }
 
@@ -210,6 +258,16 @@ impl Compose {
     pub(super) fn authors(&self, live: &Live) -> Vec<Option<AgentRole>> {
         let me = &live.snapshot.member;
         match &self.destination {
+            Destination::Finding { path, version, .. } => {
+                if me.role.may_review()
+                    && live.diff(path).is_some_and(|diff| diff.version == *version)
+                {
+                    vec![None, Some(AgentRole::Reviewer)]
+                } else {
+                    Vec::new()
+                }
+            }
+            Destination::Comment(_) => vec![None],
             Destination::Message {
                 recipient,
                 reply_to: Some(id),
@@ -240,12 +298,30 @@ impl Compose {
 
     fn title(&self, live: &Live) -> String {
         match &self.destination {
+            Destination::Finding { path, range, .. } => {
+                format!("{path}  ·  Lines {}–{}", range.start, range.end)
+            }
+            Destination::Comment(id) => format!("Reply to finding #{id}"),
             Destination::Message { recipient, .. } => format!("To {}", live.identity(recipient)),
         }
     }
 
     pub(super) fn context(&self, live: &Live) -> Option<String> {
         match &self.destination {
+            Destination::Finding {
+                path,
+                version,
+                range,
+            } => live
+                .diff(path)
+                .filter(|d| d.version == *version)
+                .and_then(|d| reviews::range_text(&d.text, *range)),
+            Destination::Comment(id) => live
+                .snapshot
+                .findings
+                .iter()
+                .find(|f| f.id == *id)
+                .map(|f| f.text.clone()),
             Destination::Message { reply_to, .. } => live
                 .snapshot
                 .messages
@@ -257,6 +333,22 @@ impl Compose {
 
     fn action(&self, agent: Option<AgentRole>, text: String) -> RoomAction {
         match &self.destination {
+            Destination::Finding {
+                path,
+                version,
+                range,
+            } => RoomAction::AddFinding {
+                task_id: self.task_id.clone(),
+                path: path.clone(),
+                version: version.clone(),
+                range: *range,
+                agent,
+                text,
+            },
+            Destination::Comment(id) => RoomAction::ReplyFinding {
+                finding_id: *id,
+                text,
+            },
             Destination::Message {
                 recipient,
                 reply_to,

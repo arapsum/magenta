@@ -15,8 +15,15 @@ enum Connect {
     Resume(RoomBinding),
 }
 
+struct Connected {
+    binding: RoomBinding,
+    host: Option<RoomHost>,
+    client: RoomClient,
+    snapshot: RoomSnapshot,
+}
+
 impl Connect {
-    fn open(self, local: &Local) -> Result<(RoomBinding, Live), RoomError> {
+    fn open(self, local: &Local) -> Result<Connected, RoomError> {
         RoomBinding::check_location(&local.profile, &local.project)?;
         let (host, client) = match self {
             Self::Host { project, name } => {
@@ -54,7 +61,12 @@ impl Connect {
         };
         binding.save(&local.profile, &local.project)?;
         let snapshot = client.poll()?;
-        Ok((binding, Live::new(host, client, snapshot)))
+        Ok(Connected {
+            binding,
+            host,
+            client,
+            snapshot,
+        })
     }
 }
 
@@ -106,9 +118,13 @@ impl RoomWindow {
         self.work(
             cx,
             async move { action.open(&local) },
-            |room, (binding, live), _| {
-                room.binding = Some(binding);
-                room.live = Some(live);
+            |room, connected, _| {
+                room.binding = Some(connected.binding);
+                room.live = Some(Live::new(
+                    connected.host,
+                    connected.client,
+                    connected.snapshot,
+                ));
                 room.confirm_forget = false;
             },
         );
@@ -184,39 +200,10 @@ impl RoomWindow {
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
-        let form = match &self.binding { Some(binding) => {
-            let endpoint = binding.credentials.endpoint;
-            let label = if binding.host {
-                "Resume hosting"
-            } else {
-                "Reconnect"
-            };
-            v_flex().gap(px(14.))
-                .child(heading("Saved membership"))
-                .child(hint(format!("Room {}  ·  {endpoint}", binding.credentials.room_id.chars().take(8).collect::<String>()),cx))
-                .when(self.confirm_forget,|form|form.child(div().text_color(cx.theme().warning).child(
-                    if binding.host{"Forgetting the host key permanently ends your ability to reopen this room."}
-                    else{"You’ll need a fresh invitation to return. Previously shared content stays in the room."})))
-                .child(h_flex().gap(px(8.))
-                    .child(button("room-resume",label,true,cx,|room,_,cx|room.connect(false,cx)))
-                    .child(button("room-forget",if self.confirm_forget{"Confirm forget"}else{"Forget access"},false,cx,|room,_,cx|room.forget(cx)))
-                    .when(self.confirm_forget,|row|row.child(button("room-cancel-forget","Cancel",false,cx,|room,_,cx|{room.confirm_forget=false;cx.notify();}))))
-        }, None => {
-            v_flex().gap(px(12.))
-                .child(heading("Collaborate on a project"))
-                .child(hint("Choose a name teammates can see. Only content you explicitly share goes into the room. Membership is saved in your local app data.",cx))
-                .child(div().debug_selector(||"room-name".into()).child(Input::new(&self.name).aria_label("Your display name").w_full()))
-                .child(section(cx).child("Host a room")
-                    .child(hint("Keep this window open while teammates work. Use the same computer or a private port forward.",cx))
-                    .child(h_flex().gap(px(8.))
-                        .child(div().flex_1().min_w_0().debug_selector(||"room-title".into()).child(Input::new(&self.title).aria_label("Shared project name").w_full()))
-                        .child(button("room-host","Start hosting",true,cx,|room,_,cx|room.connect(true,cx)))))
-                .child(section(cx).child("Join with an invitation")
-                    .child(hint("Copy an invitation from someone you trust. Leave the port empty to use the one in the invite.",cx))
-                    .child(h_flex().gap(px(8.))
-                        .child(div().flex_1().min_w_0().child(Input::new(&self.port).aria_label("Forwarded local port").w_full()))
-                        .child(button("room-join","Join from clipboard",false,cx,|room,_,cx|room.connect(false,cx)))))
-        }};
+        let form = self.binding.as_ref().map_or_else(
+            || self.new_membership(cx),
+            |binding| self.saved_access(binding, cx),
+        );
         div()
             .id("room-lobby")
             .debug_selector(|| "room-lobby".into())
@@ -234,6 +221,41 @@ impl RoomWindow {
                 ),
             )
             .into_any_element()
+    }
+
+    fn new_membership(&self, cx: &Context<'_, Self>) -> gpui_kit::Div {
+        v_flex().gap(px(12.))
+                .child(heading("Collaborate on a project"))
+                .child(hint("Choose a name teammates can see. Only content you explicitly share goes into the room. Membership is saved in your local app data.",cx))
+                .child(div().debug_selector(||"room-name".into()).child(Input::new(&self.name).aria_label("Your display name").w_full()))
+                .child(section(cx).child("Host a room")
+                    .child(hint("Keep this window open while teammates work. Use the same computer or a private port forward.",cx))
+                    .child(h_flex().gap(px(8.))
+                        .child(div().flex_1().min_w_0().debug_selector(||"room-title".into()).child(Input::new(&self.title).aria_label("Shared project name").w_full()))
+                        .child(button("room-host","Start hosting",true,cx,|room,_,cx|room.connect(true,cx)))))
+                .child(section(cx).child("Join with an invitation")
+                    .child(hint("Copy an invitation from someone you trust. Leave the port empty to use the one in the invite.",cx))
+                    .child(h_flex().gap(px(8.))
+                        .child(div().flex_1().min_w_0().child(Input::new(&self.port).aria_label("Forwarded local port").w_full()))
+                        .child(button("room-join","Join from clipboard",false,cx,|room,_,cx|room.connect(false,cx)))))
+    }
+    fn saved_access(&self, binding: &RoomBinding, cx: &Context<'_, Self>) -> gpui_kit::Div {
+        let endpoint = binding.credentials.endpoint;
+        let label = if binding.host {
+            "Resume hosting"
+        } else {
+            "Reconnect"
+        };
+        v_flex().gap(px(14.))
+                .child(heading("Saved membership"))
+                .child(hint(format!("Room {}  ·  {endpoint}", binding.credentials.room_id.chars().take(8).collect::<String>()),cx))
+                .when(self.confirm_forget,|form|form.child(div().text_color(cx.theme().warning).child(
+                    if binding.host{"Forgetting the host key permanently ends your ability to reopen this room."}
+                    else{"You’ll need a fresh invitation to return. Previously shared content stays in the room."})))
+                .child(h_flex().gap(px(8.))
+                    .child(button("room-resume",label,true,cx,|room,_,cx|room.connect(false,cx)))
+                    .child(button("room-forget",if self.confirm_forget{"Confirm forget"}else{"Forget access"},false,cx,|room,_,cx|room.forget(cx)))
+                    .when(self.confirm_forget,|row|row.child(button("room-cancel-forget","Cancel",false,cx,|room,_,cx|{room.confirm_forget=false;cx.notify();}))))
     }
 }
 

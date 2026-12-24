@@ -2,8 +2,10 @@
 //! between a local project and the authenticated shared workspace.
 mod agent;
 mod connect;
+mod diffs;
 mod messages;
 mod render;
+mod reviews;
 mod tasks;
 
 use std::path::PathBuf;
@@ -113,12 +115,14 @@ struct Live {
     preview: Option<tasks::Selection>,
     revoke: Option<String>,
     compose: Option<messages::Compose>,
+    review: diffs::Review,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Page {
     Tasks,
     Messages,
+    Review,
     People,
 }
 
@@ -134,10 +138,12 @@ impl Live {
             preview: None,
             revoke: None,
             compose: None,
+            review: diffs::Review::default(),
         }
     }
 
     fn select(&mut self, id: Option<String>, page: Page) {
+        self.review = diffs::Review::default();
         self.page = page;
         self.selected = id;
         self.preview = None;

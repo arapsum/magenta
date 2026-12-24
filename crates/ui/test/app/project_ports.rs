@@ -97,11 +97,12 @@ impl RepositoryAccess for TestPorts {
         path: String,
         area: RepositoryDiffArea,
     ) -> RepositoryFuture<RepositoryDiff> {
+        let unified_diff = self.checkout_patch.lock().clone();
         Box::pin(async move {
             Ok(RepositoryDiff {
                 path,
                 area,
-                unified_diff: String::new(),
+                unified_diff,
                 binary: false,
             })
         })
