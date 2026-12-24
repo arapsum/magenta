@@ -61,7 +61,7 @@ pub(super) const fn role_label(role: RoomRole) -> &'static str {
 }
 
 impl Render for RoomWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let label = self.live.as_ref().map_or_else(
             || "Project room".to_owned(),
             |live| format!("Project room   /   {}", live.snapshot.project),
@@ -77,10 +77,10 @@ impl Render for RoomWindow {
                     .text_color(cx.theme().magenta),
             )
             .child(div().truncate().font_medium().child(label));
-        let content = self
-            .live
-            .as_ref()
-            .map_or_else(|| self.lobby(cx), |live| live.workspace(cx));
+        let content = self.live.as_ref().map_or_else(
+            || self.lobby(cx),
+            |live| live.workspace(window.viewport_size().width >= px(940.), cx),
+        );
         let status = if self.job.is_some() {
             Some(("Working…".into(), cx.theme().muted_foreground))
         } else if let Some(error) = &self.error {
@@ -120,7 +120,7 @@ impl Render for RoomWindow {
 }
 
 impl Live {
-    fn workspace(&self, cx: &Context<'_, RoomWindow>) -> AnyElement {
+    fn workspace(&self, wide: bool, cx: &Context<'_, RoomWindow>) -> AnyElement {
         let content = self.compose.as_ref().map_or_else(
             || match self.page {
                 Page::Tasks => self.tasks(cx),
@@ -130,6 +130,11 @@ impl Live {
             },
             |compose| self.editor(compose, cx),
         );
+        let panes = if wide {
+            h_flex().items_stretch()
+        } else {
+            v_flex()
+        };
         h_flex()
             .items_stretch()
             .w_full()
@@ -186,13 +191,23 @@ impl Live {
                             ),
                     )
                     .child(
-                        div()
-                            .id("room-content")
+                        panes
                             .flex_1()
+                            .w_full()
                             .min_h_0()
                             .min_w_0()
-                            .overflow_y_scroll()
-                            .child(v_flex().w_full().px(px(20.)).pb(px(20.)).child(content)),
+                            .child(
+                                div()
+                                    .id("room-content")
+                                    .flex_1()
+                                    .min_h_0()
+                                    .min_w_0()
+                                    .overflow_y_scroll()
+                                    .child(
+                                        v_flex().w_full().px(px(20.)).pb(px(20.)).child(content),
+                                    ),
+                            )
+                            .when_some(self.follow_pane(cx), gpui_kit::ParentElement::child),
                     ),
             )
             .into_any_element()
@@ -227,6 +242,14 @@ impl Live {
                 cx,
                 |room, _, cx| room.navigate(None, Page::People, cx),
             ))
+            .when(self.activity.share, |v| {
+                v.child(
+                    div()
+                        .text_color(cx.theme().magenta)
+                        .text_size(px(12.))
+                        .child("Sharing activity"),
+                )
+            })
             .child(self.task_list(cx))
             .child(button(
                 "room-leave",

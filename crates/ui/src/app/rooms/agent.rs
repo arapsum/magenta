@@ -15,6 +15,20 @@ pub(super) struct Draft {
 }
 
 impl Draft {
+    pub(super) fn step(&self) -> Option<&'static str> {
+        let answer = self.answer.as_ref()?;
+        if answer.task.is_some() {
+            Some(match self.role {
+                AgentRole::Planner => "Drafting a plan",
+                AgentRole::Reviewer => "Reviewing the task",
+            })
+        } else if answer.status == Status::Complete {
+            Some("Waiting for owner review")
+        } else {
+            None
+        }
+    }
+
     pub(super) fn completed(&self) -> Option<&str> {
         self.answer
             .as_ref()
@@ -57,14 +71,44 @@ impl Draft {
                 })
                 .into_any_element();
         }
-        view.child(hint("One model request. The provider receives the text below, with no tools or chat history. You review the draft before it is shared.",cx))
-            .child(div().w_full().p(px(12.)).bg(cx.theme().popover).rounded(px(8.)).child(self.prompt.clone()))
-            .child(h_flex().gap(px(8.)).justify_end()
-                .child(button("room-back-agent","Back",false,cx,|room,_,cx|{
-                    if let Some(compose)=room.live.as_mut().and_then(|l|l.compose.as_mut()){compose.draft=None;cx.notify();}
-                }))
-                .child(button("room-run-agent","Run once",true,cx,|room,_,cx|room.confirm_agent(cx))))
-            .into_any_element()
+        view.child(hint(
+            "One model request. The provider receives the text below, with no \
+             tools or chat history. You review the draft before it is shared.",
+            cx,
+        ))
+        .child(
+            div()
+                .w_full()
+                .p(px(12.))
+                .bg(cx.theme().popover)
+                .rounded(px(8.))
+                .child(self.prompt.clone()),
+        )
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .justify_end()
+                .child(button(
+                    "room-back-agent",
+                    "Back",
+                    false,
+                    cx,
+                    |room, _, cx| {
+                        if let Some(compose) = room.live.as_mut().and_then(|l| l.compose.as_mut()) {
+                            compose.draft = None;
+                            cx.notify();
+                        }
+                    },
+                ))
+                .child(button(
+                    "room-run-agent",
+                    "Run once",
+                    true,
+                    cx,
+                    |room, _, cx| room.confirm_agent(cx),
+                )),
+        )
+        .into_any_element()
     }
 }
 

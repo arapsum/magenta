@@ -3,6 +3,7 @@
 mod agent;
 mod connect;
 mod diffs;
+mod follow;
 mod messages;
 mod render;
 mod reviews;
@@ -116,6 +117,7 @@ struct Live {
     revoke: Option<String>,
     compose: Option<messages::Compose>,
     review: diffs::Review,
+    activity: follow::Activity,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -139,6 +141,7 @@ impl Live {
             revoke: None,
             compose: None,
             review: diffs::Review::default(),
+            activity: follow::Activity::default(),
         }
     }
 
@@ -155,6 +158,7 @@ impl Live {
             self.selected = snapshot.task_events.last().map(|e| e.task_id.clone());
         }
         self.snapshot = snapshot;
+        self.validate_follow();
     }
 }
 
@@ -175,11 +179,7 @@ impl RoomWindow {
         };
         cx.on_release(|room, cx| {
             if let Some(live) = room.live.take() {
-                cx.background_executor()
-                    .spawn(async move {
-                        drop(live.host);
-                    })
-                    .detach();
+                live.retire(cx);
             }
         })
         .detach();
@@ -229,8 +229,15 @@ impl RoomWindow {
         self.sync = Some(cx.spawn(async move |view, cx| {
             loop {
                 executor.timer(Duration::from_secs(2)).await;
+                let Ok(Some(actions)) =
+                    view.read_with(cx, |room, _| room.live.as_ref().map(Live::announcements))
+                else {
+                    break;
+                };
                 let poll = client.clone();
-                let result = executor.spawn(async move { poll.poll() }).await;
+                let result = executor
+                    .spawn(async move { follow::sync(&poll, actions) })
+                    .await;
                 let running = view.update(cx, |room, cx| {
                     let Some(live) = &mut room.live else {
                         return false;
@@ -261,11 +268,7 @@ impl RoomWindow {
         self.sync = None;
         self.job = None;
         if let Some(live) = self.live.take() {
-            cx.background_executor()
-                .spawn(async move {
-                    drop(live.host);
-                })
-                .detach();
+            live.retire(cx);
         }
         self.notice = None;
         self.error = None;

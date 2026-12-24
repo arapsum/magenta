@@ -54,7 +54,7 @@ impl Live {
                 "Choose a diff line. Shift-click another line to select up to 128 lines.",
                 cx,
             ))
-            .child(file.line_list(diff, cx))
+            .child(file.line_list(false, cx))
             .when_some(range, |column, range| {
                 let destination = Destination::Finding {
                     path: diff.path.clone(),
@@ -184,24 +184,34 @@ impl Live {
 }
 
 impl File {
-    pub(super) fn line_list(&self, diff: &SharedDiff, cx: &Context<'_, RoomWindow>) -> AnyElement {
+    pub(super) fn line_list(&self, following: bool, cx: &Context<'_, RoomWindow>) -> AnyElement {
         let view = cx.entity();
         let range = self.range;
-        let version = diff.version.clone();
+        let version = self.version.clone();
         let scroll = self.scroll.0.borrow().base_handle.clone();
-        let content = diff.text.lines().map(str::to_owned).collect::<Vec<_>>();
+        let content = self.lines.clone();
+        let id = if following {
+            "room-follow-lines"
+        } else {
+            "room-lines"
+        };
+        let row_id = if following {
+            "room-follow-line"
+        } else {
+            "room-line"
+        };
         div()
             .relative()
             .w_full()
-            .h(px(228.))
-            .flex_none()
+            .when(following, |pane| pane.flex_1().min_h_0())
+            .when(!following, |pane| pane.h(px(228.)).flex_none())
             .rounded(px(8.))
             .border_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().popover)
             .overflow_hidden()
             .child(
-                uniform_list("room-lines", content.len(), move |rows, window, cx| {
+                uniform_list(id, content.len(), move |rows, window, cx| {
                     rows.map(|index| {
                         let line = u32::try_from(index + 1).unwrap_or_default();
                         let selected = range.is_some_and(|r| (r.start..=r.end).contains(&line));
@@ -213,18 +223,16 @@ impl File {
                         };
                         let version = version.clone();
                         h_flex()
-                            .id(("room-line", index))
-                            .debug_selector(move || format!("room-line-{line}"))
-                            .w_full()
+                            .id((row_id, index))
+                            .debug_selector(move || format!("{row_id}-{line}"))
+                            .min_w(gpui_kit::relative(1.))
                             .h(px(22.))
                             .px(px(6.))
                             .gap(px(10.))
                             .items_center()
-                            .cursor_pointer()
                             .font_family(cx.theme().mono_font_family.clone())
                             .text_size(px(12.))
                             .when(selected, |row| row.bg(cx.theme().magenta.opacity(0.16)))
-                            .hover(|style| style.bg(cx.theme().magenta.opacity(0.08)))
                             .child(
                                 div()
                                     .w(px(40.))
@@ -234,26 +242,38 @@ impl File {
                             )
                             .child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
+                                    .flex_none()
+                                    .whitespace_nowrap()
                                     .text_color(color)
                                     .child(text.clone()),
                             )
-                            .on_click(window.listener_for(
-                                &view,
-                                move |room, event: &gpui_kit::ClickEvent, _, cx| {
-                                    room.select_line(&version, line, event.modifiers().shift, cx);
-                                },
-                            ))
+                            .when(!following, |row| {
+                                row.cursor_pointer()
+                                    .hover(|style| style.bg(cx.theme().magenta.opacity(0.08)))
+                                    .on_click(window.listener_for(
+                                        &view,
+                                        move |room, event: &gpui_kit::ClickEvent, _, cx| {
+                                            room.select_line(
+                                                &version,
+                                                line,
+                                                event.modifiers().shift,
+                                                cx,
+                                            );
+                                        },
+                                    ))
+                            })
                             .into_any_element()
                     })
                     .collect::<Vec<_>>()
                 })
+                .with_horizontal_sizing_behavior(
+                    gpui_kit::ListHorizontalSizingBehavior::Unconstrained,
+                )
+                .with_width_from_item(self.widest)
                 .track_scroll(&self.scroll)
                 .size_full(),
             )
-            .vertical_scrollbar(&scroll)
+            .scrollbar(&scroll, gpui_kit::component::scroll::ScrollbarAxis::Both)
             .into_any_element()
     }
 }

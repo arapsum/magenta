@@ -14,6 +14,8 @@ pub(super) struct File {
     pub path: String,
     pub version: String,
     pub range: Option<LineRange>,
+    pub lines: std::sync::Arc<[SharedString]>,
+    pub widest: Option<usize>,
     pub scroll: gpui_kit::UniformListScrollHandle,
 }
 
@@ -26,7 +28,21 @@ impl File {
                 gpui_kit::ScrollStrategy::Nearest,
             );
         }
+        // Shared diff revisions are immutable. Reuse the text across scroll
+        // frames and presence heartbeats instead of splitting it every time.
+        let lines: std::sync::Arc<[SharedString]> = diff
+            .text
+            .lines()
+            .map(|line| SharedString::from(line.to_owned()))
+            .collect();
+        let widest = lines
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, line)| line.chars().count())
+            .map(|(index, _)| index);
         Self {
+            lines,
+            widest,
             path: diff.path.clone(),
             version: diff.version.clone(),
             range,
@@ -246,22 +262,79 @@ impl Publication {
                     },
                 )),
         );
-        match self{
-            Self::Choose(changes)=>view.child(hint("Choose one change to preview before sharing.",cx))
-                .when(changes.is_empty(),|v|v.child("No changes in the checkout."))
-                .children(changes.iter().enumerate().map(|(i,change)|{
-                    let staged=change.path.clone();
-                    let unstaged=change.path.clone();
-                    h_flex().gap(px(8.)).w_full().child(div().flex_1().min_w_0().child(change.path.clone()))
-                        .when(change.staged.is_some(),|row|row.child(button(format!("room-staged-{i}"),"Staged",false,cx,move |room,_,cx|room.inspect_diff(staged.clone(),RepositoryDiffArea::Staged,cx))))
-                        .when(change.unstaged.is_some(),|row|row.child(button(format!("room-unstaged-{i}"),"Unstaged",false,cx,move |room,_,cx|room.inspect_diff(unstaged.clone(),RepositoryDiffArea::Unstaged,cx))))
-                })).into_any_element(),
-            Self::Preview{diff,expected}=>view
+        match self {
+            Self::Choose(changes) => view
+                .child(hint("Choose one change to preview before sharing.", cx))
+                .when(changes.is_empty(), |v| {
+                    v.child("No changes in the checkout.")
+                })
+                .children(changes.iter().enumerate().map(|(i, change)| {
+                    let staged = change.path.clone();
+                    let unstaged = change.path.clone();
+                    h_flex()
+                        .gap(px(8.))
+                        .w_full()
+                        .child(div().flex_1().min_w_0().child(change.path.clone()))
+                        .when(change.staged.is_some(), |row| {
+                            row.child(button(
+                                format!("room-staged-{i}"),
+                                "Staged",
+                                false,
+                                cx,
+                                move |room, _, cx| {
+                                    room.inspect_diff(
+                                        staged.clone(),
+                                        RepositoryDiffArea::Staged,
+                                        cx,
+                                    );
+                                },
+                            ))
+                        })
+                        .when(change.unstaged.is_some(), |row| {
+                            row.child(button(
+                                format!("room-unstaged-{i}"),
+                                "Unstaged",
+                                false,
+                                cx,
+                                move |room, _, cx| {
+                                    room.inspect_diff(
+                                        unstaged.clone(),
+                                        RepositoryDiffArea::Unstaged,
+                                        cx,
+                                    );
+                                },
+                            ))
+                        })
+                }))
+                .into_any_element(),
+            Self::Preview { diff, expected } => view
                 .child(div().font_medium().child(diff.path.clone()))
-                .child(hint("Check the full text for sensitive details. All current and future members can read this diff. Changing its version may mark existing threads outdated.",cx))
-                .child(div().bg(cx.theme().popover).p(px(10.)).font_family(cx.theme().mono_font_family.clone())
-                    .text_size(px(12.)).child(diff.text.clone()))
-                .child(button("room-publish-diff",if expected.is_some(){"Publish new version"}else{"Publish diff"},true,cx,|room,_,cx|room.publish_diff(cx))).into_any_element(),
+                .child(hint(
+                    "Check the full text for sensitive details. All current and future \
+                     members can read this diff. Changing its version may mark existing \
+                     threads outdated.",
+                    cx,
+                ))
+                .child(
+                    div()
+                        .bg(cx.theme().popover)
+                        .p(px(10.))
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_size(px(12.))
+                        .child(diff.text.clone()),
+                )
+                .child(button(
+                    "room-publish-diff",
+                    if expected.is_some() {
+                        "Publish new version"
+                    } else {
+                        "Publish diff"
+                    },
+                    true,
+                    cx,
+                    |room, _, cx| room.publish_diff(cx),
+                ))
+                .into_any_element(),
         }
     }
 }

@@ -9,7 +9,7 @@ struct Fixture {
     project: PathBuf,
     ports: Arc<TestPorts>,
     room: WindowHandle<Root>,
-    _main: Entity<MainView>,
+    main: Entity<MainView>,
 }
 
 impl Fixture {
@@ -41,7 +41,7 @@ impl Fixture {
             project,
             ports,
             room,
-            _main: main,
+            main,
         }
     }
 
@@ -52,6 +52,47 @@ impl Fixture {
                 .unwrap()
                 .credentials,
         )
+    }
+
+    fn join_reviewer(&self, cx: &TestAppContext) -> (WindowHandle<Root>, RoomClient) {
+        let mut visual = VisualTestContext::from_window(self.room.into(), cx);
+        click(&mut visual, "room-people");
+        click(&mut visual, "room-invite-reviewer");
+        let project = self.project.with_file_name("teammate");
+        std::fs::create_dir(&project).unwrap();
+        cx.update(|cx| {
+            self.main.update(cx, |main, cx| {
+                main.launch_room(project.clone(), cx).unwrap();
+            });
+        });
+        cx.run_until_parked();
+        let handle = cx.update(|cx| window_for(&project, cx));
+        let mut guest = VisualTestContext::from_window(handle.into(), cx);
+        click(&mut guest, "room-name");
+        guest.simulate_input("Robin");
+        click(&mut guest, "room-join");
+        assert!(guest.debug_bounds("room-local").is_none());
+        click(&mut guest, "room-import");
+        assert_eq!(
+            TaskStore::load(self.ports.as_ref(), &project)
+                .unwrap()
+                .tasks()
+                .len(),
+            0
+        );
+        click(&mut guest, "room-preview-confirm");
+        assert_eq!(
+            TaskStore::load(self.ports.as_ref(), &project)
+                .unwrap()
+                .tasks()
+                .len(),
+            1
+        );
+        let member = RoomBinding::load(&self.profile, &project)
+            .unwrap()
+            .unwrap()
+            .credentials;
+        (handle, RoomClient::from_credentials(member))
     }
 
     fn share(&self, cx: &TestAppContext) {
@@ -91,7 +132,7 @@ fn project_rooms_share_after_preview_and_reopen_with_private_access(cx: &mut Tes
 
 #[gpui_kit::test]
 fn project_rooms_agent_replies_require_prompt_and_post_confirmation(cx: &mut TestAppContext) {
-    use magenta_application::rooms::{AgentRole, Participant, RoomAction};
+    use magenta_application::rooms::{AgentRole, Participant, PresenceTarget, RoomAction};
     let fixture = Fixture::host(cx);
     fixture.share(cx);
     let owner = fixture.client();
@@ -112,10 +153,10 @@ fn project_rooms_agent_replies_require_prompt_and_post_confirmation(cx: &mut Tes
         text: "@reviewer check the rollout".into(),
     };
     assert_eq!(owner.send(request).unwrap(), 2);
-    cx.executor()
-        .advance_clock(std::time::Duration::from_secs(3));
-    cx.run_until_parked();
+    heartbeat(cx);
     let mut visual = VisualTestContext::from_window(fixture.room.into(), cx);
+    click(&mut visual, "room-people");
+    click(&mut visual, "room-share-activity");
     click(&mut visual, "room-messages");
     click(&mut visual, "room-reply-2");
     assert!(visual.debug_bounds("room-send").is_none());
@@ -123,9 +164,26 @@ fn project_rooms_agent_replies_require_prompt_and_post_confirmation(cx: &mut Tes
     assert_eq!(fixture.ports.requests.load(Ordering::SeqCst), 0);
     click(&mut visual, "room-run-agent");
     assert_eq!(fixture.ports.requests.load(Ordering::SeqCst), 1);
-    assert_eq!(owner.poll().unwrap().messages.len(), 1);
+    heartbeat(cx);
+    let pending = owner.poll().unwrap();
+    assert_eq!(pending.messages.len(), 1);
+    assert_eq!(pending.presence.len(), 1);
+    assert_eq!(
+        pending.presence[0].participant,
+        pending.messages[0].recipient
+    );
+    assert_eq!(
+        pending.presence[0].target,
+        PresenceTarget::AgentStep {
+            task_id: pending.task_events[0].task_id.clone(),
+            step: "Waiting for owner review".into(),
+        }
+    );
     click(&mut visual, "room-post-agent");
-    let messages = owner.poll().unwrap().messages;
+    heartbeat(cx);
+    let posted = owner.poll().unwrap();
+    assert_eq!(posted.presence, []);
+    let messages = posted.messages;
     assert_eq!(messages.len(), 2);
     assert_eq!(messages[1].author, messages[0].recipient);
     assert_eq!(messages[1].recipient, messages[0].author);
@@ -173,4 +231,94 @@ fn project_rooms_review_a_selected_git_diff_and_reopen_its_thread(cx: &mut TestA
     assert!(!thread.resolved);
     assert_eq!(thread.replies[0].text, "Added a test.");
     click(&mut visual, "room-leave");
+}
+
+fn heartbeat(cx: &TestAppContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn project_rooms_follow_is_opt_in_and_clears_on_edit_or_revocation(cx: &mut TestAppContext) {
+    use magenta_application::rooms::{PresenceTarget, RoomAction, SharedDiff};
+    let fixture = Fixture::host(cx);
+    fixture.share(cx);
+    let owner = fixture.client();
+    let task_id = owner.poll().unwrap().task_events[0].task_id.clone();
+    owner
+        .send(RoomAction::PublishDiff {
+            diff: SharedDiff {
+                task_id,
+                path: "src/task.rs".into(),
+                version: "first".into(),
+                text: format!("+{}\n{}", "abcdefgh".repeat(30), "+test\n".repeat(90)),
+            },
+            expected_version: None,
+        })
+        .unwrap();
+    let (handle, guest) = fixture.join_reviewer(cx);
+    let mut host = VisualTestContext::from_window(fixture.room.into(), cx);
+    let mut teammate = VisualTestContext::from_window(handle.into(), cx);
+    heartbeat(cx);
+    click(&mut host, "room-review");
+    click(&mut host, "room-file-0");
+    click(&mut host, "room-line-2");
+    heartbeat(cx);
+    assert_eq!(guest.poll().unwrap().presence, []);
+    click(&mut host, "room-people");
+    click(&mut host, "room-share-activity");
+    click(&mut host, "room-review");
+    click(&mut host, "room-file-0");
+    click(&mut host, "room-line-2");
+    heartbeat(cx);
+    heartbeat(cx);
+    assert!(
+        matches!(&guest.poll().unwrap().presence[0].target,PresenceTarget::Diff{range:Some(lines),..} if lines.start==2)
+    );
+    click(&mut teammate, "room-people");
+    assert!(teammate.debug_bounds("room-invite-reviewer").is_none());
+    click(&mut teammate, "room-follow-0");
+    click(&mut teammate, "room-review");
+    assert!(teammate.debug_bounds("room-following").is_some());
+    assert!(teammate.debug_bounds("room-share-diff").is_none());
+    click(&mut teammate, "room-file-0");
+    click(&mut teammate, "room-follow-line-2");
+    assert!(teammate.debug_bounds("room-add-finding").is_none());
+    // Reopening clears the host selection. The follower can still read the
+    // entire diff, including long lines, without moving the local review.
+    click(&mut host, "room-file-0");
+    heartbeat(cx);
+    heartbeat(cx);
+    let first = teammate.debug_bounds("room-follow-line-1").unwrap();
+    let point = first.origin + gpui_kit::point(px(18.), px(9.));
+    for (x, y) in [(-160., 0.), (0., -2400.)] {
+        teammate.simulate_event(gpui_kit::ScrollEvent {
+            position: point,
+            delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(x), px(y))),
+            ..Default::default()
+        });
+        teammate.run_until_parked();
+        if x < 0. {
+            assert!(teammate.debug_bounds("room-follow-line-1").unwrap().left() < first.left());
+        }
+    }
+    assert!(teammate.debug_bounds("room-follow-line-91").is_some());
+    let local = teammate.debug_bounds("room-line-1").unwrap();
+    // The center of this long row is outside the clipped viewport.
+    teammate.simulate_click(
+        local.origin + gpui_kit::point(px(18.), px(9.)),
+        gpui_kit::Modifiers::default(),
+    );
+    teammate.run_until_parked();
+    click(&mut teammate, "room-add-finding");
+    assert!(teammate.debug_bounds("room-following").is_none());
+    click(&mut teammate, "room-compose-cancel");
+    click(&mut teammate, "room-people");
+    click(&mut teammate, "room-follow-0");
+    owner.revoke(&guest.credentials().member_id).unwrap();
+    heartbeat(cx);
+    assert!(teammate.debug_bounds("room-following").is_none());
+    assert!(teammate.debug_bounds("room-lobby").is_some());
+    click(&mut host, "room-leave");
 }

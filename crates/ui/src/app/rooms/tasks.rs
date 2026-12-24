@@ -81,8 +81,15 @@ impl Live {
             .rev()
             .filter(|event| Some(&event.task_id) == self.selected.as_ref());
         let Some(current) = events.clone().next() else {
-            return section(cx).child(heading("No tasks shared yet"))
-                .child(hint("Everyone here can read shared briefs and plans. Only the owner and contributors can publish them. Local files and chat history stay private.",cx)).into_any_element();
+            return section(cx)
+                .child(heading("No tasks shared yet"))
+                .child(hint(
+                    "Everyone here can read shared briefs and plans. Only the owner and \
+                     contributors can publish them. Local files and chat history stay \
+                     private.",
+                    cx,
+                ))
+                .into_any_element();
         };
         let Ok(packet) = Packet::parse(&current.packet) else {
             return hint("This handoff is unavailable.", cx);
@@ -157,7 +164,8 @@ impl Selection {
                 packet,
                 0,
                 "Share a task",
-                "Check for private details. Every member will have access to this history, including future members.",
+                "Check for private details. Every member will have access to this \
+                 history, including future members.",
                 "Publish task",
             ),
             Self::Import {
@@ -168,7 +176,8 @@ impl Selection {
                 packet,
                 *offset,
                 "Import into this project",
-                "This only saves text to your task board. You decide whether to run agents or approve it.",
+                "This only saves text to your task board. You decide whether to run \
+                 agents or approve it.",
                 if expected.is_some() {
                     "Append steps"
                 } else {

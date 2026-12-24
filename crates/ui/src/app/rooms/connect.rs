@@ -224,20 +224,79 @@ impl RoomWindow {
     }
 
     fn new_membership(&self, cx: &Context<'_, Self>) -> gpui_kit::Div {
-        v_flex().gap(px(12.))
-                .child(heading("Collaborate on a project"))
-                .child(hint("Choose a name teammates can see. Only content you explicitly share goes into the room. Membership is saved in your local app data.",cx))
-                .child(div().debug_selector(||"room-name".into()).child(Input::new(&self.name).aria_label("Your display name").w_full()))
-                .child(section(cx).child("Host a room")
-                    .child(hint("Keep this window open while teammates work. Use the same computer or a private port forward.",cx))
-                    .child(h_flex().gap(px(8.))
-                        .child(div().flex_1().min_w_0().debug_selector(||"room-title".into()).child(Input::new(&self.title).aria_label("Shared project name").w_full()))
-                        .child(button("room-host","Start hosting",true,cx,|room,_,cx|room.connect(true,cx)))))
-                .child(section(cx).child("Join with an invitation")
-                    .child(hint("Copy an invitation from someone you trust. Leave the port empty to use the one in the invite.",cx))
-                    .child(h_flex().gap(px(8.))
-                        .child(div().flex_1().min_w_0().child(Input::new(&self.port).aria_label("Forwarded local port").w_full()))
-                        .child(button("room-join","Join from clipboard",false,cx,|room,_,cx|room.connect(false,cx)))))
+        v_flex()
+            .gap(px(12.))
+            .child(heading("Collaborate on a project"))
+            .child(hint(
+                "Choose a name teammates can see. Only content you explicitly share \
+                 goes into the room. Membership is saved in your local app data.",
+                cx,
+            ))
+            .child(
+                div().debug_selector(|| "room-name".into()).child(
+                    Input::new(&self.name)
+                        .aria_label("Your display name")
+                        .w_full(),
+                ),
+            )
+            .child(
+                section(cx)
+                    .child("Host a room")
+                    .child(hint(
+                        "Keep this window open while teammates work. Use the same computer or \
+                         a private port forward.",
+                        cx,
+                    ))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .debug_selector(|| "room-title".into())
+                                    .child(
+                                        Input::new(&self.title)
+                                            .aria_label("Shared project name")
+                                            .w_full(),
+                                    ),
+                            )
+                            .child(button(
+                                "room-host",
+                                "Start hosting",
+                                true,
+                                cx,
+                                |room, _, cx| room.connect(true, cx),
+                            )),
+                    ),
+            )
+            .child(
+                section(cx)
+                    .child("Join with an invitation")
+                    .child(hint(
+                        "Copy an invitation from someone you trust. Leave the port empty to \
+                         use the one in the invite.",
+                        cx,
+                    ))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    Input::new(&self.port)
+                                        .aria_label("Forwarded local port")
+                                        .w_full(),
+                                ),
+                            )
+                            .child(button(
+                                "room-join",
+                                "Join from clipboard",
+                                false,
+                                cx,
+                                |room, _, cx| room.connect(false, cx),
+                            )),
+                    ),
+            )
     }
     fn saved_access(&self, binding: &RoomBinding, cx: &Context<'_, Self>) -> gpui_kit::Div {
         let endpoint = binding.credentials.endpoint;
@@ -246,16 +305,59 @@ impl RoomWindow {
         } else {
             "Reconnect"
         };
-        v_flex().gap(px(14.))
-                .child(heading("Saved membership"))
-                .child(hint(format!("Room {}  ·  {endpoint}", binding.credentials.room_id.chars().take(8).collect::<String>()),cx))
-                .when(self.confirm_forget,|form|form.child(div().text_color(cx.theme().warning).child(
-                    if binding.host{"Forgetting the host key permanently ends your ability to reopen this room."}
-                    else{"You’ll need a fresh invitation to return. Previously shared content stays in the room."})))
-                .child(h_flex().gap(px(8.))
-                    .child(button("room-resume",label,true,cx,|room,_,cx|room.connect(false,cx)))
-                    .child(button("room-forget",if self.confirm_forget{"Confirm forget"}else{"Forget access"},false,cx,|room,_,cx|room.forget(cx)))
-                    .when(self.confirm_forget,|row|row.child(button("room-cancel-forget","Cancel",false,cx,|room,_,cx|{room.confirm_forget=false;cx.notify();}))))
+        v_flex()
+            .gap(px(14.))
+            .child(heading("Saved membership"))
+            .child(hint(
+                format!(
+                    "Room {}  ·  {endpoint}",
+                    binding
+                        .credentials
+                        .room_id
+                        .chars()
+                        .take(8)
+                        .collect::<String>()
+                ),
+                cx,
+            ))
+            .when(self.confirm_forget, |form| {
+                form.child(div().text_color(cx.theme().warning).child(if binding.host {
+                    "Forgetting the host key permanently ends your ability to reopen this room."
+                } else {
+                    "You’ll need a fresh invitation to return. Previously shared content \
+                     stays in the room."
+                }))
+            })
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(button("room-resume", label, true, cx, |room, _, cx| {
+                        room.connect(false, cx);
+                    }))
+                    .child(button(
+                        "room-forget",
+                        if self.confirm_forget {
+                            "Confirm forget"
+                        } else {
+                            "Forget access"
+                        },
+                        false,
+                        cx,
+                        |room, _, cx| room.forget(cx),
+                    ))
+                    .when(self.confirm_forget, |row| {
+                        row.child(button(
+                            "room-cancel-forget",
+                            "Cancel",
+                            false,
+                            cx,
+                            |room, _, cx| {
+                                room.confirm_forget = false;
+                                cx.notify();
+                            },
+                        ))
+                    }),
+            )
     }
 }
 
@@ -267,13 +369,42 @@ impl Live {
             ("room-invite-reviewer", RoomRole::Reviewer),
             ("room-invite-contributor", RoomRole::Contributor),
         ];
-        section(cx).child(heading("People"))
-            .when(owner,|view|view.child(hint("Copy a one-use invitation. Viewers read and message, reviewers can also discuss lines, and contributors can publish tasks and diffs.",cx))
-                .child(h_flex().gap(px(8.)).flex_wrap().children(invites.map(|(id,role)|{
-                    button(id,format!("Invite {}",role_label(role)),false,cx,move|room,_,cx|room.invite(role,cx))
-                }))))
-            .child(hint("Names are chosen by members. Check the ID with your teammate before sharing sensitive work.",cx))
-            .children(self.snapshot.members.iter().map(|m|self.member_row(m,owner,cx))).into_any_element()
+        section(cx)
+            .child(heading("People"))
+            .when(owner, |view| {
+                view.child(hint(
+                    "Copy a one-use invitation. Viewers read and message, reviewers can \
+                     also discuss lines, and contributors can publish tasks and diffs.",
+                    cx,
+                ))
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .flex_wrap()
+                        .children(invites.map(|(id, role)| {
+                            button(
+                                id,
+                                format!("Invite {}", role_label(role)),
+                                false,
+                                cx,
+                                move |room, _, cx| room.invite(role, cx),
+                            )
+                        })),
+                )
+            })
+            .child(self.people_activity(cx))
+            .child(hint(
+                "Names are chosen by members. Check the ID with your teammate before \
+                 sharing sensitive work.",
+                cx,
+            ))
+            .children(
+                self.snapshot
+                    .members
+                    .iter()
+                    .map(|m| self.member_row(m, owner, cx)),
+            )
+            .into_any_element()
     }
 
     fn member_row(&self, m: &RoomMember, owner: bool, cx: &Context<'_, RoomWindow>) -> AnyElement {

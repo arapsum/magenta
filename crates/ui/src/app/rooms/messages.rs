@@ -117,10 +117,23 @@ impl Live {
             .rev()
             .filter(|m| m.task_id == *task);
         section(cx)
-            .child(h_flex().gap(px(10.)).justify_between().child(heading("Task messages")).child(self.new_message(cx)))
-            .child(hint("Address one person or agent. Only the two memberships see the thread in the app. The room host stores it. Agents run only when their owner confirms a request.",cx))
-            .when(messages.clone().next().is_none(),|column|column.child("No messages yet."))
-            .children(messages.map(|message|self.message(message,cx)))
+            .child(
+                h_flex()
+                    .gap(px(10.))
+                    .justify_between()
+                    .child(heading("Task messages"))
+                    .child(self.new_message(cx)),
+            )
+            .child(hint(
+                "Address one person or agent. Only the two memberships see the thread \
+                 in the app. The room host stores it. Agents run only when their \
+                 owner confirms a request.",
+                cx,
+            ))
+            .when(messages.clone().next().is_none(), |column| {
+                column.child("No messages yet.")
+            })
+            .children(messages.map(|message| self.message(message, cx)))
             .into_any_element()
     }
 
@@ -206,7 +219,8 @@ impl Live {
             return form.child(draft.render(cx)).into_any_element();
         }
         let note = if agent_only {
-            "Give your agent instructions. Review the exact prompt before making one model request."
+            "Give your agent instructions. Review the exact prompt before making \
+             one model request."
         } else {
             "Write up to 8 KiB. Check your message for sensitive details before sharing."
         };
@@ -214,7 +228,7 @@ impl Live {
             role.map_or_else(
                 || {
                     button("room-send", "Send", true, cx, |room, _, cx| {
-                        room.send_composed(cx)
+                        room.send_composed(cx);
                     })
                 },
                 |role| {
@@ -382,6 +396,7 @@ impl RoomWindow {
         };
         let input = cx.new(|cx| TextareaState::new(window, cx).rows(4));
         input.focus_handle(cx).focus(window, cx);
+        live.activity.stop_following();
         live.compose = Some(Compose {
             task_id,
             destination,
