@@ -5,6 +5,7 @@ use super::{
     review::comment_location,
     review_render::{review_button, review_progress},
 };
+use gpui_kit::ParentElement;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use magenta_core::{RepositoryBranchComparison, RepositoryBranchFile};
 

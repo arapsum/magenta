@@ -275,15 +275,7 @@ impl MainView {
             .child("Loading conversation…")
     }
 
-    fn render_frame(
-        &self,
-        content: AnyElement,
-        viewport: gpui_kit::Size<gpui_kit::Pixels>,
-        cx: &Context<'_, Self>,
-    ) -> impl IntoElement {
-        let viewport_width = viewport.width;
-        let show_sidebar = self.show_sidebar(viewport_width, cx);
-        let panel_width = self.panel_width(viewport_width, cx);
+    fn frame_actions(&self, cx: &Context<'_, Self>) -> gpui_kit::Div {
         div()
             .track_focus(&self.focus_handle)
             .on_action(
@@ -332,6 +324,18 @@ impl MainView {
                     window.remove_window();
                 }
             }))
+    }
+
+    fn render_frame(
+        &self,
+        content: AnyElement,
+        viewport: gpui_kit::Size<gpui_kit::Pixels>,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        let viewport_width = viewport.width;
+        let show_sidebar = self.show_sidebar(viewport_width, cx);
+        let panel_width = self.panel_width(viewport_width, cx);
+        self.frame_actions(cx)
             .relative()
             .flex()
             .flex_row()

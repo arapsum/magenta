@@ -318,10 +318,8 @@ impl MainView {
         );
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
         let thread_find = thread_find::ThreadFind::new(window, cx);
-        let finder_focus_handle = cx.focus_handle();
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
-        shortcuts::bind(cx);
         let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
@@ -378,7 +376,7 @@ impl MainView {
             finder_files: None,
             finder_scroll: gpui_kit::ScrollHandle::new(),
             finder_input,
-            finder_focus_handle,
+            finder_focus_handle: cx.focus_handle(),
             finder_return_focus: None,
             finder_selected: 0,
             finder_results: Vec::new(),
@@ -404,6 +402,7 @@ impl MainView {
     }
 
     fn initialize_window(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        shortcuts::bind(cx);
         self.subscriptions
             .push(self.thread_find.subscribe(window, cx));
         self.load_history(window, cx);
@@ -554,7 +553,7 @@ impl MainView {
                     }
                 }
                 AgentWorkbenchEvent::PrepareDraft { root, prompt } => {
-                    main.prepare_workbench_draft(&workbench, root, prompt, window, cx);
+                    main.prepare_workbench_draft(workbench, root, prompt, window, cx);
                 }
                 AgentWorkbenchEvent::ProjectTasks(root) => {
                     if main.tab.workbench_open
