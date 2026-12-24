@@ -131,6 +131,8 @@ stay visible. Search still finds chats in folded groups.
 | Move within the pinned or unpinned tabs | Ctrl+Shift+Page Up / Page Down | Cmd+Shift+Page Up / Page Down |
 | Toggle split view | Ctrl+Alt+S | Cmd+Alt+S |
 | Focus the other pane | F6 | F6 |
+| Open Session board | Ctrl+Alt+B | Cmd+Alt+B |
+| Jump to attention | F8 | F8 |
 | Search open tabs | Ctrl+Shift+A | Cmd+Shift+A |
 | Switch projects | Ctrl+Shift+O | Cmd+Shift+O |
 | Go to latest unread reply | Ctrl+Shift+U | Cmd+Shift+U |
@@ -200,9 +202,36 @@ side. The previously displayed chat remains open in the tab strip.
 
 Click the other header or press **F6** to write there. You can scroll
 and copy on the reading side. Focus that side to send, edit or review a
-tool request. Selecting a third tab replaces the focused side. Narrow
-windows and open project workbenches keep the two headers visible and
-show one chat at a time. **Exit split view** keeps both tabs open.
+tool request. Selecting a third tab replaces the focused side. Use the
+focused header to stack panes, swap them or zoom in and restore the pair.
+Narrow windows and open workbenches stack the chats when space permits.
+Short windows keep both headers visible for switching. **Exit split view**
+keeps both tabs open.
+
+### Session board
+
+Open **Session board** in the title bar or press **Ctrl+Alt+B**. Find open
+chats and background work grouped by state. **F8** cycles through decisions
+that need you, including pending work from closed tabs.
+
+Use **Prepare drafts…** to place a shared instruction in selected idle chats
+with empty composers. Open each chat to edit and send its copy separately.
+See [Session board and conversation panes](docs/session-board.md).
+
+### Activity history
+
+Choose the chart icon in **Search chats** or use **F1** to open a view.
+
+- **Activity insights** shows saved replies, failures and reported usage
+  for the past 7 or 30 days, grouped by model and project.
+- **Tool activity history** finds tool events across chats and opens the
+  original reply. Choose **Issues** to narrow the results.
+- **Reference another chat** previews a short excerpt from a saved chat.
+- **Open external session** reads a Claude Code or Codex JSONL file you choose.
+
+Both readers can add a removable quote to your draft. Review the text before
+sending it. See [Activity history](docs/activity-history.md) for file limits,
+privacy, and how Magenta counts usage.
 
 ### Activity view
 
@@ -584,6 +613,13 @@ list. Bulk stage and unstage actions disappear when a group is partly
 hidden. A commit still includes the full staged set. Check the staged count
 and review all staged files before confirming.
 
+Use **F7** or **Shift+F7** to select a hunk of a tracked text edit and
+choose **Stage hunk** or **Unstage hunk**. **Mark reviewed** tracks the
+version you saw. Use **Comment** on several changes and **Draft feedback**
+to collect them into one editable message. **Branch → PR handoff** prepares
+a Markdown summary you can copy. See [Git review](docs/git-review.md) for
+the checks and limits.
+
 For folders with tracked files that need configured external clean filters,
 working-tree status can be unavailable. Open **Changes → Branch** to review
 committed work. Check uncommitted work inside submodules separately.
@@ -663,6 +699,18 @@ common build folders, credential paths and symlinks. It shows up to 60
 matches and reports incomplete listings. The scan stops at 8,192 files,
 32,768 visited entries or 2 MiB of paths. Closing the picker drops its
 list. Opening a file leaves it out of the prompt.
+
+### Preview plans and data
+
+In a Markdown file, choose **Preview**, select a passage and choose
+**Annotate selection**. Open **Annotations → Add to draft** to collect
+feedback with its file path and line numbers. In a CSV or TSV file,
+choose **Table** to page through the data and copy individual cells.
+**Source** takes you back to your editor position.
+
+In a completed chat reply, choose **View chart** below a compatible
+numeric table. Pick a numeric column to compare values. The original table
+stays visible. See [Project file previews and answer charts](docs/file-previews.md).
 
 ### Return to a line
 
@@ -950,6 +998,9 @@ verification commands. The package names below are also the names accepted by
 | [magenta-workspace](crates/workspace/README.md) | Workspace access, AgentFS review, code indexing, repository operations, Bubblewrap commands | core |
 | [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | application, core |
 | [magenta-desktop](crates/desktop/README.md) | `magenta` executable, adapter wiring, assets, windows and diagnostics | All six library crates |
+
+The [workspace feature map](docs/workspace-round-two.md) links the ten
+reference products to sixteen features and their acceptance checks.
 
 See also the [development guide](docs/development.md),
 [error-handling guide](docs/error-handling.md),

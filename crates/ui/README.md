@@ -32,6 +32,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Open a tab search result beside the current chat | Alt+Enter or Option+Enter on macOS |
 | Split conversations | Ctrl+Alt+S or Cmd+Alt+S on macOS |
 | Focus the other pane | F6 |
+| Session board | Ctrl+Alt+B or Cmd+Alt+B on macOS |
+| Jump to attention | F8 |
+| Annotate a Markdown selection | Ctrl+Alt+M or Cmd+Alt+M on macOS |
 | Latest unread reply | Ctrl+Shift+U or Cmd+Shift+U on macOS |
 | Previous / next question | Alt+Page Up / Page Down or Option+Page Up / Page Down on macOS |
 | Quick Open | Ctrl+P or Cmd+P on macOS |
@@ -47,6 +50,9 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Temporary comparisons | [app/compare](src/app/compare/mod.rs) keeps separate model and effort pickers, scroll offsets, streams and cancellation controls |
 | Explicit context | [Workbench selection](src/components/agent_workbench/excerpts.rs), [composer sources](src/components/prompt_input/state/project_excerpts.rs) and [project instructions](src/components/prompt_input/state/instructions.rs) |
 | Conversation tabs | [app/tabs](src/app/tabs/mod.rs) manages open views, closed drafts, keyboard actions and title bar controls |
+| Parallel work | [Session board](src/app/tabs/sessions/mod.rs), [multi-chat drafts](../../docs/session-board.md) and [split controls](src/app/tabs/split.rs) |
+| Activity history | [Insights, tool lookup, saved excerpts and local session previews](src/app/activity/mod.rs) |
+| Preview tools | [Project document and table views](src/components/agent_workbench/previews/mod.rs), [answer charts](src/components/conversation/rendering/charts.rs) |
 | History and recovery | [app/history](src/app/history/mod.rs): loading, turn operations, terminal saves, deferred navigation |
 | Accounts and settings | [app/account](src/app/account/mod.rs), [app/settings_window](src/app/settings_window/mod.rs): login, model discovery, separate Settings window |
 | Saved searches | [Finder](src/app/finder/saved.rs) reads the private query library off the UI thread and reruns a selected query against current history |
@@ -211,6 +217,15 @@ Keep magenta for selection, branding, and primary actions. Surface and shadow
 helpers live in [visual.rs](src/components/visual.rs); the small native mark is
 bundled by the desktop asset source. Keep corner radii and spacing consistent
 between the start screen, conversation, and workbench.
+
+## Workflow tests
+
+The [Session board tests](test/app/tabs/sessions.rs) exercise recipient
+eligibility and pending work. The [activity tests](test/app/history_activity.rs)
+cover source navigation and draft identity. Run the optional
+`export_history_tool_previews` and `export_file_and_chart_previews` tests
+for native renders with synthetic data. See [Git review](../../docs/git-review.md)
+and [project previews](../../docs/file-previews.md) for the user flows.
 
 ## Interface previews
 

@@ -46,5 +46,16 @@ the work. The groups can ship independently.
 | 15 | Chat references | Preview a concise extract from another saved conversation and insert it as removable context. |
 | 16 | External session reader | Open a selected Claude Code or Codex JSONL session, search the conversation and reuse selected text without running a CLI. |
 
-The sites describe the inspirations. These checks define Magenta’s own
-implementation. No additional service account is needed.
+## Using the features
+
+All sixteen features are implemented locally. They require no additional
+service account. Follow the guide for each group.
+
+- [Git review](git-review.md) covers 1–4, including the limits of partial staging.
+- [Project file previews and answer charts](file-previews.md) covers 5–8.
+- [Session board and conversation panes](session-board.md) covers 9–12.
+- [Activity history](activity-history.md) covers 13–16, including how to inspect
+  a local coding session before quoting it.
+
+The Condr documentation and Vibex repository and releases provided the
+references for those two products when their homepages were unavailable.

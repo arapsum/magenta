@@ -165,6 +165,17 @@ isolated example screens in both themes before a real-window review.
 
 Exercise the states affected by the change, including:
 
+- Open [Session board](session-board.md) in a disposable profile. Switch
+  panes, resize through the stacking threshold and restore from zoom. Use
+  F8 to revisit a closed tab with a pending decision. Prepare two drafts
+  and verify that neither starts a request.
+- In [Changes](git-review.md), stage one of two separate hunks and compare
+  the index with the working file. Refresh a changed, reviewed file. Open
+  [a Markdown plan and a CSV](file-previews.md) in both themes.
+- Open [Activity history](activity-history.md), search for a failed tool
+  and return to its reply. Preview a synthetic coding session. Check that
+  Escape returns to the list and Enter reopens the first result. Verify
+  the original draft and folder before and after quoting an excerpt.
 - Ask a question, attach a disposable project for a follow-up, then detach
   and ask about the earlier answer. Reopen the thread and verify the full
   exchange. Check that Retry cannot give the first question access to files.

@@ -14,6 +14,16 @@ query leaves image data, paths, traces, provider settings and diagnostics
 out of the result. A streaming row is visible to the caller so it can
 decline an incomplete export.
 
+## Activity history
+
+The two conversation adapters use [shared projections](src/activity.rs) over
+existing tables. `reply_activity` uses the run’s workspace root, excludes
+streaming replies and branch copies, and returns up to 20,000 results.
+`tool_activity` returns up to 100 matching tool events, newest first. Both
+return a flag when additional rows match. The query reads event metadata
+without fetching tool arguments or output. [Persistence tests](test/persistence/activity.rs)
+exercise both adapters. These views add no database files or migrations.
+
 ## Public API and initialization
 
 - `TursoAppStore::new(path)` is the primary `ConversationStore` and

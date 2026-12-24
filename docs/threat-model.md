@@ -124,6 +124,13 @@ workspace and approval checks govern what Magenta does on the user’s behalf.
   [Data locations and backup](alpha.md#local-data),
   [bookmark storage](../crates/core/src/storage.rs),
   [transcript export](../crates/application/src/export.rs).
+- **History readers.** The [activity panel](activity-history.md) reads local
+  metadata. Tool labels can include sensitive paths. Opening a saved chat
+  or [coding session](../crates/application/src/session_reader.rs) displays
+  untrusted text. A session file grants no tools or project access. Copy
+  exposes the selected text to the system clipboard. Quoting places text
+  in an unsent draft. Sending the draft shares that quote with the provider
+  and can preserve it independently of the original.
 - **Temporary chat.** The [session](../crates/ui/src/app/temporary/mod.rs)
   sends text to the active provider, omits incomplete turns and never
   enters saved history or recovery. Embedded images in temporary replies

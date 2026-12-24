@@ -56,6 +56,13 @@ snapshot of the selected file. Review and redact it before sending.
 Sent text is stored with the question, available to later turns, and
 included in conversation exports.
 
+[Activity history](activity-history.md) reports saved usage and tool labels,
+which can include project names. Token coverage varies by provider.
+Reading a selected coding log keeps it local. Check copied text and draft
+quotes for secrets. **Quote in draft** can carry text from a different
+project into the active chat. **Multi-chat drafts** can also place copies
+in several projects. Verify each chat and its attached project before sending.
+
 ## Projects and recovery
 
 **Attach project** and the sidebar project shortcuts select a folder for the
@@ -112,7 +119,11 @@ files concurrently. Another process can change a file between the final check
 and replacement, and rollback can be incomplete. Check the project after a
 failed apply. **Discard changes** drops the pending edits even if the project
 has moved. The code workbench is read-only. Git staging, unstaging and confirmed
-commits are separate user actions in Changes.
+commits are separate user actions in Changes. [Hunk actions](git-review.md)
+write to the selected checkout’s Git index. A commit can include other
+staged changes. Review the full index before committing. Review notes and
+[plan annotations](file-previews.md) are temporary. Text added to a chat
+draft can outlive the file view.
 
 [Creating a worktree](../README.md#work-in-a-separate-checkout) writes
 a branch and linked checkout directly through Git after confirmation.

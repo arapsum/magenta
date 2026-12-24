@@ -6,7 +6,7 @@ dependency. [Workspace overview](../../README.md).
 
 ## Public API
 
-All public types are re-exported from [src/lib.rs](src/lib.rs).
+Public modules and re-exports are listed in [src/lib.rs](src/lib.rs).
 
 | Area | Main types and traits | Source |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ All public types are re-exported from [src/lib.rs](src/lib.rs).
 | Generation | `ChatProvider`, `GenerationRequest`, `GenerationEvent`, `GenerationConfig`, effort, limits, outcomes and token usage | [generation.rs](src/generation.rs) |
 | Accounts and models | `ProviderAuthenticator`, `AuthorizationSession`, `ModelCatalog`, `ModelDescriptor` | [auth.rs](src/auth.rs), [models.rs](src/models.rs) |
 | Persistence | `ConversationStore`, pages, summaries, `ConversationMatch`, `BranchOrigin`, `ConversationTranscript`, `PreparedTurn`, `StorageError` | [storage.rs](src/storage.rs) |
+| Activity history | `activity::ReplyActivity`, `ToolActivity`, `ToolFilter` and bounded `ActivityPage` results | [activity.rs](src/activity.rs) |
+| Git review | `RepositoryAccess::apply_hunk`, `RepositoryDiff` and committed comparison metadata | [repository.rs](src/repository.rs), [branches.rs](src/repository/branches.rs) |
 | Settings | `SettingsStore`, `AppSettings`, `ChatBackend`, provider presets, typography and appearance choices | [settings.rs](src/settings.rs) |
 | Working notes | `NoteSource`, `NoteRevision`, `WorkingNote`, `NoteStore` | [notes.rs](src/notes.rs) |
 | Prompt library | `PromptTemplate`, `PromptStore`, `PromptStoreError` | [prompts.rs](src/prompts.rs) |

@@ -14,7 +14,8 @@ Exports are collected in [src/lib.rs](src/lib.rs).
 | `SendMessage` | Validate input, persist a turn, return its generation stream; generate a title without overwriting a later manual rename | [send_message.rs](src/send_message.rs) |
 | `RegenerateMessage::execute` | Prepare replacement output for an addressed assistant message | [regenerate_message.rs](src/regenerate_message.rs) |
 | `RegenerateMessage::retry` | Append an assistant attempt while retaining failed output; optionally use a different generation configuration | [regenerate_message.rs](src/regenerate_message.rs) |
-| `ConversationHistory` | Initialize, page, search globally or in a thread, branch, archive, restore, finalize, rename, pin and delete through the store port | [history.rs](src/history.rs) |
+| `ConversationHistory` | Initialize, page, search history, query activity, branch, archive, restore, finalize, rename, pin and delete through the store port | [history.rs](src/history.rs) |
+| `session_reader::read_session` | Read supported Claude Code and Codex messages from a selected JSONL file on a blocking worker | [session_reader.rs](src/session_reader.rs) |
 | `ConversationHistory::transcript` and `TranscriptFormat` | Render a complete transcript or excerpt in Markdown, versioned JSON or HTML and publish new files without overwriting a destination | [export.rs](src/export.rs) |
 | `note_source`, `verify_note_source`, `save_note_as` | Load a saved reply, expose Markdown block ranges, verify source identity and export the saved text to a new file | [notes.rs](src/notes.rs) |
 | `search_prompts`, `validate_prompt`, `PromptPattern` | Rank templates, check names and bodies, preview and expand variables | [prompts.rs](src/prompts.rs) |
@@ -106,6 +107,16 @@ with `prompt_import_statuses` before adding new names.
 `SendTarget::Task` starts a titled conversation. A task permits text alone
 or a registered project's read-only `/review`. Bind the project catalog to
 the agent for the launch and replay checks. See [task isolation](../../docs/repeatable-tasks.md).
+
+## Reading external sessions
+
+The [reader](src/session_reader.rs) shares the path checks used for text
+attachments. It accepts a single local file, with a separate 32 MiB cap.
+For each role in a Codex log, conversational events take precedence over
+model input and output records to avoid duplicate messages. Claude Code
+records contribute main-thread user and assistant text blocks. Results
+are plain text. No store or provider is involved. See the
+[format tests](test/session_reader.rs) and [limits](../../docs/activity-history.md).
 
 ## Transcript format
 

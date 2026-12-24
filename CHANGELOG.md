@@ -8,6 +8,15 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Stage or unstage a reviewed hunk, track reviewed diffs, collect local
+  feedback into a draft and copy a branch summary for a pull request.
+- Preview Markdown, annotate plan passages, browse CSV and TSV files
+  and chart numeric tables in completed answers.
+- Find idle and running chats on the Session board, jump to a decision
+  with F8, rearrange conversation panes and prepare separate drafts.
+- Review usage by model and project, search tool history, quote a saved
+  chat and browse a selected Claude Code or Codex session locally.
+
 - Color project folders, focus a group and restore hidden projects.
 - Search project contents with file patterns, case and whole-word filters.
   Start with a code selection and open a match at its line and column.
