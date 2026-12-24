@@ -178,6 +178,44 @@ pub const CAPTION_SIZE: gpui_kit::Pixels = px(11.);
 pub const TOOL_ICON: gpui_kit::Pixels = px(15.);
 pub const CONTROL_GAP: gpui_kit::Pixels = px(6.);
 
+/// Reading type follows the configured interface font and size.
+pub fn body_size(cx: &App) -> gpui_kit::Pixels {
+    cx.theme().font_size + px(1.)
+}
+
+pub fn body_leading(cx: &App) -> gpui_kit::Pixels {
+    (body_size(cx) * 1.56).round()
+}
+
+pub fn heading_size(level: u8, base: gpui_kit::Pixels) -> gpui_kit::Pixels {
+    (base
+        * match level {
+            1 => 1.625,
+            2 => 1.375,
+            3 => 1.1875,
+            4 => 1.0625,
+            _ => 1.,
+        })
+    .round()
+}
+
+pub fn inline_highlight(cx: &App) -> gpui_kit::HighlightStyle {
+    let theme = cx.theme();
+    gpui_kit::HighlightStyle {
+        color: Some(theme.accent_foreground),
+        background_color: Some(theme.secondary.blend(theme.magenta.opacity(0.065))),
+        ..Default::default()
+    }
+}
+
+pub fn quote_style(cx: &App) -> gpui_kit::StyleRefinement {
+    gpui_kit::StyleRefinement::default()
+        .pl(px(12.))
+        .border_l_2()
+        .border_color(cx.theme().magenta.opacity(0.55))
+        .text_color(cx.theme().secondary_foreground)
+}
+
 pub fn well_shadow(cx: &App) -> Vec<gpui_kit::BoxShadow> {
     if !cx.theme().shadow {
         return Vec::new();

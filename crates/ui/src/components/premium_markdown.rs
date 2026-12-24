@@ -25,6 +25,7 @@ use super::{
     conversation::ConversationView,
     inline_code::MarkdownInlineCodePlugin,
     math::{MarkdownMathPlugin, MathCache},
+    visual,
 };
 
 /// Keep parsed text and any rendered formulas with the turn or passage.
@@ -62,6 +63,7 @@ impl MessageMarkdown {
             .plugin(MarkdownMathPlugin::new(self.math.clone()))
             .plugin(MarkdownInlineCodePlugin)
             .style(conversation_text_style(cx))
+            .blockquote_style(visual::quote_style(cx))
             .w_full()
             .text_size(px(14.))
             .line_height(px(22.))
@@ -139,8 +141,8 @@ impl MarkdownPlugin for PremiumStepHeadingPlugin {
             .mt(px(12.))
             .mb(px(4.))
             .font_semibold()
-            .text_size(px(19.))
-            .line_height(px(26.))
+            .text_size(visual::heading_size(3, visual::body_size(cx)))
+            .line_height(visual::body_leading(cx) + px(2.))
             .text_color(cx.theme().foreground)
             .child(format!("{}. {}", heading.number, heading.title))
             .into_any_element()
@@ -224,7 +226,7 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
             return div().child(node.as_text().to_owned()).into_any_element();
         };
 
-        let mut content = v_flex().w_full().gap(px(7.)).pb(rems(0.7));
+        let mut content = v_flex().w_full().gap(visual::CONTROL_GAP).pb(rems(0.55));
         for (index, item) in list.items.iter().enumerate() {
             let id = content_id(&list.source, index);
             let text = TextView::markdown(("premium-list-item", id), item.clone())
@@ -233,9 +235,10 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
                 .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
                 .plugin(MarkdownInlineCodePlugin)
                 .style(conversation_text_style(cx))
+                .blockquote_style(visual::quote_style(cx))
                 .w_full()
-                .text_size(px(16.))
-                .line_height(px(25.));
+                .text_size(visual::body_size(cx))
+                .line_height(visual::body_leading(cx));
             content = content.child(
                 h_flex()
                     .w_full()
@@ -245,10 +248,11 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
                     .child(
                         div()
                             .flex_none()
-                            .w(px(22.))
+                            .w(visual::body_size(cx) + px(6.))
                             .text_right()
-                            .text_size(px(15.))
-                            .line_height(px(25.))
+                            .font_medium()
+                            .text_size(cx.theme().font_size)
+                            .line_height(visual::body_leading(cx))
                             .text_color(cx.theme().muted_foreground)
                             .child(format!("{}.", index + 1)),
                     )
@@ -469,25 +473,24 @@ fn render_code_header(
 
 pub(super) fn conversation_text_style(cx: &App) -> TextViewStyle {
     TextViewStyle {
-        paragraph_gap: rems(0.85),
-        heading_base_font_size: px(16.),
-        heading_font_size: Some(Arc::new(|level, _| match level {
-            1 => px(30.),
-            2 => px(23.),
-            3 => px(19.),
-            4 => px(17.),
-            _ => px(16.),
-        })),
+        paragraph_gap: rems(0.78),
+        heading_base_font_size: visual::body_size(cx),
+        heading_font_size: Some(Arc::new(visual::heading_size)),
         code_block: gpui_kit::StyleRefinement::default()
             .rounded(px(12.))
             .border_1()
             .border_color(cx.theme().border.opacity(0.95))
             .bg(cx.theme().popover.opacity(0.88)),
         table: adaptive_table_style(),
-        inline_code: gpui_kit::HighlightStyle {
-            background_color: Some(cx.theme().accent.opacity(0.9)),
-            ..Default::default()
-        },
+        table_head: gpui_kit::StyleRefinement::default()
+            .bg(cx.theme().table_head)
+            .text_color(cx.theme().table_head_foreground)
+            .font_weight(gpui_kit::FontWeight::SEMIBOLD),
+        table_cell: gpui_kit::StyleRefinement::default()
+            .px(px(12.))
+            .py(px(7.))
+            .line_height(visual::body_leading(cx) - px(3.)),
+        inline_code: visual::inline_highlight(cx),
         is_dark: cx.theme().is_dark(),
         ..Default::default()
     }

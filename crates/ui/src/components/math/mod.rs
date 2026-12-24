@@ -275,7 +275,7 @@ impl MarkdownPlugin for MarkdownMathPlugin {
                         .overflow_x_scroll()
                         .flex()
                         .justify_center()
-                        .py_1()
+                        .py(px(7.))
                         .child(content)
                         .into_any_element(),
                 }
@@ -283,6 +283,7 @@ impl MarkdownPlugin for MarkdownMathPlugin {
             MathNode::Paragraph { segments } => h_flex()
                 .w_full()
                 .flex_wrap()
+                .gap_y(px(3.))
                 .items_center()
                 .children(segments.iter().map(|segment| {
                     if segment.math {

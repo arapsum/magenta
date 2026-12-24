@@ -5,6 +5,7 @@ use chrono::Datelike as _;
 use gpui_kit::component::accordion::Accordion;
 
 use super::super::*;
+use crate::components::visual;
 
 impl ConversationView {
     #[allow(clippy::too_many_lines)]
@@ -44,9 +45,9 @@ impl ConversationView {
                     .child(crate::components::visual::brand_mark(19.))
                     .child(
                         div()
-                            .text_size(px(13.))
-                            .font_medium()
-                            .text_color(cx.theme().secondary_foreground)
+                            .text_size(visual::LABEL_SIZE)
+                            .font_semibold()
+                            .text_color(cx.theme().foreground)
                             .child("Magenta"),
                     )
                     .when_some(self.origins.get(&message.id), |row, generation| {
@@ -130,9 +131,10 @@ impl ConversationView {
                         .plugin(PremiumOrderedListPlugin::new(self.math_cache.clone()))
                         .plugin(PremiumCodeBlockPlugin::new(view, message_id))
                         .style(style)
+                        .blockquote_style(visual::quote_style(cx))
                         .w_full()
-                        .text_size(px(16.))
-                        .line_height(px(26.))
+                        .text_size(visual::body_size(cx))
+                        .line_height(visual::body_leading(cx))
                         .map(|text| {
                             if message.status == MessageStatus::Complete {
                                 text.table_actions(move |table, window, cx| {
@@ -157,7 +159,8 @@ impl ConversationView {
                     h_flex()
                         .h(px(26.))
                         .items_center()
-                        .gap(px(4.))
+                        .text_color(cx.theme().muted_foreground)
+                        .gap(visual::CONTROL_GAP)
                         .when(show_message_actions, |row| {
                             row.child(copy)
                                 .when(

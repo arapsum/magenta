@@ -146,9 +146,16 @@ impl ConversationView {
                         .px(px(16.))
                         .py(px(11.))
                         .rounded(px(11.))
-                        .bg(cx.theme().sidebar_accent)
-                        .text_size(px(14.5))
-                        .line_height(px(23.))
+                        .bg(cx
+                            .theme()
+                            .secondary
+                            .blend(cx.theme().magenta.opacity(0.035)))
+                        .shadow(crate::components::visual::elevation(
+                            crate::components::visual::Elevation::Control,
+                            cx,
+                        ))
+                        .text_size(cx.theme().font_size)
+                        .line_height((cx.theme().font_size * 1.53).round())
                         .text_color(cx.theme().foreground)
                         .child(
                             v_flex()
@@ -211,7 +218,7 @@ impl ConversationView {
         h_flex()
             .h(px(26.))
             .items_center()
-            .gap(px(4.))
+            .gap(crate::components::visual::CONTROL_GAP)
             .child(copy)
             .children(self.bookmark_action(rendered, view))
             .children(Self::edit_branch_action(rendered, view))

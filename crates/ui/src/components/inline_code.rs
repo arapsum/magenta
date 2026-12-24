@@ -151,23 +151,26 @@ fn render_styled_text(
 
     let mut container = div().whitespace_normal();
     if let Some(level) = heading {
-        let (size, weight) = match level {
-            1 => (gpui_kit::rems(2.), FontWeight::BOLD),
-            2 => (gpui_kit::rems(1.5), FontWeight::SEMIBOLD),
-            3 => (gpui_kit::rems(1.25), FontWeight::SEMIBOLD),
-            4 => (gpui_kit::rems(1.125), FontWeight::SEMIBOLD),
-            5 => (gpui_kit::rems(1.), FontWeight::SEMIBOLD),
-            6 => (gpui_kit::rems(1.), FontWeight::MEDIUM),
-            _ => (gpui_kit::rems(1.), FontWeight::NORMAL),
-        };
-        container = container.text_size(size).font_weight(weight);
+        let size = super::visual::heading_size(level, super::visual::body_size(cx));
+        container = container
+            .text_size(size)
+            .line_height((size * 1.35).round())
+            .font_weight(if level == 1 {
+                FontWeight::BOLD
+            } else {
+                FontWeight::SEMIBOLD
+            });
     }
 
     container.child(styled_text).into_any_element()
 }
 
 fn highlight_for(mark: InlineMark, cx: &App) -> HighlightStyle {
-    let mut highlight = HighlightStyle::default();
+    let mut highlight = if mark.contains(InlineMark::CODE) {
+        super::visual::inline_highlight(cx)
+    } else {
+        HighlightStyle::default()
+    };
     if mark.contains(InlineMark::BOLD) {
         highlight.font_weight = Some(FontWeight::BOLD);
     }
@@ -179,9 +182,6 @@ fn highlight_for(mark: InlineMark, cx: &App) -> HighlightStyle {
             thickness: gpui_kit::px(1.),
             ..Default::default()
         });
-    }
-    if mark.contains(InlineMark::CODE) {
-        highlight.background_color = Some(cx.theme().accent);
     }
     highlight
 }
