@@ -100,6 +100,7 @@ fn tool_definitions_expose_only_supported_tools() {
             "list_files",
             "search_text",
             "search_code",
+            "ask_owner",
             "save_memory_candidate",
             "read_file",
             "apply_patch",
