@@ -23,6 +23,7 @@ use magenta_application::{
 use magenta_core::{
     ConversationStore, RepositoryAccess, SettingsStore, WorkspaceAccess, WorkspaceSessionAccess,
 };
+use magenta_storage::{JsonNoteStore, JsonPromptStore, JsonSavedSearchStore, JsonTaskStore};
 use magenta_workspace::{
     AgentFsWorkspace, BubblewrapCommandRunner, LocalRepository, LocalWorkspace,
 };
@@ -367,35 +368,30 @@ fn open_main_window(cx: &mut App) -> Result<WindowHandle<Root>> {
     .with_workspace_sessions(workspace_sessions, session_store);
 
     let history = ConversationHistory::new(store);
+    let services = MainServices {
+        authenticator,
+        model_catalog,
+        command_catalog,
+        settings_store,
+        instruction_store: Some(agent_data),
+        task_store: Arc::new(JsonTaskStore::new(data_dir.join("project-tasks.json"))),
+        note_store: Arc::new(JsonNoteStore::new(data_dir.join("notes.json"))),
+        saved_search_store: Arc::new(JsonSavedSearchStore::new(
+            data_dir.join("saved-searches.json"),
+        )),
+        prompt_store: Arc::new(JsonPromptStore::new(data_dir.join("prompts.json"))),
+        agent: Some(agent),
+        projects: Some(projects),
+        repository: Some(repository),
+        work_runtime: WorkRuntimeReadiness::new(bubblewrap),
+    };
     cx.open_window(window_options, move |window, cx| {
         let main_view = cx.new(|cx| {
             MainView::new(
                 send_message,
                 regenerate_message,
                 history,
-                MainServices {
-                    authenticator: Arc::clone(&authenticator),
-                    model_catalog: Arc::clone(&model_catalog),
-                    command_catalog: Arc::clone(&command_catalog),
-                    settings_store: Arc::clone(&settings_store),
-                    instruction_store: Some(agent_data.clone()),
-                    task_store: Arc::new(magenta_storage::JsonTaskStore::new(
-                        data_dir.join("project-tasks.json"),
-                    )),
-                    note_store: Arc::new(magenta_storage::JsonNoteStore::new(
-                        data_dir.join("notes.json"),
-                    )),
-                    saved_search_store: Arc::new(magenta_storage::JsonSavedSearchStore::new(
-                        data_dir.join("saved-searches.json"),
-                    )),
-                    prompt_store: Arc::new(magenta_storage::JsonPromptStore::new(
-                        data_dir.join("prompts.json"),
-                    )),
-                    agent: Some(agent),
-                    projects: Some(projects),
-                    repository: Some(repository),
-                    work_runtime: WorkRuntimeReadiness::new(bubblewrap),
-                },
+                services,
                 window,
                 cx,
             )
