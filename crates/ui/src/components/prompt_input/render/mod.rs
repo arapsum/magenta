@@ -74,13 +74,16 @@ impl Render for PromptComposer {
                 visual::composer_surface(focus, cx)
                     .id("prompt-composer-surface")
                     .debug_selector(|| "prompt-composer-surface".into())
-                    .on_prepaint(move |bounds, _, cx| {
+                    .on_prepaint(move |bounds, window, cx| {
                         let narrow = bounds.size.width < px(560.);
                         if narrow != narrow_layout {
                             layout_view.update(cx, |composer, cx| {
                                 composer.narrow_layout = narrow;
                                 cx.notify();
                             });
+                            // A native resize can be the last event. Notifications
+                            // during prepaint alone may miss the next layout.
+                            window.request_animation_frame();
                         }
                     })
                     .relative()

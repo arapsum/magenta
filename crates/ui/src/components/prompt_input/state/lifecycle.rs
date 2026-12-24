@@ -245,6 +245,9 @@ impl PromptComposer {
     }
 
     pub(crate) fn set_storage_ready(&mut self, ready: bool, cx: &mut Context<'_, Self>) {
+        if self.storage_is_ready() == ready {
+            return;
+        }
         self.storage_status = if ready {
             ComposerReadiness::Ready
         } else {
@@ -277,8 +280,10 @@ impl PromptComposer {
         error: Option<ErrorPresentation>,
         cx: &mut Context<'_, Self>,
     ) {
-        self.blocking_error = error;
-        cx.notify();
+        if self.blocking_error != error {
+            self.blocking_error = error;
+            cx.notify();
+        }
     }
 
     pub(crate) fn prepare_model_retry(

@@ -219,3 +219,68 @@ fn releasing_send_outside_keeps_the_multiline_draft_and_controls(cx: &mut TestAp
         assert_eq!(request.prompt.as_ref(), "First line\nSecond line");
     });
 }
+
+#[gpui_kit::test]
+fn resize_alone_switches_the_draft_controls_without_moving_send_on_typing(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(1220.), px(800.)));
+    cx.run_until_parked();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        window.activate_window();
+        view.read(cx)
+            .tab
+            .composer
+            .clone()
+            .update(cx, |composer, cx| composer.focus(window, cx));
+    });
+    visual.run_until_parked();
+    let send = visual.debug_bounds("prompt-submit").unwrap();
+    visual.simulate_input("W");
+    visual.run_until_parked();
+    assert_eq!(visual.debug_bounds("prompt-submit"), Some(send));
+    visual.simulate_input("hat changes?\nInclude tests.");
+    for width in [720., 360., 1220.] {
+        visual.simulate_resize(size(px(width), px(740.)));
+        visual.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        visual.run_until_parked();
+        let surface = visual.debug_bounds("prompt-composer-surface").unwrap();
+        let send = visual.debug_bounds("prompt-submit").unwrap();
+        let model = visual.debug_bounds("prompt-model-selector").unwrap();
+        assert_eq!(
+            visual.debug_bounds("prompt-library-trigger").is_some(),
+            surface.size.width >= px(560.)
+        );
+        assert!(send.right() <= surface.right());
+        assert!(model.right() <= send.left());
+        assert!(send.bottom() <= surface.bottom() && surface.bottom() <= px(740.));
+    }
+    view.read_with(cx, |main, cx| {
+        assert_eq!(
+            main.tab
+                .composer
+                .read(cx)
+                .request(cx)
+                .unwrap()
+                .prompt
+                .as_ref(),
+            "What changes?\nInclude tests."
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn repeated_availability_checks_leave_an_unaffected_draft_at_rest(cx: &mut TestAppContext) {
+    use futures_util::{FutureExt as _, StreamExt as _};
+    let (_, view) = setup(cx, super::temporary::connected());
+    cx.run_until_parked();
+    let composer = view.read_with(cx, |main, _| main.tab.composer.clone());
+    let mut notices = cx.notifications(&composer);
+    for _ in 0..8 {
+        view.update(cx, |main, cx| main.update_composer_availability(cx));
+    }
+    assert!(notices.next().now_or_never().is_none());
+    composer.update(cx, |draft, cx| draft.set_storage_ready(false, cx));
+    assert_eq!(notices.next().now_or_never(), Some(Some(())));
+}
