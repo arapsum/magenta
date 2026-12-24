@@ -1,6 +1,7 @@
 use gpui_kit::App;
 
 use super::{FormulaKey, MathMode};
+use crate::components::markdown::{Fence, is_code_line};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct MathSegment {
@@ -71,27 +72,25 @@ pub(super) fn inline_math_segments(source: &str) -> Option<Vec<MathSegment>> {
 
 pub(in crate::components) fn normalize_delimiters(source: &str) -> String {
     let canonical = canonicalize_delimiters(source);
-    replace_display_math(&canonical)
+    if canonical.contains("$$") {
+        replace_display_math(&canonical)
+    } else {
+        canonical
+    }
 }
 
 fn canonicalize_delimiters(source: &str) -> String {
+    if !source.contains(r"\(") && !source.contains(r"\[") {
+        return source.to_owned();
+    }
     let mut normalized = String::with_capacity(source.len());
     let mut code_fence = None;
     let mut display_open = false;
     let mut inline_open = false;
 
     for raw_line in source.split_inclusive('\n') {
-        let line = raw_line.strip_suffix('\n').unwrap_or(raw_line);
-        if let Some(marker) = code_fence {
+        if is_code_line(raw_line.trim_end_matches('\n'), &mut code_fence) {
             normalized.push_str(raw_line);
-            if is_fence_line(line, marker) {
-                code_fence = None;
-            }
-            continue;
-        }
-        if let Some(marker) = opening_fence(line) {
-            normalized.push_str(raw_line);
-            code_fence = Some(marker);
             continue;
         }
 
@@ -110,7 +109,10 @@ fn canonicalize_delimiters(source: &str) -> String {
             }
 
             let rest = &raw_line[index..];
-            if code_ticks.is_none() && !is_escaped(raw_line, index) {
+            if code_ticks.is_none()
+                && matches!(rest.as_bytes(), [b'\\', b'(' | b')' | b'[' | b']', ..])
+                && !is_escaped(raw_line, index)
+            {
                 if display_open && rest.starts_with(r"\]") {
                     normalized.push_str("\n$$");
                     display_open = false;
@@ -156,6 +158,9 @@ pub(in crate::components) fn configured_formulas(source: &str, cx: &App) -> Vec<
 }
 
 fn formulas_with_settings(source: &str, cx: Option<&App>) -> Vec<FormulaKey> {
+    if !source.contains(['$', '\\']) {
+        return Vec::new();
+    }
     let source = canonicalize_delimiters(source);
     let mut formulas = Vec::new();
     let mut index = 0;
@@ -163,34 +168,8 @@ fn formulas_with_settings(source: &str, cx: Option<&App>) -> Vec<FormulaKey> {
     let mut code_fence = None;
 
     while index < source.len() {
-        let line_end = source[index..]
-            .find('\n')
-            .map_or(source.len(), |offset| index + offset);
-        let line = &source[index..line_end];
-        if let Some(marker) = code_fence {
-            if is_fence_line(line, marker) {
-                code_fence = None;
-            }
-            index = (line_end + 1).min(source.len());
-            continue;
-        }
-        if let Some(marker) = opening_fence(line) {
-            code_fence = Some(marker);
-            index = (line_end + 1).min(source.len());
-            continue;
-        }
-
-        if let Some(ticks) = count_run(&source, index, b'`') {
-            if code_ticks == Some(ticks) {
-                code_ticks = None;
-            } else if code_ticks.is_none() {
-                code_ticks = Some(ticks);
-            }
-            index += ticks;
-            continue;
-        }
-        if code_ticks.is_some() {
-            index += source[index..].chars().next().map_or(1, char::len_utf8);
+        if let Some(end) = code_end(&source, index, &mut code_fence, &mut code_ticks) {
+            index = end;
             continue;
         }
 
@@ -224,31 +203,45 @@ fn formulas_with_settings(source: &str, cx: Option<&App>) -> Vec<FormulaKey> {
     formulas
 }
 
+/// Formula discovery and Markdown replacement must skip the same literal
+/// text. Only inspect fence markers at the beginning of a physical line.
+fn code_end(
+    source: &str,
+    index: usize,
+    fence: &mut Option<Fence>,
+    ticks: &mut Option<usize>,
+) -> Option<usize> {
+    if index == 0 || source.as_bytes()[index - 1] == b'\n' {
+        let rest = &source[index..];
+        let line = rest.split_once('\n').map_or(rest, |(line, _)| line);
+        let end = (index + line.len() + 1).min(source.len());
+        if is_code_line(line, fence) {
+            return Some(end);
+        }
+    }
+    if let Some(run) = count_run(source, index, b'`') {
+        if *ticks == Some(run) {
+            *ticks = None;
+        } else if ticks.is_none() {
+            *ticks = Some(run);
+        }
+        return Some(index + run);
+    }
+    ticks.map(|_| index + source[index..].chars().next().map_or(1, char::len_utf8))
+}
+
 fn replace_display_math(source: &str) -> String {
     let mut normalized = String::with_capacity(source.len());
     let mut code_fence = None;
+    let mut code_ticks = None;
     let mut index = 0;
 
     while index < source.len() {
-        let line_end = source[index..]
-            .find('\n')
-            .map_or(source.len(), |offset| index + offset);
-        let line = &source[index..line_end];
-        if let Some(marker) = code_fence {
-            normalized.push_str(&source[index..(line_end + 1).min(source.len())]);
-            if is_fence_line(line, marker) {
-                code_fence = None;
-            }
-            index = (line_end + 1).min(source.len());
+        if let Some(end) = code_end(source, index, &mut code_fence, &mut code_ticks) {
+            normalized.push_str(&source[index..end]);
+            index = end;
             continue;
         }
-        if let Some(marker) = opening_fence(line) {
-            normalized.push_str(&source[index..(line_end + 1).min(source.len())]);
-            code_fence = Some(marker);
-            index = (line_end + 1).min(source.len());
-            continue;
-        }
-
         if source[index..].starts_with("$$")
             && !is_escaped(source, index)
             && let Some(end) = find_math_end(source, index + 2, true)
@@ -325,18 +318,4 @@ fn is_escaped(source: &str, index: usize) -> bool {
         .count()
         % 2
         == 1
-}
-
-fn opening_fence(line: &str) -> Option<u8> {
-    let rest = line.trim_start_matches(' ');
-    let marker = *rest.as_bytes().first()?;
-    (marker == b'`' || marker == b'~')
-        .then_some(marker)
-        .filter(|marker| count_run(rest, 0, *marker).is_some_and(|length| length >= 3))
-}
-
-fn is_fence_line(line: &str, marker: u8) -> bool {
-    let rest = line.trim_start_matches(' ');
-    rest.as_bytes().first() == Some(&marker)
-        && count_run(rest, 0, marker).is_some_and(|length| rest[length..].trim().is_empty())
 }

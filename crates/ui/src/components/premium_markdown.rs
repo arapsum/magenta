@@ -183,7 +183,15 @@ impl MarkdownPlugin for PremiumOrderedListPlugin {
         let markdown_ast::Node::List(list) = node else {
             return None;
         };
-        if !list.ordered {
+        // Keep fenced children in the original tree. Extracting their
+        // Markdown loses the list-relative indent of the opening marker
+        // and changes the copied bytes and fold offset.
+        if !list.ordered
+            || list.children.iter().any(|child| {
+                matches!(child, markdown_ast::Node::ListItem(item)
+                if item.children.iter().any(|node| matches!(node, markdown_ast::Node::Code(_))))
+            })
+        {
             return None;
         }
 

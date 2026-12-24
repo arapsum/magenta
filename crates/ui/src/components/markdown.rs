@@ -1,7 +1,7 @@
 pub(super) const IMAGE_PLACEHOLDER: &str = "icons/image.svg";
 
 #[derive(Clone, Copy)]
-struct Fence {
+pub(super) struct Fence {
     marker: u8,
     length: usize,
 }
@@ -21,17 +21,8 @@ pub(super) fn normalize_for_text_view(source: &str) -> String {
     for raw_line in source.split_inclusive('\n') {
         let (line, line_ending) = split_line_ending(raw_line);
 
-        if let Some(fence) = active_fence {
+        if is_code_line(line, &mut active_fence) {
             normalized.push_str(raw_line);
-            if is_closing_fence(line, fence) {
-                active_fence = None;
-            }
-            continue;
-        }
-
-        if let Some(fence) = opening_fence(line) {
-            normalized.push_str(raw_line);
-            active_fence = Some(fence);
             continue;
         }
 
@@ -64,6 +55,23 @@ fn normalize_plain_line(line: &str, has_line_ending: bool) -> &str {
     } else {
         line
     }
+}
+
+/// Keep hard-break cleanup and both math passes out of literal code.
+/// Four columns can also be a list-relative fence and its contents.
+/// Leave these lines intact for the Markdown parser to resolve.
+pub(super) fn is_code_line(line: &str, active: &mut Option<Fence>) -> bool {
+    if let Some(marker) = *active {
+        if is_closing_fence(line, marker) {
+            *active = None;
+        }
+        return true;
+    }
+    if line.starts_with("    ") || line.trim_start_matches(' ').starts_with('\t') {
+        return true;
+    }
+    *active = opening_fence(line);
+    active.is_some()
 }
 
 fn opening_fence(line: &str) -> Option<Fence> {

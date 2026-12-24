@@ -149,3 +149,51 @@ fn export_compact_navigation_previews() {
         save(&mut cx, handle, name);
     }
 }
+
+#[test]
+#[ignore = "Checks literal Markdown code alongside a rendered expression"]
+fn export_literal_math_previews() {
+    let (mut cx, handle, view) = preview(AppearanceMode::Dark, (1130., 800.), false);
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (
+                MessageRole::User,
+                "How can I show a formula without rendering it?",
+            ),
+            (
+                MessageRole::Assistant,
+                "Use a longer outer fence when the example itself contains a fence.\n\n~~~~md\n~~~\n$$x^2$$\n~~~\n~~~~\n\nOutside the example the same formula renders normally.\n\n$$x^2$$",
+            ),
+        ],
+    );
+    save(&mut cx, handle, "dark-literal-math");
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (
+                MessageRole::User,
+                "Can I put the example inside a numbered list?",
+            ),
+            (
+                MessageRole::Assistant,
+                "10. Indent the fence with the list text.\n\n    ~~~tex\n    $$x$$\n    ~~~\n\nThe expression outside the list renders normally.\n\n$$y$$",
+            ),
+        ],
+    );
+    save(&mut cx, handle, "dark-list-math");
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (MessageRole::User, "How should the copied examples look?"),
+            (
+                MessageRole::Assistant,
+                "Indented code keeps the delimiters.\n\n    $$x$$\n\n10. Preserve the line continuation.\n\n    ~~~sh\n    echo one \\\n      two\n    ~~~\n\nThe next expression renders normally.\n\n$$y$$",
+            ),
+        ],
+    );
+    save(&mut cx, handle, "dark-indented-code");
+}

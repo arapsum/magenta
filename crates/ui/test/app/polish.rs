@@ -284,3 +284,58 @@ fn repeated_availability_checks_leave_an_unaffected_draft_at_rest(cx: &mut TestA
     composer.update(cx, |draft, cx| draft.set_storage_ready(false, cx));
     assert_eq!(notices.next().now_or_never(), Some(Some(())));
 }
+
+fn assert_code_copy(cx: &mut TestAppContext, source: &str, button: &'static str, expected: &str) {
+    let mut thread = page(9);
+    let answer = reuse_prompt::stored_message(&thread, 12, MessageRole::Assistant, source);
+    thread.page.messages.push(answer);
+    let (window, _) = reuse_prompt::load_page(cx, Arc::new(TestPorts::default()), thread);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    reuse_prompt::click(&mut visual, button);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), expected);
+}
+
+#[gpui_kit::test]
+fn copy_keeps_literal_math_inside_a_longer_markdown_fence(cx: &mut TestAppContext) {
+    assert_code_copy(
+        cx,
+        "~~~~md\n~~~\n$$x$$\n~~~~\n\n$$y$$",
+        "copy-block-0",
+        "~~~\n$$x$$",
+    );
+}
+
+#[gpui_kit::test]
+fn copying_an_indented_example_preserves_literal_tex(cx: &mut TestAppContext) {
+    assert_code_copy(
+        cx,
+        "    ~~~md\n    $$x$$\n    ~~~\n\n$$y$$",
+        "copy-block-0",
+        "~~~md\n$$x$$\n~~~",
+    );
+}
+
+#[gpui_kit::test]
+fn copies_only_the_code_in_a_numbered_list(cx: &mut TestAppContext) {
+    assert_code_copy(
+        cx,
+        "10. Example\n\n    ~~~tex\n    $$x$$\n    ~~~\n\n$$y$$",
+        "copy-block-17",
+        "$$x$$",
+    );
+}
+
+#[gpui_kit::test]
+fn copying_unfenced_indented_code_preserves_math_delimiters(cx: &mut TestAppContext) {
+    assert_code_copy(cx, "    $$x$$\n\n$$y$$", "copy-block-0", "$$x$$");
+}
+
+#[gpui_kit::test]
+fn copying_a_shell_command_in_a_list_preserves_continuations(cx: &mut TestAppContext) {
+    assert_code_copy(
+        cx,
+        "10. Example\n\n    ~~~sh\n    echo one \\\n      two\n    ~~~",
+        "copy-block-17",
+        "echo one \\\n  two",
+    );
+}
