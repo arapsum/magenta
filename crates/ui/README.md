@@ -59,7 +59,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Project navigation | [Switcher](src/app/finder/projects.rs), [project selection](src/app/projects/mod.rs) and [sidebar](src/components/sidebar/projects/mod.rs) for folder preferences, drafts and scoped history |
 | Git | [Checkout dialog](src/app/worktrees/mod.rs), [branch review](src/components/agent_workbench/changes/branches.rs) and [file filters](src/components/agent_workbench/changes/filters.rs) |
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
-| Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, inline errors |
+| Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, [error toasts](src/app/feedback.rs) |
 | Conversation | [components/conversation](src/components/conversation/mod.rs): paged rendering, streaming, unified Thinking timeline, approvals and failures |
 | Project contents | [File search](src/app/finder/code.rs), [commit inspection](src/app/commits/mod.rs) and [named file bookmarks](src/components/agent_workbench/landmarks/mod.rs) |
 | Workbench | [components/agent_workbench](src/components/agent_workbench/mod.rs): project tree, file tabs, read-only code/diff review |

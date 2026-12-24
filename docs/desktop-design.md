@@ -113,6 +113,23 @@ mode. A wide temporary chat uses 65% of that dimming.
   focus. Use green and red for Git additions and deletions, alongside
   the original signs. One gutter bar covers each run of changes inside
   a hunk. The document keeps its original text and byte offsets.
+- Keep transient errors out of the draft. Show a single native toast
+  in the upper right, 12 px below the title bar. Its 320 px width leaves
+  room for margins at a window width of 360 px. Preserve the reading
+  position, composer height, keyboard focus and distance from Send to
+  the edge. Combine a draft warning and a connection failure so both
+  recovery steps are visible. If image validation finishes after the
+  selection changes, report the failed attempt once. Keep the revised
+  draft free of the previous selection’s warning. Retire that notice
+  when the next send begins or the user switches to another draft.
+  If navigation was already queued, show the unseen notice once on
+  returning to the original draft. Reusing an empty tab for a different
+  conversation must clear its earlier notice.
+- Use the standard five-second GPUI Kit timeout. Keep account recovery
+  available through the sidebar or setup. Hover pauses the timer. Close
+  dismisses the notice without taking focus. Pressing Enter on a blocked
+  draft recalls the explanation. Keep failed replies, unsaved changes
+  and decisions with their content until the user can act on them.
 - Use the [motion helpers](../crates/ui/src/components/motion.rs) for
   short ease-out transitions. The pressed shadow takes 80 ms, tab hover
   120 ms, menus 140 ms, composer focus 150 ms, code copy feedback 160 ms,
@@ -206,6 +223,12 @@ tree outline should follow keyboard focus.
 Use the [native journey fixtures](../crates/ui/test/app/design_preview/journeys.rs)
 for repeatable checks with synthetic data.
 
+- In the [JVM conversation](../crates/ui/test/app/design_preview/feedback.rs),
+  compare the same draft before, during and after a simulated connection
+  failure. At 360 px, check that both a failed image pick and provider
+  guidance fit in one toast with reduced motion. Remove a missing image
+  from a pair, switch tabs and return. The valid image and text remain
+  and the old warning stays cleared. Repeat with storage still pending.
 - Start in **Procedural Macros in Rust**. Type one character, insert a
   multiline question and resize through the 560 px composer breakpoint.
   Send stays put on the first key. The narrower controls should settle

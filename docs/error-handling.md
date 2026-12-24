@@ -23,7 +23,7 @@ it in a catch-all string merely to make propagation compile.
 
 | Failure | Presentation and recovery |
 | --- | --- |
-| Invalid prompt, attachment, or oversized newest turn | Inline composer error; retain input for correction |
+| Invalid prompt, attachment, or oversized newest turn | Show a toast for the active draft and retain input for correction. Remove obsolete warnings after edits. |
 | History initialization/load | Retain usable content and offer retry. A live owner must release history first. A newer schema needs a compatible build. |
 | Terminal response save | Keep visible text and offer Retry. Block new sends in that thread and defer close until the save succeeds. |
 | Transcript export | Block the affected chat while its reply is unsaved. Keep the export dialog open after picker cancellation, file conflicts, read errors or loss of clipboard focus. Leave existing files untouched. |
@@ -33,7 +33,7 @@ it in a catch-all string merely to make propagation compile.
 | Recovered edits cannot be verified | Offer Retry review or Discard changes. Keep Apply unavailable. Check project files manually if Apply was interrupted. |
 | Decision save failed after Apply or Discard | Offer only Retry save. Retry the database write without repeating the file operation. |
 | Provider generation | Persistent error on the assistant message, partial output, relevant action and collapsed technical details |
-| Account/model discovery | Safe account/settings status with reconnect or reload guidance |
+| Account/model discovery | Keep recovery in setup, the account menu or Settings. Show a toast when the failure blocks the active draft. Combine simultaneous draft and account guidance. |
 | File/tree load | Workbench failure state with Retry; distinguish missing, inaccessible, oversized and unsupported documents |
 | Other failed user action | Operation-specific inline status or persistent notification; repeated notifications replace the same stable ID |
 | Recoverable startup issue | Safe fallback plus warning after the window opens |
