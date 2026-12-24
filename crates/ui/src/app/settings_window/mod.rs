@@ -326,9 +326,10 @@ impl SettingsWindow {
                 "Not connected",
                 "Connect ChatGPT to use your subscription.".to_owned(),
             ),
-            AccountState::Failed { error, .. } => {
-                (error.title, format!("{} ({})", error.message, error.code))
-            }
+            AccountState::Failed { error, .. } => (
+                error.title,
+                format!("{}\nReference: {}", error.message, error.code),
+            ),
         };
         let action = self.account.action();
         let event_view = view.clone();
@@ -344,6 +345,8 @@ impl SettingsWindow {
                     .gap(px(16.))
                     .child(
                         v_flex()
+                            .flex_1()
+                            .min_w_0()
                             .gap(px(3.))
                             .child(div().font_medium().child(status))
                             .child(
@@ -355,6 +358,7 @@ impl SettingsWindow {
                     )
                     .child(
                         Button::new("settings-openai-account")
+                            .flex_none()
                             .outline()
                             .with_size(options.size())
                             .disabled(action.is_none())

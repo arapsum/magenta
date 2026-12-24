@@ -658,8 +658,12 @@ fn compact_menu_opens_search_and_setup_from_the_keyboard(cx: &mut TestAppContext
         );
         cx.run_until_parked();
         let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
-        let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
-        visual.simulate_click(menu.center(), gpui_kit::Modifiers::default());
+        visual.update(|window, cx| {
+            window.activate_window();
+            window.blur(cx);
+            window.focus_next(cx);
+        });
+        visual.simulate_keystrokes("tab tab enter");
         visual.run_until_parked();
         visual.simulate_keystrokes(keys);
         visual.run_until_parked();
