@@ -1,5 +1,6 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use gpui_kit::component::{WindowExt as _, notification::Notification};
 use gpui_kit::{App, Context, Entity, Window};
 use magenta_core::{Project, Timestamp};
 
@@ -248,6 +249,41 @@ impl MainView {
                 sidebar.set_project_git(root, label, cx);
             });
         }
+    }
+
+    pub(super) fn prepare_workbench_draft(
+        &mut self,
+        workbench: &Entity<AgentWorkbench>,
+        root: &Path,
+        prompt: &str,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.tab.workbench_open
+            || self.tab.workbench.as_ref() != Some(workbench)
+            || self.tab.composer.read(cx).workspace_root().as_deref() != Some(root)
+        {
+            return;
+        }
+        if !self.can_write(cx)
+            || self.has_dialog()
+            || self.finder_open.is_open()
+            || self.tab.composer.read(cx).is_model_retry()
+        {
+            window.push_notification(
+                Notification::new()
+                    .title("Chat draft unavailable")
+                    .message("Return to an editable chat draft to add your feedback.")
+                    .autohide(true),
+                cx,
+            );
+            return;
+        }
+        self.tab.composer.update(cx, |composer, cx| {
+            composer.append_follow_up(prompt, window, cx);
+        });
+        self.reveal_chat(window, cx);
+        self.focus_conversation_input(window, cx);
     }
 
     pub(super) fn sync_project_name(&self, cx: &mut Context<'_, Self>) {

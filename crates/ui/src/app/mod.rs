@@ -551,7 +551,7 @@ impl MainView {
         cx.subscribe_in(
             workbench,
             window,
-            |main, _, event: &AgentWorkbenchEvent, window, cx| match event {
+            |main, workbench, event: &AgentWorkbenchEvent, window, cx| match event {
                 AgentWorkbenchEvent::LayoutChanged => cx.notify(),
                 AgentWorkbenchEvent::Closed => {
                     main.tab.workbench_open = false;
@@ -570,6 +570,9 @@ impl MainView {
                     {
                         main.ask_on_side(passage, window, cx);
                     }
+                }
+                AgentWorkbenchEvent::PrepareDraft { root, prompt } => {
+                    main.prepare_workbench_draft(&workbench, root, prompt, window, cx);
                 }
                 AgentWorkbenchEvent::ProjectTasks(root) => {
                     if main.tab.workbench_open

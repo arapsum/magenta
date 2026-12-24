@@ -98,6 +98,11 @@ pub enum AgentWorkbenchEvent {
     Closed,
     LayoutChanged,
     AttachExcerpt(WorkbenchExcerpt),
+    /// Append workbench feedback to the current chat's editable composer.
+    PrepareDraft {
+        root: PathBuf,
+        prompt: String,
+    },
     SearchProject {
         root: PathBuf,
         selection: Option<String>,
