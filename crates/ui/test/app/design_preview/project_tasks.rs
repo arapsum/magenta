@@ -140,7 +140,7 @@ fn export_kanban_previews() {
         .unwrap();
         save(&mut cx, handle, &format!("{name}-task-list"));
         cx.update_window(handle.into(), |_, window, cx| {
-            window.click("task-board", cx)
+            window.click("task-board", cx);
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-kanban"));

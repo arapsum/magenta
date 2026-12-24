@@ -197,7 +197,7 @@ impl MainView {
             answer: Answer::new(generation.model.0.clone(), task),
             generation,
         });
-        if !panel.minimized {
+        if !panel.minimized() && !panel.on_board() {
             panel.focus.focus(window, cx);
         }
         panel.scroll.scroll_to_bottom();

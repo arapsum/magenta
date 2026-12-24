@@ -17,7 +17,7 @@ impl TaskPanel {
         self.focus_page(window, cx);
     }
 
-    fn reveal_card(&mut self, id: Option<u64>) {
+    pub(super) fn reveal_card(&mut self, id: Option<u64>) {
         self.view.cursor = id;
         let Some(id) = id else { return };
         let columns = self.columns();
@@ -118,8 +118,9 @@ impl MainView {
             .filter(|(i, _)| !panel.view.folded[*i])
             .flat_map(|(_, column)| column.iter().map(|t| t.id()));
         if !visible.clone().any(|id| Some(id) == panel.view.cursor) {
-            let first = visible.next();
-            panel.view.cursor = first;
+            // With all groups closed, keep the previous position for a
+            // resize back to columns. Only a visible card tracks focus.
+            panel.view.cursor = visible.next().or(panel.view.cursor);
         }
         cx.notify();
     }

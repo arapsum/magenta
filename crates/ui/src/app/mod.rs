@@ -320,7 +320,6 @@ impl MainView {
             cx,
         );
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
-        let thread_find = thread_find::ThreadFind::new(window, cx);
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
@@ -388,7 +387,7 @@ impl MainView {
             finder_search_status: FinderSearchStatus::Idle,
             finder_search_generation: 0,
             finder_search_task: None,
-            thread_find,
+            thread_find: thread_find::ThreadFind::new(window, cx),
             focus_handle,
             account_task: None,
             model_task: None,
@@ -430,10 +429,11 @@ impl MainView {
     ) -> Vec<Subscription> {
         vec![
             cx.observe_window_activation(window, |main, window, cx| {
-                if window.is_window_active()
-                    && let Some(bench) = &main.tab.workbench
-                {
-                    bench.update(cx, AgentWorkbench::resume_project_status);
+                if window.is_window_active() {
+                    main.refresh_task_board(window, cx);
+                    if let Some(bench) = &main.tab.workbench {
+                        bench.update(cx, AgentWorkbench::resume_project_status);
+                    }
                 }
             }),
             cx.observe(sidebar, |main, _, cx| {

@@ -2,6 +2,7 @@
 //! selected task, independently of where keyboard navigation has moved.
 mod cards;
 mod navigation;
+mod refresh;
 mod render;
 
 use super::*;
@@ -36,6 +37,8 @@ pub(super) enum Page {
 pub(super) struct BoardView {
     pub(super) page: Page,
     pub(super) cursor: Option<u64>,
+    pub(super) refresh: Option<Task<()>>,
+    refresh_error: Option<String>,
     focus: FocusHandle,
     folded: [bool; 4],
     scroll: [ScrollHandle; 4],
@@ -43,10 +46,12 @@ pub(super) struct BoardView {
 }
 
 impl BoardView {
-    pub(super) fn new(board: bool, cx: &mut App) -> Self {
+    pub(super) fn new(board: bool, cx: &App) -> Self {
         Self {
             page: if board { Page::Board } else { Page::List },
             cursor: None,
+            refresh: None,
+            refresh_error: None,
             focus: cx.focus_handle().tab_stop(true),
             folded: [false; 4],
             scroll: std::array::from_fn(|_| ScrollHandle::new()),

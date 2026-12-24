@@ -125,6 +125,36 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn kanban_compact_menu_and_feedback_work_at_phone_width(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    visual.simulate_resize(size(px(360.), px(600.)));
+    visual.run_until_parked();
+    click(&mut visual, "task-menu");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("kanban-stack").is_some());
+    click(&mut visual, "kanban-card-2");
+    click(&mut visual, "task-feedback");
+    visual.simulate_input("Check the invalid ID response");
+    visual.run_until_parked();
+    click(&mut visual, "task-save");
+    click(&mut visual, "task-back-board");
+    let card = visual.debug_bounds("kanban-card-2").unwrap();
+    let next = visual.debug_bounds("kanban-section-1").unwrap();
+    assert!(card.center().y < next.center().y);
+    click(&mut visual, "task-menu");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("kanban-stack").is_none());
+    assert!(visual.debug_bounds("task-run").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
 fn kanban_new_task_and_delete_round_trip_do_not_start_a_run(cx: &mut TestAppContext) {
     let ports = connected();
     let (window, _) = setup_files(cx, &ports);
@@ -142,6 +172,85 @@ fn kanban_new_task_and_delete_round_trip_do_not_start_a_run(cx: &mut TestAppCont
     assert!(visual.debug_bounds("task-kanban").is_some());
     assert!(visual.debug_bounds("kanban-card-1").is_none());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_reconciles_other_windows_by_id_when_returning_to_the_board(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    click(&mut visual, "kanban-card-2");
+    let root = Path::new("/test-project");
+    let decision = TaskStore::load(&*ports, root).unwrap().tasks()[1].version();
+    let approved =
+        TaskStore::update(&*ports, root, Change::Append(decision, Step::Approve)).unwrap();
+    click(&mut visual, "task-back-board");
+    let card = visual.debug_bounds("kanban-card-2").unwrap();
+    assert!(
+        visual
+            .debug_bounds("kanban-lane-3")
+            .unwrap()
+            .contains(&card.center())
+    );
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-queue").is_some());
+    assert!(visual.debug_bounds("task-approve").is_none());
+    click(&mut visual, "task-back-board");
+    TaskStore::update(&*ports, root, Change::Delete(approved.tasks()[1].version())).unwrap();
+    TaskStore::update(&*ports, root, Change::Create("Another brief".into())).unwrap();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| main.refresh_task_board(window, cx));
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("kanban-card-2").is_none());
+    assert!(visual.debug_bounds("kanban-card-5").is_some());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn kanban_requires_an_explicit_return_to_a_background_task_in_another_folder(
+    cx: &mut TestAppContext,
+) {
+    let ports = connected();
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-board");
+    click(&mut visual, "task-minimize");
+    visual.simulate_keystrokes("ctrl-t");
+    visual.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let other = main.project_for_history("/another/test-project".into(), cx);
+                main.set_project(Some(other), window, cx);
+                main.open_project_tasks(window, cx);
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("project-tasks").is_none());
+    assert!(!sender.is_closed());
+    click(&mut visual, "task-restore");
+    assert!(visual.debug_bounds("task-stop").is_some());
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.finder_project(app).unwrap().1,
+            Path::new("/test-project")
+        );
+    });
+    click(&mut visual, "task-stop");
+    assert!(sender.is_closed());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
 }
 
 #[gpui_kit::test]

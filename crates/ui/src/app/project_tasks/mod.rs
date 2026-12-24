@@ -43,9 +43,16 @@ enum Intent {
     Select(u64),
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Placement {
+    Dialog,
+    Background,
+    ReturnPrompt(u64),
+}
+
 pub(super) struct TaskPanel {
     origin: (u64, PathBuf),
-    minimized: bool,
+    placement: Placement,
     focus: FocusHandle,
     return_focus: Option<FocusHandle>,
     input: Entity<TextareaState>,
@@ -67,6 +74,10 @@ pub(super) struct TaskPanel {
 }
 
 impl TaskPanel {
+    const fn minimized(&self) -> bool {
+        !matches!(self.placement, Placement::Dialog)
+    }
+
     fn selected_task(&self) -> Option<&ProjectTask> {
         let id = self.selected?;
         self.board
@@ -113,7 +124,7 @@ impl TaskPanel {
         self.run = None;
         self.confirmation = None;
         self.set_revision(self.latest(), cx);
-        if self.minimized {
+        if self.minimized() {
             return;
         }
         self.input
@@ -143,11 +154,22 @@ impl TaskPanel {
 
 impl MainView {
     pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.project_tasks.is_some() {
+        let current = self.finder_project(cx);
+        if let Some(panel) = &mut self.project_tasks {
+            if panel.minimized()
+                && let Some((tab, root)) = current
+                && root != panel.origin.1
+            {
+                // Keep the way back visible and clickable in the background
+                // strip. A notification would cover its View task button.
+                panel.placement = Placement::ReturnPrompt(tab);
+                cx.notify();
+                return;
+            }
             self.restore_task(window, cx);
             return;
         }
-        let Some(origin) = self.finder_project(cx).filter(|_| self.can_open_dialog(cx)) else {
+        let Some(origin) = current.filter(|_| self.can_open_dialog(cx)) else {
             return;
         };
         self.close_thread_find(false, window, cx);
@@ -175,7 +197,7 @@ impl MainView {
         self.project_tasks = Some(TaskPanel {
             view: BoardView::new(self.board_projects.contains(&origin.1), cx),
             origin,
-            minimized: false,
+            placement: Placement::Dialog,
             focus,
             return_focus,
             input,
@@ -235,6 +257,8 @@ impl MainView {
         let start_review = matches!(change, Some(Change::Append(_, Step::Plan(_))));
         let root = panel.origin.1.clone();
         let store = self.task_store.clone();
+        // A read started before this write cannot supersede its result.
+        panel.view.refresh = None;
         panel.error = None;
         panel.saving = Some(cx.spawn_in(window, async move |view, window| {
             let result = window
@@ -302,6 +326,15 @@ impl MainView {
         if panel.saving.is_some() || !panel.allows(intent) {
             return;
         }
+        if let Intent::Select(id) = intent
+            && !panel
+                .board
+                .iter()
+                .flat_map(TaskBoard::tasks)
+                .any(|task| task.id() == id)
+        {
+            return;
+        }
         if panel.preview.take().is_some() {
             panel.error = None;
             panel.focus_page(window, cx);
@@ -346,6 +379,7 @@ impl MainView {
                 } else {
                     panel.focus_board(window, cx);
                 }
+                self.refresh_task_board(window, cx);
                 cx.notify();
             }
             Intent::List => {

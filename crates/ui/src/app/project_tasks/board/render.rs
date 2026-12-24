@@ -284,9 +284,10 @@ impl TaskPanel {
                         self.lanes(columns, cx)
                     }),
             })
-            .when_some(self.error.as_ref(), |body, error| {
-                body.child(Self::task_error(error, cx))
-            })
+            .when_some(
+                self.error.as_ref().or(self.view.refresh_error.as_ref()),
+                |body, error| body.child(Self::task_error(error, cx)),
+            )
             .when(footer, |body| body.child(self.task_footer(false, cx)))
             .into_any_element()
     }

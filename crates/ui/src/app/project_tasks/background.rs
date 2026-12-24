@@ -1,10 +1,11 @@
 //! Keep an explicitly started pair working while the owner uses other tabs.
 use super::*;
+use gpui_kit::component::tooltip::Tooltip;
 
 impl MainView {
     pub(in crate::app) const fn visible_task_board(&self) -> Option<&TaskPanel> {
         match &self.project_tasks {
-            Some(panel) if !panel.minimized => Some(panel),
+            Some(panel) if !panel.minimized() => Some(panel),
             _ => None,
         }
     }
@@ -17,7 +18,7 @@ impl MainView {
         else {
             return;
         };
-        panel.minimized = true;
+        panel.placement = Placement::Background;
         let focus = panel.return_focus.take();
         self.update_composer_availability(cx);
         focus
@@ -33,7 +34,10 @@ impl MainView {
         }
         // Only an explicit return to the board can change tabs. A provider
         // response must never move focus away from work in another tab.
-        if let Some(panel) = self.project_tasks.as_ref().filter(|panel| panel.minimized)
+        if let Some(panel) = self
+            .project_tasks
+            .as_ref()
+            .filter(|panel| panel.minimized())
             && self.tab.key() != panel.origin.0
             && self.operation == history::Operation::Idle
             && self.loading_conversation.is_none()
@@ -45,10 +49,14 @@ impl MainView {
             self.start_navigation(history::Navigation::SelectTab(panel.origin.0), window, cx);
         }
         self.close_thread_find(false, window, cx);
-        let Some(panel) = self.project_tasks.as_mut().filter(|panel| panel.minimized) else {
+        let Some(panel) = self
+            .project_tasks
+            .as_mut()
+            .filter(|panel| panel.minimized())
+        else {
             return;
         };
-        panel.minimized = false;
+        panel.placement = Placement::Dialog;
         if panel.view.page == Page::Board {
             panel.view.page = Page::Detail;
         }
@@ -62,7 +70,7 @@ impl MainView {
         let panel = self
             .project_tasks
             .as_ref()
-            .filter(|panel| panel.minimized)?;
+            .filter(|panel| panel.minimized())?;
         let task = panel.selected_task()?;
         let name = panel
             .origin
@@ -85,7 +93,18 @@ impl MainView {
         } else {
             "Task paused"
         };
-        let summary = task.brief().lines().next().unwrap_or_default();
+        let prompt = panel.placement == Placement::ReturnPrompt(self.tab.key());
+        let summary = if prompt {
+            format!(
+                "Close the task in {} to open this project’s tasks.",
+                panel.origin.1.display()
+            )
+        } else {
+            format!(
+                "{name}  /  {}",
+                task.brief().lines().next().unwrap_or_default()
+            )
+        };
         Some(
             h_flex()
                 .id("background-project-task")
@@ -111,7 +130,10 @@ impl MainView {
                         .truncate()
                         .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!("{name}  /  {summary}")),
+                        .when(prompt, |text| text.text_color(cx.theme().foreground))
+                        .child(summary.clone())
+                        .id("background-task-summary")
+                        .tooltip(move |window, cx| Tooltip::new(summary.clone()).build(window, cx)),
                 )
                 .child(controls::button(
                     "task-restore",

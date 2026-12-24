@@ -287,11 +287,12 @@ impl TaskPanel {
                         ("Kanban board", Intent::Board)
                     };
                     if panel.allows(intent) {
-                        menu = menu.item(PopupMenuItem::new(label).on_click(
-                            window.listener_for(&view, move |main, _, window, cx| {
-                                main.task_intent(intent, false, window, cx)
-                            }),
-                        ));
+                        menu = menu.item(PopupMenuItem::new(label).on_click(window.listener_for(
+                            &view,
+                            move |main, _, window, cx| {
+                                main.task_intent(intent, false, window, cx);
+                            },
+                        )));
                     }
                     for task in board.tasks().iter().rev() {
                         if !panel.allows(Intent::Select(task.id())) {
