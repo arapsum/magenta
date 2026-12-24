@@ -7,6 +7,7 @@ use gpui_kit::{
 use std::time::Duration;
 
 pub const HOVER: Duration = Duration::from_millis(120);
+pub const CONFIRMATION: Duration = Duration::from_millis(160);
 pub const SELECTION: Duration = Duration::from_millis(165);
 
 pub fn phase(

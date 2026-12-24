@@ -113,6 +113,7 @@ pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
 pub enum SurfaceLevel {
     Recessed,
     Base,
+    Editor,
     Navigation,
     Raised,
     Composer,
@@ -124,6 +125,11 @@ pub fn surface(level: SurfaceLevel, cx: &App) -> Hsla {
     match level {
         SurfaceLevel::Recessed => theme.tab_bar_segmented,
         SurfaceLevel::Base => theme.background,
+        SurfaceLevel::Editor => theme
+            .highlight_theme
+            .style
+            .editor_background
+            .unwrap_or(theme.background),
         SurfaceLevel::Navigation => theme.sidebar,
         SurfaceLevel::Raised => theme.secondary,
         SurfaceLevel::Composer => theme.group_box,

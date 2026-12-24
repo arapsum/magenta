@@ -102,6 +102,7 @@ fn bundled_surfaces_keep_reading_and_focus_contrast(cx: &TestAppContext) {
             let theme = Theme::global(cx);
             for level in [
                 SurfaceLevel::Base,
+                SurfaceLevel::Editor,
                 SurfaceLevel::Recessed,
                 SurfaceLevel::Navigation,
                 SurfaceLevel::Raised,

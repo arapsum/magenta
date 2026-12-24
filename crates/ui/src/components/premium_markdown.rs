@@ -25,7 +25,7 @@ use super::{
     conversation::ConversationView,
     inline_code::MarkdownInlineCodePlugin,
     math::{MarkdownMathPlugin, MathCache},
-    visual,
+    motion, visual,
 };
 
 /// Keep parsed text and any rendered formulas with the turn or passage.
@@ -319,11 +319,11 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
         )
     }
 
-    fn render(&self, node: &MarkdownNode, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(&self, node: &MarkdownNode, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Some(block) = node.data::<CodeBlockData>() else {
             return div().child(node.as_text().to_owned()).into_any_element();
         };
-        let id = content_id(&block.source, block.offset);
+        let id = content_id(&block.source, block.offset).wrapping_add(self.message.0);
         let key = (self.message, block.offset);
         let folded = self
             .view
@@ -345,12 +345,9 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
             .overflow_hidden()
             .rounded(px(10.))
             .border_1()
-            .border_color(cx.theme().border.opacity(0.58))
-            .bg(crate::components::visual::surface(
-                crate::components::visual::SurfaceLevel::Raised,
-                cx,
-            ))
-            .child(render_code_header(self, block, id, folded, cx))
+            .border_color(cx.theme().border)
+            .bg(visual::surface(visual::SurfaceLevel::Editor, cx))
+            .child(render_code_header(self, block, id, folded, window, cx))
             .when(!folded, |column| {
                 let fenced = fenced_markdown(&block.language, &block.code);
                 let offset = block.offset;
@@ -368,8 +365,8 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
                                 .code_block_actions(|_, _, _| div())
                                 .style(code_style)
                                 .w_full()
-                                .text_size(px(13.))
-                                .line_height(px(20.)),
+                                .text_size(cx.theme().mono_font_size)
+                                .line_height((cx.theme().mono_font_size * 1.55).round()),
                         ),
                 )
             })
@@ -382,8 +379,10 @@ fn render_code_header(
     block: &CodeBlockData,
     id: u64,
     folded: bool,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
+    let copy = code_copy_button(block, id, window, cx);
     let lines = block.code.lines().count();
     let offset = block.offset;
     let key = (plugin.message, offset);
@@ -391,6 +390,7 @@ fn render_code_header(
     let (language_icon, is_branded_icon) = language_icon(&block.language);
     h_flex()
         .h(px(34.))
+        .bg(visual::surface(visual::SurfaceLevel::Raised, cx))
         .flex_none()
         .items_center()
         .justify_between()
@@ -434,8 +434,9 @@ fn render_code_header(
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .font_medium()
+                        .text_size(px(12.))
+                        .text_color(cx.theme().secondary_foreground)
+                        .font_semibold()
                         .min_w_0()
                         .truncate()
                         .child(display_language(&block.language)),
@@ -449,26 +450,73 @@ fn render_code_header(
                     )
                 }),
         )
-        .child(
-            h_flex()
-                .items_center()
-                .gap(px(2.))
-                .text_size(px(11.))
-                .font_medium()
-                .text_color(cx.theme().muted_foreground)
-                .child(
-                    div()
-                        .id(("copy-block", id))
-                        .debug_selector(move || format!("copy-block-{offset}"))
-                        .child(
-                            Clipboard::new(("copy-premium-code", id))
-                                .value(block.code.clone())
-                                .tooltip("Copy code"),
-                        ),
-                )
-                .child("Copy"),
-        )
+        .child(copy)
         .into_any_element()
+}
+
+// Keep the entire labelled control clickable. The keyed task belongs to this
+// block, so copying again restarts the timeout and unmounting cancels it.
+fn code_copy_button(
+    block: &CodeBlockData,
+    id: u64,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
+    let feedback =
+        window.use_keyed_state(("code-feedback", id), cx, |_, _| None::<gpui_kit::Task<()>>);
+    let copied = feedback.read(cx).is_some();
+    let phase = motion::phase(
+        (("copy-block", id), "confirmation"),
+        copied,
+        motion::CONFIRMATION,
+        window,
+        cx,
+    );
+    let offset = block.offset;
+    let code = block.code.clone();
+    let label = if copied { "Copied" } else { "Copy" };
+    let icon = if copied {
+        gpui_kit::component::IconName::Check
+    } else {
+        gpui_kit::component::IconName::Copy
+    };
+    let button = Button::new(("copy-premium-code", id))
+        .debug_selector(move || format!("copy-block-{offset}"))
+        .ghost()
+        .xsmall()
+        .flex_none()
+        .w(px(70.))
+        .h(px(24.))
+        .px(px(4.))
+        .rounded(px(5.))
+        .icon(icon)
+        .label(label)
+        .text_size(visual::CAPTION_SIZE)
+        .bg(cx.theme().success.opacity(0.11 * phase))
+        .text_color(if copied {
+            cx.theme().success
+        } else {
+            cx.theme().muted_foreground
+        })
+        .accessibility_label(if copied { "Code copied" } else { "Copy code" })
+        .tooltip("Copy code")
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(code.clone()));
+            feedback.update(cx, |timer, cx| {
+                *timer = Some(cx.spawn(async move |feedback, cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(2))
+                        .await;
+                    _ = feedback.update(cx, |timer, cx| {
+                        *timer = None;
+                        cx.notify();
+                    });
+                }));
+                cx.notify();
+            });
+        });
+    visual::tabbable_button(button, true)
 }
 
 pub(super) fn conversation_text_style(cx: &App) -> TextViewStyle {
@@ -477,10 +525,10 @@ pub(super) fn conversation_text_style(cx: &App) -> TextViewStyle {
         heading_base_font_size: visual::body_size(cx),
         heading_font_size: Some(Arc::new(visual::heading_size)),
         code_block: gpui_kit::StyleRefinement::default()
-            .rounded(px(12.))
+            .rounded(px(9.))
             .border_1()
-            .border_color(cx.theme().border.opacity(0.95))
-            .bg(cx.theme().popover.opacity(0.88)),
+            .border_color(cx.theme().border)
+            .bg(visual::surface(visual::SurfaceLevel::Editor, cx)),
         table: adaptive_table_style(),
         table_head: gpui_kit::StyleRefinement::default()
             .bg(cx.theme().table_head)
