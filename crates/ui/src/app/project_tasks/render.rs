@@ -173,6 +173,14 @@ impl TaskPanel {
             )
             .when(self.preview.is_none(), |row| {
                 row.child(controls::button(
+                    "task-room",
+                    if compact { "Room" } else { "Project room" },
+                    false,
+                    self.can_share(cx),
+                    cx,
+                    MainView::open_project_room,
+                ))
+                .child(controls::button(
                     "task-import",
                     "Import",
                     false,

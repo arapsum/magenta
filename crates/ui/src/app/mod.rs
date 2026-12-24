@@ -12,6 +12,7 @@ mod projects;
 mod prompts;
 mod render;
 mod review_inbox;
+mod rooms;
 mod runs;
 mod settings_window;
 pub mod setup;
@@ -53,6 +54,7 @@ use magenta_core::{
 
 pub use self::account::{AccountAction, AccountState};
 pub use self::finder::FinderAction;
+pub use self::rooms::set_project_room_profile;
 pub use self::settings_window::set_diagnostic_locations;
 use self::settings_window::{SettingsDestination, SettingsWindow, SettingsWindowEvent};
 use self::tabs::ConversationTab;

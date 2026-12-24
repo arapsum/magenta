@@ -3,6 +3,7 @@
 mod background;
 mod controls;
 mod handoff;
+pub(super) use handoff::packet_contents;
 mod render;
 mod run;
 
@@ -187,6 +188,25 @@ impl MainView {
         });
         self.update_composer_availability(cx);
         self.persist_tasks(None, window, cx);
+    }
+
+    fn open_project_room(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(panel) = self
+            .project_tasks
+            .as_ref()
+            .filter(|panel| panel.can_share(cx))
+        else {
+            return;
+        };
+        match self.launch_room(panel.origin.1.clone(), cx) {
+            Ok(()) => self.task_intent(Intent::Close, false, window, cx),
+            Err(error) => {
+                if let Some(panel) = &mut self.project_tasks {
+                    panel.error = Some(error.into());
+                    cx.notify();
+                }
+            }
+        }
     }
 
     fn persist_tasks(

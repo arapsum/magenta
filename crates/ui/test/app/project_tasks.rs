@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "project_rooms.rs"]
+mod rooms;
 pub(super) use magenta_core::project_tasks::TaskBoard;
 use magenta_core::project_tasks::{BoardError, Change, TaskStore};
 use std::path::Path;

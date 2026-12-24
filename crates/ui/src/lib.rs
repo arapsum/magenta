@@ -27,6 +27,7 @@ gpui_kit::assets::icon_assets!(
 
 pub use self::app::{
     BubblewrapCapability, MainServices, MainView, WorkRuntimeReadiness, set_diagnostic_locations,
+    set_project_room_profile,
 };
 pub use self::error::{
     ErrorPresentation, ErrorSeverity, MagentaError, Result, notification_for_error,
