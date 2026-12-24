@@ -1,6 +1,6 @@
 use super::file_icons::file_icon;
 use super::*;
-use crate::components::visual::tabbable_button;
+use crate::components::visual::{self, tabbable_button};
 
 impl AgentWorkbench {
     pub(super) fn render_tree(&self, view: Entity<Self>, window: &Window, cx: &App) -> AnyElement {
@@ -52,7 +52,8 @@ impl AgentWorkbench {
                 )
                 .into_any_element();
         }
-        let focused = self.files_focus.contains_focused(window, cx);
+        let focused =
+            window.last_input_was_keyboard() && self.files_focus.contains_focused(window, cx);
         let active = self.active_path.clone();
         let status = self.tree_status.clone();
         let entries = tree(&self.tree_state, move |index, entry, selected, _, cx| {
@@ -72,7 +73,7 @@ impl AgentWorkbench {
                 } else {
                     cx.theme().transparent
                 })
-                .when(current, |row| row.bg(cx.theme().primary.opacity(0.09)))
+                .when(current, |row| row.bg(cx.theme().sidebar_accent))
                 .child(Self::tree_row(entry, current, &status, cx))
                 .when(!entry.is_folder() && !entry.is_disabled(), |row| {
                     row.on_click(move |_, window, cx| {
@@ -116,7 +117,12 @@ impl AgentWorkbench {
             .min_w_0()
             .overflow_hidden()
             .h(px(27.))
-            .text_size(px(13.))
+            .text_size(visual::LABEL_SIZE)
+            .text_color(if current {
+                cx.theme().sidebar_accent_foreground
+            } else {
+                cx.theme().sidebar_foreground
+            })
             .child(
                 div()
                     .flex_none()
@@ -170,6 +176,7 @@ impl AgentWorkbench {
                     .min_w_0()
                     .flex_1()
                     .truncate()
+                    .when(folder, gpui_kit::component::StyledExt::font_medium)
                     .when(current, gpui_kit::component::StyledExt::font_semibold)
                     .when(entry.is_disabled(), |label| {
                         label.text_size(px(12.)).text_color(muted)
@@ -214,7 +221,10 @@ impl AgentWorkbench {
         TabBar::new("workbench-tabs")
             .track_scroll(&self.tab_scroll)
             .w_full()
-            .underline()
+            // Keep the 36 px strip aligned with Files and Changes. Native
+            // dock tabs supply selected fill, hover and overflow behaviour.
+            .h(px(36.))
+            .bg(cx.theme().tab_bar)
             .with_size(gpui_kit::component::Size::Medium)
             .max_width(px(212.))
             .menu(true)
@@ -239,13 +249,21 @@ impl AgentWorkbench {
                 Tab::new()
                     .label(self.tab_label(&path))
                     .aria_label(accessible_label)
-                    .text_size(px(13.))
+                    .text_size(visual::LABEL_SIZE)
                     .when(self.active_path.as_ref() == Some(&path), |tab| {
-                        tab.font_semibold()
+                        let mut shadows = visual::elevation(visual::Elevation::Control, cx);
+                        shadows.push(
+                            gpui_kit::component::box_shadow(0., -2., 0., 0., cx.theme().magenta)
+                                .inset(),
+                        );
+                        tab.font_semibold().shadow(shadows)
                     })
                     .prefix(
                         h_flex()
+                            // The dock variant pads the inner label by 12 px.
+                            // Return 8 px on each side to the icon and close button.
                             .pl(px(6.))
+                            .mr(px(-8.))
                             .gap(px(5.))
                             .child(file_icon(&path, cx))
                             .when(tab.pinned, |row| {
@@ -261,6 +279,8 @@ impl AgentWorkbench {
                     })
                     .suffix(
                         h_flex()
+                            .ml(px(-8.))
+                            .pr(px(6.))
                             .gap(px(4.))
                             .when_some(status, |row, (icon, color)| {
                                 row.child(Icon::new(icon).xsmall().text_color(color))
@@ -272,6 +292,7 @@ impl AgentWorkbench {
                                     .size(px(20.))
                                     .p_0()
                                     .icon(IconName::Close)
+                                    .text_color(cx.theme().muted_foreground)
                                     .accessibility_label(format!("Close file {close_path}"))
                                     .tooltip("Close file")
                                     .on_click(move |_, window, cx| {

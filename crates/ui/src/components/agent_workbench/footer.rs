@@ -116,7 +116,8 @@ impl AgentWorkbench {
             .flex_none()
             .border_t_1()
             .border_color(cx.theme().border)
-            .text_size(px(11.))
+            .bg(cx.theme().title_bar)
+            .text_size(crate::components::visual::CAPTION_SIZE)
             .text_color(cx.theme().muted_foreground)
             .pl(px(12.))
             .pr(px(6.))
@@ -133,7 +134,13 @@ impl AgentWorkbench {
             .child(div().flex_1().min_w_0())
             .child(div().min_w_0().truncate().child(language))
             .child(div().h(px(12.)).w_px().flex_none().bg(cx.theme().border))
-            .child(div().flex_none().whitespace_nowrap().child(location))
+            .child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .child(location),
+            )
             .child(tabbable_button(wrap, true))
     }
 }

@@ -218,7 +218,7 @@ impl AgentWorkbench {
                             v_flex()
                                 .size_full()
                                 .border_r_1()
-                                .border_color(cx.theme().foreground.opacity(0.06))
+                                .border_color(cx.theme().sidebar_border)
                                 .bg(crate::components::visual::surface(
                                     crate::components::visual::SurfaceLevel::Navigation,
                                     cx,
@@ -311,7 +311,7 @@ impl Render for AgentWorkbench {
             .size_full()
             .min_w_0()
             .bg(crate::components::visual::surface(
-                crate::components::visual::SurfaceLevel::Recessed,
+                crate::components::visual::SurfaceLevel::Editor,
                 cx,
             ))
             .child(header)

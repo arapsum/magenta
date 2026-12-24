@@ -196,6 +196,7 @@ impl AgentWorkbench {
             .gap(px(2.))
             .pl(px(13.))
             .pr(px(7.))
+            .bg(cx.theme().title_bar)
             .border_b_1()
             .border_color(cx.theme().border)
             .text_color(cx.theme().muted_foreground)

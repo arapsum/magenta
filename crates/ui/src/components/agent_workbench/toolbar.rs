@@ -175,9 +175,9 @@ impl AgentWorkbench {
             .gap(px(if narrow { 3. } else { 7. }))
             .px(px(if narrow { 6. } else { 10. }))
             .border_b_1()
-            .border_color(cx.theme().border.opacity(0.65))
+            .border_color(cx.theme().border)
             .bg(crate::components::visual::surface(
-                crate::components::visual::SurfaceLevel::Raised,
+                crate::components::visual::SurfaceLevel::Navigation,
                 cx,
             ))
             .child(self.breadcrumbs(&view, path, has_diff, cx));

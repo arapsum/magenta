@@ -120,7 +120,14 @@ impl AgentWorkbench {
             })
             .accessibility_label(format!("Reveal {path} in Files"))
             .tooltip(format!("{path} · Reveal in Files"))
-            .child(div().min_w_0().truncate().text_size(px(12.)).child(label))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(12.))
+                    .when(!folder, gpui_kit::component::StyledExt::font_semibold)
+                    .child(label),
+            )
             .on_click(move |_, window, cx| {
                 view.update(cx, |workbench, cx| {
                     workbench.reveal_path(&target, folder, window, cx);
