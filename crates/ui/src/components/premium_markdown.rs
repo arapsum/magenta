@@ -288,10 +288,14 @@ impl PremiumCodeBlockPlugin {
 #[derive(Clone, Debug)]
 struct CodeBlockData {
     offset: usize,
+    content_id: u64,
+    lines: usize,
     language: String,
-    code: String,
-    source: String,
+    code: gpui_kit::SharedString,
 }
+
+const CODE_RADIUS: f32 = 10.;
+const HEADER_RADIUS: f32 = CODE_RADIUS - 1.;
 
 impl MarkdownPlugin for PremiumCodeBlockPlugin {
     fn is_block(&self) -> bool {
@@ -310,20 +314,23 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
         let markdown_ast::Node::Code(code) = node else {
             return None;
         };
-        let source = cx.node_source(node).unwrap_or_default().to_owned();
+        let source = cx.node_source(node).unwrap_or_default();
+        let offset = cx.offset() + node.position().map_or(0, |p| p.start.offset);
+        let text = gpui_kit::SharedString::from(code.value.clone());
         let language = code.lang.clone().unwrap_or_else(|| "text".to_owned());
         Some(
             MarkdownNode::new(
                 CODE_BLOCK_PLUGIN,
                 CodeBlockData {
-                    offset: cx.offset() + node.position().map_or(0, |p| p.start.offset),
+                    offset,
+                    content_id: content_id(source, offset),
+                    lines: text.lines().count(),
                     language,
-                    code: code.value.clone(),
-                    source: source.clone(),
+                    code: text.clone(),
                 },
             )
-            .text(code.value.clone())
-            .markdown(source),
+            .text(text)
+            .markdown(source.to_owned()),
         )
     }
 
@@ -331,7 +338,7 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
         let Some(block) = node.data::<CodeBlockData>() else {
             return div().child(node.as_text().to_owned()).into_any_element();
         };
-        let id = content_id(&block.source, block.offset).wrapping_add(self.message.0);
+        let id = block.content_id.wrapping_add(self.message.0);
         let key = (self.message, block.offset);
         let folded = self
             .view
@@ -351,7 +358,7 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
             .w_full()
             .mb(rems(0.35))
             .overflow_hidden()
-            .rounded(px(10.))
+            .rounded(px(CODE_RADIUS))
             .border_1()
             .border_color(cx.theme().border)
             .bg(visual::surface(visual::SurfaceLevel::Editor, cx))
@@ -391,20 +398,23 @@ fn render_code_header(
     cx: &mut App,
 ) -> AnyElement {
     let copy = code_copy_button(block, id, window, cx);
-    let lines = block.code.lines().count();
+    let lines = block.lines;
     let offset = block.offset;
     let key = (plugin.message, offset);
     let view = plugin.view.clone();
     let (language_icon, is_branded_icon) = language_icon(&block.language);
     h_flex()
         .h(px(34.))
+        .rounded_t(px(HEADER_RADIUS))
+        .when(folded, |header| header.rounded_b(px(HEADER_RADIUS)))
         .bg(visual::surface(visual::SurfaceLevel::Raised, cx))
         .flex_none()
         .items_center()
         .justify_between()
         .px(px(12.))
-        .border_b_1()
-        .border_color(cx.theme().border)
+        .when(!folded, |header| {
+            header.border_b_1().border_color(cx.theme().border)
+        })
         .child(
             h_flex()
                 .min_w_0()
@@ -510,7 +520,7 @@ fn code_copy_button(
         .tooltip("Copy code")
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
-            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(code.clone()));
+            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(code.to_string()));
             feedback.update(cx, |timer, cx| {
                 *timer = Some(cx.spawn(async move |feedback, cx| {
                     cx.background_executor()
