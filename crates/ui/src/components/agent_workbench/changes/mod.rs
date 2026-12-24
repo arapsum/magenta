@@ -4,10 +4,15 @@ use crate::components::visual::tabbable_button;
 mod branch_render;
 mod branches;
 mod filters;
+mod handoff;
 mod render;
+mod review;
+mod review_render;
+mod worktree;
 
 pub(super) use branches::BranchReview;
 pub(super) use filters::{ChangeFilter, kind_label, status_marker};
+pub(super) use review::GitReview;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum ChangesView {
@@ -54,6 +59,7 @@ impl AgentWorkbench {
             self.start_repository_poll(window, cx);
         } else {
             self.repository_poll_task.take();
+            self.git_review.stop_preview_load();
             self.branch_review.stop_refresh();
             self.branch_review.close_preview();
         }
@@ -161,6 +167,7 @@ impl AgentWorkbench {
                     }
                 };
                 workbench.refresh_branch_review(cx);
+                workbench.refresh_reviewed_diffs(cx);
                 if changed {
                     cx.notify();
                 }
@@ -174,6 +181,9 @@ impl AgentWorkbench {
         stage: bool,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.repository_operation.is_some() {
+            return;
+        }
         let Some(project) = self.project.clone() else {
             return;
         };
@@ -247,89 +257,6 @@ impl AgentWorkbench {
             });
         }));
         cx.notify();
-    }
-
-    fn open_repository_diff(
-        &self,
-        path: String,
-        area: RepositoryDiffArea,
-        window: &Window,
-        cx: &Context<'_, Self>,
-    ) {
-        let Some(project) = self.project.clone() else {
-            return;
-        };
-        let repository = Arc::clone(&self.repository);
-        let session_generation = self.session_generation;
-        cx.spawn_in(window, async move |view, window| {
-            let result = repository.diff(project.root, path.clone(), area).await;
-            _ = view.update_in(window, |workbench, window, cx| {
-                if workbench.session_generation != session_generation
-                    || workbench.section != WorkbenchSection::Changes
-                    || workbench.changes_view != ChangesView::WorkingTree
-                {
-                    return;
-                }
-                match result {
-                    Ok(repository_diff) => {
-                        let diff_text = if repository_diff.binary {
-                            "Binary or oversized file; a textual diff is unavailable.\n".to_owned()
-                        } else if repository_diff.unified_diff.is_empty() {
-                            "No textual changes in this area.\n".to_owned()
-                        } else {
-                            repository_diff.unified_diff
-                        };
-                        let hunk_lines = parse_hunk_lines(&diff_text);
-                        let diff_editor = Self::new_editor(window, cx, "diff");
-                        apply_diff(&diff_editor, &diff_text, window, cx);
-                        let file_editor = Self::new_editor(window, cx, "text");
-                        if let Some(index) = workbench.tab_index(&path) {
-                            let tab = &mut workbench.tabs[index];
-                            tab.diff = Some(WorkbenchDiff {
-                                editor: Some(diff_editor),
-                                raw: diff_text,
-                                call_id: String::new(),
-                                kind: WorkspaceChangeKind::Modify,
-                                state: WorkspaceChangeState::Committed,
-                                error: None,
-                                hunk_lines,
-                                selected_hunk: 0,
-                                repository_area: Some(area),
-                            });
-                            tab.mode = WorkbenchViewMode::Diff;
-                            tab.state = TabLoadState::Ready;
-                        } else {
-                            workbench.tabs.push(WorkbenchTab {
-                                diff: Some(WorkbenchDiff {
-                                    editor: Some(diff_editor),
-                                    raw: diff_text,
-                                    call_id: String::new(),
-                                    kind: WorkspaceChangeKind::Modify,
-                                    state: WorkspaceChangeState::Committed,
-                                    error: None,
-                                    hunk_lines,
-                                    selected_hunk: 0,
-                                    repository_area: Some(area),
-                                }),
-                                mode: WorkbenchViewMode::Diff,
-                                state: TabLoadState::Ready,
-                                ..WorkbenchTab::loading(path.clone(), file_editor)
-                            });
-                        }
-                        workbench.activate_tab(path, cx);
-                        if window.viewport_size().width < COMPACT_WIDTH {
-                            workbench.explorer_open = false;
-                            workbench.focus_active_file(window, cx);
-                        }
-                    }
-                    Err(error) => {
-                        workbench.repository_error = Some(repository_error_message(&error));
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 }
 

@@ -1,4 +1,4 @@
-use super::*;
+use super::{handoff::HandoffPreview, *};
 use magenta_core::{
     RepositoryBranchChanges, RepositoryBranchComparison, RepositoryBranchDiff, RepositoryBranchFile,
 };
@@ -11,6 +11,9 @@ pub(in crate::components::agent_workbench) struct BranchReview {
     pub(super) error: Option<String>,
     pub(super) refresh_task: Option<Task<()>>,
     pub(super) preview: Option<BranchPreview>,
+    pub(super) reviewed: HashSet<PathBuf>,
+    pub(super) handoff: Option<HandoffPreview>,
+    pub(super) handoff_task: Option<Task<()>>,
     diff_task: Option<Task<()>>,
 }
 
@@ -18,11 +21,12 @@ pub(super) struct BranchPreview {
     pub(super) file: RepositoryBranchFile,
     pub(super) comparison: RepositoryBranchComparison,
     pub(super) state: BranchPreviewState,
+    pub(super) reviewable: bool,
 }
 
 pub(super) enum BranchPreviewState {
     Loading,
-    Ready(Entity<EditorState>),
+    Ready(Entity<EditorState>, String),
     Message(String),
 }
 
@@ -33,11 +37,13 @@ impl BranchReview {
 
     pub(in crate::components::agent_workbench) fn close_preview(&mut self) -> bool {
         self.diff_task.take();
-        self.preview.take().is_some()
+        self.handoff_task.take();
+        let diff = self.preview.take().is_some();
+        self.handoff.take().is_some() || diff
     }
 
     pub(in crate::components::agent_workbench) const fn has_preview(&self) -> bool {
-        self.preview.is_some()
+        self.preview.is_some() || self.handoff.is_some()
     }
 
     fn update_snapshot(
@@ -65,6 +71,13 @@ impl BranchReview {
                 );
             }
         }
+        if self.changes.as_deref().map(|result| &result.comparison)
+            != changes.as_ref().map(|result| &result.comparison)
+        {
+            self.reviewed.clear();
+            self.handoff_task.take();
+            self.handoff = None;
+        }
         self.branches = branches;
         self.base = base;
         self.changes = changes.map(Arc::new);
@@ -80,6 +93,7 @@ impl AgentWorkbench {
         }
         self.changes_view = view;
         if view == ChangesView::Branch {
+            self.git_review.stop_preview_load();
             self.refresh_branch_review(cx);
         } else {
             self.branch_review.stop_refresh();
@@ -147,11 +161,15 @@ impl AgentWorkbench {
                     workbench.branch_review.refresh_task = None;
                     let was_loading_initial = workbench.branch_review.changes.is_none()
                         && workbench.branch_review.error.is_none();
+                    let had_preview = workbench.branch_review.has_preview();
                     if workbench
                         .branch_review
                         .update_snapshot(branches, base, changes, error)
                         || was_loading_initial
                     {
+                        if had_preview && !workbench.branch_review.has_preview() {
+                            workbench.explorer_open = true;
+                        }
                         cx.notify();
                     }
                 }
@@ -167,6 +185,7 @@ impl AgentWorkbench {
         }
         self.branch_review.stop_refresh();
         self.branch_review.close_preview();
+        self.branch_review.reviewed.clear();
         self.branch_review.base = Some(base);
         self.branch_review.changes = None;
         self.branch_review.error = None;
@@ -198,6 +217,7 @@ impl AgentWorkbench {
             file: file.clone(),
             comparison: comparison.clone(),
             state: BranchPreviewState::Loading,
+            reviewable: false,
         });
         if window.viewport_size().width < COMPACT_WIDTH {
             self.explorer_open = false;
@@ -221,11 +241,12 @@ impl AgentWorkbench {
                     return;
                 }
                 workbench.branch_review.diff_task = None;
+                preview.reviewable = result.is_ok();
                 preview.state = match result {
                     Ok(RepositoryBranchDiff::Text(text)) if !text.is_empty() => {
                         let editor = Self::new_editor(window, cx, "diff");
                         apply_diff(&editor, &text, window, cx);
-                        BranchPreviewState::Ready(editor)
+                        BranchPreviewState::Ready(editor, text)
                     }
                     Ok(RepositoryBranchDiff::Text(_)) => {
                         BranchPreviewState::Message("No textual changes in this file.".into())
@@ -258,6 +279,27 @@ impl AgentWorkbench {
         self.panel_focus.focus(window, cx);
         cx.notify();
         true
+    }
+
+    pub(super) fn toggle_branch_review(
+        &mut self,
+        comparison: &RepositoryBranchComparison,
+        file: &RepositoryBranchFile,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self
+            .branch_review
+            .changes
+            .as_deref()
+            .is_some_and(|snapshot| {
+                snapshot.comparison == *comparison && snapshot.files.contains(file)
+            })
+        {
+            if !self.branch_review.reviewed.remove(&file.path) {
+                self.branch_review.reviewed.insert(file.path.clone());
+            }
+            cx.notify();
+        }
     }
 }
 

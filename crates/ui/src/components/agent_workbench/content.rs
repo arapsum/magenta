@@ -169,6 +169,10 @@ impl AgentWorkbench {
                     .flex_1()
                     .min_h_0()
                     .min_w_0()
+            .when_some(
+                self.render_worktree_review(&self.tabs[index], &view, cx),
+                |pane, review| pane.child(review),
+            )
                     .child(Self::render_active_content(
                         &self.tabs[index],
                         view.clone(),

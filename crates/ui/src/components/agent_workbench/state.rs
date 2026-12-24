@@ -82,6 +82,7 @@ impl AgentWorkbench {
             worktree_filter: ChangeFilter::default(),
             branch_filter: ChangeFilter::default(),
             branch_review: BranchReview::default(),
+            git_review: GitReview::default(),
             repository_status: None,
             tree_status: Arc::default(),
             repository_error: None,
@@ -242,6 +243,7 @@ impl AgentWorkbench {
                 repository_area: None,
             });
 
+                repository_diff: None,
             tab.mode = if has_diff && same_call && previous_has_diff {
                 previous_mode
             } else if has_diff {
@@ -269,6 +271,7 @@ impl AgentWorkbench {
                     selected_hunk: 0,
                     repository_area: None,
                 }),
+                    repository_diff: None,
                 mode: if has_diff {
                     WorkbenchViewMode::Diff
                 } else {
@@ -339,6 +342,7 @@ impl AgentWorkbench {
         self.branch_review.stop_refresh();
     }
 
+        self.git_review.stop_preview_load();
     pub fn prepare_to_show(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
         if self.section == WorkbenchSection::Changes && self.repository_poll_task.is_none() {
             self.refresh_repository(cx);
@@ -381,6 +385,7 @@ impl AgentWorkbench {
 
         self.pending_commit = None;
         self.commit_error = None;
+        self.git_review = GitReview::default();
         self.last_commit = None;
         self.run_baseline.clear();
         self.run_changes.clear();

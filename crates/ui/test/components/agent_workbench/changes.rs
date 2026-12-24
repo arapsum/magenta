@@ -13,6 +13,8 @@ use magenta_core::{
 struct ChangesRepository {
     delayed_diff: Mutex<Option<oneshot::Receiver<RepositoryBranchDiff>>>,
     external_filter: bool,
+    working_version: Mutex<usize>,
+    moved_hunks: Mutex<Vec<(RepositoryDiff, usize)>>,
 }
 
 impl RepositoryAccess for ChangesRepository {
@@ -55,11 +57,20 @@ impl RepositoryAccess for ChangesRepository {
 
     fn diff(
         &self,
-        root: PathBuf,
+        _: PathBuf,
         path: String,
         area: RepositoryDiffArea,
     ) -> RepositoryFuture<RepositoryDiff> {
-        TestRepository.diff(root, path, area)
+        let version = *self.working_version.lock().unwrap();
+        Box::pin(async move {
+            Ok(RepositoryDiff {
+                hunk_staging: path == "src/shared.rs",
+                path,
+                area,
+                unified_diff: format!("@@ -1 +1 @@\n-old\n+version {version}\n"),
+                binary: false,
+            })
+        })
     }
 
     fn stage(&self, _: PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
@@ -68,6 +79,12 @@ impl RepositoryAccess for ChangesRepository {
 
     fn unstage(&self, _: PathBuf, _: Vec<String>) -> RepositoryFuture<()> {
         panic!("review must never unstage files")
+    }
+
+    fn apply_hunk(&self, _: PathBuf, diff: RepositoryDiff, hunk: usize) -> RepositoryFuture<()> {
+        self.moved_hunks.lock().unwrap().push((diff, hunk));
+        *self.working_version.lock().unwrap() += 1;
+        Box::pin(async { Ok(()) })
     }
 
     fn commit(&self, _: PathBuf, _: String) -> RepositoryFuture<RepositoryCommit> {
@@ -132,6 +149,19 @@ impl RepositoryAccess for ChangesRepository {
                     "@@ -1 +1 @@\n-old\n+committed\n".into(),
                 )),
             }
+        })
+    }
+
+    fn branch_commit_summaries(
+        &self,
+        _: PathBuf,
+        comparison: RepositoryBranchComparison,
+    ) -> RepositoryFuture<Vec<RepositoryCommit>> {
+        Box::pin(async move {
+            Ok(vec![RepositoryCommit {
+                oid: comparison.head_oid,
+                summary: "Review committed changes".into(),
+            }])
         })
     }
 }
@@ -329,5 +359,91 @@ fn committed_review_is_available_when_worktree_status_cannot_run(cx: &mut TestAp
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     click(&mut visual, "changes-branch");
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+}
+
+#[gpui_kit::test]
+fn sends_the_selected_hunk_and_invalidates_a_mark_when_the_diff_changes(cx: &mut TestAppContext) {
+    let repository = Arc::new(ChangesRepository::default());
+    let (window, _) = changes_panel(cx, 960., repository.clone());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+
+    click(&mut visual, "view-change-Unstaged-src/shared.rs");
+    click(&mut visual, "move-reviewed-hunk");
+    {
+        let requests = repository.moved_hunks.lock().unwrap();
+        let [(diff, hunk)] = requests.as_slice() else {
+            panic!("expected one hunk operation");
+        };
+        assert_eq!(*hunk, 0);
+        assert_eq!(diff.path, "src/shared.rs");
+        assert_eq!(diff.area, RepositoryDiffArea::Unstaged);
+        assert!(diff.unified_diff.contains("+version 0"));
+    }
+    click(&mut visual, "mark-git-reviewed");
+    assert!(visual.debug_bounds("git-diff-reviewed").is_some());
+    *repository.working_version.lock().unwrap() += 1;
+    click(&mut visual, "refresh-repository");
+    assert!(visual.debug_bounds("mark-git-reviewed").is_some());
+    assert!(visual.debug_bounds("git-diff-reviewed").is_none());
+}
+
+#[gpui_kit::test]
+fn gathers_worktree_comments_into_one_unsent_request(cx: &mut TestAppContext) {
+    use super::super::AgentWorkbenchEvent;
+
+    let (window, workbench) = changes_panel(cx, 960., Arc::new(ChangesRepository::default()));
+    let prompts = Arc::new(Mutex::new(Vec::new()));
+    let seen = prompts.clone();
+    let _subscription = window
+        .update(cx, |_, _, cx| {
+            workbench.update(cx, |_, cx| {
+                cx.subscribe(&cx.entity(), move |_, _, event: &AgentWorkbenchEvent, _| {
+                    if let AgentWorkbenchEvent::PrepareDraft { root, prompt } = event {
+                        assert_eq!(root, &project().root);
+                        seen.lock().unwrap().push(prompt.clone());
+                    }
+                })
+            })
+        })
+        .unwrap();
+
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    for (selector, feedback) in [
+        ("view-change-Unstaged-src/shared.rs", "Explain this change."),
+        ("view-change-Staged-src/shared.rs", "Update its test."),
+    ] {
+        click(&mut visual, selector);
+        click(&mut visual, "write-review-comment");
+        visual.simulate_input(feedback);
+        click(&mut visual, "add-review-comment");
+    }
+    assert!(prompts.lock().unwrap().is_empty());
+    click(&mut visual, "prepare-review-draft");
+    let draft = prompts.lock().unwrap();
+    assert_eq!(draft.len(), 1);
+    assert!(draft[0].contains("src/shared.rs (Working tree, -1 +1)"));
+    assert!(draft[0].contains("src/shared.rs (Staged, -1 +1)"));
+    assert!(draft[0].contains("Explain this change."));
+    assert!(draft[0].contains("Update its test."));
+}
+
+#[gpui_kit::test]
+fn compact_handoff_previews_and_copies_committed_markdown(cx: &mut TestAppContext) {
+    let (window, _) = changes_panel(cx, 360., Arc::new(ChangesRepository::default()));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "changes-branch");
+    click(&mut visual, "open-pr-handoff");
+    assert!(visual.debug_bounds("pr-handoff-preview").is_some());
+    assert!(visual.debug_bounds("branch-change-src/shared.rs").is_none());
+    click(&mut visual, "copy-pr-handoff");
+    let source = visual.read_from_clipboard().unwrap().text().unwrap();
+    assert!(source.contains("Review committed changes"));
+    assert!(source.contains("## Testing"));
+    assert!(source.contains("src\\/shared\\.rs"));
+    click(&mut visual, "close-pr-handoff");
     assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
 }

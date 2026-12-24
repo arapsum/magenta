@@ -52,7 +52,7 @@ use magenta_core::{
     WorkspaceEntryKind, WorkspaceError,
 };
 
-use self::changes::{BranchReview, ChangeFilter, ChangesView};
+use self::changes::{BranchReview, ChangeFilter, ChangesView, GitReview};
 use self::locations::{FileLocations, VisitFile};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
@@ -215,6 +215,7 @@ struct WorkbenchDiff {
     repository_area: Option<RepositoryDiffArea>,
 }
 
+    repository_diff: Option<Arc<magenta_core::RepositoryDiff>>,
 impl WorkbenchDiff {
     fn has_content(&self) -> bool {
         self.editor.is_some() && !self.raw.trim().is_empty()
@@ -325,6 +326,7 @@ pub struct AgentWorkbench {
     tree_status: Arc<explorer::TreeStatus>,
     repository_error: Option<String>,
     repository_loading: bool,
+    git_review: GitReview,
     repository_generation: u64,
     repository_task: Option<Task<()>>,
     repository_poll_task: Option<Task<()>>,

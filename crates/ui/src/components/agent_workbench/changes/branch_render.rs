@@ -2,6 +2,8 @@ use super::*;
 use super::{
     branches::BranchPreviewState,
     filters::{kind_label, path_matches, status_marker},
+    review::comment_location,
+    review_render::{review_button, review_progress},
 };
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use magenta_core::{RepositoryBranchComparison, RepositoryBranchFile};
@@ -37,6 +39,27 @@ impl AgentWorkbench {
                 .child(Self::changes_message(message, cx))
                 .into_any_element();
         };
+
+        let handoff_view = view.clone();
+        content = content
+            .when(!snapshot.files.is_empty(), |panel| {
+                panel.child(review_progress(
+                    review.reviewed.len(),
+                    snapshot.files.len(),
+                    cx,
+                ))
+            })
+            .child(
+                Button::new("open-pr-handoff")
+                    .debug_selector(|| "open-pr-handoff".into())
+                    .outline()
+                    .xsmall()
+                    .label("PR handoff")
+                    .on_click(move |_, window, cx| {
+                        handoff_view.update(cx, |workbench, cx| workbench.open_handoff(window, cx));
+                    })
+                    .map(|button| tabbable_button(button, true)),
+            );
 
         let query = self.change_query(cx);
         let matches = snapshot
@@ -171,6 +194,7 @@ impl AgentWorkbench {
             |original| format!("{} → {path}", original.display()),
         );
         let selector = format!("branch-change-{path}");
+        let reviewed = self.branch_review.reviewed.contains(&file.path);
         let file = file.clone();
         let comparison = comparison.clone();
         Button::new(Arc::<Path>::from(file.path.as_path()))
@@ -182,8 +206,9 @@ impl AgentWorkbench {
             .px(px(4.))
             .toggled(selected)
             .accessibility_label(format!(
-                "{} {tooltip}, view committed diff",
-                kind_label(file.kind)
+                "{} {tooltip}, view committed diff{}",
+                kind_label(file.kind),
+                if reviewed { ", reviewed" } else { "" },
             ))
             .tooltip(tooltip)
             .child(
@@ -192,6 +217,13 @@ impl AgentWorkbench {
                     .min_w_0()
                     .gap(px(7.))
                     .child(status_marker(file.kind, cx))
+                    .when(reviewed, |row| {
+                        row.child(
+                            Icon::new(IconName::Check)
+                                .xsmall()
+                                .text_color(cx.theme().success),
+                        )
+                    })
                     .child(Self::render_change_name(&path, &detail, cx))
                     .child(
                         Icon::new(IconName::ChevronRight)
@@ -212,6 +244,9 @@ impl AgentWorkbench {
         view: Entity<Self>,
         cx: &App,
     ) -> Option<AnyElement> {
+        if let Some(handoff) = self.render_handoff(&view, cx) {
+            return Some(handoff);
+        }
         let preview = self.branch_review.preview.as_ref()?;
         let path = preview.file.path.to_string_lossy().into_owned();
         let merge_base = short_oid(&preview.comparison.merge_base_oid);
@@ -222,11 +257,36 @@ impl AgentWorkbench {
         );
         let content = match &preview.state {
             BranchPreviewState::Loading => Self::render_loading_lines(cx, 8),
-            BranchPreviewState::Ready(editor) => {
+            BranchPreviewState::Ready(editor, _) => {
                 Self::render_text_editor(editor, "Read-only committed branch diff", cx)
             }
             BranchPreviewState::Message(message) => Self::changes_message(message, cx),
         };
+        let current = self
+            .branch_review
+            .changes
+            .as_ref()
+            .is_some_and(|changes| changes.comparison == preview.comparison);
+        let marked = self.branch_review.reviewed.contains(&preview.file.path);
+        let label = format!("Branch {} at {head}", preview.comparison.base);
+        let header = if let BranchPreviewState::Ready(editor, text) = &preview.state {
+            let line = usize::try_from(editor.read(cx).cursor_position().line).unwrap_or(0);
+            text.lines()
+                .take(line + 1)
+                .filter(|line| line.starts_with("@@ "))
+                .last()
+        } else {
+            None
+        };
+        let location = preview
+            .file
+            .path
+            .to_str()
+            .and_then(|path| comment_location(path, &label, header));
+        let reviewed_comparison = preview.comparison.clone();
+        let reviewed_file = preview.file.clone();
+        let mark = view.clone();
+        let close = view.clone();
 
         Some(
             v_flex()
@@ -267,7 +327,7 @@ impl AgentWorkbench {
                                         .accessibility_label("Close committed diff")
                                         .tooltip("Close committed diff")
                                         .on_click(move |_, window, cx| {
-                                            view.update(cx, |workbench, cx| {
+                                            close.update(cx, |workbench, cx| {
                                                 workbench.close_branch_preview(window, cx);
                                             });
                                         })
@@ -289,7 +349,41 @@ impl AgentWorkbench {
                                 .whitespace_nowrap()
                                 .text_ellipsis()
                                 .child(comparison),
-                        ),
+                        )
+                        .when(
+                            current && !matches!(preview.state, BranchPreviewState::Loading),
+                            |header| {
+                                header.child(
+                                    h_flex()
+                                        .flex_wrap()
+                                        .gap(px(5.))
+                                        .when(preview.reviewable, |actions| {
+                                            actions.child(review_button(marked, move |_, _, cx| {
+                                                mark.update(cx, |workbench, cx| {
+                                                    workbench.toggle_branch_review(
+                                                        &reviewed_comparison,
+                                                        &reviewed_file,
+                                                        cx,
+                                                    );
+                                                });
+                                            }))
+                                        })
+                                        .when_some(location, |actions, location| {
+                                            actions
+                                                .child(self.comment_button(location, view.clone()))
+                                        }),
+                                )
+                            },
+                        )
+                        .when_some(self.render_pending_comment(&view, cx), |header, input| {
+                            header.child(input)
+                        })
+                        .when(!self.explorer_open, |header| {
+                            header
+                                .when_some(self.render_review_queue(&view, cx), |header, queue| {
+                                    header.child(queue)
+                                })
+                        }),
                 )
                 .child(div().flex_1().min_h_0().min_w_0().child(content))
                 .into_any_element(),

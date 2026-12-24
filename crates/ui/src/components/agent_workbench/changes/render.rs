@@ -1,4 +1,5 @@
 use super::filters::{kind_label, path_matches, status_marker};
+use super::review_render::review_progress;
 use super::*;
 use magenta_core::RepositoryChange;
 
@@ -88,6 +89,11 @@ impl AgentWorkbench {
                     )
                 },
             )
+            .when(self.explorer_open, |panel| {
+                panel.when_some(self.render_review_queue(view, cx), |panel, queue| {
+                    panel.child(queue)
+                })
+            })
             .child(pane)
             .into_any_element()
     }
@@ -215,6 +221,17 @@ impl AgentWorkbench {
             .flex_1()
             .min_h_0()
             .gap(px(8.))
+            .when(!status.changes.is_empty(), |panel| {
+                panel.child(review_progress(
+                    status
+                        .changes
+                        .iter()
+                        .filter(|change| self.git_review.file_reviewed(change))
+                        .count(),
+                    status.changes.len(),
+                    cx,
+                ))
+            })
             .child(self.render_change_filters(view, count, status.changes.len(), cx))
             .child(list)
             .into_any_element()
@@ -447,6 +464,7 @@ impl AgentWorkbench {
             ("+", "Stage", "working tree")
         };
         let selector = format!("view-change-{area:?}-{open_path}");
+        let reviewed = self.git_review.area_reviewed(&path, area);
 
         h_flex()
             .w_full()
@@ -461,8 +479,9 @@ impl AgentWorkbench {
                     .h(px(35.))
                     .px(px(4.))
                     .accessibility_label(format!(
-                        "View {diff_area} change for {tooltip}, {}",
-                        area_kind.map_or("Changed", kind_label)
+                        "View {diff_area} change for {tooltip}, {}{}",
+                        area_kind.map_or("Changed", kind_label),
+                        if reviewed { ", reviewed" } else { "" },
                     ))
                     .tooltip(tooltip)
                     .child(
@@ -471,10 +490,18 @@ impl AgentWorkbench {
                             .min_w_0()
                             .gap(px(7.))
                             .when_some(area_kind, |row, kind| row.child(status_marker(kind, cx)))
+                            .when(reviewed, |row| {
+                                row.child(
+                                    Icon::new(IconName::Check)
+                                        .xsmall()
+                                        .text_color(cx.theme().success),
+                                )
+                            })
                             .child(Self::render_change_name(&path, detail, cx)),
                     )
                     .on_click(move |_, window, cx| {
                         open.update(cx, |workbench, cx| {
+                            workbench.git_review.action_error = None;
                             workbench.open_repository_diff(open_path.clone(), area, window, cx);
                         });
                     })
