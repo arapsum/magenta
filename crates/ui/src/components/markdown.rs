@@ -86,6 +86,10 @@ impl CodeLines {
             }
             return true;
         }
+        // A spaced horizontal rule takes precedence over list markers.
+        if thematic_break(content) {
+            return false;
+        }
         while let Some(body) = list_body(content) {
             self.list_columns.push(line.len() - body.len());
             content = body;
@@ -96,6 +100,19 @@ impl CodeLines {
         self.fence = opening_fence(content);
         self.fence.is_some()
     }
+}
+
+fn thematic_break(line: &str) -> bool {
+    if line.starts_with("    ") {
+        return false;
+    }
+    let mut markers = line.bytes().filter(|b| !b.is_ascii_whitespace());
+    let Some(marker @ (b'*' | b'-')) = markers.next() else {
+        return false;
+    };
+    markers.next() == Some(marker)
+        && markers.next() == Some(marker)
+        && markers.all(|byte| byte == marker)
 }
 
 /// Skip a bullet or one to nine digits, a delimiter and the list padding.

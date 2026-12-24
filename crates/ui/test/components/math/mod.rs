@@ -146,3 +146,13 @@ fn list_continuations_count_indentation_from_the_text_column() {
     assert_eq!(formulas(nested), [FormulaKey::new("x", MathMode::Inline)]);
     assert_eq!(normalize_delimiters(nested), nested);
 }
+
+#[test]
+fn thematic_breaks_do_not_indent_subsequent_examples() {
+    for divider in ["* * *", "- - -", "  -  -  -  -", "_ _ _", "---"] {
+        let code = format!("{divider}\n\n    $$x$$");
+        let source = format!("{code}\n\n$$y$$");
+        assert_eq!(formulas(&source), [FormulaKey::new("y", MathMode::Display)]);
+        assert!(normalize_delimiters(&source).starts_with(&code));
+    }
+}

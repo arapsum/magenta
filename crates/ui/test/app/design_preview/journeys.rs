@@ -211,4 +211,19 @@ fn export_literal_math_previews() {
         ],
     );
     save(&mut cx, handle, "dark-indented-code");
+    load_turns(
+        &mut cx,
+        &view,
+        &[
+            (
+                MessageRole::User,
+                "Does the code after a divider still copy?",
+            ),
+            (
+                MessageRole::Assistant,
+                "The first example is literal.\n\n* * *\n\n    $$x$$\n\nThe next expression renders normally.\n\n$$y$$",
+            ),
+        ],
+    );
+    save(&mut cx, handle, "dark-divider-code");
 }

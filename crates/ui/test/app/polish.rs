@@ -349,3 +349,8 @@ fn copying_list_code_with_different_fence_indents_keeps_the_literal(cx: &mut Tes
         "$$x$$",
     );
 }
+
+#[gpui_kit::test]
+fn copying_indented_code_after_a_thematic_break(cx: &mut TestAppContext) {
+    assert_code_copy(cx, "* * *\n\n    $$x$$\n\n$$y$$", "copy-block-7", "$$x$$");
+}
