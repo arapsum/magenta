@@ -1,5 +1,7 @@
 use magenta_core::{AgentToolDefinition, AgentToolPolicy};
 
+use super::super::questions::ASK_OWNER;
+
 #[cfg(test)]
 pub(super) fn tool_definitions(commands_available: bool) -> Vec<AgentToolDefinition> {
     tool_definitions_with_policy(commands_available, false, AgentToolPolicy::Standard)
@@ -10,7 +12,7 @@ pub(super) fn tool_definitions_with_policy(
     repository_available: bool,
     policy: AgentToolPolicy,
 ) -> Vec<AgentToolDefinition> {
-    let mut definitions = vec![list_files(), search_text(), search_code()];
+    let mut definitions = vec![list_files(), search_text(), search_code(), ask_owner()];
     if policy == AgentToolPolicy::Standard {
         definitions.push(save_memory_candidate());
     }
@@ -28,6 +30,21 @@ pub(super) fn tool_definitions_with_policy(
         definitions.push(repository_diff());
     }
     definitions
+}
+
+fn ask_owner() -> AgentToolDefinition {
+    definition(
+        ASK_OWNER,
+        "Pause the run for one specific decision only the project owner can make. Call this tool alone. The owner's reply is the tool result.",
+        serde_json::json!({
+            "type": "object",
+            "properties": {"question": {"type": "string"}},
+            "required": ["question"],
+            "additionalProperties": false
+        }),
+        false,
+        false,
+    )
 }
 
 fn repository_status() -> AgentToolDefinition {

@@ -144,7 +144,9 @@ impl ConversationView {
         self.generation_progress = snapshot.generation_progress;
         let clock_message = self.streaming_message.filter(|id| {
             self.generation_progress.as_ref().is_some_and(|progress| {
-                progress.message_id == *id && !progress.final_answer_started
+                progress.message_id == *id
+                    && !progress.final_answer_started
+                    && progress.owner_question.is_none()
             })
         });
         if previous_streaming != clock_message || clock_message.is_none() {

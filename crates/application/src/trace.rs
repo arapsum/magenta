@@ -94,6 +94,17 @@ impl AssistantTraceRecorder {
                 )
                 .await;
             }
+            AgentRunEvent::OwnerQuestion(question) => {
+                self.set_tool_status(
+                    &question.tool_call_id,
+                    AssistantTraceStatus::Requested,
+                    Some("Question for the owner".to_owned()),
+                    Some(question.prompt.clone()),
+                    None,
+                    true,
+                )
+                .await;
+            }
             AgentRunEvent::CommandStarted { call_id, command } => {
                 self.set_tool_status(
                     call_id,

@@ -32,7 +32,10 @@ impl MainView {
                     "is:active" => current,
                     "is:unread" => unread,
                     "is:running" => activity == Some(RunIndicator::Running),
-                    "is:review" => activity == Some(RunIndicator::AwaitingApproval),
+                    "is:review" => matches!(
+                        activity,
+                        Some(RunIndicator::AwaitingApproval | RunIndicator::AwaitingReply)
+                    ),
                     "is:failed" => matches!(
                         activity,
                         Some(RunIndicator::FailedReply | RunIndicator::Unsaved)

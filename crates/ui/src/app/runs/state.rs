@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use magenta_application::AgentApprovalController;
-use magenta_core::{AgentApprovalRequest, Conversation, Message, MessageId, MessageStatus};
+use magenta_core::{
+    AgentApprovalRequest, AgentOwnerQuestion, Conversation, Message, MessageId, MessageStatus,
+};
 
 use crate::components::conversation::{
     GenerationProgress, LiveCommand, LiveRunMessage, LiveRunSnapshot, WorkspaceReviewStatus,
@@ -39,6 +41,10 @@ impl ResponseRun {
 
     pub const fn is_awaiting_approval(&self) -> bool {
         self.pending_approval.is_some()
+    }
+
+    pub(crate) const fn owner_question(&self) -> Option<&AgentOwnerQuestion> {
+        self.progress.owner_question.as_ref()
     }
 
     pub const fn is_unsaved(&self) -> bool {
@@ -92,5 +98,6 @@ impl ResponseRun {
         self.assistant.message.generation_outcome = outcome;
         self.assistant.message.failure = failure;
         self.progress.final_answer_started = false;
+        self.progress.owner_question = None;
     }
 }

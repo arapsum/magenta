@@ -187,6 +187,26 @@ pub enum AgentApprovalDecision {
     Reject,
 }
 
+pub const MAX_AGENT_OWNER_REPLY_BYTES: usize = 8_192;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentOwnerQuestion {
+    /// Identifies the question within one live response.
+    pub id: usize,
+    pub tool_call_id: String,
+    pub prompt: String,
+    /// The current continuation round is already reserved for this reply.
+    pub remaining_rounds: usize,
+    pub remaining_tool_calls: usize,
+}
+
+impl AgentOwnerQuestion {
+    #[must_use]
+    pub fn accepts_reply(reply: &str) -> bool {
+        reply.len() <= MAX_AGENT_OWNER_REPLY_BYTES && !reply.trim().is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AgentRunEvent {
     Started,
@@ -221,6 +241,7 @@ pub enum AgentRunEvent {
     },
     WorkspaceInvalidated,
     ApprovalRequired(AgentApprovalRequest),
+    OwnerQuestion(AgentOwnerQuestion),
     Completed(GenerationOutcome),
 }
 

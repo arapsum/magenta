@@ -103,7 +103,7 @@ impl TabLabel {
             .when_some(self.activity, |tab, activity| {
                 let color = match activity {
                     RunIndicator::Running => theme.magenta,
-                    RunIndicator::AwaitingApproval => theme.warning,
+                    RunIndicator::AwaitingApproval | RunIndicator::AwaitingReply => theme.warning,
                     RunIndicator::Unsaved | RunIndicator::FailedReply => theme.danger,
                     RunIndicator::NewReply => theme.success,
                 };

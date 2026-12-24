@@ -4,8 +4,9 @@ use gpui_kit::component::spinner::Spinner;
 
 use super::*;
 
-const PRIORITY: [ConversationActivity; 5] = [
+const PRIORITY: [ConversationActivity; 6] = [
     ConversationActivity::AwaitingApproval,
+    ConversationActivity::AwaitingReply,
     ConversationActivity::Unsaved,
     ConversationActivity::FailedReply,
     ConversationActivity::Running,
@@ -45,7 +46,9 @@ impl ProjectActivity {
         self.active().any(|(status, _)| {
             matches!(
                 status,
-                ConversationActivity::Running | ConversationActivity::AwaitingApproval
+                ConversationActivity::Running
+                    | ConversationActivity::AwaitingApproval
+                    | ConversationActivity::AwaitingReply
             )
         })
     }
@@ -105,6 +108,10 @@ pub(in crate::components::sidebar) fn activity_icon(
             .into_any_element(),
         ConversationActivity::AwaitingApproval => Icon::empty()
             .path("icons/agent-shield-check.svg")
+            .xsmall()
+            .text_color(cx.theme().warning)
+            .into_any_element(),
+        ConversationActivity::AwaitingReply => Icon::new(gpui_kit::assets::IconName::MessageSquare)
             .xsmall()
             .text_color(cx.theme().warning)
             .into_any_element(),

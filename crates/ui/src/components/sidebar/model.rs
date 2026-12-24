@@ -46,6 +46,7 @@ pub struct ConversationSummary {
 pub enum ConversationActivity {
     Running,
     AwaitingApproval,
+    AwaitingReply,
     Unsaved,
     NewReply,
     FailedReply,
@@ -56,6 +57,7 @@ impl ConversationActivity {
         match self {
             Self::Running => "Responding",
             Self::AwaitingApproval => "Needs review",
+            Self::AwaitingReply => "Waiting for your reply",
             Self::Unsaved => "Unsaved response",
             Self::NewReply => "New reply",
             Self::FailedReply => "Reply failed",

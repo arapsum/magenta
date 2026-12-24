@@ -8,14 +8,17 @@ use magenta_core::{
 };
 
 use super::{
-    AgentStreamContext, ApprovalResponse, MAX_AGENT_ROUNDS, MAX_AGENT_TOOL_CALLS, agent_error, tool,
+    AgentStreamContext, ApprovalResponse, MAX_AGENT_ROUNDS, MAX_AGENT_TOOL_CALLS, agent_error,
+    questions::{ASK_OWNER, OwnerQuestions},
+    tool,
 };
 use tool::AgentRunPermissions;
 
-pub fn agent_stream(
+pub(super) fn agent_stream(
     context: AgentStreamContext,
     request: AgentRequest,
     approvals: Receiver<ApprovalResponse>,
+    owner_questions: OwnerQuestions,
 ) -> AgentRunStream {
     Box::pin(async_stream::try_stream! {
         let mut loop_guard = AgentLoopGuard::default();
@@ -49,6 +52,7 @@ pub fn agent_stream(
                     }
                 }
             }
+            drop(provider_stream);
 
             let Some(continuation) = continuation else {
                 Err::<(), _>(agent_error(
@@ -70,25 +74,36 @@ pub fn agent_stream(
 
             let mut outputs = Vec::with_capacity(calls.len());
 
-            let mut tool_stream = tool::execute_tools(
-                context.clone(),
-                calls,
-                approvals.clone(),
-                provider_id.clone(),
-                permissions.clone(),
-            );
+            let mut tool_stream = if calls.iter().any(|call| call.name == ASK_OWNER) {
+                owner_questions.clone().execute(
+                    calls,
+                    loop_guard.rounds,
+                    loop_guard.tool_calls,
+                )
+            } else {
+                tool::execute_tools(
+                    context.clone(),
+                    calls,
+                    approvals.clone(),
+                    provider_id.clone(),
+                    permissions.clone(),
+                )
+            };
             while let Some(event) = tool_stream.next().await {
                 let event = event?;
                 if let AgentRunEvent::ToolResult(output) = &event {
                     outputs.push(output.clone());
                 }
 
-                let approval_event = matches!(&event, AgentRunEvent::ApprovalRequired(_));
-                if approval_event {
+                let waiting = matches!(
+                    &event,
+                    AgentRunEvent::ApprovalRequired(_) | AgentRunEvent::OwnerQuestion(_),
+                );
+                if waiting {
                     yield event.clone();
                 }
                 context.trace.observe_agent(&event).await;
-                if !approval_event {
+                if !waiting {
                     yield event;
                 }
             }

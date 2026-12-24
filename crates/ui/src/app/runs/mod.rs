@@ -131,6 +131,8 @@ impl ResponseRunCoordinator {
         let run = self.run_for_conversation(conversation_id)?;
         if run.is_unsaved() {
             Some(RunIndicator::Unsaved)
+        } else if run.owner_question().is_some() {
+            Some(RunIndicator::AwaitingReply)
         } else if run.is_awaiting_approval() || (!run.is_active() && run.has_workspace_review()) {
             Some(RunIndicator::AwaitingApproval)
         } else if run.is_active() {
@@ -330,6 +332,28 @@ impl ResponseRunCoordinator {
                 .is_some_and(|controller| controller.decide(request_id, decision));
         if sent {
             run.pending_approval = None;
+        }
+        sent
+    }
+
+    pub(in crate::app) fn reply_to_owner_question(
+        &mut self,
+        message: MessageId,
+        question: usize,
+        reply: &str,
+    ) -> bool {
+        let Some(run) = self.runs.get_mut(&message) else {
+            return false;
+        };
+        let sent = run
+            .owner_question()
+            .is_some_and(|pending| pending.id == question)
+            && run
+                .controller
+                .as_ref()
+                .is_some_and(|controller| controller.reply_to_owner_question(question, reply));
+        if sent {
+            run.progress.owner_question = None;
         }
         sent
     }

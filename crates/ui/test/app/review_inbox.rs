@@ -6,6 +6,8 @@ use magenta_application::RunWorkspaceAgent;
 use super::super::runs::ReviewState;
 use super::*;
 
+mod owner_question;
+
 #[cfg(target_os = "macos")]
 const OPEN_INBOX: &str = "cmd-shift-i";
 #[cfg(not(target_os = "macos"))]

@@ -1,3 +1,5 @@
+mod question;
+
 use super::{
     history::Navigation,
     runs::{ReviewItem, ReviewState, ReviewTarget},
@@ -30,6 +32,7 @@ pub(super) struct ReviewInbox {
     entry_focus: FocusHandle,
     initial_target: Option<ReviewTarget>,
     return_focus: Option<FocusHandle>,
+    question: Option<question::QuestionReply>,
 }
 
 impl MainView {
@@ -51,12 +54,7 @@ impl MainView {
         }
         let focus = cx.focus_handle();
         let entry_focus = cx.focus_handle().tab_stop(true);
-        let initial_target = self
-            .response_runs
-            .inbox_items()
-            .into_iter()
-            .find(|item| item.state != ReviewState::Waiting)
-            .map(|item| item.target);
+        let initial_target = self.initial_review_target();
         let return_focus = window.focused(cx);
         entry_focus.focus(window, cx);
         self.review_inbox = Some(ReviewInbox {
@@ -64,8 +62,17 @@ impl MainView {
             entry_focus,
             initial_target,
             return_focus,
+            question: None,
         });
         cx.notify();
+    }
+
+    fn initial_review_target(&self) -> Option<ReviewTarget> {
+        self.response_runs
+            .inbox_items()
+            .into_iter()
+            .find(|item| item.state != ReviewState::Waiting)
+            .map(|item| item.target)
     }
 
     fn close_review_inbox(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -87,6 +94,18 @@ impl MainView {
         if !self.storage_ready.is_ready() || self.review_inbox.is_none() {
             return;
         }
+        if self.show_question_reply(target, window, cx) {
+            return;
+        }
+        self.open_review_conversation(target, window, cx);
+    }
+
+    fn open_review_conversation(
+        &mut self,
+        target: ReviewTarget,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         self.close_review_inbox(window, cx);
         self.start_navigation(Navigation::Review(target), window, cx);
     }
@@ -115,6 +134,7 @@ impl MainView {
                 .any(|item| item.target == *target && item.state != ReviewState::Waiting)
         });
         let unavailable_projects = self.response_runs.unavailable_review_projects();
+        let reply_open = inbox.question.is_some();
         let body = div()
             .id("review-inbox-items")
             .flex_1()
@@ -123,14 +143,19 @@ impl MainView {
             .overflow_y_scrollbar()
             .px(px(12.))
             .py(px(8.))
-            .when(
-                items.is_empty() && unavailable_projects.is_empty(),
-                |this| this.child(self.empty_review_inbox(cx)),
-            )
-            .when(!unavailable_projects.is_empty(), |this| {
-                this.child(self.unavailable_review_projects(cx))
+            .when_some(inbox.question.as_ref(), |this, reply| {
+                this.child(self.render_question_reply(reply, cx))
             })
-            .child(self.review_groups(&items, inbox, focus_target, cx));
+            .when(!reply_open, |this| {
+                this.when(
+                    items.is_empty() && unavailable_projects.is_empty(),
+                    |this| this.child(self.empty_review_inbox(cx)),
+                )
+                .when(!unavailable_projects.is_empty(), |this| {
+                    this.child(self.unavailable_review_projects(cx))
+                })
+                .child(self.review_groups(&items, inbox, focus_target, cx))
+            });
 
         Some(
             div()
@@ -172,11 +197,16 @@ impl MainView {
                                 .w_full()
                                 .max_w(px(580.))
                                 .h_full()
-                                .max_h(px(if items.is_empty() && unavailable_projects.is_empty() {
-                                    300.
-                                } else {
-                                    448.
-                                }))
+                                .max_h(px(
+                                    if !reply_open
+                                        && items.is_empty()
+                                        && unavailable_projects.is_empty()
+                                    {
+                                        300.
+                                    } else {
+                                        448.
+                                    },
+                                ))
                                 .min_h_0()
                                 .rounded(px(14.))
                                 .border_1()
@@ -185,7 +215,8 @@ impl MainView {
                                 .shadow(crate::components::visual::floating_shadow(cx))
                                 .overflow_hidden()
                                 .child(Self::review_inbox_header(
-                                    focus_target.is_none().then_some(&inbox.entry_focus),
+                                    (!reply_open && focus_target.is_none())
+                                        .then_some(&inbox.entry_focus),
                                     cx,
                                 ))
                                 .child(body),
@@ -300,7 +331,17 @@ impl MainView {
     fn review_inbox_row(&self, item: &ReviewItem<'_>, cx: &Context<'_, Self>) -> Button {
         let target = item.target;
         let state = item.state;
-        let label = if item.also_unsaved {
+        let question = self
+            .response_runs
+            .run_for_message(target.message)
+            .and_then(super::runs::ResponseRun::owner_question);
+        let label = if let Some(question) = question {
+            format!(
+                "{} · {}",
+                state.label(),
+                question.prompt.lines().next().unwrap_or_default()
+            )
+        } else if item.also_unsaved {
             format!("{} · Response not saved", state.label())
         } else {
             state.label().to_owned()
@@ -318,6 +359,7 @@ impl MainView {
         );
         let (icon, state_color) = match state {
             ReviewState::Approval => (Glyph::TriangleAlert, cx.theme().yellow),
+            ReviewState::Question => (Glyph::MessageSquare, cx.theme().yellow),
             ReviewState::PendingEdits => (Glyph::GitCompare, cx.theme().yellow),
             ReviewState::DecisionUnsaved
             | ReviewState::ResponseUnsaved
@@ -395,7 +437,7 @@ impl MainView {
             StorageState::Ready => (
                 Glyph::Inbox,
                 "Nothing to review",
-                "Active replies, permission requests and proposed changes will appear here.",
+                "Active replies, owner questions, permission requests and proposed changes will appear here.",
             ),
             StorageState::Loading => (Glyph::Clock, "Checking saved reviews…", ""),
             StorageState::Failed => (

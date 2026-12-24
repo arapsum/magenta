@@ -295,6 +295,8 @@ impl ConversationView {
             AgentRunEvent::ApprovalRequired(approval) => {
                 self.apply_approval_event(generation, assistant_id, approval, cx);
             }
+            // Live project turns route owner questions through ResponseRunCoordinator.
+            AgentRunEvent::OwnerQuestion(_) => {}
             AgentRunEvent::ToolResult(result) => {
                 self.apply_tool_result_event(generation, assistant_id, &result, cx);
             }

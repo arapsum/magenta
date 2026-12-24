@@ -655,6 +655,9 @@ impl MainView {
                 ConversationViewEvent::AgentApproval(message_id, request_id, decision) => {
                     main.decide_agent_approval(*message_id, request_id, *decision, cx);
                 }
+                ConversationViewEvent::OpenAgentQuestion(message_id) => {
+                    main.open_agent_question_from_conversation(*message_id, window, cx);
+                }
                 ConversationViewEvent::ResolveWorkspaceReview(message_id, action) => {
                     main.resolve_workspace_review(*message_id, *action, window, cx);
                 }

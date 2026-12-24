@@ -88,12 +88,17 @@ fn header(
     view: &Entity<ConversationView>,
 ) -> AnyElement {
     let message_id = message.id;
+    let waiting_for_reply = conversation.agent_question(message_id).is_some();
     let active = ConversationView::trace_is_active(message)
         && !conversation.trace_is_final_answer_started(message_id);
     let has_entries = !message.assistant_trace.entries.is_empty();
     let label = header_label(conversation, message, selected, active);
     let mut leading = h_flex().min_w_0().items_center().gap(px(9.));
-    if active {
+    if waiting_for_reply {
+        leading = leading
+            .child(Icon::new(gpui_kit::assets::IconName::Clock).xsmall())
+            .child(div().text_size(px(13.)).child("Waiting for your reply"));
+    } else if active {
         leading = leading.child(loader::render(
             message_id,
             label,
@@ -156,7 +161,7 @@ fn header(
         .justify_between()
         .gap(px(12.))
         .child(disclosure)
-        .when(active, |this| {
+        .when(active || waiting_for_reply, |this| {
             this.child(
                 Button::new(("stop-assistant-trace", message_id.0))
                     .debug_selector(|| "assistant-activity-stop".to_owned())

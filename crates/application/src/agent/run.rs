@@ -207,6 +207,7 @@ impl RunWorkspaceAgent {
             },
             request,
             receiver,
+            controller.owner_questions(),
         );
 
         Ok(PendingAgentGeneration {
@@ -494,6 +495,7 @@ impl RunWorkspaceAgent {
             },
             request,
             receiver,
+            controller.owner_questions(),
         );
 
         Ok(PendingAgentGeneration {

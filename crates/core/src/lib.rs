@@ -34,15 +34,16 @@ mod workspace;
 
 pub use agent::{
     AgentApprovalDecision, AgentApprovalRequest, AgentApprovalSubject, AgentContentCache,
-    AgentContinuation, AgentDataFuture, AgentMemory, AgentMemoryStore, AgentProvider,
-    AgentProviderEvent, AgentProviderStream, AgentRequest, AgentResumeRequest, AgentRunEvent,
-    AgentRunStream, AgentSession, AgentSessionState, AgentSessionStore, AgentToolCall,
-    AgentToolDefinition, AgentToolOutput, AgentWorkspaceChange, AssistantTextPhase, AssistantTrace,
-    AssistantTraceEntry, AssistantTraceEntryKind, AssistantTraceEntryStatus, AssistantTraceKind,
-    AssistantTraceStatus, CachedContent, CodeChunk, CodeIndex, CodeIndexMaintainer,
-    CodeIndexReport, CodeMatch, ConversationMode, EmbeddingProvider, IndexedFile, MemoryIndexState,
-    MemoryKind, MemoryMatch, MemoryState, NewAgentMemory, RetrievedContextBlock,
-    RetrievedContextKind, WorkspaceChangeKind, WorkspaceChangeState,
+    AgentContinuation, AgentDataFuture, AgentMemory, AgentMemoryStore, AgentOwnerQuestion,
+    AgentProvider, AgentProviderEvent, AgentProviderStream, AgentRequest, AgentResumeRequest,
+    AgentRunEvent, AgentRunStream, AgentSession, AgentSessionState, AgentSessionStore,
+    AgentToolCall, AgentToolDefinition, AgentToolOutput, AgentWorkspaceChange, AssistantTextPhase,
+    AssistantTrace, AssistantTraceEntry, AssistantTraceEntryKind, AssistantTraceEntryStatus,
+    AssistantTraceKind, AssistantTraceStatus, CachedContent, CodeChunk, CodeIndex,
+    CodeIndexMaintainer, CodeIndexReport, CodeMatch, ConversationMode, EmbeddingProvider,
+    IndexedFile, MAX_AGENT_OWNER_REPLY_BYTES, MemoryIndexState, MemoryKind, MemoryMatch,
+    MemoryState, NewAgentMemory, RetrievedContextBlock, RetrievedContextKind, WorkspaceChangeKind,
+    WorkspaceChangeState,
 };
 pub use auth::{
     AuthenticationFuture, AuthorizationSession, ProviderAccount, ProviderAuthenticator,

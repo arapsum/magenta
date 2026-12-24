@@ -30,6 +30,9 @@ impl MainView {
         }
         self.sync_sidebar_activity(conversation_id, cx);
         self.update_composer_availability(cx);
+        if self.review_inbox.is_some() {
+            cx.notify();
+        }
     }
 
     pub(crate) fn sync_sidebar_activity(

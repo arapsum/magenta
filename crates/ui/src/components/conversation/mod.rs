@@ -33,11 +33,11 @@ use gpui_kit::{
 };
 use magenta_application::AgentApprovalController;
 use magenta_core::{
-    AgentApprovalRequest, AgentApprovalSubject, AgentWorkspaceChange, AssistantTextPhase,
-    AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus, Conversation, GenerationConfig,
-    GenerationEvent, GenerationOutcome, GenerationStream, Message, MessageId, MessageRole,
-    MessageStatus, ProviderError, ProviderId, Timestamp, WorkspaceCommandResult,
-    WorkspaceCommandStatus,
+    AgentApprovalRequest, AgentApprovalSubject, AgentOwnerQuestion, AgentWorkspaceChange,
+    AssistantTextPhase, AssistantTraceEntry, AssistantTraceKind, AssistantTraceStatus,
+    Conversation, GenerationConfig, GenerationEvent, GenerationOutcome, GenerationStream, Message,
+    MessageId, MessageRole, MessageStatus, ProviderError, ProviderId, Timestamp,
+    WorkspaceCommandResult, WorkspaceCommandStatus,
 };
 
 use crate::components::{
@@ -128,6 +128,7 @@ pub struct GenerationProgress {
     pub(crate) provider_started_at: Option<Instant>,
     pub(crate) first_text_at: Option<Instant>,
     pub(crate) final_answer_started: bool,
+    pub(crate) owner_question: Option<AgentOwnerQuestion>,
 }
 
 impl GenerationProgress {
@@ -145,6 +146,7 @@ impl GenerationProgress {
             provider_started_at: None,
             first_text_at: None,
             final_answer_started: false,
+            owner_question: None,
         }
     }
 
@@ -170,6 +172,7 @@ pub enum ConversationViewEvent {
     GenerationFinished(Message),
     StopGeneration(MessageId),
     AgentApproval(MessageId, String, magenta_core::AgentApprovalDecision),
+    OpenAgentQuestion(MessageId),
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
     SetBookmark(magenta_core::ConversationId, MessageId, bool),

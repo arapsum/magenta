@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use futures_util::StreamExt as _;
+use futures_util::{FutureExt as _, StreamExt as _};
 use magenta_application::{
     RecoveredWorkspaceReview, RunWorkspaceAgent, SendMessageInput, SendTarget,
 };
@@ -28,6 +28,7 @@ const ORIGINAL: &str = "original\n";
 const EDITED: &str = "edited by the agent\n";
 const CREATED: &str = "created by the agent\n";
 const RESPONSE: &str = "The changes are ready for review.";
+const OWNER_QUESTION: &str = "Should I update the integration notes as well?";
 
 #[test]
 fn interrupted_run_recovers_on_the_original_assistant_and_applies_once() {
@@ -63,6 +64,31 @@ fn interrupted_run_recovers_on_the_original_assistant_and_applies_once() {
 
         fixture.assert_resolved(AgentSessionState::Applied).await;
         assert_host_files(&fixture.root(), EDITED, Some(CREATED));
+    });
+}
+
+#[test]
+fn owner_question_restart_recovers_the_staged_edits_without_resuming_the_run() {
+    let fixture = CrashFixture::new(Checkpoint::OwnerQuestion);
+    smol::block_on(async {
+        let host = TestHost::open(fixture.directory.path(), NoReplay).await;
+        let review = fixture.recover(&host, MessageStatus::Stopped).await;
+        assert!(review.controller.is_recovered_review());
+        assert!(
+            !review
+                .controller
+                .reply_to_owner_question(2, "Update the notes.")
+        );
+        assert_eq!(
+            review.controller.recovered_workspace_paths().as_deref(),
+            Some(["existing.txt".to_owned(), "new.txt".to_owned()].as_slice()),
+        );
+        assert_host_files(&fixture.root(), ORIGINAL, None);
+        review.controller.discard_workspace_changes().await.unwrap();
+        drop(review);
+        drop(host);
+        fixture.assert_resolved(AgentSessionState::Discarded).await;
+        assert_host_files(&fixture.root(), ORIGINAL, None);
     });
 }
 
@@ -190,6 +216,7 @@ fn stage_workspace_review_in_child() {
     };
     let checkpoint = match std::env::var(CHILD_CHECKPOINT).unwrap().as_str() {
         "running" => Checkpoint::Running,
+        "owner-question" => Checkpoint::OwnerQuestion,
         "awaiting-review" => Checkpoint::AwaitingReview,
         value => panic!("unknown checkpoint {value}"),
     };
@@ -204,7 +231,13 @@ fn stage_workspace_review_in_child() {
 
 async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
     let root = directory.join("project");
-    let host = TestHost::open(directory, StagingProvider).await;
+    let host = TestHost::open(
+        directory,
+        StagingProvider {
+            ask_owner: checkpoint == Checkpoint::OwnerQuestion,
+        },
+    )
+    .await;
     let mut pending = host
         .agent
         .execute(
@@ -248,6 +281,13 @@ async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
                 }
             }
             AgentRunEvent::TextDelta(delta) => content.push_str(&delta),
+            AgentRunEvent::OwnerQuestion(question) => {
+                assert_eq!(checkpoint, Checkpoint::OwnerQuestion);
+                assert_eq!(question.id, 2);
+                assert_eq!(question.prompt, OWNER_QUESTION);
+                assert!(pending.stream.next().now_or_never().is_none());
+                break;
+            }
             AgentRunEvent::Completed(outcome) => {
                 assert_eq!(checkpoint, Checkpoint::AwaitingReview);
                 let mut assistant = host
@@ -279,7 +319,7 @@ async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
     assert_eq!(
         sessions[0].state,
         match checkpoint {
-            Checkpoint::Running => AgentSessionState::Running,
+            Checkpoint::Running | Checkpoint::OwnerQuestion => AgentSessionState::Running,
             Checkpoint::AwaitingReview => AgentSessionState::AwaitingReview,
         },
     );
@@ -299,6 +339,7 @@ async fn stage_and_exit(directory: &Path, checkpoint: Checkpoint) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Checkpoint {
     Running,
+    OwnerQuestion,
     AwaitingReview,
 }
 
@@ -328,6 +369,7 @@ impl CrashFixture {
                 CHILD_CHECKPOINT,
                 match checkpoint {
                     Checkpoint::Running => "running",
+                    Checkpoint::OwnerQuestion => "owner-question",
                     Checkpoint::AwaitingReview => "awaiting-review",
                 },
             )
@@ -429,7 +471,9 @@ impl TestHost {
     }
 }
 
-struct StagingProvider;
+struct StagingProvider {
+    ask_owner: bool,
+}
 
 impl AgentProvider for StagingProvider {
     fn start(&self, request: AgentRequest) -> AgentProviderStream {
@@ -468,6 +512,18 @@ impl AgentProvider for StagingProvider {
     fn resume(&self, request: AgentResumeRequest) -> AgentProviderStream {
         assert_eq!(request.outputs.len(), 2);
         assert!(request.outputs.iter().all(|output| !output.is_error));
+        if self.ask_owner {
+            return Box::pin(futures_util::stream::iter([Ok(
+                AgentProviderEvent::ToolCall {
+                    call: AgentToolCall {
+                        id: "question".into(),
+                        name: "ask_owner".into(),
+                        arguments: serde_json::json!({"question": OWNER_QUESTION}).to_string(),
+                    },
+                    continuation: request.continuation,
+                },
+            )]));
+        }
         Box::pin(futures_util::stream::iter([
             Ok(AgentProviderEvent::TextDelta(RESPONSE.into())),
             Ok(AgentProviderEvent::Completed(GenerationOutcome::new(

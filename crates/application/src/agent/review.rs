@@ -7,23 +7,25 @@ use magenta_core::{
 };
 use smol::lock::Mutex;
 
-use super::ApprovalResponse;
+use super::{ApprovalResponse, questions::OwnerQuestions};
 
 #[derive(Clone)]
 pub struct AgentApprovalController {
     // Restoring a review never recreates the agent's tool approval channel.
     sender: Option<Sender<ApprovalResponse>>,
     review: Option<AgentReviewHandle>,
+    owner_questions: OwnerQuestions,
 }
 
 impl AgentApprovalController {
-    pub(super) const fn live(
+    pub(super) fn live(
         sender: Sender<ApprovalResponse>,
         review: Option<AgentReviewHandle>,
     ) -> Self {
         Self {
             sender: Some(sender),
             review,
+            owner_questions: OwnerQuestions::default(),
         }
     }
 
@@ -45,6 +47,7 @@ impl AgentApprovalController {
         Self {
             sender: None,
             review: Some(review),
+            owner_questions: OwnerQuestions::default(),
         }
     }
 
@@ -96,6 +99,16 @@ impl AgentApprovalController {
                 })
                 .is_ok()
         })
+    }
+
+    /// Delivers a single reply to the matching question in this live run.
+    #[must_use]
+    pub fn reply_to_owner_question(&self, question: usize, reply: &str) -> bool {
+        self.owner_questions.reply(question, reply)
+    }
+
+    pub(super) fn owner_questions(&self) -> OwnerQuestions {
+        self.owner_questions.clone()
     }
 
     #[must_use]

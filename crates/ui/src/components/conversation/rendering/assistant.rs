@@ -77,6 +77,10 @@ impl ConversationView {
                     gpui_kit::ParentElement::child,
                 )
                 .when_some(
+                    self.render_agent_question(message.id, cx, view),
+                    gpui_kit::ParentElement::child,
+                )
+                .when_some(
                     self.render_workspace_review(message.id, cx, view),
                     gpui_kit::ParentElement::child,
                 )

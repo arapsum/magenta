@@ -16,6 +16,7 @@ pub(in crate::app) struct ReviewTarget {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::app) enum ReviewState {
     Approval,
+    Question,
     DecisionUnsaved,
     ResponseUnsaved,
     ReviewFailed,
@@ -31,6 +32,7 @@ impl ReviewState {
     pub(in crate::app) const fn label(self) -> &'static str {
         match self {
             Self::Approval => "Permission needed",
+            Self::Question => "Question for you",
             Self::DecisionUnsaved => "Decision not saved",
             Self::ResponseUnsaved => "Response not saved",
             Self::ReviewFailed => "Review needs retry",
@@ -47,6 +49,7 @@ impl ReviewState {
         matches!(
             self,
             Self::Approval
+                | Self::Question
                 | Self::DecisionUnsaved
                 | Self::ResponseUnsaved
                 | Self::ReviewFailed
@@ -65,9 +68,20 @@ pub(in crate::app) struct ReviewItem<'a> {
 }
 
 impl ResponseRun {
+    pub(in crate::app) const fn review_target(&self) -> ReviewTarget {
+        ReviewTarget {
+            conversation: self.conversation.id,
+            message: self.assistant_id(),
+            sequence: self.assistant.sequence,
+        }
+    }
+
     fn inbox_state(&self) -> Option<ReviewState> {
         if self.is_awaiting_approval() {
             return Some(ReviewState::Approval);
+        }
+        if self.owner_question().is_some() {
+            return Some(ReviewState::Question);
         }
         if self.is_active() {
             return Some(ReviewState::Running);
@@ -107,11 +121,7 @@ impl ResponseRunCoordinator {
         let active = self.runs.values().filter_map(|run| {
             let state = run.inbox_state()?;
             Some(ReviewItem {
-                target: ReviewTarget {
-                    conversation: run.conversation.id,
-                    message: run.assistant_id(),
-                    sequence: run.assistant.sequence,
-                },
+                target: run.review_target(),
                 state,
                 title: &run.conversation.title,
                 project: run.conversation.workspace_root.as_deref(),

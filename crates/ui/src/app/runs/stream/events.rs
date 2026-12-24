@@ -131,6 +131,17 @@ impl ResponseRunCoordinator {
                     Some(approval.reason),
                 );
             }
+            AgentRunEvent::OwnerQuestion(question) => {
+                update_tool(
+                    &mut run.assistant.message.assistant_trace,
+                    &question.tool_call_id,
+                    "ask_owner",
+                    AssistantTraceStatus::Requested,
+                    Some(question.prompt.clone()),
+                    None,
+                );
+                run.progress.owner_question = Some(question);
+            }
             AgentRunEvent::ToolResult(result) => apply_tool_result(run, &result),
             AgentRunEvent::WorkspaceChange(change) => {
                 return RunEventResult::WorkspaceChange(change);

@@ -130,27 +130,34 @@ impl ConversationView {
             return render_reasoning_summary(message_id, entry, cx);
         }
 
+        let owner_question = entry.tool_name.as_deref() == Some("ask_owner");
+        let input_label = if owner_question { "Question" } else { "Input" };
+        let output_label = if owner_question && entry.status == AssistantTraceStatus::Completed {
+            "Your reply"
+        } else {
+            "Output"
+        };
+        let has_input =
+            trace_detail_is_meaningful(&entry.input) || (owner_question && !entry.input.is_empty());
+        let has_output = trace_detail_is_meaningful(&entry.output)
+            || (owner_question && !entry.output.is_empty());
         v_flex()
             .w_full()
             .gap_2()
-            .when(trace_detail_is_meaningful(&entry.input), |this| {
-                this.child(trace_detail_block("Input", &entry.input, cx))
+            .when(has_input, |this| {
+                this.child(trace_detail_block(input_label, &entry.input, cx))
             })
-            .when(trace_detail_is_meaningful(&entry.output), |this| {
-                this.child(trace_detail_block("Output", &entry.output, cx))
+            .when(has_output, |this| {
+                this.child(trace_detail_block(output_label, &entry.output, cx))
             })
-            .when(
-                !trace_detail_is_meaningful(&entry.input)
-                    && !trace_detail_is_meaningful(&entry.output),
-                |this| {
-                    this.child(
-                        div()
-                            .text_size(rems(0.6875))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("No details available yet."),
-                    )
-                },
-            )
+            .when(!has_input && !has_output, |this| {
+                this.child(
+                    div()
+                        .text_size(rems(0.6875))
+                        .text_color(cx.theme().muted_foreground)
+                        .child("No details available yet."),
+                )
+            })
             .into_any_element()
     }
 
