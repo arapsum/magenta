@@ -30,7 +30,6 @@ impl Render for ActivityPanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.overlay)
             .child(
                 v_flex()
                     .id("activity-panel")

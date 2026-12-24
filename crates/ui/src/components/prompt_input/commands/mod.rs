@@ -403,6 +403,7 @@ impl PromptComposer {
                 })
                 .floating_menu(cx)
                 .child(palette)
+                .map(|panel| crate::components::motion::menu("slash-palette-reveal", panel))
                 .into_any_element(),
         )
     }

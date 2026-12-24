@@ -71,7 +71,6 @@ impl TemporaryChat {
             .items_center()
             .justify_center()
             .when(floating, gpui_kit::Styled::justify_end)
-            .bg(theme.overlay.opacity(if floating { 0.65 } else { 1. }))
             .child(dialog)
             .into_any_element()
     }

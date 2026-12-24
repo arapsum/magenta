@@ -81,7 +81,6 @@ impl Render for PromptLibrary {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|library, _, _, cx| {

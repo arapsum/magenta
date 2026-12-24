@@ -385,7 +385,7 @@ impl PromptComposer {
                 )),
             );
         }
-        content.into_any_element()
+        motion::menu("add-menu-reveal", content).into_any_element()
     }
 
     fn compare_row(

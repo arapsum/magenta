@@ -125,7 +125,6 @@ impl TaskPanel {
             .items_center()
             .justify_center()
             .p(px(if compact { 8. } else { 22. }))
-            .bg(theme.overlay)
             .child(panel)
             .into_any_element()
     }

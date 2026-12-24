@@ -35,7 +35,6 @@ impl MainView {
 
 impl CommitPanel {
     fn render(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
-        let theme = cx.theme();
         let padding = px(if compact { 12. } else { 20. });
         let (title, glyph) = match (&self.details, &self.path) {
             (Some(details), _) if details.diff.is_some() => {
@@ -80,7 +79,6 @@ impl CommitPanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| {

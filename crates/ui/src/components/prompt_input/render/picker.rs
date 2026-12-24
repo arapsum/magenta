@@ -192,6 +192,7 @@ impl PromptComposer {
                         )
                     }),
             )
+            .map(|panel| motion::menu("model-picker-reveal", panel))
             .into_any_element()
     }
 

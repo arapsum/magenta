@@ -128,7 +128,6 @@ impl WorktreePanel {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(cx.theme().overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| main.dismiss_worktrees(window, cx)),

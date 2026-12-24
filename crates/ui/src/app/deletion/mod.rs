@@ -95,17 +95,14 @@ impl MainView {
             .id("delete-conversation-overlay")
             .absolute()
             .inset_0()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(cx.theme().overlay)
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        backdrop_view.update(cx, |main, cx| {
-                            main.cancel_delete_conversation(window, cx);
-                        });
-                    }),
-            )
+            .child(div().absolute().inset_0().on_mouse_down(
+                MouseButton::Left,
+                move |_, window, cx| {
+                    backdrop_view.update(cx, |main, cx| {
+                        main.cancel_delete_conversation(window, cx);
+                    });
+                },
+            ))
             .child(
                 div()
                     .absolute()

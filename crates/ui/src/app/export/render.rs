@@ -80,7 +80,6 @@ impl ExportDialog {
             .justify_center()
             .p(px(12.))
             .occlude()
-            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|main, _, window, cx| main.dismiss_export(window, cx)),

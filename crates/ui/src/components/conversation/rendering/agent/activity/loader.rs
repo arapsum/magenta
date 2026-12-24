@@ -10,6 +10,7 @@ pub(super) fn render(
     cx: &App,
 ) -> AnyElement {
     let started_at = progress.map(|progress| progress.started_at);
+    let accent = cx.theme().magenta;
     let foreground = cx.theme().muted_foreground;
     let mono = cx.theme().mono_font_family.clone();
     let row = h_flex()
@@ -19,7 +20,7 @@ pub(super) fn render(
         .items_center()
         .gap(px(9.));
     let content = move |row: gpui_kit::Stateful<gpui_kit::Div>, phase: Option<f32>| {
-        row.child(grid(phase, foreground))
+        row.child(grid(phase, accent))
             .child(
                 div()
                     .id("assistant-progress-status")

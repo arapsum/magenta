@@ -610,16 +610,20 @@ impl SidebarItem for SidebarContent {
 impl Render for SidebarView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let view = cx.entity();
-        Sidebar::new("magenta-sidebar")
-            .w(EXPANDED_WIDTH)
-            .border_r_1()
-            .border_color(cx.theme().sidebar_border)
-            .collapsible(SidebarCollapsible::None)
-            .header(Self::brand_header(view.clone(), cx))
-            .child(SidebarContent {
-                view: view.clone(),
-                collapsed: false,
-            })
-            .footer(self.render_footer(&view, cx))
+        crate::components::motion::Reveal {
+            id: "sidebar-open".into(),
+            duration: crate::components::motion::SIDEBAR,
+            content: Sidebar::new("magenta-sidebar")
+                .w(EXPANDED_WIDTH)
+                .border_r_1()
+                .border_color(cx.theme().sidebar_border)
+                .collapsible(SidebarCollapsible::None)
+                .header(Self::brand_header(view.clone(), cx))
+                .child(SidebarContent {
+                    view: view.clone(),
+                    collapsed: false,
+                })
+                .footer(self.render_footer(&view, cx)),
+        }
     }
 }

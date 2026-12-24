@@ -1,6 +1,9 @@
 mod recent;
 
-use crate::components::visual::{SurfaceLevel, surface};
+use crate::components::{
+    motion,
+    visual::{SurfaceLevel, surface},
+};
 
 use super::*;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
@@ -338,7 +341,22 @@ impl MainView {
         let viewport_width = viewport.width;
         let show_sidebar = self.show_sidebar(viewport_width, cx);
         let panel_width = self.panel_width(viewport_width, cx);
-        self.frame_actions(cx)
+        let open = self.has_dialog() || self.finder_open.is_open();
+        // A wide temporary chat leaves more context visible at its side.
+        let strength = if self.temporary.is_some() && viewport_width >= px(1040.) {
+            0.65
+        } else {
+            1.
+        };
+        let shade = gpui_kit::base::motion::transition(
+            "dialog-backdrop",
+            if open { strength } else { 0. },
+            gpui_kit::base::motion::Transition::new(motion::DIALOG),
+            window,
+            cx,
+        );
+        let frame = self
+            .frame_actions(cx)
             .relative()
             .flex()
             .flex_row()
@@ -346,12 +364,6 @@ impl MainView {
             .bg(surface(SurfaceLevel::Base, cx))
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
             .child(self.main_panel(content, panel_width, viewport.height, cx))
-            .when(self.finder_open.is_open(), |this| {
-                this.child(self.finder_overlay(viewport_width, cx))
-            })
-            .when(self.pending_deletion.is_some(), |this| {
-                this.child(self.delete_confirmation_overlay(cx))
-            })
             .when(self.loading_conversation.is_some(), |this| {
                 this.child(Self::loading_banner(cx))
             })
@@ -360,6 +372,29 @@ impl MainView {
                     && self.operation == history::Operation::Idle,
                 |this| this.child(Self::unsaved_response_banner(cx)),
             )
+            .when(shade > 0., |frame| {
+                frame.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .bg(cx.theme().overlay.opacity(shade)),
+                )
+            });
+        // A closing dialog releases focus, pointer capture and its contents
+        // synchronously. Only the non-interactive backdrop remains to fade.
+        if !open {
+            return frame;
+        }
+        let dialogs = div()
+            .absolute()
+            .inset_0()
+            .opacity((shade / strength).min(1.).mul_add(0.20, 0.80))
+            .when(self.finder_open.is_open(), |this| {
+                this.child(self.finder_overlay(viewport_width, cx))
+            })
+            .when(self.pending_deletion.is_some(), |this| {
+                this.child(self.delete_confirmation_overlay(cx))
+            })
             .when_some(self.export.as_ref(), |this, dialog| {
                 this.child(dialog.render(viewport.height, cx))
             })
@@ -392,7 +427,8 @@ impl MainView {
             })
             .when_some(self.render_review_inbox(cx), |this, inbox| {
                 this.child(inbox)
-            })
+            });
+        frame.child(dialogs)
     }
 }
 

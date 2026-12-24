@@ -589,15 +589,12 @@ impl MainView {
             .absolute()
             .inset_0()
             .on_scroll(|_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(cx.theme().overlay)
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        view.update(cx, |main, cx| main.close_finder(window, cx));
-                    }),
-            )
+            .child(div().absolute().inset_0().on_mouse_down(
+                MouseButton::Left,
+                move |_, window, cx| {
+                    view.update(cx, |main, cx| main.close_finder(window, cx));
+                },
+            ))
             .child(
                 div()
                     .absolute()

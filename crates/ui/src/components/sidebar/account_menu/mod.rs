@@ -129,6 +129,7 @@ impl SidebarView {
         surface
             .child(Self::account_menu_separator(cx))
             .child(Self::account_session_button(view, popover, connected, cx))
+            .map(|panel| crate::components::motion::menu("account-reveal", panel))
             .into_any_element()
     }
 

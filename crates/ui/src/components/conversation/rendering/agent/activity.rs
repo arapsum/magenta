@@ -70,8 +70,13 @@ pub(super) fn render(
                             .pr(px(8.))
                             .py(px(4.))
                             .border_l_1()
-                            .border_color(cx.theme().border.opacity(0.8))
-                            .child(rows::render(conversation, message, selected, cx, view)),
+                            .border_color(cx.theme().magenta.opacity(0.28))
+                            .child(rows::render(conversation, message, selected, cx, view))
+                            .map(|content| crate::components::motion::Reveal {
+                                id: ("activity-reveal", message.id.0).into(),
+                                duration: crate::components::motion::DISCLOSURE,
+                                content,
+                            }),
                     ),
             )
             .child(tabs(message.id, selected, cx, view))
@@ -117,15 +122,7 @@ fn header(
         );
     }
     if has_entries {
-        leading = leading.child(
-            Icon::new(if open {
-                IconName::ChevronUp
-            } else {
-                IconName::ChevronDown
-            })
-            .size(px(12.))
-            .text_color(cx.theme().muted_foreground.opacity(0.75)),
-        );
+        leading = leading.child(crate::components::motion::Disclosure { open });
     }
     let disclosure_view = view.clone();
     let disclosure = Button::new(("assistant-trace-disclosure", message_id.0))
@@ -189,8 +186,10 @@ fn terminal_icon(status: MessageStatus, cx: &App) -> AnyElement {
     .xsmall()
     .text_color(if status == MessageStatus::Failed {
         cx.theme().danger
+    } else if status == MessageStatus::Stopped {
+        cx.theme().muted_foreground
     } else {
-        cx.theme().muted_foreground.opacity(0.8)
+        cx.theme().success
     })
     .into_any_element()
 }

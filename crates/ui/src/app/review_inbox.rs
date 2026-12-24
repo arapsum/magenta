@@ -190,18 +190,12 @@ impl MainView {
                 .absolute()
                 .inset_0()
                 .on_scroll(|_, _, cx| cx.stop_propagation())
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .bg(cx.theme().overlay)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|main, _, window, cx| {
-                                main.close_review_inbox(window, cx);
-                            }),
-                        ),
-                )
+                .child(div().absolute().inset_0().on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|main, _, window, cx| {
+                        main.close_review_inbox(window, cx);
+                    }),
+                ))
                 .child(
                     div()
                         .absolute()

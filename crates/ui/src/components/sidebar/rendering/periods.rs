@@ -103,14 +103,7 @@ impl SidebarView {
                         row.child(div().text_size(px(11.)).child(hidden.to_string()))
                     })
                     .child(div().flex_1())
-                    .child(
-                        Icon::new(if collapsed {
-                            IconName::ChevronRight
-                        } else {
-                            IconName::ChevronDown
-                        })
-                        .xsmall(),
-                    ),
+                    .child(crate::components::motion::Disclosure { open: !collapsed }),
             )
             .on_click(move |_, _, cx| {
                 view.update(cx, |sidebar, cx| {

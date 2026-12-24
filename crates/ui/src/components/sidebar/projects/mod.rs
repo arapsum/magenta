@@ -305,14 +305,7 @@ impl SidebarView {
                             .min_w_0()
                             .items_center()
                             .gap(px(6.))
-                            .child(
-                                Icon::new(if collapsed {
-                                    IconName::ChevronRight
-                                } else {
-                                    IconName::ChevronDown
-                                })
-                                .xsmall(),
-                            )
+                            .child(crate::components::motion::Disclosure { open: !collapsed })
                             .child(
                                 div()
                                     .flex_1()

@@ -41,7 +41,6 @@ impl Render for NotesPanel {
             .items_center()
             .occlude()
             .p(px(12.))
-            .bg(theme.overlay)
             .child(
                 v_flex()
                     .id("working-notes")

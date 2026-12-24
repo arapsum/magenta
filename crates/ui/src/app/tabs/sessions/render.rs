@@ -88,7 +88,6 @@ impl MainView {
                 .items_center()
                 .justify_center()
                 .p(px(12.))
-                .bg(cx.theme().overlay)
                 .occlude()
                 .on_scroll(|_, _, cx| cx.stop_propagation())
                 .child(panel)

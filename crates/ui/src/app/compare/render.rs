@@ -13,7 +13,6 @@ impl Comparison {
         let compact = width < px(650.);
         let running = self.round.as_ref().is_some_and(Round::running);
         let show_backend = !compact && self.round.as_ref().is_none_or(|round| !round.hidden());
-        let theme = cx.theme();
         let dialog = v_flex()
             .id("compare-models")
             .debug_selector(|| "compare-models".into())
@@ -56,7 +55,6 @@ impl Comparison {
             .flex()
             .items_center()
             .justify_center()
-            .bg(theme.overlay)
             .child(dialog)
             .into_any_element()
     }
