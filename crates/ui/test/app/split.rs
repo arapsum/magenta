@@ -69,9 +69,9 @@ fn switching_panes_preserves_sides_and_closing_keeps_the_other_draft(cx: &mut Te
 }
 
 #[gpui_kit::test]
-fn compact_windows_keep_both_headers_and_reuse_the_last_tab(cx: &mut TestAppContext) {
+fn short_windows_keep_both_headers_and_reuse_the_last_tab(cx: &mut TestAppContext) {
     use super::super::tabs::TabAction;
-    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(640.), px(600.)));
+    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(640.), px(480.)));
     cx.run_until_parked();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     let first = view.read_with(cx, |main, _| main.tab.key());
@@ -102,6 +102,69 @@ fn compact_windows_keep_both_headers_and_reuse_the_last_tab(cx: &mut TestAppCont
         assert_eq!(main.tab.key(), blank);
         assert_eq!(main.open_tabs().count(), 3);
     });
+}
+
+#[gpui_kit::test]
+fn stacking_swapping_and_zooming_preserve_the_active_draft_and_pair(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(
+        cx,
+        Arc::new(TestPorts::default()),
+        size(px(1440.), px(820.)),
+    );
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| main.focus_conversation_input(window, cx));
+    });
+    visual.simulate_input("First draft");
+    visual.simulate_keystrokes(SPLIT);
+    visual.simulate_input("Second draft");
+    visual.run_until_parked();
+    let (active, peer) = view.read_with(cx, |main, _| (main.tab.key(), main.other_pane_key()));
+    click(&mut visual, "stack-conversation-panes");
+    let top = visual.debug_bounds("split-other").unwrap();
+    let bottom = visual.debug_bounds("split-active").unwrap();
+    assert_eq!(top.left(), bottom.left());
+    assert!(top.bottom() < bottom.top());
+
+    click(&mut visual, "swap-conversation-panes");
+    assert_eq!(top, visual.debug_bounds("split-active").unwrap());
+    click(&mut visual, "zoom-conversation-pane");
+    assert!(visual.debug_bounds("reading-pane").is_none());
+    assert!(visual.debug_bounds("split-other").is_none());
+    click(&mut visual, "zoom-conversation-pane");
+    assert_eq!(bottom, visual.debug_bounds("split-other").unwrap());
+    assert!(visual.debug_bounds("reading-pane").is_some());
+    view.read_with(cx, |main, app| {
+        assert_eq!(main.other_pane_key(), peer);
+        assert_eq!(main.tab.key(), active);
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "Second draft");
+    });
+    visual.simulate_keystrokes("f6");
+    visual.run_until_parked();
+    view.read_with(cx, |main, app| {
+        assert_eq!(Some(main.tab.key()), peer);
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "First draft");
+    });
+    assert_eq!(bottom, visual.debug_bounds("split-active").unwrap());
+}
+
+#[gpui_kit::test]
+fn a_tall_narrow_window_shows_both_panes_automatically(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(555.), px(720.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| main.focus_conversation_input(window, cx));
+    });
+    visual.simulate_input("Keep this draft visible");
+    visual.simulate_keystrokes(SPLIT);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reading-pane").is_some());
+    let active = visual.debug_bounds("split-active").unwrap();
+    let other = visual.debug_bounds("split-other").unwrap();
+    assert_eq!(active.left(), other.left());
+    assert!(other.bottom() < active.top());
 }
 
 #[gpui_kit::test]

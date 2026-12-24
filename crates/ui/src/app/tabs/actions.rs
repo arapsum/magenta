@@ -10,7 +10,14 @@ pub(in crate::app) enum TabAction {
     Previous,
     TogglePin,
     Split,
+    StackPanes,
+    SwapPanes,
+    ZoomPane,
     FocusOther,
+    SessionBoard,
+    CloseSessionBoard,
+    JumpAttention,
+    MultiChatDrafts,
     LatestUnread,
     MoveLeft,
     MoveRight,
@@ -47,6 +54,17 @@ pub(in crate::app) fn bind_keys(cx: &mut Context<'_, MainView>) {
             None,
         ),
         KeyBinding::new("f6", TabAction::FocusOther, None),
+        KeyBinding::new("f8", TabAction::JumpAttention, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-alt-b"
+            } else {
+                "ctrl-alt-b"
+            },
+            TabAction::SessionBoard,
+            None,
+        ),
+        KeyBinding::new("escape", TabAction::CloseSessionBoard, Some("SessionBoard")),
         KeyBinding::new(close, TabAction::Close, outside_files),
         KeyBinding::new(reopen, TabAction::Reopen, None),
         KeyBinding::new("ctrl-tab", TabAction::Next, outside_files),
@@ -63,6 +81,14 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if action == TabAction::CloseSessionBoard {
+            self.close_session_board(window, cx);
+            return;
+        }
+        if action == TabAction::JumpAttention && self.session_board_is_open() {
+            self.jump_from_session_board(window, cx);
+            return;
+        }
         if self.has_dialog() || self.finder_open.is_open() {
             return;
         }
@@ -84,6 +110,19 @@ impl MainView {
                 }
                 Navigation::Split(None)
             }
+            TabAction::StackPanes | TabAction::SwapPanes | TabAction::ZoomPane => {
+                self.change_panes(action, cx);
+                return;
+            }
+            TabAction::SessionBoard | TabAction::MultiChatDrafts => {
+                self.open_session_board(action == TabAction::MultiChatDrafts, window, cx);
+                return;
+            }
+            TabAction::JumpAttention => {
+                self.jump_to_attention(window, cx);
+                return;
+            }
+            TabAction::CloseSessionBoard => return,
             TabAction::LatestUnread => {
                 let Some(id) = self.response_runs.latest_unread() else {
                     return;

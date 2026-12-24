@@ -136,6 +136,19 @@ impl ResponseRun {
 }
 
 impl ResponseRunCoordinator {
+    pub(in crate::app) fn has_attention(&self) -> bool {
+        self.runs
+            .values()
+            .any(|run| run.inbox_state().is_some_and(ReviewState::needs_attention))
+    }
+
+    pub(in crate::app) fn unread_conversations(&self) -> impl Iterator<Item = ConversationId> + '_ {
+        self.unread
+            .iter()
+            .rev()
+            .map(|(conversation, _)| *conversation)
+    }
+
     pub(in crate::app) fn inbox_items(&self) -> Vec<ReviewItem<'_>> {
         let active = self.runs.values().filter_map(|run| {
             let state = run.inbox_state()?;

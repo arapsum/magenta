@@ -1,29 +1,64 @@
 //! A split references two existing tab entities. Only the focused tab owns
 //! send, history and workspace subscriptions, even during deferred navigation.
 use super::*;
+use crate::components::tabbable_button;
 use gpui_kit::component::{
     Disableable as _,
-    resizable::{h_resizable, resizable_panel},
+    resizable::{ResizableState, h_resizable, resizable_panel, v_resizable},
 };
-use gpui_kit::{App, Pixels};
+use gpui_kit::{App, Pixels, Size, assets::IconName as Glyph};
 
-const MIN_PANE: f32 = 420.;
+const MIN_PANE_WIDTH: Pixels = px(420.);
+const MIN_PANE_HEIGHT: Pixels = px(224.);
+// The title bar and a background task bar can both be visible above the panes.
+const WINDOW_CHROME_HEIGHT: Pixels = px(78.);
 
 pub(super) struct Split {
     other: u64,
-    active_right: bool,
+    active_second: bool,
+    stacked: bool,
+    zoomed: bool,
+    columns: Entity<ResizableState>,
+    rows: Entity<ResizableState>,
 }
 
 impl Split {
+    fn new(other: u64, active_second: bool, cx: &mut Context<'_, MainView>) -> Self {
+        Self {
+            other,
+            active_second,
+            stacked: false,
+            zoomed: false,
+            columns: cx.new(|_| ResizableState::default()),
+            rows: cx.new(|_| ResizableState::default()),
+        }
+    }
+
     pub(super) const fn activate(&mut self, key: u64, old: u64) {
         if key == self.other {
             self.other = old;
-            self.active_right = !self.active_right;
+            self.active_second = !self.active_second;
         }
     }
 }
 
 impl MainView {
+    pub(super) fn change_panes(&mut self, action: TabAction, cx: &mut Context<'_, Self>) {
+        let Some(split) = &mut self.tabs.split else {
+            return;
+        };
+        match action {
+            TabAction::StackPanes => {
+                split.stacked = !split.stacked;
+                split.zoomed = false;
+            }
+            TabAction::SwapPanes => split.active_second = !split.active_second,
+            TabAction::ZoomPane => split.zoomed = !split.zoomed,
+            _ => return,
+        }
+        cx.notify();
+    }
+
     pub(in crate::app) fn other_pane_key(&self) -> Option<u64> {
         self.tabs.split.as_ref().map(|split| split.other)
     }
@@ -42,15 +77,12 @@ impl MainView {
         // picker choice must never open an unrelated tab or create a new one.
         if let Some(other) = requested {
             if self.tabs.inactive.iter().any(|tab| tab.key() == other) {
-                let active_right = self
+                let split = self
                     .tabs
                     .split
-                    .as_ref()
-                    .is_some_and(|split| split.active_right);
-                self.tabs.split = Some(Split {
-                    other,
-                    active_right,
-                });
+                    .get_or_insert_with(|| Split::new(other, false, cx));
+                split.other = other;
+                split.zoomed = false;
                 self.focus_conversation_input(window, cx);
                 cx.notify();
             }
@@ -68,17 +100,11 @@ impl MainView {
             .find(|tab| Some(tab.key()) == previous)
             .or_else(|| self.tabs.inactive.last());
         let split = if let Some(peer) = peer {
-            Split {
-                other: peer.key(),
-                active_right: false,
-            }
+            Split::new(peer.key(), false, cx)
         } else {
             let other = self.tab.key();
             self.new_tab(false, window, cx);
-            Split {
-                other,
-                active_right: true,
-            }
+            Split::new(other, true, cx)
         };
         self.tabs.split = Some(split);
         cx.notify();
@@ -138,7 +164,7 @@ impl MainView {
     pub(in crate::app) fn render_panes(
         &self,
         active: AnyElement,
-        width: Pixels,
+        size: Size<Pixels>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let Some(split) = &self.tabs.split else {
@@ -152,10 +178,23 @@ impl MainView {
         else {
             return active;
         };
-        let active_label = self.pane_heading(&self.tab, true, cx);
-        let other_label = self.pane_heading(other, false, cx);
-        if width < px(2.0f32.mul_add(MIN_PANE, 2.)) || self.tab.workbench_open {
-            let labels = if split.active_right {
+        let stacked =
+            split.stacked || size.width < MIN_PANE_WIDTH * 2. + px(2.) || self.tab.workbench_open;
+        let content_height = size.height - WINDOW_CHROME_HEIGHT;
+        let headers_only = stacked && content_height < MIN_PANE_HEIGHT * 2. + px(2.);
+        let active_label = self.pane_heading(
+            &self.tab,
+            Some((split, stacked)),
+            !headers_only || split.zoomed,
+            cx,
+        );
+        if split.zoomed {
+            return Self::pane_body(active_label, active).into_any_element();
+        }
+
+        let other_label = self.pane_heading(other, None, !headers_only, cx);
+        if headers_only {
+            let labels = if split.active_second {
                 [other_label, active_label]
             } else {
                 [active_label, other_label]
@@ -168,31 +207,28 @@ impl MainView {
                 .child(div().flex_1().min_h_0().child(active))
                 .into_any_element();
         }
-        let pane = |heading, body: AnyElement| {
+        let (panels, extent, minimum) = if stacked {
+            (
+                v_resizable("conversation-split-stacked").with_state(&split.rows),
+                content_height,
+                MIN_PANE_HEIGHT,
+            )
+        } else {
+            (
+                h_resizable("conversation-split").with_state(&split.columns),
+                size.width,
+                MIN_PANE_WIDTH,
+            )
+        };
+        let pane = |heading, body| {
             resizable_panel()
-                .size(width * 0.5)
-                .size_range(px(MIN_PANE)..Pixels::MAX)
-                .child(
-                    v_flex()
-                        .size_full()
-                        .min_w_0()
-                        .min_h_0()
-                        .overflow_hidden()
-                        .child(h_flex().w_full().flex_none().child(heading))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .min_h_0()
-                                .flex_1()
-                                .overflow_hidden()
-                                .child(body),
-                        ),
-                )
+                .size(extent * 0.5)
+                .size_range(minimum..Pixels::MAX)
+                .child(Self::pane_body(heading, body))
         };
         let focused = pane(active_label, active);
         let reading = pane(other_label, self.reading_pane(other, cx));
-        let panels = h_resizable("conversation-split");
-        if split.active_right {
+        if split.active_second {
             panels.child(reading).child(focused)
         } else {
             panels.child(focused).child(reading)
@@ -200,12 +236,31 @@ impl MainView {
         .into_any_element()
     }
 
+    fn pane_body(heading: AnyElement, body: AnyElement) -> impl IntoElement {
+        v_flex()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
+            .child(h_flex().w_full().flex_none().child(heading))
+            .child(
+                div()
+                    .min_w_0()
+                    .min_h_0()
+                    .flex_1()
+                    .overflow_hidden()
+                    .child(body),
+            )
+    }
+
     fn pane_heading(
         &self,
         tab: &ConversationTab,
-        active: bool,
+        controls: Option<(&Split, bool)>,
+        show_project: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        let active = controls.is_some();
         let label = self.tab_label(tab, cx);
         let theme = cx.theme();
         let (id, hint) = if active {
@@ -215,22 +270,22 @@ impl MainView {
         };
         let title = label.title;
         let key = tab.key();
-        let project = tab.composer.read(cx).workspace_root().and_then(|root| {
-            root.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-        });
+        let project = show_project
+            .then(|| tab.composer.read(cx).workspace_root())
+            .flatten()
+            .and_then(|root| {
+                root.file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            });
         h_flex()
             .id(("split-tab", key))
             .debug_selector(move || id.into())
-            .role(Role::Tab)
-            .aria_selected(active)
-            .aria_label(format!("{hint}, {title}"))
             .h(px(35.))
             .min_w_0()
             .flex_1()
             .items_center()
-            .gap(px(7.))
-            .px(px(12.))
+            .gap(px(4.))
+            .px(px(8.))
             .border_b_1()
             .border_color(if active { theme.magenta } else { theme.border })
             .text_size(px(12.))
@@ -246,27 +301,101 @@ impl MainView {
                 row.cursor_pointer()
                     .hover(|el| el.bg(theme.muted.opacity(0.55)))
             })
-            .child(div().min_w_0().flex_1().truncate().child(title))
-            .when_some(project, |row, name| {
-                row.child(
-                    div()
-                        .max_w(px(122.))
-                        .truncate()
-                        .text_size(px(11.))
-                        .child(name),
-                )
+            .child(
+                h_flex()
+                    .id(("split-tab-focus", key))
+                    .role(Role::Tab)
+                    .aria_selected(active)
+                    .aria_label(format!("{hint}, {title}"))
+                    .h_full()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(7.))
+                    .child(div().min_w_0().flex_1().truncate().child(title))
+                    .when_some(project, |row, name| {
+                        row.child(
+                            div()
+                                .min_w_0()
+                                .max_w(px(122.))
+                                .truncate()
+                                .text_size(px(11.))
+                                .child(name),
+                        )
+                    })
+                    .when(!active, |row| {
+                        row.child(div().flex_none().text_size(px(11.)).child("F6"))
+                    })
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        if main.tab.key() == key {
+                            main.focus_conversation_input(window, cx);
+                        } else if main.other_pane_key() == Some(key) {
+                            main.on_tab_action(TabAction::FocusOther, window, cx);
+                        }
+                    })),
+            )
+            .when_some(controls, |row, (split, stacked)| {
+                row.children(Self::pane_layout_controls(split, stacked, cx))
             })
-            .when(!active, |row| {
-                row.child(div().flex_none().text_size(px(11.)).child("F6"))
-            })
-            .on_click(cx.listener(move |main, _, window, cx| {
-                if main.tab.key() == key {
-                    main.focus_conversation_input(window, cx);
-                } else if main.other_pane_key() == Some(key) {
-                    main.on_tab_action(TabAction::FocusOther, window, cx);
-                }
-            }))
             .into_any_element()
+    }
+
+    fn pane_layout_controls(
+        split: &Split,
+        stacked: bool,
+        cx: &Context<'_, Self>,
+    ) -> [crate::components::visual::TabbableButton; 3] {
+        let button = |id: &'static str, icon, label, action| {
+            tabbable_button(
+                Button::new(id)
+                    .debug_selector(move || id.into())
+                    .ghost()
+                    .xsmall()
+                    .size(px(24.))
+                    .p_0()
+                    .icon(Icon::new(icon))
+                    .accessibility_label(label)
+                    .tooltip(label)
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.on_tab_action(action, window, cx);
+                    })),
+                true,
+            )
+        };
+        let (arrangement, name) = if split.stacked {
+            (Glyph::Columns2, "Use side-by-side panes when space allows")
+        } else {
+            (Glyph::Rows2, "Stack conversation panes")
+        };
+        let swap = if stacked {
+            Glyph::ArrowDownUp
+        } else {
+            Glyph::ArrowLeftRight
+        };
+        let (zoom, zoom_label) = if split.zoomed {
+            (Glyph::Minimize2, "Restore both panes")
+        } else {
+            (Glyph::Maximize2, "Zoom focused pane")
+        };
+        [
+            button(
+                "stack-conversation-panes",
+                arrangement,
+                name,
+                TabAction::StackPanes,
+            ),
+            button(
+                "swap-conversation-panes",
+                swap,
+                "Swap panes",
+                TabAction::SwapPanes,
+            ),
+            button(
+                "zoom-conversation-pane",
+                zoom,
+                zoom_label,
+                TabAction::ZoomPane,
+            ),
+        ]
     }
 
     fn reading_status(&self, other: &ConversationTab, has_draft: bool, cx: &App) -> &'static str {

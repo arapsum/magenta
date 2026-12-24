@@ -1,6 +1,8 @@
 use super::super::history::Navigation;
 use super::*;
 
+mod sessions;
+
 #[cfg(target_os = "macos")]
 const NEW: &str = "cmd-t";
 #[cfg(not(target_os = "macos"))]

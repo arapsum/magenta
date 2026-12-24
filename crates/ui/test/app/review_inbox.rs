@@ -237,6 +237,42 @@ fn assert_only_second_applied(
 }
 
 #[gpui_kit::test]
+fn attention_shortcut_cycles_through_recovered_decisions_in_closed_tabs(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let workspace = Arc::new(SavedReviews::default());
+    let (first, _) = persist_review(&ports, &workspace, 1, 13, 86, "/project/frontend", false);
+    let (second, _) = persist_review(&ports, &workspace, 2, 22, 8, "/project/service", false);
+    for loaded in [first.clone(), second, first] {
+        ports.loads.lock().push_back(Box::pin(async { Ok(loaded) }));
+    }
+    let agent =
+        RunWorkspaceAgent::new(Arc::new(NoProvider), ports.clone(), workspace.clone(), None)
+            .with_workspace_sessions(workspace.clone(), workspace.clone());
+    let (window, view) =
+        setup_with_project_agent(cx, ports.clone(), size(px(1120.), px(760.)), Some(agent));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    for id in [1, 2, 1] {
+        visual.simulate_keystrokes("f8");
+        visual.run_until_parked();
+        assert_eq!(
+            view.read_with(cx, |main, _| main.tab.id),
+            Some(ConversationId(id))
+        );
+        assert!(visual.debug_bounds("workspace-review-ready").is_some());
+    }
+    assert_eq!(
+        *ports.around_loads.lock(),
+        [
+            (ConversationId(1), MessageSequence(86)),
+            (ConversationId(2), MessageSequence(8)),
+            (ConversationId(1), MessageSequence(86))
+        ]
+    );
+    assert!(workspace.apply_calls.lock().is_empty());
+}
+
+#[gpui_kit::test]
 fn inbox_recovers_two_projects_and_retries_only_the_failed_decision_write(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     let workspace = Arc::new(SavedReviews::default());

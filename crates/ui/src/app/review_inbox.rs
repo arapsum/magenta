@@ -100,6 +100,31 @@ impl MainView {
         self.open_review_conversation(target, window, cx);
     }
 
+    pub(super) fn visit_review_target(
+        &mut self,
+        target: ReviewTarget,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.storage_ready.is_ready() || !self.can_open_dialog(cx) {
+            return;
+        }
+        let has_question = self
+            .response_runs
+            .run_for_message(target.message)
+            .is_some_and(|run| {
+                run.conversation.id == target.conversation && run.owner_question().is_some()
+            });
+        if has_question {
+            self.open_review_inbox(window, cx);
+            if self.show_question_reply(target, window, cx) {
+                return;
+            }
+            self.close_review_inbox(window, cx);
+        }
+        self.start_navigation(Navigation::Review(target), window, cx);
+    }
+
     fn open_review_conversation(
         &mut self,
         target: ReviewTarget,
@@ -120,6 +145,7 @@ impl MainView {
         self.tab.conversation.update(cx, |conversation, cx| {
             conversation.scroll_to_message(message, cx);
         });
+        self.reveal_review_actions(message, window, cx);
         // Older pages omit the composer, which normally takes focus when a tab opens.
         self.focus_handle.focus(window, cx);
         cx.notify();

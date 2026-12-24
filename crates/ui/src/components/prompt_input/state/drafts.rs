@@ -67,6 +67,40 @@ impl PromptComposer {
             && matches!(self.selection, GenerationSelection::Default)
     }
 
+    pub(crate) fn prepared_draft_blocker(&self, cx: &App) -> Option<&'static str> {
+        if self.has_draft(cx)
+            || !self.input.read(cx).value().is_empty()
+            || self.quote_card.is_some()
+        {
+            return Some("Existing draft");
+        }
+        if self.is_generating()
+            || self.workspace_task.is_some()
+            || self.attachment_task.is_some()
+            || self.project_excerpt_task.is_some()
+            || self.text_file_picker.is_some()
+            || self.saving_instructions()
+        {
+            return Some("Composer busy");
+        }
+        None
+    }
+
+    pub(crate) fn prepare_draft(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        debug_assert!(self.prepared_draft_blocker(cx).is_none());
+        self.slash_mode = SlashMode::for_prompt(&text.into());
+        self.inline_error = None;
+        self.input
+            .update(cx, |input, cx| input.replace(text, window, cx));
+        self.schedule_code_preview(window, cx);
+        cx.notify();
+    }
+
     pub(crate) fn suspend(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.toggle_instructions(false, window, cx);
         self.dismiss_command_palette(window, cx);

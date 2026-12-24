@@ -93,7 +93,7 @@ impl MainView {
                 && main
                     .response_runs
                     .run_for_message(id)
-                    .is_some_and(ResponseRun::has_workspace_review)
+                    .is_some_and(|run| run.has_workspace_review() || run.is_awaiting_approval())
             {
                 main.tab.conversation.update(cx, |conversation, cx| {
                     conversation.reveal_review_actions(id, cx);

@@ -224,3 +224,39 @@ fn owner_question_can_stop_from_the_conversation_review_link(cx: &mut TestAppCon
         AssistantTraceStatus::Stopped
     );
 }
+
+#[gpui_kit::test]
+fn session_board_and_attention_shortcut_reach_a_closed_owner_question(cx: &mut TestAppContext) {
+    let run = start_project_question(cx);
+    let mut visual = VisualTestContext::from_window(run.window.into(), cx);
+    visual.update(|window, cx| {
+        run.view.update(cx, |main, cx| {
+            main.close_tab(main.tab.key(), true, window, cx);
+        });
+    });
+    visual.simulate_input("Keep this unrelated draft");
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-alt-b"
+    } else {
+        "ctrl-alt-b"
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("session-group-Attention").is_some());
+    assert!(visual.debug_bounds("session-group-Idle").is_some());
+    click(&mut visual, "session-row-0");
+    assert!(visual.debug_bounds("review-question-reply-input").is_some());
+    assert!(run.provider.0.lock().is_empty());
+    visual.simulate_keystrokes("escape f8");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("review-question-reply-input").is_some());
+    assert!(visual.debug_bounds("session-board").is_none());
+    run.view.read_with(cx, |main, app| {
+        assert!(main.tab.id.is_none());
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this unrelated draft"
+        );
+    });
+    assert!(run.provider.0.lock().is_empty());
+    assert!(run.ports.saves.lock().is_empty());
+}

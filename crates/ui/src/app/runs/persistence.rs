@@ -30,7 +30,7 @@ impl MainView {
         }
         self.sync_sidebar_activity(conversation_id, cx);
         self.update_composer_availability(cx);
-        if self.review_inbox.is_some() {
+        if self.review_inbox.is_some() || self.session_board_is_open() {
             cx.notify();
         }
     }

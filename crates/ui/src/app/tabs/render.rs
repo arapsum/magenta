@@ -5,16 +5,16 @@ use gpui_kit::component::{
     menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
     tooltip::Tooltip,
 };
-use gpui_kit::{App, Pixels, RenderOnce};
+use gpui_kit::{App, Pixels, RenderOnce, assets::IconName as Glyph};
 
 // A slot includes the gap after the tab.
 const TAB_MIN_WIDTH: Pixels = px(124.);
 const TAB_GAP: Pixels = px(4.);
 const TITLEBAR_RESERVED: Pixels = px(249.);
 const SIDEBAR_TOGGLE: Pixels = px(36.);
-const TOOL_LABELS: Pixels = px(230.);
+const TOOL_LABELS: Pixels = px(264.);
 const QUESTION_SHORTCUT: Pixels = px(34.);
-const TOOL_ICONS: Pixels = px(78.);
+const TOOL_ICONS: Pixels = px(112.);
 
 pub(super) struct TabLabel {
     key: u64,
@@ -283,6 +283,7 @@ impl MainView {
                             cx.listener(|main, _, window, cx| main.open_notes(None, window, cx)),
                         ),
                 )
+                .child(self.session_board_button(cx))
                 .child(div().mx(px(4.)).w(px(1.)).h(px(16.)).bg(cx.theme().border))
             })
             .child(self.split_button(cx))
@@ -628,10 +629,45 @@ impl MainView {
                             cx.defer_in(window, Self::open_review_inbox);
                         })),
                 )
+                .item(
+                    PopupMenuItem::new("Session board")
+                        .icon(Icon::new(Glyph::Layers))
+                        .action(Box::new(TabAction::SessionBoard))
+                        .on_click(window.listener_for(&view, |_, _, window, cx| {
+                            cx.defer_in(window, |main, window, cx| {
+                                main.open_session_board(false, window, cx);
+                            });
+                        })),
+                )
                 .item(Self::notes_menu_item(&view, window))
                 .item(Self::temporary_menu_item(&view, window))
             })
             .into_any_element()
+    }
+
+    fn session_board_button(&self, cx: &Context<'_, Self>) -> Button {
+        let shortcut = if cfg!(target_os = "macos") {
+            "⌥⌘B"
+        } else {
+            "Ctrl+Alt+B"
+        };
+        let attention = self.has_attention();
+        let label = if attention {
+            "Session board, decisions pending"
+        } else {
+            "Session board"
+        };
+        Button::new("titlebar-session-board")
+            .debug_selector(|| "titlebar-session-board".into())
+            .ghost()
+            .small()
+            .size(px(30.))
+            .p_0()
+            .icon(Icon::new(Glyph::Layers))
+            .accessibility_label(label)
+            .tooltip(format!("{label} ({shortcut})"))
+            .when(attention, |button| button.text_color(cx.theme().warning))
+            .on_click(cx.listener(|main, _, window, cx| main.open_session_board(false, window, cx)))
     }
 
     fn tab_order_menu_items(

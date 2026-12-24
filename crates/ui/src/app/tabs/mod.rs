@@ -1,6 +1,7 @@
 mod actions;
 mod questions;
 mod render;
+mod sessions;
 mod split;
 
 use super::history::Navigation;
@@ -56,6 +57,8 @@ pub(super) struct Tabs {
     index: usize,
     closed: Vec<ClosedTab>,
     split: Option<split::Split>,
+    sessions: Option<sessions::SessionBoard>,
+    last_attention: Option<super::runs::ReviewTarget>,
     previous: Option<u64>,
     commands: Arc<dyn CommandCatalog>,
     pub(super) repository: Option<Arc<dyn RepositoryAccess>>,
@@ -73,6 +76,8 @@ impl Tabs {
             index: 0,
             closed: Vec::new(),
             split: None,
+            sessions: None,
+            last_attention: None,
             previous: None,
             commands,
             repository,
