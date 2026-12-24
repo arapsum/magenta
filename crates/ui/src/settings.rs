@@ -60,6 +60,13 @@ pub fn display_font(cx: &App) -> SharedString {
     }
 }
 
+pub fn setup_acknowledged(cx: &App) -> bool {
+    cx.global::<SettingsGlobal>()
+        .values
+        .onboarding
+        .is_setup_acknowledged()
+}
+
 pub fn current(cx: &App) -> AppSettings {
     cx.global::<SettingsGlobal>().values.clone()
 }

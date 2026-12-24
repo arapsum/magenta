@@ -15,7 +15,7 @@ pub(super) fn models_page(
     cx: &App,
 ) -> SettingPage {
     let current = settings::generation(cx);
-    let page = SettingPage::new("Models and defaults")
+    let page = SettingPage::new("Model defaults")
         .default_open(true)
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::component::IconName::Settings,

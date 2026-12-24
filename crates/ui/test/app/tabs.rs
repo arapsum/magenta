@@ -644,3 +644,28 @@ fn narrow_navigation_preserves_a_collapsed_sidebar_until_widened(cx: &mut TestAp
         assert!(visual.debug_bounds("conversation-tab-menu").is_some());
     }
 }
+
+#[gpui_kit::test]
+fn compact_menu_opens_search_and_setup_from_the_keyboard(cx: &mut TestAppContext) {
+    for (width, keys, search) in [
+        (360., "down down down enter", true),
+        (660., "down down down down enter", false),
+    ] {
+        let (window, view) = setup_at(
+            cx,
+            Arc::new(TestPorts::default()),
+            size(px(width), px(720.)),
+        );
+        cx.run_until_parked();
+        let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+        let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+        visual.simulate_click(menu.center(), gpui_kit::Modifiers::default());
+        visual.run_until_parked();
+        visual.simulate_keystrokes(keys);
+        visual.run_until_parked();
+        view.read_with(cx, |main, _| {
+            assert_eq!(main.finder_open.is_open(), search);
+            assert_eq!(main.settings_window.is_some(), !search);
+        });
+    }
+}

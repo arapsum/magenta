@@ -37,9 +37,8 @@ impl MainView {
         let conversation = if self.tab.id.is_some() {
             self.tab.conversation.clone().into_any_element()
         } else {
-            let readiness = self.landing_readiness(cx);
-            let setup =
-                (!readiness.acknowledged).then_some((readiness, self.setup_checks_expanded));
+            let setup = (!crate::settings::setup_acknowledged(cx))
+                .then(|| (self.landing_readiness(cx), self.setup_checks_expanded));
             let name = self
                 .account_state
                 .connected()

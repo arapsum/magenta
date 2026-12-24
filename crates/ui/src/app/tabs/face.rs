@@ -44,3 +44,25 @@ impl RenderOnce for TabFace {
             })
     }
 }
+
+pub(super) fn menu_hint(hidden: usize, compact: bool) -> String {
+    let mut hint = match hidden {
+        0 => "All tabs".to_owned(),
+        1 => "All tabs · 1 hidden tab".to_owned(),
+        n => format!("All tabs · {n} hidden tabs"),
+    };
+    if compact {
+        hint.push_str(" · Search chats and account settings");
+    }
+    hint
+}
+
+#[test]
+fn menu_hint_preserves_overflow_counts_and_names_compact_navigation() {
+    assert_eq!(menu_hint(0, false), "All tabs");
+    assert_eq!(menu_hint(1, false), "All tabs · 1 hidden tab");
+    assert_eq!(
+        menu_hint(2, true),
+        "All tabs · 2 hidden tabs · Search chats and account settings"
+    );
+}

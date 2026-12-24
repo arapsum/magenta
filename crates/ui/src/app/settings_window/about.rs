@@ -218,7 +218,7 @@ fn location_setting(
 
 fn diagnostics_group(view: &Entity<SettingsWindow>, summary: String) -> SettingGroup {
     let view = view.clone();
-    SettingGroup::new().title("Diagnostics and feedback").item(
+    SettingGroup::new().title("Diagnostics").item(
         SettingItem::render(move |_, _, cx| {
             let copied = summary.clone();
             let view = view.clone();

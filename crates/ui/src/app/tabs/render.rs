@@ -144,7 +144,8 @@ impl RenderOnce for TabMenu {
             })
             .read(cx)
             .clone();
-        MainView::tab_menu(self.view, self.hidden, &focus)
+        let compact = window.viewport_size().width < MainView::SIDEBAR_MIN_WIDTH;
+        MainView::tab_menu(self.view, self.hidden, &focus, compact)
     }
 }
 
@@ -531,12 +532,13 @@ impl MainView {
         menu
     }
 
-    fn tab_menu(view: Entity<Self>, hidden: usize, focus: &FocusHandle) -> AnyElement {
-        let hint = match hidden {
-            0 => "All tabs".to_owned(),
-            1 => "All tabs · 1 hidden tab".to_owned(),
-            n => format!("All tabs · {n} hidden tabs"),
-        };
+    fn tab_menu(
+        view: Entity<Self>,
+        hidden: usize,
+        focus: &FocusHandle,
+        compact: bool,
+    ) -> AnyElement {
+        let hint = super::face::menu_hint(hidden, compact);
         Button::new("conversation-tab-menu")
             .debug_selector(|| "conversation-tab-menu".into())
             .ghost()
