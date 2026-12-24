@@ -1,8 +1,7 @@
-use std::fs::File;
 use std::path::Path;
 
 use super::DiskRoom;
-use crate::rooms::storage::PrivateDirectory;
+use crate::rooms::storage::{PrivateDirectory, RoomLock};
 use crate::rooms::{RoomError, is_hex};
 
 const MAX_STATE_BYTES: usize = 16 * 1024 * 1024;
@@ -10,7 +9,7 @@ const MAX_STATE_BYTES: usize = 16 * 1024 * 1024;
 pub(in crate::rooms) struct RoomFile {
     directory: PrivateDirectory,
     name: String,
-    _lock: File,
+    _lock: RoomLock,
 }
 
 impl RoomFile {

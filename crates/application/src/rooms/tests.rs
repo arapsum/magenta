@@ -97,6 +97,10 @@ fn single_use_invites_and_revocation_survive_restart() {
     );
 
     let owner_credential = owner.credentials().clone();
+    assert!(matches!(
+        RoomHost::resume(profile.path(), &owner_credential),
+        Err(RoomError::Conflict)
+    ));
     drop(host);
     assert_eq!(viewer.poll(), Err(RoomError::Unavailable));
     assert!(matches!(

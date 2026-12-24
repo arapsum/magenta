@@ -8,6 +8,16 @@ use std::path::{Component, Path};
 
 use super::RoomError;
 
+pub(super) struct RoomLock(File);
+
+impl Drop for RoomLock {
+    fn drop(&mut self) {
+        // A concurrent child process can briefly inherit the open file
+        // description. Release ownership before the next host binds.
+        let _ = self.0.unlock();
+    }
+}
+
 pub(super) struct PrivateDirectory {
     #[cfg(unix)]
     directory: File,
@@ -39,13 +49,13 @@ impl PrivateDirectory {
         Ok(())
     }
 
-    pub(super) fn lock(&self, name: &str) -> Result<File, RoomError> {
+    pub(super) fn lock(&self, name: &str) -> Result<RoomLock, RoomError> {
         let lock = self.open_file(name, true)?.ok_or(RoomError::Storage)?;
         lock.try_lock().map_err(|error| match error {
             std::fs::TryLockError::WouldBlock => RoomError::Conflict,
             std::fs::TryLockError::Error(_) => RoomError::Storage,
         })?;
-        Ok(lock)
+        Ok(RoomLock(lock))
     }
 
     pub(super) fn read(&self, name: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, RoomError> {
