@@ -141,7 +141,7 @@ impl DiffSource {
             return Ok(diff_result(path, area, String::new(), true, false));
         }
         let mut bytes = Vec::new();
-        File::open(file)
+        crate::context::open_document(&self.root, Path::new(path))
             .map_err(other)?
             .take(MAX_DIFF_FILE_BYTES + 1)
             .read_to_end(&mut bytes)
@@ -215,7 +215,8 @@ pub(super) fn apply_hunk(
         command.arg("--reverse");
     }
     success(git_output(command.arg("-").stdin(input))?)?;
-    if source.snapshot(&reviewed.path, reviewed.area)? != current {
+    let refreshed = DiffSource::new(source.root.clone(), index.clone(), &reviewed.path)?;
+    if refreshed.snapshot(&reviewed.path, reviewed.area)? != current {
         return Err(stale());
     }
     lock.publish(&copy, &index)
@@ -333,14 +334,14 @@ impl IndexLock {
         path.push(".lock");
         let path = PathBuf::from(path);
         let file = File::create_new(&path).map_err(|source| {
-            RepositoryError::new(
-                if source.kind() == io::ErrorKind::AlreadyExists {
-                    RepositoryErrorKind::Conflict
-                } else {
-                    RepositoryErrorKind::Other
-                },
-                source,
-            )
+            if source.kind() == io::ErrorKind::AlreadyExists {
+                error(
+                    RepositoryErrorKind::Conflict,
+                    "Another Git operation holds the index lock. Try again when it finishes.",
+                )
+            } else {
+                other(source)
+            }
         })?;
         Ok(Self {
             path,

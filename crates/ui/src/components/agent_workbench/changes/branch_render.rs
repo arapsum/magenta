@@ -1,6 +1,6 @@
 use super::*;
 use super::{
-    branches::BranchPreviewState,
+    branches::{BranchPreview, BranchPreviewState},
     filters::{kind_label, path_matches, status_marker},
     review::comment_location,
     review_render::{review_button, review_progress},
@@ -40,26 +40,11 @@ impl AgentWorkbench {
                 .into_any_element();
         };
 
-        let handoff_view = view.clone();
-        content = content
-            .when(!snapshot.files.is_empty(), |panel| {
-                panel.child(review_progress(
-                    review.reviewed.len(),
-                    snapshot.files.len(),
-                    cx,
-                ))
-            })
-            .child(
-                Button::new("open-pr-handoff")
-                    .debug_selector(|| "open-pr-handoff".into())
-                    .outline()
-                    .xsmall()
-                    .label("PR handoff")
-                    .on_click(move |_, window, cx| {
-                        handoff_view.update(cx, |workbench, cx| workbench.open_handoff(window, cx));
-                    })
-                    .map(|button| tabbable_button(button, true)),
-            );
+        content = content.child(self.render_branch_review_summary(
+            snapshot.files.len(),
+            view.clone(),
+            cx,
+        ));
 
         let query = self.change_query(cx);
         let matches = snapshot
@@ -118,6 +103,35 @@ impl AgentWorkbench {
                     })),
             )
             .into_any_element()
+    }
+
+    fn render_branch_review_summary(
+        &self,
+        total: usize,
+        view: Entity<Self>,
+        cx: &App,
+    ) -> impl IntoElement {
+        v_flex()
+            .flex_none()
+            .gap(px(5.))
+            .when(total > 0, |panel| {
+                panel.child(review_progress(
+                    self.branch_review.reviewed.len(),
+                    total,
+                    cx,
+                ))
+            })
+            .child(
+                Button::new("open-pr-handoff")
+                    .debug_selector(|| "open-pr-handoff".into())
+                    .outline()
+                    .xsmall()
+                    .label("PR handoff")
+                    .on_click(move |_, window, cx| {
+                        view.update(cx, |workbench, cx| workbench.open_handoff(window, cx));
+                    })
+                    .map(|button| tabbable_button(button, true)),
+            )
     }
 
     fn render_base_picker(&self, view: Entity<Self>, cx: &App) -> impl IntoElement {
@@ -262,30 +276,6 @@ impl AgentWorkbench {
             }
             BranchPreviewState::Message(message) => Self::changes_message(message, cx),
         };
-        let current = self
-            .branch_review
-            .changes
-            .as_ref()
-            .is_some_and(|changes| changes.comparison == preview.comparison);
-        let marked = self.branch_review.reviewed.contains(&preview.file.path);
-        let label = format!("Branch {} at {head}", preview.comparison.base);
-        let header = if let BranchPreviewState::Ready(editor, text) = &preview.state {
-            let line = usize::try_from(editor.read(cx).cursor_position().line).unwrap_or(0);
-            text.lines()
-                .take(line + 1)
-                .filter(|line| line.starts_with("@@ "))
-                .last()
-        } else {
-            None
-        };
-        let location = preview
-            .file
-            .path
-            .to_str()
-            .and_then(|path| comment_location(path, &label, header));
-        let reviewed_comparison = preview.comparison.clone();
-        let reviewed_file = preview.file.clone();
-        let mark = view.clone();
         let close = view.clone();
 
         Some(
@@ -350,30 +340,9 @@ impl AgentWorkbench {
                                 .text_ellipsis()
                                 .child(comparison),
                         )
-                        .when(
-                            current && !matches!(preview.state, BranchPreviewState::Loading),
-                            |header| {
-                                header.child(
-                                    h_flex()
-                                        .flex_wrap()
-                                        .gap(px(5.))
-                                        .when(preview.reviewable, |actions| {
-                                            actions.child(review_button(marked, move |_, _, cx| {
-                                                mark.update(cx, |workbench, cx| {
-                                                    workbench.toggle_branch_review(
-                                                        &reviewed_comparison,
-                                                        &reviewed_file,
-                                                        cx,
-                                                    );
-                                                });
-                                            }))
-                                        })
-                                        .when_some(location, |actions, location| {
-                                            actions
-                                                .child(self.comment_button(location, view.clone()))
-                                        }),
-                                )
-                            },
+                        .when_some(
+                            self.render_branch_review_controls(preview, &view, cx),
+                            |header, controls| header.child(controls),
                         )
                         .when_some(self.render_pending_comment(&view, cx), |header, input| {
                             header.child(input)
@@ -386,6 +355,62 @@ impl AgentWorkbench {
                         }),
                 )
                 .child(div().flex_1().min_h_0().min_w_0().child(content))
+                .into_any_element(),
+        )
+    }
+
+    fn render_branch_review_controls(
+        &self,
+        preview: &BranchPreview,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        if matches!(preview.state, BranchPreviewState::Loading)
+            || self
+                .branch_review
+                .changes
+                .as_ref()
+                .is_none_or(|changes| changes.comparison != preview.comparison)
+        {
+            return None;
+        }
+        let marked = self.branch_review.reviewed.contains(&preview.file.path);
+        let label = format!(
+            "Branch {} at {}",
+            preview.comparison.base,
+            short_oid(&preview.comparison.head_oid),
+        );
+        let header = if let BranchPreviewState::Ready(editor, text) = &preview.state {
+            let line = usize::try_from(editor.read(cx).cursor_position().line).unwrap_or(0);
+            text.lines()
+                .take(line.saturating_add(1))
+                .filter(|line| line.starts_with("@@ "))
+                .last()
+        } else {
+            None
+        };
+        let location = preview
+            .file
+            .path
+            .to_str()
+            .and_then(|path| comment_location(path, &label, header));
+        let comparison = preview.comparison.clone();
+        let file = preview.file.clone();
+        let mark = view.clone();
+        Some(
+            h_flex()
+                .flex_wrap()
+                .gap(px(5.))
+                .when(preview.reviewable, |actions| {
+                    actions.child(review_button(marked, move |_, _, cx| {
+                        mark.update(cx, |workbench, cx| {
+                            workbench.toggle_branch_review(&comparison, &file, cx)
+                        });
+                    }))
+                })
+                .when_some(location, |actions, location| {
+                    actions.child(self.comment_button(location, view.clone()))
+                })
                 .into_any_element(),
         )
     }

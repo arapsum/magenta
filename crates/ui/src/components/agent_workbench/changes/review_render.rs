@@ -1,3 +1,5 @@
+use magenta_core::RepositoryDiff;
+
 use super::{
     review::{area_name, comment_location},
     *,
@@ -32,36 +34,11 @@ impl AgentWorkbench {
             .flex_wrap()
             .gap(px(5.))
             .when(snapshot.hunk_staging, |buttons| {
-                let view = view.clone();
-                let snapshot = Arc::clone(snapshot);
-                let label = match snapshot.area {
-                    RepositoryDiffArea::Staged => "Unstage hunk",
-                    RepositoryDiffArea::Unstaged => "Stage hunk",
-                };
-                buttons.child(
-                    Button::new("move-reviewed-hunk")
-                        .debug_selector(|| "move-reviewed-hunk".into())
-                        .outline()
-                        .xsmall()
-                        .compact()
-                        .label(label)
-                        .accessibility_label(format!("{label} {}", selected_hunk + 1))
-                        .disabled(
-                            self.repository_operation.is_some()
-                                || self.git_review.load_task.is_some(),
-                        )
-                        .on_click(move |_, window, cx| {
-                            view.update(cx, |workbench, cx| {
-                                workbench.move_reviewed_hunk(
-                                    Arc::clone(&snapshot),
-                                    selected_hunk,
-                                    window,
-                                    cx,
-                                );
-                            });
-                        })
-                        .map(|button| tabbable_button(button, true)),
-                )
+                buttons.child(self.move_hunk_button(
+                    Arc::clone(snapshot),
+                    selected_hunk,
+                    view.clone(),
+                ))
             })
             .when(can_mark, |buttons| {
                 buttons.child(review_button(marked, move |_, _, cx| {
@@ -84,11 +61,15 @@ impl AgentWorkbench {
                 .border_color(cx.theme().border)
                 .child(buttons)
                 .when_some(
-                    self.git_review.action_error.clone().or_else(|| {
-                        (!self.explorer_open)
-                            .then(|| self.repository_error.clone())
-                            .flatten()
-                    }),
+                    self.git_review
+                        .action_error
+                        .as_ref()
+                        .or_else(|| {
+                            self.repository_error
+                                .as_ref()
+                                .filter(|_| !self.explorer_open)
+                        })
+                        .cloned(),
                     |panel, error| {
                         panel.child(
                             div()
@@ -108,6 +89,32 @@ impl AgentWorkbench {
                 })
                 .into_any_element(),
         )
+    }
+
+    fn move_hunk_button(
+        &self,
+        snapshot: Arc<RepositoryDiff>,
+        selected_hunk: usize,
+        view: Entity<Self>,
+    ) -> impl IntoElement {
+        let label = match snapshot.area {
+            RepositoryDiffArea::Staged => "Unstage hunk",
+            RepositoryDiffArea::Unstaged => "Stage hunk",
+        };
+        Button::new("move-reviewed-hunk")
+            .debug_selector(|| "move-reviewed-hunk".into())
+            .outline()
+            .xsmall()
+            .compact()
+            .label(label)
+            .accessibility_label(format!("{label} {}", selected_hunk + 1))
+            .disabled(self.repository_operation.is_some() || self.git_review.load_task.is_some())
+            .on_click(move |_, window, cx| {
+                view.update(cx, |workbench, cx| {
+                    workbench.move_reviewed_hunk(Arc::clone(&snapshot), selected_hunk, window, cx);
+                });
+            })
+            .map(|button| tabbable_button(button, true))
     }
 
     pub(super) fn comment_button(&self, location: String, view: Entity<Self>) -> impl IntoElement {
@@ -244,51 +251,59 @@ impl AgentWorkbench {
                         ),
                 )
                 .when(self.git_review.show_comments, |panel| {
-                    panel.child(
-                        v_flex()
-                            .id("review-comment-list")
-                            .max_h(px(138.))
-                            .overflow_y_scrollbar()
-                            .children(comments.iter().enumerate().map(|(index, comment)| {
-                                let view = view.clone();
-                                h_flex()
-                                    .gap(px(4.))
-                                    .child(
-                                        v_flex()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .text_size(px(11.))
-                                            .child(
-                                                div()
-                                                    .whitespace_nowrap()
-                                                    .text_ellipsis()
-                                                    .text_color(cx.theme().muted_foreground)
-                                                    .child(comment.location.clone()),
-                                            )
-                                            .child(div().child(comment.text.clone())),
-                                    )
-                                    .child(
-                                        Button::new(("remove-review-comment", index))
-                                            .ghost()
-                                            .xsmall()
-                                            .compact()
-                                            .icon(IconName::Close)
-                                            .accessibility_label("Remove review comment")
-                                            .on_click(move |_, _, cx| {
-                                                view.update(cx, |workbench, cx| {
-                                                    if index < workbench.git_review.comments.len() {
-                                                        workbench.git_review.comments.remove(index);
-                                                        cx.notify();
-                                                    }
-                                                });
-                                            })
-                                            .map(|button| tabbable_button(button, true)),
-                                    )
-                            })),
-                    )
+                    panel.child(self.render_review_comments(view, cx))
                 })
                 .into_any_element(),
         )
+    }
+
+    fn render_review_comments(&self, view: &Entity<Self>, cx: &App) -> impl IntoElement {
+        v_flex()
+            .id("review-comment-list")
+            .max_h(px(138.))
+            .overflow_y_scrollbar()
+            .children(
+                self.git_review
+                    .comments
+                    .iter()
+                    .enumerate()
+                    .map(|(index, comment)| {
+                        let view = view.clone();
+                        h_flex()
+                            .gap(px(4.))
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(px(11.))
+                                    .child(
+                                        div()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(comment.location.clone()),
+                                    )
+                                    .child(div().child(comment.text.clone())),
+                            )
+                            .child(
+                                Button::new(("remove-review-comment", index))
+                                    .ghost()
+                                    .xsmall()
+                                    .compact()
+                                    .icon(IconName::Close)
+                                    .accessibility_label("Remove review comment")
+                                    .on_click(move |_, _, cx| {
+                                        view.update(cx, |workbench, cx| {
+                                            if index < workbench.git_review.comments.len() {
+                                                workbench.git_review.comments.remove(index);
+                                                cx.notify();
+                                            }
+                                        });
+                                    })
+                                    .map(|button| tabbable_button(button, true)),
+                            )
+                    }),
+            )
     }
 }
 

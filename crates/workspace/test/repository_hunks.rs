@@ -144,3 +144,46 @@ fn hunk_reads_and_writes_never_invoke_filters_or_index_hooks() {
     assert!(!root.join("hook-ran").exists());
     assert!(!root.join(".git/index.lock").exists());
 }
+
+#[test]
+fn updates_only_the_selected_linked_worktree_index() {
+    let (main, base, edited) = fixture();
+    let linked = tempfile::tempdir().unwrap();
+    let root = linked.path();
+    git(
+        main.path(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "linked-review",
+            root.to_str().unwrap(),
+        ],
+    );
+    fs::write(root.join(FILE), &edited).unwrap();
+    let reviewed = diff(root, FILE, RepositoryDiffArea::Unstaged).unwrap();
+    apply_hunk(root, &reviewed, 0).unwrap();
+
+    assert_eq!(git(main.path(), &["show", &format!(":{FILE}")]), base);
+    assert_eq!(
+        git(root, &["show", &format!(":{FILE}")]),
+        base.replace("Line 2\n", "First edit\nInserted line\n"),
+    );
+    assert_eq!(fs::read_to_string(root.join(FILE)).unwrap(), edited);
+}
+
+#[cfg(unix)]
+#[test]
+fn untracked_symbolic_links_do_not_expose_target_contents() {
+    let (temp, _, _) = fixture();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("outside.txt");
+    fs::write(&target, "Outside project text").unwrap();
+    std::os::unix::fs::symlink(&target, temp.path().join("link.txt")).unwrap();
+
+    let review = diff(temp.path(), "link.txt", RepositoryDiffArea::Unstaged).unwrap();
+    assert!(review.binary);
+    assert!(review.unified_diff.is_empty());
+    assert!(!review.hunk_staging);
+}

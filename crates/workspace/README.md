@@ -45,13 +45,19 @@ commands stream start, stdout/stderr chunks, and terminal results.
 directory with the original object store and index. It keeps status from
 launching a repository filesystem monitor or clean filter on folder
 selection. Tracked files with configured external filters can make status
-unavailable. Check dirty submodule worktrees separately. Explicit staging,
-unstaging and commit operations retain their existing Git configuration.
+unavailable. Check dirty submodule worktrees separately.
+
+[Hunk staging](src/repository/working_diff.rs) validates the literal file
+path and the complete displayed patch against the selected index area.
+It holds the checkout's index lock, applies the selected hunk to an isolated
+index copy with hooks and external filters disabled, and publishes the copy
+after rechecking the source. [Tests](test/repository_hunks.rs) cover stale
+and injected diffs, split indexes and linked worktrees.
 
 [Branch review](src/repository/branches.rs) resolves a local base and HEAD
 to commit IDs. The change list starts at their merge base. A per-file diff
 uses those same revisions and literal paths, including the source of a
-rename. The UI never needs to switch branches to inspect the change.
+rename. The handoff reads commit subjects from the same pinned range.
 
 [Commit history](src/repository/history.rs) pins the current commit and
 reads local objects through an isolated Git directory. File history uses
