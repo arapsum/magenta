@@ -251,3 +251,47 @@ fn share_preview(
         .unwrap();
     reviewer.send(RoomAction::AddFinding{task_id:task_id.into(),path:diff.path,version:diff.version,range:LineRange{start:4,end:6},agent:None,text:"Validate the request before changing the task. Can we cover a missing title in a regression test?".into()}).unwrap();
 }
+
+#[test]
+#[ignore = "Render an isolated PTY beside the native board"]
+fn export_agent_workspace_previews() {
+    use std::time::{Duration, Instant};
+    for (appearance, name) in [
+        (AppearanceMode::Dark, "dark"),
+        (AppearanceMode::Light, "light"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("hono-crud");
+        std::fs::create_dir(&folder).unwrap();
+        let (mut cx, handle, view) = preview(appearance, (1500., 880.), false);
+        cx.update(|cx| crate::settings::update(|s| s.reduce_motion = true, cx));
+        cx.update_window(handle.into(), |_, w, cx| {
+            view.update(cx, |main, cx| {
+                sample_with_queue(main.task_store.as_ref(), &folder);
+                let project = main.project_for_history(folder.clone(), cx);
+                main.set_project(Some(project), w, cx);
+                main.open_kanban(w, cx);
+                main.review_test_agent(&folder, true, w, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-review-board"));
+        cx.allow_parking();
+        cx.update_window(handle.into(), |_, w, cx| w.click("agent-confirm", cx))
+            .unwrap();
+        let start = Instant::now();
+        while !view.read_with(&cx, |main, _| {
+            main.test_agent_output()
+                .is_some_and(|s| s.contains("Ready"))
+        }) {
+            assert!(start.elapsed() < Duration::from_secs(30));
+            cx.advance_clock(Duration::from_millis(30));
+            cx.run_until_parked();
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        save(&mut cx, handle, &format!("{name}-terminal-board"));
+        cx.update_window(handle.into(), |_, w, cx| w.click("agent-show-chat", cx))
+            .unwrap();
+        save(&mut cx, handle, &format!("{name}-chat-board"));
+    }
+}

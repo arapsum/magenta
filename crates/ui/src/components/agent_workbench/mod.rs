@@ -298,6 +298,11 @@ impl WorkbenchTab {
     }
 }
 
+enum Placement {
+    Standalone,
+    Docked,
+}
+
 pub struct AgentWorkbench {
     catalog: ProjectCatalog,
     repository: Arc<dyn RepositoryAccess>,
@@ -326,7 +331,7 @@ pub struct AgentWorkbench {
     session_generation: u64,
     next_load_generation: u64,
     refresh_pending: bool,
-    docked: bool,
+    placement: Placement,
     section: WorkbenchSection,
     changes_view: ChangesView,
     change_path_input: Entity<InputState>,

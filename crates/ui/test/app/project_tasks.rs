@@ -474,6 +474,9 @@ fn approved_task_prefills_a_local_agent_review_without_touching_the_chat(cx: &mu
     assert!(visual.debug_bounds("task-agent").is_none());
     click(&mut visual, "task-approve");
     click(&mut visual, "task-agent");
+    let agent = visual.debug_bounds("coding-agents").unwrap();
+    let inspector = visual.debug_bounds("project-tasks").unwrap();
+    assert!(agent.right() <= inspector.left() + px(1.));
     view.read_with(cx, |main, app| {
         let (folder, draft) = main.test_launch_draft(app).unwrap();
         assert_eq!(folder, Path::new("/test-project"));

@@ -305,7 +305,7 @@ impl AgentWorkbench {
         v_flex()
             .size_full()
             .min_h_0()
-            .when(!self.docked, |panel| {
+            .when(matches!(self.placement, Placement::Standalone), |panel| {
                 panel.child(
                     h_flex()
                         .w_full()

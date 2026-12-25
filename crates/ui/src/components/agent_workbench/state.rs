@@ -8,7 +8,7 @@ enum FileTarget {
 
 impl AgentWorkbench {
     pub(crate) const fn docked(mut self) -> Self {
-        self.docked = true;
+        self.placement = Placement::Docked;
         self
     }
 
@@ -84,7 +84,7 @@ impl AgentWorkbench {
             session_generation: 0,
             next_load_generation: 0,
             refresh_pending: false,
-            docked: false,
+            placement: Placement::Standalone,
             section: WorkbenchSection::Files,
             changes_view: ChangesView::WorkingTree,
             change_path_input,
