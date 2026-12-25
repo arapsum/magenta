@@ -16,6 +16,72 @@ fn start(transport: Transport) -> Protocol {
 }
 
 #[test]
+fn codex_never_reuses_an_unscoped_or_delayed_action_for_a_new_turn() {
+    let mut p = start(Transport::Codex);
+    p.phase = Phase::Running;
+    p.session = "t".into();
+    let request = json!({"threadId":"t","turnId":"new","itemId":"x"});
+    let mut item = json!({"threadId":"t","turnId":"old",
+        "item":{"type":"commandExecution","id":"x","command":"old command"}});
+    for id in 1..=3 {
+        // First the start response is still outstanding, then the action
+        // has the previous turn ID, then no turn ID.
+        if id == 3 {
+            item.as_object_mut().unwrap().remove("turnId");
+        }
+        p.codex_update("item/started", &item);
+        p.turn = Some("new".into());
+        p.incoming(
+            &json!(id),
+            "item/commandExecution/requestApproval",
+            &request,
+        )
+        .unwrap();
+        assert!(p.pending.is_empty());
+        assert!(p.outbox.last().unwrap().get("error").is_some());
+    }
+}
+
+#[test]
+fn codex_approvals_need_a_concrete_action_of_the_requested_kind() {
+    let mut p = start(Transport::Codex);
+    p.phase = Phase::Running;
+    p.session = "t".into();
+    p.turn = Some("r".into());
+    let command = "item/commandExecution/requestApproval";
+    let mut request =
+        json!({"threadId":"t","turnId":"r","itemId":"missing","reason":"Test changes"});
+    for bad in [
+        Value::Null,
+        json!("  "),
+        json!([]),
+        json!(["", "test"]),
+        json!(42),
+    ] {
+        request["command"] = bad;
+        p.incoming(&json!(1), command, &request).unwrap();
+        assert!(p.pending.is_empty());
+        assert!(p.outbox.last().unwrap().get("error").is_some());
+    }
+    request["command"] = Value::Null;
+    request["itemId"] = json!("x");
+    p.receive(br#"{"method":"item/started","params":{"threadId":"t","turnId":"r","item":{"id":"x","type":"fileChange","changes":[{"path":"src/main.rs"}]}}}"#).unwrap();
+    p.incoming(&json!(2), command, &request).unwrap();
+    assert!(p.pending.is_empty());
+    p.receive(br#"{"method":"item/started","params":{"threadId":"t","turnId":"r","item":{"id":"x","type":"commandExecution","command":["cargo","test"],"cwd":"/work"}}}"#).unwrap();
+    p.incoming(&json!(3), "item/fileChange/requestApproval", &request)
+        .unwrap();
+    assert!(p.pending.is_empty());
+    p.incoming(&json!(4), command, &request).unwrap();
+    assert_eq!(p.pending.len(), 1);
+    assert!(matches!(p.events.last(), Some(Event::Decision(d))
+        if d.detail.contains("cargo") && d.detail.contains("/work") && d.detail.contains("Test changes")));
+    p.receive(br#"{"method":"item/completed","params":{"threadId":"t","turnId":"r","item":{"id":"x","type":"commandExecution"}}}"#).unwrap();
+    p.incoming(&json!(5), command, &request).unwrap();
+    assert_eq!(p.pending.len(), 1);
+}
+
+#[test]
 fn codex_streams_only_once_and_scopes_permissions_to_the_current_turn() {
     let mut p = start(Transport::Codex);
     assert!(p.outbox[0].get("jsonrpc").is_none());

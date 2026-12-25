@@ -180,10 +180,18 @@ fn describe_field(key: &str, field: &Value) -> String {
     format!("{label}  {value}")
 }
 
-fn codex(method: &str, p: &Value, action: Option<&String>) -> Option<(String, String, Reply)> {
-    let title = match method {
-        "item/commandExecution/requestApproval" => "Run a command",
-        "item/fileChange/requestApproval" => "Apply file changes",
+fn command_present(value: &Value) -> bool {
+    let nonempty = |value: &Value| value.as_str().is_some_and(|s| !s.trim().is_empty());
+    nonempty(value)
+        || value.as_array().is_some_and(|args| {
+            args.first().is_some_and(nonempty) && args.iter().all(Value::is_string)
+        })
+}
+
+fn codex(method: &str, p: &Value, action: Option<&Value>) -> Option<(String, String, Reply)> {
+    let (title, field) = match method {
+        "item/commandExecution/requestApproval" => ("Run a command", "command"),
+        "item/fileChange/requestApproval" => ("Apply file changes", "changes"),
         "item/tool/requestUserInput" if items(&p["questions"]).count() == 1 => {
             let q = &p["questions"][0];
             if q["isSecret"] == true {
@@ -207,11 +215,26 @@ fn codex(method: &str, p: &Value, action: Option<&String>) -> Option<(String, St
     {
         return None;
     }
+    // Reasons and routing fields alone cannot identify an action. An
+    // ID-only request must refer to an item of the requested kind.
+    let target = if p[field].is_null() { action? } else { p };
+    let valid = match field {
+        "command" => command_present(&target[field]),
+        _ => target[field].as_array().is_some_and(|changes| {
+            !changes.is_empty()
+                && changes.iter().all(|change| {
+                    change["path"]
+                        .as_str()
+                        .is_some_and(|path| !path.trim().is_empty())
+                })
+        }),
+    };
+    if !valid {
+        return None;
+    }
     let mut detail = describe(p);
-    if p["command"].is_null()
-        && p["changes"].is_null()
-        && let Some(context) = action
-    {
+    if p[field].is_null() {
+        let context = describe(target)?;
         detail = Some(detail.map_or_else(|| context.clone(), |info| format!("{context}\n{info}")));
     }
     Some((

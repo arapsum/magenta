@@ -54,7 +54,7 @@ pub struct Protocol {
     choices: Vec<Choice>,
     models: Vec<Value>,
     streamed: Option<String>,
-    actions: std::collections::BTreeMap<String, String>,
+    actions: std::collections::BTreeMap<String, Value>,
 }
 
 fn items(value: &Value) -> impl Iterator<Item = &Value> {

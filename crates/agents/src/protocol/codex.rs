@@ -135,7 +135,7 @@ impl Protocol {
                 self.streamed = Some(string(&p["itemId"]));
                 self.message(false, &p["delta"]);
             }
-            "item/started" | "item/completed" => self.codex_item(method, &p["item"]),
+            "item/started" | "item/completed" => self.codex_item(method, p),
             "turn/completed" => {
                 if self.turn.as_ref().is_some_and(|id| p["turn"]["id"] != *id) {
                     return;
@@ -151,8 +151,10 @@ impl Protocol {
         }
     }
 
-    fn codex_item(&mut self, method: &str, item: &Value) {
+    fn codex_item(&mut self, method: &str, params: &Value) {
+        let item = &params["item"];
         let id = string(&item["id"]);
+        self.actions.remove(&id);
         let complete = method == "item/completed";
         let title = match item["type"].as_str() {
             Some("agentMessage") if complete => {
@@ -176,9 +178,15 @@ impl Protocol {
         };
         // App Server approval requests may refer to an item by ID alone.
         // Retain the proposed command or patch only for the active turn.
-        if complete {
-            self.actions.remove(&id);
-        } else if !id.is_empty() && self.actions.len() < 8 && id.len() <= 512 {
+        if !complete
+            && self
+                .turn
+                .as_ref()
+                .is_some_and(|turn| params["turnId"] == *turn)
+            && !id.is_empty()
+            && self.actions.len() < 8
+            && id.len() <= 512
+        {
             let detail = match item["type"].as_str() {
                 Some("fileChange") => Some(json!({"changes":item["changes"]})),
                 Some("commandExecution") => {
@@ -188,9 +196,8 @@ impl Protocol {
             };
             if let Some(action) = detail
                 && action.to_string().len() <= 32 * 1024
-                && let Some(text) = super::decisions::describe(&action)
             {
-                self.actions.insert(id.clone(), text);
+                self.actions.insert(id.clone(), action);
             }
         }
         let state = item["status"]
