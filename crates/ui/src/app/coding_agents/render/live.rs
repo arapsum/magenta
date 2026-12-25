@@ -33,7 +33,7 @@ impl Session {
             if self.state != State::Exited && !self.confirm_end {
                 body = body.child(self.view_switch(cx));
             }
-            body = body.child(if self.chat_view {
+            body = body.child(if self.chat_view() {
                 self.terminal_chat(cx)
             } else {
                 self.terminal_view(viewport, cx)
@@ -78,7 +78,7 @@ impl Session {
             );
         } else if let Some(d) = self.pending.first() {
             body = body.child(self.decision(d, cx));
-        } else if (self.terminal.is_none() || self.chat_view) && self.state != State::Exited {
+        } else if (self.terminal.is_none() || self.chat_view()) && self.state != State::Exited {
             body = body.child(self.composer(compact, cx));
         }
         body.into_any_element()
@@ -190,7 +190,7 @@ impl Session {
         } else {
             actions.child(button(
                 "agent-send",
-                if self.chat_view {
+                if self.chat_view() {
                     "Send to terminal"
                 } else {
                     "Send"
@@ -214,7 +214,7 @@ impl Session {
                         .w_full(),
                 ),
             )
-            .when(self.chat_view, |v| {
+            .when(self.chat_view(), |v| {
                 v.child(hint("Sends text and Enter to the running process.", cx))
             })
             .child(actions)

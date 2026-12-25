@@ -122,6 +122,55 @@ impl MainView {
         let desk = &self.coding_agents;
         let panel = desk.panel.as_ref()?;
         let compact = viewport.width < px(670.);
+        let session = desk.session();
+        let body = if let Some(s) = session {
+            s.render(compact, viewport, cx)
+        } else {
+            desk.launcher.as_ref()?.render(desk, compact, cx)
+        };
+        let panel = v_flex()
+            .id("coding-agents")
+            .debug_selector(|| "coding-agents".into())
+            .track_focus(&panel.focus)
+            .tab_group()
+            .key_context(if session.is_some_and(|s| s.terminal.is_some()) {
+                "CodingAgents TerminalSession"
+            } else {
+                "CodingAgents"
+            })
+            .on_action(
+                cx.listener(|main, _: &SwitchAgentView, w, cx| main.switch_agent_view(w, cx)),
+            )
+            .on_action(cx.listener(|main, _: &FoldAgents, w, cx| main.fold_agents(w, cx)))
+            .on_action(cx.listener(|main, _: &SendToAgent, w, cx| main.agent_submit(w, cx)))
+            .role(Role::Group)
+            .aria_label("Coding agents")
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
+            .text_size(px(13.))
+            .child(self.agent_header(cx))
+            .when(
+                desk.sessions.len() > usize::from(session.is_some()),
+                |panel| panel.child(self.agent_tabs(cx)),
+            )
+            .when(desk.storage_error, |panel| {
+                panel.child(
+                    hint(
+                        "Can’t save session history. Check the private profile and restart.",
+                        cx,
+                    )
+                    .px(px(12.))
+                    .py(px(4.)),
+                )
+            })
+            .child(body);
+        Some(panel.into_any_element())
+    }
+
+    fn agent_header(&self, cx: &Context<'_, Self>) -> AnyElement {
+        let desk = &self.coding_agents;
         let close = Button::new("agents-hide")
             .debug_selector(|| "agents-hide".into())
             .ghost()
@@ -130,13 +179,7 @@ impl MainView {
             .accessibility_label("Hide coding agents")
             .tooltip("Hide coding agents · Keep sessions running")
             .on_click(cx.listener(|main, _, w, cx| main.fold_agents(w, cx)));
-        let session = desk.session();
-        let body = if let Some(s) = session {
-            s.render(compact, viewport, cx)
-        } else {
-            desk.launcher.as_ref()?.render(desk, compact, cx)
-        };
-        let title = h_flex()
+        h_flex()
             .items_center()
             .gap(px(9.))
             .flex_none()
@@ -166,13 +209,13 @@ impl MainView {
                             .tooltip("Open project tools")
                             .accessibility_label("Open project tools")
                             .on_click(cx.listener(|main, _, w, cx| {
-                                main.open_workspace_section(WorkbenchSection::Files, w, cx)
+                                main.open_workspace_section(WorkbenchSection::Files, w, cx);
                             })),
                         true,
                     ))
                 },
             )
-            .when(session.is_some(), |row| {
+            .when(desk.session().is_some(), |row| {
                 row.child(button(
                     "agents-new",
                     if desk.launcher.is_some() {
@@ -186,46 +229,8 @@ impl MainView {
                     Self::new_agent_here,
                 ))
             })
-            .child(tabbable_button(close, true));
-        let panel = v_flex()
-            .id("coding-agents")
-            .debug_selector(|| "coding-agents".into())
-            .track_focus(&panel.focus)
-            .tab_group()
-            .key_context(if session.is_some_and(|s| s.terminal.is_some()) {
-                "CodingAgents TerminalSession"
-            } else {
-                "CodingAgents"
-            })
-            .on_action(
-                cx.listener(|main, _: &SwitchAgentView, w, cx| main.switch_agent_view(w, cx)),
-            )
-            .on_action(cx.listener(|main, _: &FoldAgents, w, cx| main.fold_agents(w, cx)))
-            .on_action(cx.listener(|main, _: &SendToAgent, w, cx| main.agent_submit(w, cx)))
-            .role(Role::Group)
-            .aria_label("Coding agents")
-            .size_full()
-            .min_w_0()
-            .min_h_0()
-            .overflow_hidden()
-            .text_size(px(13.))
-            .child(title)
-            .when(
-                desk.sessions.len() > usize::from(session.is_some()),
-                |panel| panel.child(self.agent_tabs(cx)),
-            )
-            .when(desk.storage_error, |panel| {
-                panel.child(
-                    hint(
-                        "Can’t save session history. Check the private profile and restart.",
-                        cx,
-                    )
-                    .px(px(12.))
-                    .py(px(4.)),
-                )
-            })
-            .child(body);
-        Some(panel.into_any_element())
+            .child(tabbable_button(close, true))
+            .into_any_element()
     }
 
     fn new_agent_here(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

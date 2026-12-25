@@ -16,6 +16,12 @@ impl State {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TerminalView {
+    Direct,
+    Chat,
+}
+
 pub(super) struct Session {
     pub id: u64,
     pub launch: Launch,
@@ -32,7 +38,7 @@ pub(super) struct Session {
     pub review: Option<changes::Review>,
     pub log: transcript::Log,
     pub scroll: ScrollHandle,
-    pub chat_view: bool,
+    terminal_view: TerminalView,
     pub terminal: Option<Parser<Replies>>,
     pub surface_focus: FocusHandle,
     pub end_focus: FocusHandle,
@@ -44,6 +50,27 @@ pub(super) struct Session {
 }
 
 impl Session {
+    pub const fn chat_view(&self) -> bool {
+        matches!(self.terminal_view, TerminalView::Chat)
+    }
+
+    pub const fn toggle_view(&mut self) {
+        self.terminal_view = match self.terminal_view {
+            TerminalView::Chat => TerminalView::Direct,
+            TerminalView::Direct => TerminalView::Chat,
+        };
+    }
+
+    fn new_draft(draft: String, window: &mut Window, cx: &mut App) -> Entity<TextareaState> {
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .placeholder("Message the agent…")
+        });
+        input.update(cx, |v, cx| v.set_value(draft, window, cx));
+        input
+    }
+
     pub fn start(
         id: u64,
         launch: Launch,
@@ -52,12 +79,7 @@ impl Session {
         window: &mut Window,
         cx: &mut Context<'_, MainView>,
     ) -> Self {
-        let input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(2)
-                .placeholder("Message the agent…")
-        });
-        input.update(cx, |v, cx| v.set_value(draft, window, cx));
+        let input = Self::new_draft(draft, window, cx);
         let terminal = (launch.profile().transport == Transport::Terminal).then(display);
         let surface_focus = cx.focus_handle().tab_stop(true);
         let keys = terminal
@@ -145,7 +167,7 @@ impl Session {
             review: None,
             log: transcript::Log::default(),
             scroll: ScrollHandle::new(),
-            chat_view: false,
+            terminal_view: TerminalView::Direct,
             terminal,
             surface_focus,
             end_focus: cx.focus_handle().tab_stop(true),
@@ -238,7 +260,7 @@ impl Session {
         if self.state == State::Exited && self.review.is_none() {
             self.end_focus.focus(window, cx);
         } else if self.review.is_some()
-            || (self.terminal.is_some() && !self.chat_view)
+            || (self.terminal.is_some() && !self.chat_view())
             || self.pending.first().is_some_and(|d| !d.question)
         {
             self.surface_focus.focus(window, cx);

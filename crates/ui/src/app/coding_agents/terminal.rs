@@ -92,7 +92,7 @@ pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) ->
             let Some(session) = desk.current() else {
                 return;
             };
-            if session.chat_view
+            if session.chat_view()
                 || session.surface_focus != focus
                 || session.state == State::Exited
                 || session.review.is_some()

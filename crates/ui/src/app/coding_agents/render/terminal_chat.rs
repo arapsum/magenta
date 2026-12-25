@@ -21,7 +21,7 @@ impl Session {
             (true, "agent-show-chat", "Chat", Glyph::MessageSquare),
             (false, "agent-show-terminal", "Terminal", Glyph::Terminal),
         ] {
-            let selected = self.chat_view == chat;
+            let selected = self.chat_view() == chat;
             let tab = Button::new(id)
                 .debug_selector(move || id.into())
                 .small()
@@ -63,7 +63,7 @@ impl Session {
     }
 
     pub(in crate::app::coding_agents) fn submit_terminal(&mut self, w: &mut Window, cx: &mut App) {
-        if !self.chat_view || self.state != State::Ready {
+        if !self.chat_view() || self.state != State::Ready {
             return;
         }
         let Some(parser) = self.terminal.as_mut() else {
@@ -116,7 +116,7 @@ impl MainView {
             return;
         };
         parser.screen_mut().set_scrollback(0);
-        s.chat_view = !s.chat_view;
+        s.toggle_view();
         s.focus(window, cx);
         cx.notify();
     }
