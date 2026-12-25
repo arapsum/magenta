@@ -13,14 +13,28 @@ const SPLIT_WIDTH: Pixels = px(720.);
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
-pub(super) struct Back;
+struct Back;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
-pub(super) enum CatalogAction {
+enum CatalogAction {
     Previous,
     Next,
     Open,
+}
+
+pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
+    let search = Some("AgentSearch > Input");
+    cx.bind_keys([
+        KeyBinding::new("up", CatalogAction::Previous, search),
+        KeyBinding::new("down", CatalogAction::Next, search),
+        KeyBinding::new("enter", CatalogAction::Open, search),
+        KeyBinding::new(
+            "escape",
+            Back,
+            Some("WorkspaceConfiguration || (AgentSearch > Input)"),
+        ),
+    ]);
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]

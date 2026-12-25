@@ -12,7 +12,7 @@ fn symbol(p: &Profile) -> Icon {
 impl MainView {
     fn catalog_action(
         &mut self,
-        action: &CatalogAction,
+        action: CatalogAction,
         w: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
@@ -26,7 +26,7 @@ impl MainView {
         match action {
             CatalogAction::Open => c.show_profile(c.selected, w, cx),
             CatalogAction::Previous | CatalogAction::Next => {
-                let next = if *action == CatalogAction::Next {
+                let next = if action == CatalogAction::Next {
                     (row + 1).min(matches.len() - 1)
                 } else {
                     row.saturating_sub(1)
@@ -49,7 +49,9 @@ impl MainView {
         if !compact || !c.detail || selected.is_none() {
             let list = v_flex()
                 .key_context("AgentSearch")
-                .on_action(cx.listener(Self::catalog_action))
+                .on_action(cx.listener(|main, action: &CatalogAction, w, cx| {
+                    main.catalog_action(*action, w, cx);
+                }))
                 .h_full()
                 .min_h_0()
                 .min_w_0()
