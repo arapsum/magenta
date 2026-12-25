@@ -5,6 +5,7 @@ pub(super) struct Log {
     entries: Vec<Entry>,
     bytes: usize,
     clipped: bool,
+    finished: bool,
 }
 
 enum Entry {
@@ -30,15 +31,22 @@ impl Log {
         })
     }
 
-    pub fn finish(&self, cx: &mut App) {
+    pub fn finish(&mut self, cx: &mut App) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
         if let Some(Entry::Text { text, body, .. }) = self.entries.last() {
             body.finish(text, cx);
         }
     }
 
     pub fn message(&mut self, user: bool, chunk: &str, cx: &mut App) {
-        if !matches!(self.entries.last(),Some(Entry::Text{user:u,..}) if *u==user) {
+        if self.finished
+            || !matches!(self.entries.last(), Some(Entry::Text {user:u, ..}) if *u == user)
+        {
             self.finish(cx);
+            self.finished = false;
             self.entries.push(Entry::Text {
                 user,
                 text: String::new(),
@@ -66,18 +74,16 @@ impl Log {
     }
 
     pub fn tool(&mut self, id: String, title: &str, state: &str, cx: &mut App) {
+        let id = if id.len() <= 512 { id } else { String::new() };
         let title: String = title.chars().take(500).collect();
         let state: String = state.chars().take(48).collect();
         if let Some(Entry::Tool {
             title: old,
             state: status,
             ..
-        }) = self
-            .entries
-            .iter_mut()
-            .rev()
-            .find(|entry| matches!(entry,Entry::Tool{id:key,..} if key==&id))
-        {
+        }) = self.entries.iter_mut().rev().find(
+            |entry| matches!(entry, Entry::Tool { id:key, .. } if !id.is_empty() && key == &id),
+        ) {
             if !title.is_empty() {
                 *old = title;
             }
@@ -145,13 +151,20 @@ impl Log {
                         "completed" => cx.theme().success,
                         _ => muted,
                     };
+                    let label = match state.as_str() {
+                        "completed" => "Done".into(),
+                        "in_progress" | "inProgress" => "Running".into(),
+                        "failed" => "Failed".into(),
+                        "pending" => "Pending".into(),
+                        _ => state.replace('_', " "),
+                    };
                     log = log.child(
                         h_flex()
                             .gap(px(8.))
                             .min_w_0()
                             .flex_none()
                             .text_size(px(12.))
-                            .child(div().text_color(color).child(state.replace('_', " ")))
+                            .child(div().text_color(color).child(label))
                             .child(div().min_w_0().flex_1().child(title.clone())),
                     );
                 }

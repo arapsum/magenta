@@ -27,7 +27,7 @@ def message(text):
 if sys.stdin.isatty():
     print("\033[1;35mTest agent\033[0m  •  Ready")
     for line in sys.stdin:
-        print("Received " + line.strip())
+        print("Received " + line.strip().replace("\x1b", "<Escape>"))
 else:
     result(read(), protocolVersion=1, agentCapabilities=dict(loadSession=True))
     result(read(), sessionId="fixture", configOptions=[

@@ -72,17 +72,52 @@ fn line(screen: &Screen, row: u16) -> StyledText {
     StyledText::new(SharedString::from(text)).with_highlights(styles)
 }
 
+// Terminal shortcuts such as Ctrl+P, Tab and Escape belong to the CLI.
+// Intercept them before application actions only while this PTY has focus.
+pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) -> Subscription {
+    let target = cx.weak_entity();
+    cx.intercept_keystrokes(move |event, window, cx| {
+        if !focus.is_focused(window) {
+            return;
+        }
+        let key = &event.keystroke;
+        if key.modifiers.platform && key.key != "v" {
+            return;
+        }
+        _ = target.update(cx, |main, cx| {
+            let desk = &mut main.coding_agents;
+            if !desk.visible() {
+                return;
+            }
+            let Some(session) = desk.current() else {
+                return;
+            };
+            if session.surface_focus != focus || session.review.is_some() || session.confirm_end {
+                return;
+            }
+            if key.modifiers.shift && key.key == "escape" {
+                main.fold_agents(window, cx);
+            } else if session.state != State::Exited {
+                session.terminal_key(key, cx);
+            }
+            cx.stop_propagation();
+            window.prevent_default();
+            cx.notify();
+        });
+    })
+}
+
 impl Session {
     pub fn terminal_view(&self, _viewport: Size<Pixels>, cx: &Context<'_, MainView>) -> AnyElement {
         let screen = self.terminal.as_ref().expect("terminal session").screen();
         let view = cx.entity();
         let id = self.id;
         let dims = screen.size();
-        let focus = self.terminal_focus.clone();
+        let focus = self.surface_focus.clone();
         let terminal = v_flex()
             .id(("agent-terminal", id))
             .key_context("AgentTerminal")
-            .track_focus(&self.terminal_focus)
+            .track_focus(&self.surface_focus)
             .flex_1()
             .min_h_0()
             .min_w_0()
@@ -93,16 +128,6 @@ impl Session {
             .line_height(px(LINE))
             .bg(rgb(0x12_12_16_u32))
             .on_mouse_down(MouseButton::Left, move |_, w, cx| focus.focus(w, cx))
-            .on_key_down(cx.listener(|main, event: &gpui_kit::KeyDownEvent, w, cx| {
-                if let Some(s) = main.coding_agents.current()
-                    && s.terminal_focus.is_focused(w)
-                {
-                    s.terminal_key(&event.keystroke, cx);
-                    cx.stop_propagation();
-                    w.prevent_default();
-                    cx.notify();
-                }
-            }))
             .on_scroll(cx.listener(|main, event: &gpui_kit::ScrollEvent, _, cx| {
                 if let Some(s) = main.coding_agents.current()
                     && let Some(parser) = &mut s.terminal
@@ -171,7 +196,9 @@ impl Session {
                     .flex_1()
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!("{cols} × {rows}")),
+                    .min_w_0()
+                    .truncate()
+                    .child(format!("{cols} × {rows}  ·  Shift+Esc to hide")),
             )
             .when(has_draft, |row| {
                 row.child(render::button(
@@ -252,6 +279,19 @@ fn key_bytes(key: &Keystroke, app: bool) -> Vec<u8> {
         "tab" if mods.shift => "\x1b[Z",
         "tab" => "\t",
         "space" => " ",
+        "insert" => "\x1b[2~",
+        "f1" => "\x1bOP",
+        "f2" => "\x1bOQ",
+        "f3" => "\x1bOR",
+        "f4" => "\x1bOS",
+        "f5" => "\x1b[15~",
+        "f6" => "\x1b[17~",
+        "f7" => "\x1b[18~",
+        "f8" => "\x1b[19~",
+        "f9" => "\x1b[20~",
+        "f10" => "\x1b[21~",
+        "f11" => "\x1b[23~",
+        "f12" => "\x1b[24~",
         "delete" => "\x1b[3~",
         "pageup" => "\x1b[5~",
         "pagedown" => "\x1b[6~",

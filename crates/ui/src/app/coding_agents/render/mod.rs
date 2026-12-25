@@ -121,7 +121,7 @@ impl MainView {
             .small()
             .icon(IconName::Close)
             .accessibility_label("Hide coding agents")
-            .tooltip("Hide (Esc) · Keep sessions running")
+            .tooltip("Hide coding agents · Keep sessions running")
             .on_click(cx.listener(|main, _, w, cx| main.fold_agents(w, cx)));
         let session = desk.session();
         let body = if let Some(s) = session {
@@ -178,9 +178,10 @@ impl MainView {
             .overflow_hidden()
             .text_size(px(13.))
             .child(title)
-            .when(!desk.sessions.is_empty(), |panel| {
-                panel.child(self.agent_tabs(cx))
-            })
+            .when(
+                desk.sessions.len() > usize::from(session.is_some()),
+                |panel| panel.child(self.agent_tabs(cx)),
+            )
             .when(desk.storage_error, |panel| {
                 panel.child(
                     hint(

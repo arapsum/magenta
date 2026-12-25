@@ -220,7 +220,11 @@ impl Session {
                 move |main, w, cx| main.decide_agent(serial, Answer::AllowOnce, w, cx),
             )
         };
-        let text = format!("{} · {} pending", d.title, self.pending.len());
+        let text = if self.pending.len() > 1 {
+            format!("{} · {} pending", d.title, self.pending.len())
+        } else {
+            d.title.clone()
+        };
         v_flex()
             .flex_none()
             .gap(px(8.))
@@ -229,8 +233,9 @@ impl Session {
             .border_color(cx.theme().warning.opacity(0.6))
             .bg(cx.theme().warning.opacity(0.04))
             .id("agent-decision")
+            .track_focus(&self.surface_focus)
             .role(Role::Status)
-            .child(div().font_semibold().child(text))
+            .child(div().font_semibold().truncate().child(text))
             .child(
                 div()
                     .id(("agent-permission", serial))

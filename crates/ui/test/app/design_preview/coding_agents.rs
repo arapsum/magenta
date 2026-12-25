@@ -48,6 +48,23 @@ fn export_coding_agent_previews() {
             cx.update_window(handle.into(), |_, w, cx| w.click("agents-hide", cx))
                 .unwrap();
             save(&mut cx, handle, &format!("{name}-folded"));
+            cx.update_window(handle.into(), |_, w, cx| {
+                view.update(cx, |main, cx| {
+                    main.review_test_agent(dir.path(), true, w, cx);
+                });
+            })
+            .unwrap();
+            cx.run_until_parked();
+            cx.update_window(handle.into(), |_, w, cx| w.click("agent-confirm", cx))
+                .unwrap();
+            let start = Instant::now();
+            while !view.read_with(&cx, |main, _| {
+                main.test_agent_output()
+                    .is_some_and(|text| text.contains("Ready"))
+            }) {
+                advance(&cx, start);
+            }
+            save(&mut cx, handle, &format!("{name}-terminal"));
         }
     }
 }

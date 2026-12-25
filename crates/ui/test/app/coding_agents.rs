@@ -74,8 +74,10 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
         Some("Review the new health endpoint.")
     );
     assert_eq!(view.read_with(cx, |main, _| main.test_agent_output()), None);
+    assert_eq!(view.read_with(cx, |main, _| main.test_agent_bookmarks()), 0);
     click(&mut visual, "agent-send");
     wait(cx, |cx| view.read_with(cx, |main, _| main.has_attention()));
+    assert_eq!(view.read_with(cx, |main, _| main.test_agent_bookmarks()), 1);
     click(&mut visual, "agents-hide");
     assert!(visual.debug_bounds("agent-restore").is_some());
     visual.simulate_keystrokes("f8");
@@ -119,13 +121,18 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
                 .is_some_and(|s| s.contains("Ready"))
         })
     });
-    visual.simulate_keystrokes("h i enter");
+    visual.simulate_keystrokes("h i escape enter");
     wait(cx, |cx| {
         view.read_with(cx, |main, _| {
-            main.test_agent_output()
-                .is_some_and(|s| s.contains("Received hi") && !s.contains("health endpoint"))
+            main.test_agent_output().is_some_and(|s| {
+                s.contains("Received hi<Escape>") && !s.contains("health endpoint")
+            })
         })
     });
+    visual.simulate_keystrokes("shift-escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_none());
+    click(&mut visual, "agent-restore");
     click(&mut visual, "agent-end");
     click(&mut visual, "agent-end-now");
     wait(cx, |cx| {

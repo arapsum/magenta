@@ -44,6 +44,10 @@ impl MainView {
         ))
     }
 
+    pub(in crate::app) fn test_agent_bookmarks(&self) -> usize {
+        self.coding_agents.library.recent().len()
+    }
+
     pub(in crate::app) fn test_agent_draft(&self, cx: &App) -> Option<String> {
         self.coding_agents
             .session()

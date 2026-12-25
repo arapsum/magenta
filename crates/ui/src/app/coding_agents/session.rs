@@ -1,5 +1,5 @@
 use super::*;
-use magenta_agents::terminal::Parser;
+use magenta_agents::terminal::{Parser, Replies, display};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum State {
@@ -32,9 +32,10 @@ pub(super) struct Session {
     pub review: Option<changes::Review>,
     pub log: transcript::Log,
     pub scroll: ScrollHandle,
-    pub terminal: Option<Parser>,
-    pub terminal_focus: FocusHandle,
+    pub terminal: Option<Parser<Replies>>,
+    pub surface_focus: FocusHandle,
     pub confirm_end: bool,
+    _terminal_keys: Option<Subscription>,
     _reader: Task<()>,
 }
 
@@ -53,26 +54,46 @@ impl Session {
                 .placeholder("Message the agent…")
         });
         input.update(cx, |v, cx| v.set_value(draft, window, cx));
-        let terminal = (launch.profile().transport == Transport::Terminal)
-            .then(|| Parser::new(Parser::DEFAULT_ROWS, Parser::DEFAULT_COLS, 2000));
+        let terminal = (launch.profile().transport == Transport::Terminal).then(display);
+        let surface_focus = cx.focus_handle().tab_stop(true);
+        let keys = terminal
+            .as_ref()
+            .map(|_| terminal::key_handler(surface_focus.clone(), cx));
+        let resumed = resume.is_some();
+        let mut recorded = false;
         let (control, events) = magenta_agents::connect(launch.clone(), resume);
-        let reader = cx.spawn(async move |view, cx| {
+        let reader = cx.spawn_in(window, async move |view, cx| {
             while let Ok(event) = events.recv().await {
                 let ended = view
-                    .update(cx, |main, cx| {
+                    .update_in(cx, |main, window, cx| {
                         let desk = &mut main.coding_agents;
                         let visible = desk.visible() && desk.active == Some(id);
                         let Some(session) = desk.sessions.iter_mut().find(|s| s.id == id) else {
                             return true;
                         };
-                        let first = session.bookmark.is_none();
+                        let before = session.pending.first().map(|d| d.serial);
+                        let mut prompted = false;
                         for next in std::iter::once(event)
                             .chain(std::iter::from_fn(|| events.try_recv().ok()).take(96))
                         {
+                            prompted |= matches!(next, Event::Message { user: true, .. });
                             session.accept(next, visible, cx);
                         }
+                        if before != session.pending.first().map(|d| d.serial) {
+                            session
+                                .answer
+                                .update(cx, |v, cx| v.set_value("", window, cx));
+                            if visible && !session.confirm_end {
+                                session.focus(window, cx);
+                            }
+                        }
                         let ended = session.state == State::Exited;
-                        if first && let Some(bookmark) = session.bookmark.clone() {
+                        // A fresh idle connection may have no durable history yet.
+                        if !recorded
+                            && (resumed || prompted)
+                            && let Some(bookmark) = session.bookmark.clone()
+                        {
+                            recorded = true;
                             let old = desk.library.clone();
                             desk.library.remember(bookmark);
                             desk.save(old, cx);
@@ -110,7 +131,8 @@ impl Session {
             log: transcript::Log::default(),
             scroll: ScrollHandle::new(),
             terminal,
-            terminal_focus: cx.focus_handle().tab_stop(true),
+            surface_focus,
+            _terminal_keys: keys,
             confirm_end: false,
             _reader: reader,
         }
@@ -137,6 +159,10 @@ impl Session {
             Event::Output(bytes) => {
                 if let Some(parser) = &mut self.terminal {
                     parser.process(&bytes);
+                    let reply = parser.callbacks_mut().take();
+                    if !reply.is_empty() {
+                        self.send(Command::Keys(reply));
+                    }
                 }
             }
             Event::Choices(choices) => self.choices = choices,
@@ -184,8 +210,8 @@ impl Session {
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        if self.terminal.is_some() {
-            self.terminal_focus.focus(window, cx);
+        if self.terminal.is_some() || self.pending.first().is_some_and(|d| !d.question) {
+            self.surface_focus.focus(window, cx);
         } else if self.pending.first().is_some_and(|d| d.question) {
             self.answer.focus_handle(cx).focus(window, cx);
         } else {
