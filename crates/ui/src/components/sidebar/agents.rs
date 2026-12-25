@@ -60,6 +60,7 @@ impl AgentRow {
                             .flex_1()
                             .min_w_0()
                             .truncate()
+                            .text_ellipsis_start()
                             .text_size(px(13.))
                             .child(format!("{} · {folder}", self.name)),
                     )

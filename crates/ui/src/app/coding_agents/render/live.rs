@@ -77,9 +77,23 @@ impl Session {
                     )),
             );
         } else if let Some(d) = self.pending.first() {
-            body = body.child(self.decision(d, cx));
-        } else if (self.terminal.is_none() || self.chat_view()) && self.state != State::Exited {
-            body = body.child(self.composer(compact, cx));
+            body = body.child(self.decision(d, window.viewport_size().height, cx));
+        } else if self.terminal.is_none() || self.chat_view() {
+            if self.state != State::Exited {
+                body = body.child(self.composer(compact, cx));
+            } else if !self.input.read(cx).value().is_empty() {
+                body = body.child(
+                    h_flex()
+                        .flex_none()
+                        .px(px(12.))
+                        .py(px(8.))
+                        .gap(px(8.))
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .child(hint("Unsent message", cx).flex_1())
+                        .child(self.copy_draft(cx)),
+                );
+            }
         }
         body.into_any_element()
     }
@@ -220,9 +234,39 @@ impl Session {
             .child(actions)
             .into_any_element()
     }
+}
 
-    fn decision(&self, d: &Decision, cx: &Context<'_, MainView>) -> AnyElement {
-        let serial = d.serial;
+impl MainView {
+    // Capture input paging before the text area consumes it. Leave normal
+    // editing alone when the decision details already fit.
+    fn page_agent_detail(&self, target: (u64, u64), direction: f32, cx: &mut Context<'_, Self>) {
+        let Some(session) = self.coding_agents.session() else {
+            return;
+        };
+        let scroll = &session.decision_scroll;
+        if scroll.max_offset().y == px(0.)
+            || session
+                .pending
+                .first()
+                .is_none_or(|d| (session.id, d.serial) != target)
+        {
+            return;
+        }
+        let delta = (scroll.bounds().size.height - px(19.)).max(px(19.)) * direction;
+        let mut offset = scroll.offset();
+        offset.y = (offset.y + delta).clamp(-scroll.max_offset().y, px(0.));
+        scroll.set_offset(offset);
+        cx.stop_propagation();
+        cx.notify();
+    }
+}
+
+impl Session {
+    fn decision(&self, d: &Decision, height: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
+        let (id, serial) = (self.id, d.serial);
+        // Reserve space for both headers, session tabs, actions and validation.
+        let reserve = if d.question { 392. } else { 300. };
+        let detail_height = (height - px(reserve)).clamp(px(38.), px(154.));
         let scroll = self.decision_scroll.clone();
         let overflow = scroll.max_offset().y > px(0.);
         let text = if self.pending.len() > 1 {
@@ -237,7 +281,7 @@ impl Session {
             .border_t_1()
             .border_color(cx.theme().warning.opacity(0.6))
             .bg(cx.theme().warning.opacity(0.04))
-            .id("agent-decision")
+            .id(("agent-decision", id))
             .track_focus(&self.surface_focus)
             .role(Role::Status)
             .aria_label(format!(
@@ -245,28 +289,17 @@ impl Session {
                 self.launch.folder().display(),
                 d.detail
             ))
-            .on_key_down(
-                cx.listener(move |main, event: &gpui_kit::KeyDownEvent, _, cx| {
-                    let delta = match event.keystroke.key.as_str() {
-                        "pageup" => px(133.),
-                        "pagedown" => px(-133.),
-                        _ => return,
-                    };
-                    if let Some(session) = main.coding_agents.session()
-                        && session
-                            .pending
-                            .first()
-                            .is_some_and(|active| active.serial == serial)
-                    {
-                        let scroll = &session.decision_scroll;
-                        let mut offset = scroll.offset();
-                        offset.y = (offset.y + delta).clamp(-scroll.max_offset().y, px(0.));
-                        scroll.set_offset(offset);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }
-                }),
-            )
+            .key_context("AgentDecision")
+            .capture_action(cx.listener(
+                move |main, _: &gpui_kit::component::input::MovePageUp, _, cx| {
+                    main.page_agent_detail((id, serial), 1., cx);
+                },
+            ))
+            .capture_action(cx.listener(
+                move |main, _: &gpui_kit::component::input::MovePageDown, _, cx| {
+                    main.page_agent_detail((id, serial), -1., cx);
+                },
+            ))
             .child(
                 h_flex()
                     .gap(px(6.))
@@ -287,7 +320,7 @@ impl Session {
                     .child(
                         div()
                             .id(("agent-permission", serial))
-                            .max_h(px(154.))
+                            .max_h(detail_height)
                             .track_scroll(&self.decision_scroll)
                             .overflow_y_scroll()
                             .pr(px(10.))
@@ -325,7 +358,7 @@ impl Session {
     }
 
     fn decision_actions(&self, d: &Decision, cx: &Context<'_, MainView>) -> AnyElement {
-        let serial = d.serial;
+        let target = (self.id, d.serial);
         let submit = if d.question {
             button(
                 "agent-reply",
@@ -334,12 +367,14 @@ impl Session {
                 true,
                 cx,
                 move |main, w, cx| {
-                    let Some(s) = main.coding_agents.session() else {
+                    let Some(s) = main.coding_agents.session().filter(|s| {
+                        s.id == target.0 && s.pending.first().is_some_and(|d| d.serial == target.1)
+                    }) else {
                         return;
                     };
                     let text = s.answer.read(cx).value().to_string();
                     if !text.trim().is_empty() {
-                        main.decide_agent(serial, Answer::Text(text), w, cx);
+                        main.decide_agent(target, Answer::Text(text), w, cx);
                     }
                 },
             )
@@ -350,10 +385,11 @@ impl Session {
                 true,
                 true,
                 cx,
-                move |main, w, cx| main.decide_agent(serial, Answer::AllowOnce, w, cx),
+                move |main, w, cx| main.decide_agent(target, Answer::AllowOnce, w, cx),
             )
         };
         h_flex()
+            .id(("agent-decision-actions", d.serial))
             .gap(px(5.))
             .flex_wrap()
             .child(stop(self, cx))
@@ -364,7 +400,7 @@ impl Session {
                 false,
                 true,
                 cx,
-                move |main, w, cx| main.decide_agent(serial, Answer::Decline, w, cx),
+                move |main, w, cx| main.decide_agent(target, Answer::Decline, w, cx),
             ))
             .child(submit)
             .into_any_element()

@@ -211,7 +211,11 @@ impl MainView {
         let target = row.target;
         let mut status = row.status.to_owned();
         if row.active {
-            status.push_str(" · Focused tab");
+            status.push_str(if matches!(target, SessionTarget::Agent(_)) {
+                " · Focused agent"
+            } else {
+                " · Focused tab"
+            });
         } else if row.closed {
             status.push_str(" · Closed tab");
         }

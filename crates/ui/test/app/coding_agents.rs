@@ -1,5 +1,8 @@
 use super::{reuse_prompt::click, *};
-use gpui_kit::VisualTestContext;
+use gpui_kit::{
+    Modifiers, VisualTestContext,
+    test::{TestQueryExt as _, TestWindowExt as _},
+};
 use std::time::{Duration, Instant};
 
 fn press_enter(visual: &mut VisualTestContext) {
@@ -112,7 +115,16 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
             main.review_test_agent(second.path(), false, w, cx);
         });
     });
+    visual.run_until_parked();
+    let draft = visual.update(|w, cx| {
+        w.render_frame(cx);
+        w.find_by_label("Optional first message").bounds().center()
+    });
+    visual.simulate_click(draft, Modifiers::default());
+    visual.simulate_input("keep this edit");
+    visual.run_until_parked();
     let launch = view.read_with(cx, MainView::test_launch_draft).unwrap();
+    assert!(launch.1.contains("keep this edit"));
     click(&mut visual, "agents-hide");
     assert!(visual.debug_bounds("agent-restore").is_some());
     visual.simulate_keystrokes("f8");
@@ -120,7 +132,7 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
     click(&mut visual, "agents-new");
     assert_eq!(
         view.read_with(cx, MainView::test_launch_draft),
-        Some(launch)
+        Some(launch.clone())
     );
     click(&mut visual, "agents-hide");
     visual.simulate_keystrokes("f8");
@@ -132,8 +144,7 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
         })
     });
     assert!(!view.read_with(cx, |main, _| main.has_attention()));
-    click(&mut visual, "agent-handoff");
-    assert!(visual.debug_bounds("agent-folder").is_some());
+    check_handoff(cx, &view, &mut visual, launch, folder.path());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     window
         .update(cx, |_, w, cx| {
@@ -339,4 +350,148 @@ fn check_permission_paging(
         view.read_with(cx, |main, _| main.test_permission_offset()),
         px(0.)
     );
+}
+
+fn check_handoff(
+    cx: &TestAppContext,
+    view: &Entity<MainView>,
+    visual: &mut VisualTestContext,
+    draft: (std::path::PathBuf, String),
+    root: &std::path::Path,
+) {
+    click(visual, "agent-handoff");
+    click(visual, "agent-keep");
+    assert_eq!(
+        view.read_with(cx, MainView::test_launch_draft),
+        Some(draft.clone())
+    );
+    click(visual, "agents-hide");
+    click(visual, "agent-restore");
+    click(visual, "agent-handoff");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert_eq!(view.read_with(cx, MainView::test_launch_draft), Some(draft));
+    click(visual, "agent-restore");
+    click(visual, "agent-handoff");
+    click(visual, "agent-replace");
+    assert!(visual.debug_bounds("agent-folder").is_some());
+    let (folder, message) = view.read_with(cx, MainView::test_launch_draft).unwrap();
+    assert_eq!(folder, root);
+    assert!(message.ends_with("Skipped the test."));
+}
+
+#[gpui_kit::test]
+fn coding_agent_decisions_remain_scoped_and_reachable_in_a_short_window(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(720.), px(860.)));
+    cx.run_until_parked();
+    let folders = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
+    let mut targets = Vec::new();
+    for folder in &folders {
+        visual.update(|w, cx| {
+            view.update(cx, |main, cx| {
+                main.review_test_agent(folder.path(), false, w, cx);
+            });
+        });
+        click(&mut visual, "agent-confirm");
+        wait(cx, |cx| {
+            view.read_with(cx, |main, _| {
+                main.coding_agents.rows().any(|s| s.status == "Ready")
+            })
+        });
+        click(&mut visual, "agent-send");
+        wait(cx, |cx| {
+            view.read_with(cx, |main, _| main.test_decision_target().is_some())
+        });
+        let target = view.read_with(cx, |main, _| main.test_decision_target().unwrap());
+        assert_eq!(
+            view.read_with(cx, MainView::focused_agent_rows),
+            vec![Some(target.0)]
+        );
+        targets.push(target);
+    }
+    assert_ne!(targets[0].0, targets[1].0);
+    assert_eq!(targets[0].1, targets[1].1);
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.test_late_decline(targets[0], w, cx);
+            assert_eq!(main.test_decision_target(), Some(targets[1]));
+            main.extend_test_permission(cx);
+            main.test_question_error(w, cx);
+        });
+    });
+    visual.simulate_resize(size(px(344.), px(456.)));
+    visual.run_until_parked();
+    for id in [
+        "agent-answer-error",
+        "agent-reply",
+        "agent-decline",
+        "agent-stop",
+    ] {
+        let bounds = visual.debug_bounds(id).unwrap();
+        assert!(
+            bounds.bottom() <= px(456.) && bounds.right() <= px(344.),
+            "{id} {bounds:?}"
+        );
+    }
+    visual.simulate_keystrokes("pagedown");
+    visual.run_until_parked();
+    let offset = view.read_with(cx, |main, _| main.test_permission_offset());
+    assert!(offset < px(0.) && offset >= px(-64.), "{offset:?}");
+}
+
+#[gpui_kit::test]
+fn coding_agent_recovers_unsent_text_after_exit(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(360.), px(700.)));
+    cx.run_until_parked();
+    let folder = tempfile::tempdir().unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
+    for terminal in [true, false] {
+        if !terminal {
+            std::fs::write(folder.path().join(".simulate-startup-failure"), "").unwrap();
+        }
+        visual.update(|w, cx| {
+            view.update(cx, |main, cx| {
+                main.review_test_agent(folder.path(), terminal, w, cx);
+            });
+        });
+        click(&mut visual, "agent-confirm");
+        if terminal {
+            wait(cx, |cx| {
+                view.read_with(cx, |main, _| {
+                    main.test_agent_output()
+                        .is_some_and(|s| s.contains("Ready"))
+                })
+            });
+            click(&mut visual, "agent-show-chat");
+            visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+                "cmd-a"
+            } else {
+                "ctrl-a"
+            });
+            visual.simulate_input("Keep this edit");
+            click(&mut visual, "agent-end");
+            click(&mut visual, "agent-end-now");
+        }
+        wait(cx, |cx| {
+            view.read_with(cx, |main, _| {
+                main.coding_agents.rows().any(|s| s.status == "Ended")
+            })
+        });
+        visual.simulate_keystrokes("tab");
+        visual.run_until_parked();
+        press_enter(&mut visual);
+        visual.run_until_parked();
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+            Some(if terminal {
+                "Keep this edit"
+            } else {
+                "Review the new health endpoint."
+            })
+        );
+        click(&mut visual, "agent-end");
+    }
 }

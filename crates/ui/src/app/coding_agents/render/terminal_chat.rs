@@ -1,6 +1,7 @@
 //! Two presentations of one PTY. The text view reads the emulator's current
 //! screen. It never guesses turn boundaries or replays keys into a new process.
 use super::*;
+use crate::components::visual::{self, SurfaceLevel, surface};
 
 const SHORTCUT: &str = if cfg!(target_os = "macos") {
     "⌥G"
@@ -10,13 +11,19 @@ const SHORTCUT: &str = if cfg!(target_os = "macos") {
 
 impl Session {
     pub(super) fn view_switch(&self, cx: &Context<'_, MainView>) -> AnyElement {
-        let mut bar = h_flex()
+        let bar = h_flex()
             .flex_none()
             .gap(px(4.))
             .px(px(12.))
-            .py(px(5.))
+            .py(px(3.))
             .border_b_1()
             .border_color(cx.theme().border);
+        let mut switch = h_flex()
+            .gap(px(2.))
+            .p(px(2.))
+            .rounded(px(8.))
+            .bg(surface(SurfaceLevel::Recessed, cx))
+            .shadow(visual::well_shadow(cx));
         for (chat, id, name, glyph) in [
             (true, "agent-show-chat", "Chat", Glyph::MessageSquare),
             (false, "agent-show-terminal", "Terminal", Glyph::Terminal),
@@ -31,13 +38,18 @@ impl Session {
                 .label(name)
                 .accessibility_label(format!("{name} view"))
                 .tooltip(format!("Switch view · {SHORTCUT}"))
-                .when(selected, |b| b.bg(cx.theme().tab_active))
+                .when(selected, |b| {
+                    b.bg(cx.theme().tab_active)
+                        .text_color(cx.theme().foreground)
+                        .shadow(visual::elevation(visual::Elevation::Control, cx))
+                })
                 .when(!selected, |b| {
                     b.on_click(cx.listener(|main, _, w, cx| main.switch_agent_view(w, cx)))
                 });
-            bar = bar.child(tabbable_button(tab, !selected));
+            switch = switch.child(tabbable_button(tab, !selected));
         }
-        bar.child(div().flex_1())
+        bar.child(switch)
+            .child(div().flex_1())
             .child(hint(SHORTCUT, cx))
             .into_any_element()
     }

@@ -59,6 +59,38 @@ impl MainView {
         cx.notify();
     }
 
+    pub(in crate::app) fn test_decision_target(&self) -> Option<(u64, u64)> {
+        let session = self.coding_agents.session()?;
+        Some((session.id, session.pending.first()?.serial))
+    }
+
+    pub(in crate::app) fn test_late_decline(
+        &mut self,
+        target: (u64, u64),
+        w: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.decide_agent(target, Answer::Decline, w, cx);
+    }
+
+    pub(in crate::app) fn test_question_error(
+        &mut self,
+        w: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let session = self.coding_agents.current().unwrap();
+        let d = session.pending.first_mut().unwrap();
+        d.question = true;
+        d.title = "Select the review target".into();
+        d.detail.push_str("\nChoose local or remote.");
+        d.choices = vec!["local".into(), "remote".into()];
+        session
+            .answer
+            .update(cx, |v, cx| v.set_value("lcoal", w, cx));
+        session.focus(w, cx);
+        self.agent_submit(w, cx);
+    }
+
     pub(in crate::app) fn test_permission_offset(&self) -> Pixels {
         self.coding_agents
             .session()

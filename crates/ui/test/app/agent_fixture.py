@@ -1,5 +1,6 @@
 """Deterministic UI fixture. No credentials, network, commands or edits."""
 import json
+import os
 import sys
 
 
@@ -24,6 +25,8 @@ def message(text):
     update("agent_message_chunk", content=dict(type="text", text=text))
 
 
+if os.path.isfile(".simulate-startup-failure"):
+    sys.exit(1)
 if sys.stdin.isatty():
     print("\033[1;35mTest agent\033[0m  •  Ready")
     for line in sys.stdin:

@@ -203,6 +203,7 @@ impl MainView {
 
     fn session_rows(&self, cx: &App) -> Vec<SessionRow> {
         let mut rows = Vec::new();
+        let agents = self.coding_agents.visible();
         rows.extend(self.coding_agents.rows().map(|s| SessionRow {
             title: format!(
                 "{} · {}",
@@ -221,7 +222,7 @@ impl MainView {
                 SessionGroup::Idle
             },
             status: s.status,
-            active: false,
+            active: agents && self.coding_agents.active_id() == Some(s.id),
             closed: false,
         }));
         let mut seen = HashSet::new();
@@ -244,7 +245,7 @@ impl MainView {
                     SessionGroup::InProgress
                 },
                 status: item.state.label(),
-                active: self.tab.id == Some(id),
+                active: !agents && self.tab.id == Some(id),
                 closed: self.tab_for_conversation(id).is_none(),
             });
         }
@@ -262,7 +263,7 @@ impl MainView {
                     .response_runs
                     .indicator(id)
                     .map_or("Unread reply", super::super::runs::RunIndicator::label),
-                active: self.tab.id == Some(id),
+                active: !agents && self.tab.id == Some(id),
                 closed: tab.is_none(),
             });
         }
@@ -294,11 +295,23 @@ impl MainView {
                 } else {
                     "Ready"
                 },
-                active: tab.key() == self.tab.key(),
+                active: !agents && tab.key() == self.tab.key(),
                 closed: false,
             })
         }));
         rows
+    }
+
+    #[cfg(all(test, unix))]
+    pub(in crate::app) fn focused_agent_rows(&self, cx: &App) -> Vec<Option<u64>> {
+        self.session_rows(cx)
+            .into_iter()
+            .filter(|row| row.active)
+            .map(|row| match row.target {
+                SessionTarget::Agent(id) => Some(id),
+                _ => None,
+            })
+            .collect()
     }
 
     fn session_title(&self, id: ConversationId, fallback: &str, cx: &App) -> String {

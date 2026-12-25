@@ -92,8 +92,9 @@ impl Session {
             while let Ok(event) = events.recv().await {
                 let ended = view
                     .update_in(cx, |main, window, cx| {
+                        let visible = main.agent_center_visible(window, cx)
+                            && main.coding_agents.active == Some(id);
                         let desk = &mut main.coding_agents;
-                        let visible = desk.visible() && desk.active == Some(id);
                         let focused = desk
                             .panel
                             .as_ref()
@@ -297,8 +298,8 @@ impl MainView {
             if decision.question && session.answer.focus_handle(cx).is_focused(window) {
                 let value = session.answer.read(cx).value().to_string();
                 if !value.trim().is_empty() {
-                    let serial = decision.serial;
-                    self.decide_agent(serial, Answer::Text(value), window, cx);
+                    let target = (session.id, decision.serial);
+                    self.decide_agent(target, Answer::Text(value), window, cx);
                 }
             }
             return;
@@ -321,12 +322,14 @@ impl MainView {
 
     pub(super) fn decide_agent(
         &mut self,
-        serial: u64,
+        (session, serial): (u64, u64),
         answer: Answer,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         if let Some(s) = self.coding_agents.current()
+            && s.id == session
+            && !s.confirm_end
             && let Some(decision) = s.pending.first()
             && decision.serial == serial
         {

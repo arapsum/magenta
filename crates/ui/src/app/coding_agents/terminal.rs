@@ -203,6 +203,22 @@ impl Session {
             .into_any_element()
     }
 
+    pub(super) fn copy_draft(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let input = self.input.clone();
+        render::button(
+            "terminal-draft",
+            "Copy draft",
+            false,
+            true,
+            cx,
+            move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(
+                    input.read(cx).value().to_string(),
+                ));
+            },
+        )
+    }
+
     fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
         let has_draft = !self.input.read(cx).value().is_empty();
         let hint = if self.state == State::Exited {
@@ -229,22 +245,7 @@ impl Session {
                     .aria_label(hint.clone())
                     .child(hint),
             )
-            .when(has_draft, |row| {
-                row.child(render::button(
-                    "terminal-draft",
-                    "Copy draft",
-                    false,
-                    true,
-                    cx,
-                    |main, _, cx| {
-                        if let Some(s) = main.coding_agents.session() {
-                            cx.write_to_clipboard(ClipboardItem::new_string(
-                                s.input.read(cx).value().to_string(),
-                            ));
-                        }
-                    },
-                ))
-            })
+            .when(has_draft, |row| row.child(self.copy_draft(cx)))
             .child(render::button(
                 "terminal-copy",
                 "Copy screen",
