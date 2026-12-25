@@ -98,6 +98,34 @@ fn kanban_groups_saved_steps_and_traverses_cards_without_sending(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn kanban_expands_from_the_last_stage_without_clipping_the_first(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    let fully_visible = |visual: &mut VisualTestContext, id: &'static str| {
+        let viewport = visual.debug_bounds("kanban-columns").unwrap();
+        let card = visual.debug_bounds(id).unwrap();
+        assert!(
+            card.left() >= viewport.left() && card.right() <= viewport.right(),
+            "{id} at {card:?} clipped by {viewport:?}"
+        );
+    };
+    click(&mut visual, "kanban-later");
+    fully_visible(&mut visual, "kanban-card-1");
+    click(&mut visual, "dock-expand");
+    assert!(visual.debug_bounds("kanban-later").is_none());
+    fully_visible(&mut visual, "kanban-card-4");
+    fully_visible(&mut visual, "kanban-card-1");
+    click(&mut visual, "dock-expand");
+    click(&mut visual, "kanban-earlier");
+    fully_visible(&mut visual, "kanban-card-4");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
 fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppContext) {
     let ports = connected();
     seed(&ports);
@@ -105,6 +133,7 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     open(&mut visual);
     click(&mut visual, "task-board");
+    click(&mut visual, "kanban-later");
     click(&mut visual, "kanban-card-2");
     visual.simulate_resize(size(px(420.), px(680.)));
     visual.run_until_parked();
@@ -250,6 +279,7 @@ fn kanban_reconciles_other_windows_by_id_when_returning_to_the_board(cx: &mut Te
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     open(&mut visual);
     click(&mut visual, "task-board");
+    click(&mut visual, "kanban-later");
     click(&mut visual, "kanban-card-2");
     let root = Path::new("/test-project");
     let decision = TaskStore::load(&*ports, root).unwrap().tasks()[1].version();
@@ -398,7 +428,7 @@ fn dock_switches_tools_without_blocking_chat_or_losing_a_brief(cx: &mut TestAppC
         assert_eq!(
             main.tab.composer.read(app).prompt_text(app),
             "Keep the message"
-        )
+        );
     });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

@@ -3,6 +3,22 @@ use crate::components::motion;
 use crate::components::visual::{SurfaceLevel, surface};
 use gpui_kit::base::ElementExt as _;
 
+const INSET: Pixels = px(16.);
+const GAP: Pixels = px(12.);
+const MIN_LANE: Pixels = px(207.);
+
+// Leave room for whole columns between the fixed panel margins.
+fn lane_width(width: Pixels) -> Option<Pixels> {
+    let available = width - INSET * 2.;
+    if available >= MIN_LANE * 4. + GAP * 3. {
+        None
+    } else if available >= MIN_LANE * 3. + GAP * 2. {
+        Some(((available - GAP * 2.) / 3.).floor())
+    } else {
+        Some(((available - GAP) / 2.).floor())
+    }
+}
+
 impl TaskPanel {
     fn layout_button(&self, board: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
         let (id, label, icon, intent) = if board {
@@ -107,10 +123,47 @@ impl TaskPanel {
                     }),
             )
         })
+        .when(
+            self.on_board() && !Self::stacked(width, cx) && lane_width(width).is_some(),
+            |row| row.child(self.stage_navigation(cx)),
+        )
         .when(!compact, |row| {
             row.child(div().flex_1()).child(self.new_button(cx))
         })
         .into_any_element()
+    }
+
+    fn stage_navigation(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let mut arrows = h_flex().flex_none().gap(px(2.));
+        for (id, label, icon, column) in [
+            (
+                "kanban-earlier",
+                "Show earlier stages",
+                Glyph::ChevronLeft,
+                0,
+            ),
+            (
+                "kanban-later",
+                "Show later stages",
+                Glyph::ChevronRight,
+                STAGES.len() - 1,
+            ),
+        ] {
+            let lanes = self.view.lanes.clone();
+            let button = Button::new(id)
+                .debug_selector(move || id.into())
+                .small()
+                .ghost()
+                .icon(Icon::new(icon).size(px(14.)))
+                .accessibility_label(label)
+                .tooltip(label)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    lanes.scroll_to_item(column);
+                    cx.notify();
+                }));
+            arrows = arrows.child(tabbable_button(button, true));
+        }
+        arrows.into_any_element()
     }
 
     fn column_header(
@@ -200,23 +253,28 @@ impl TaskPanel {
         column.vertical_scrollbar(handle).into_any_element()
     }
 
-    fn lanes(&self, columns: Columns<'_>, cx: &Context<'_, MainView>) -> AnyElement {
-        h_flex()
-            .id("kanban-columns")
+    fn lanes(&self, columns: Columns<'_>, width: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
+        let lane = lane_width(width);
+        // A fully expanded board must not inherit the split pane's scroll offset.
+        let content = h_flex()
+            .id(if lane.is_some() {
+                "kanban-columns"
+            } else {
+                "kanban-all-columns"
+            })
             .debug_selector(|| "kanban-columns".into())
-            .track_scroll(&self.view.lanes)
-            .overflow_x_scroll()
+            .when(lane.is_some(), |row| {
+                row.track_scroll(&self.view.lanes).overflow_x_scroll()
+            })
             .items_stretch()
             .size_full()
             .min_h_0()
-            .gap(px(12.))
-            .px(px(16.))
-            .py(px(12.))
+            .gap(GAP)
             .children(columns.into_iter().enumerate().map(|(i, tasks)| {
                 let handle = &self.view.scroll[i];
                 v_flex()
                     .flex_1()
-                    .min_w(px(207.))
+                    .min_w(lane.unwrap_or(MIN_LANE))
                     .min_h_0()
                     .gap(px(8.))
                     .child(self.column_header(i, tasks.len(), false, cx))
@@ -235,16 +293,28 @@ impl TaskPanel {
                             .children(tasks.into_iter().map(|task| self.card(task, false, cx)))
                             .vertical_scrollbar(handle),
                     )
-            }))
-            .horizontal_scrollbar(&self.view.lanes)
+            }));
+        div()
+            .size_full()
+            .min_h_0()
+            .px(INSET)
+            .py(px(12.))
+            .child(if lane.is_some() {
+                content
+                    .horizontal_scrollbar(&self.view.lanes)
+                    .into_any_element()
+            } else {
+                content.into_any_element()
+            })
             .into_any_element()
     }
 
     pub(in crate::app::project_tasks) fn board_body(
         &self,
-        stacked: bool,
+        width: Pixels,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
+        let stacked = Self::stacked(width, cx);
         let columns = self.columns();
         let footer = self.busy()
             || self.confirmation.is_some()
@@ -288,7 +358,7 @@ impl TaskPanel {
                     } else if stacked {
                         self.stack(columns, cx)
                     } else {
-                        self.lanes(columns, cx)
+                        self.lanes(columns, width, cx)
                     })
                     .on_prepaint(move |bounds, window, cx| {
                         let viewport = (stacked, bounds.size);

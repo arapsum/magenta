@@ -51,7 +51,6 @@ impl TaskPanel {
             .as_ref()
             .is_some_and(|board| !board.tasks().is_empty());
         let board = self.on_board();
-        let stacked = Self::stacked(width, cx);
         let show_layout = self.board.is_some()
             && self.preview.is_none()
             && (width >= px(480.) || board || self.view.page == Page::Detail);
@@ -85,7 +84,7 @@ impl TaskPanel {
                 panel.child(self.layout_bar(compact, width, cx))
             })
             .child(if board {
-                self.board_body(stacked, cx)
+                self.board_body(width, cx)
             } else {
                 let list = has_tasks
                     && width >= px(562.)

@@ -74,6 +74,10 @@ fn export_project_task_previews() {
         .unwrap();
         save(&mut cx, handle, &format!("{name}-project-tasks"));
         let actions = if name == "dark" {
+            // The split panel uses a task picker. Expand it to show the list.
+            cx.update_window(handle.into(), |_, w, cx| w.click("dock-expand", cx))
+                .unwrap();
+            save(&mut cx, handle, "dark-project-tasks-expanded");
             ["task-item-2", "task-new"]
         } else {
             ["task-feedback", "task-cancel-feedback"]
@@ -144,6 +148,12 @@ fn export_kanban_previews() {
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-kanban"));
+        cx.update_window(handle.into(), |_, w, cx| w.click("dock-expand", cx))
+            .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban-expanded"));
+        cx.update_window(handle.into(), |_, w, cx| w.click("dock-expand", cx))
+            .unwrap();
+        save(&mut cx, handle, &format!("{name}-kanban-restored"));
         cx.update_window(handle.into(), |_, window, cx| {
             let key = gpui_kit::Keystroke::parse_with_os("enter", cx.platform_info().os).unwrap();
             window.dispatch_keystroke(key, cx);
