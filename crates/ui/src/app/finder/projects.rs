@@ -118,6 +118,12 @@ impl MainView {
             }
             self.close_finder(window, cx);
             if self.tab.key() == key {
+                if !self.leave_configuration(cx) {
+                    return;
+                }
+                self.fold_agents(window, cx);
+                self.park_tools(cx);
+                self.reveal_chat(window, cx);
                 self.focus_conversation_input(window, cx);
             } else {
                 self.start_navigation(history::Navigation::SelectTab(key), window, cx);

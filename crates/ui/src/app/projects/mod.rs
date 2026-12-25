@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::{WindowExt as _, notification::Notification};
-use gpui_kit::{App, Context, Entity, Window};
+use gpui_kit::{App, Context, Entity, PathPromptOptions, Window};
 use magenta_core::{Project, Timestamp};
 
 use super::{
@@ -58,23 +58,60 @@ impl MainView {
             .update(cx, |composer, cx| composer.choose_workspace(window, cx));
     }
 
-    pub(super) fn choose_sidebar_project(&self, window: &Window, cx: &mut Context<'_, Self>) {
-        if self.project_access_available(cx) {
-            self.tab
-                .composer
-                .update(cx, |composer, cx| composer.choose_new_project(window, cx));
-        }
+    // Adding a folder opens a separate project tab. The chat composer can
+    // legitimately be blocked while a CLI owns the center of the window.
+    fn can_add_project(&self, cx: &Context<'_, Self>) -> bool {
+        let composer = self.tab.composer.read(cx);
+        self.projects.is_some()
+            && self.configuration.is_none()
+            && self.storage_ready.is_ready()
+            && self.operation == Operation::Idle
+            && self.loading_conversation.is_none()
+            && self.can_open_dialog(cx)
+            && (self.coding_agents.visible()
+                || (composer.can_change_project() && composer.agent_capability().available()))
     }
 
-    pub(super) fn register_project(
-        &mut self,
-        root: PathBuf,
-        window: &Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        if self.can_write(cx) && self.project_access_available(cx) {
-            self.resolve_project(OpenProject::Register(root), window, cx);
+    pub(super) fn choose_sidebar_project(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        if self.sidebar_picker.is_some()
+            || !self.can_add_project(cx)
+            || !self.project_access_available(cx)
+        {
+            return;
         }
+        let generation = self.load_generation;
+        let origin = self.workspace_selection();
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Add project".into()),
+        });
+        self.sidebar_picker = Some(cx.spawn_in(window, async move |view, window| {
+            let result = picker.await;
+            _ = view.update_in(window, |main, window, cx| {
+                main.sidebar_picker = None;
+                if main.load_generation != generation
+                    || main.workspace_selection() != origin
+                    || !main.can_add_project(cx)
+                {
+                    return;
+                }
+                match result {
+                    Ok(Ok(Some(paths))) => {
+                        if let Some(root) = paths.into_iter().next() {
+                            main.resolve_project(OpenProject::Register(root), window, cx);
+                        }
+                    }
+                    Ok(Err(source)) => {
+                        let error = MagentaError::ProjectPicker { source };
+                        window.push_notification(crate::notification_for_error(&error), cx);
+                        main.focus_conversation_input(window, cx);
+                    }
+                    _ => main.focus_conversation_input(window, cx),
+                }
+            });
+        }));
     }
 
     // A saved project can be opened before the sidebar catalog finishes loading,
@@ -146,6 +183,7 @@ impl MainView {
         // Canonicalize before exposing the folder to tools. During the lookup
         // the old selection stays visible and no turn can be submitted.
         let generation = self.load_generation;
+        let origin = self.workspace_selection();
         self.operation = Operation::OpeningProject;
         self.update_composer_availability(cx);
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
@@ -167,15 +205,21 @@ impl MainView {
                         if generation == main.load_generation
                             && !main.close_requested.is_requested()
                         {
-                            if new_chat {
-                                main.new_project_tab(project, window, cx);
-                            } else {
+                            if !new_chat {
                                 main.set_project(Some(project), window, cx);
+                            } else if main.workspace_selection() == origin {
+                                main.fold_agents(window, cx);
+                                main.new_project_tab(project, window, cx);
                             }
                         }
                     }
                     Err(source) if generation == main.load_generation => {
-                        main.present_composer_error(&MagentaError::ProjectSelection { source }, cx);
+                        let error = MagentaError::ProjectSelection { source };
+                        if main.coding_agents.visible() {
+                            window.push_notification(crate::notification_for_error(&error), cx);
+                        } else {
+                            main.present_composer_error(&error, cx);
+                        }
                     }
                     Err(_) => {}
                 }
@@ -225,9 +269,13 @@ impl MainView {
     pub(super) fn attach_project(
         &mut self,
         project: Project,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.coding_agents.visible() {
+            self.fold_agents(window, cx);
+            self.focus_conversation_input(window, cx);
+        }
         if !self.can_write(cx)
             || !self.project_access_available(cx)
             || !self.tab.composer.read(cx).can_change_project()

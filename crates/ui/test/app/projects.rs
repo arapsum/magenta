@@ -469,6 +469,117 @@ fn opening_an_empty_project_keeps_a_plain_draft_in_its_own_tab(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn choosing_a_project_from_agents_preserves_both_drafts(cx: &mut TestAppContext) {
+    let ports = registered();
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1320.), px(840.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "sidebar-new-chat");
+    visual.simulate_input("Keep this chat");
+    visual.run_until_parked();
+    let original = view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep this chat"
+        );
+        main.tab.key()
+    });
+    let folder = std::path::PathBuf::from("/work/labs/app");
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.start_agent_setup(Some(folder.clone()), "Keep this brief".into(), w, cx);
+        });
+    });
+    visual.run_until_parked();
+    click(&mut visual, "add-project");
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| None);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_some());
+    assert_eq!(view.read_with(cx, |main, _| main.tab.key()), original);
+    click(&mut visual, "add-project");
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| Some(vec!["/work/new".into()]));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_none());
+    view.read_with(cx, |main, cx| {
+        assert_eq!(
+            main.tab.composer.read(cx).workspace_root(),
+            Some("/work/new".into())
+        );
+        let previous = main.open_tabs().find(|t| t.key() == original).unwrap();
+        assert_eq!(previous.composer.read(cx).prompt_text(cx), "Keep this chat");
+        assert_eq!(previous.composer.read(cx).workspace_root(), None);
+        #[cfg(unix)]
+        assert_eq!(
+            main.test_launch_draft(cx),
+            Some((folder, "Keep this brief".into()))
+        );
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn a_late_sidebar_folder_choice_leaves_the_newer_chat_alone(cx: &mut TestAppContext) {
+    let ports = registered();
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1320.), px(840.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "sidebar-agents");
+    click(&mut visual, "add-project");
+    assert!(cx.did_prompt_for_paths());
+    click(&mut visual, "sidebar-new-chat");
+    visual.simulate_input("A different plan");
+    cx.simulate_path_prompt_response(|_| Some(vec!["/work/old".into()]));
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert!(main.sidebar_picker.is_none());
+        assert_eq!(main.tab.composer.read(cx).workspace_root(), None);
+        assert_eq!(
+            main.tab.composer.read(cx).prompt_text(cx),
+            "A different plan"
+        );
+    });
+    assert_eq!(ports.projects.lock().len(), 2);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn attaching_and_reselecting_the_current_project_returns_from_agents(cx: &mut TestAppContext) {
+    let ports = registered();
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1320.), px(840.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let original = view.read_with(cx, |main, _| main.tab.key());
+    let folder = project("/work/labs/app");
+    click(&mut visual, "sidebar-agents");
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.on_sidebar_event(&SidebarEvent::AttachProject(folder.clone()), w, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_none());
+    visual.simulate_input("Check");
+    click(&mut visual, "sidebar-agents");
+    visual.simulate_keystrokes(SWITCH);
+    visual.simulate_input("labs");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_none());
+    visual.simulate_input(" this");
+    view.read_with(cx, |main, cx| {
+        assert_eq!(main.tab.key(), original);
+        assert_eq!(
+            main.tab.composer.read(cx).workspace_root(),
+            Some(folder.root)
+        );
+        assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Check this");
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
 fn adding_a_sidebar_folder_does_not_attach_it_to_the_current_chat(cx: &mut TestAppContext) {
     use crate::components::prompt_input::AgentCapability;
     let ports = registered();

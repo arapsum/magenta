@@ -24,6 +24,18 @@ impl Desk {
 }
 
 impl MainView {
+    pub(in crate::app) fn workspace_selection(&self) -> WorkspaceSelection {
+        if self.configuration.is_some() {
+            WorkspaceSelection::Configuration
+        } else if self.coding_agents.visible() {
+            self.coding_agents
+                .active
+                .map_or(WorkspaceSelection::Launcher, WorkspaceSelection::Agent)
+        } else {
+            WorkspaceSelection::Chat
+        }
+    }
+
     pub(in crate::app) fn sync_agent_rows(&self, cx: &mut Context<'_, Self>) {
         let desk = &self.coding_agents;
         let rows = desk
@@ -38,14 +50,7 @@ impl MainView {
                 unread: r.unread,
             })
             .collect::<Vec<_>>();
-        let selection = if self.configuration.is_some() {
-            WorkspaceSelection::Configuration
-        } else if desk.visible() {
-            desk.active
-                .map_or(WorkspaceSelection::Launcher, WorkspaceSelection::Agent)
-        } else {
-            WorkspaceSelection::Chat
-        };
+        let selection = self.workspace_selection();
         if self.sidebar.read(cx).agents != rows || self.sidebar.read(cx).selection != selection {
             self.sidebar.update(cx, |sidebar, cx| {
                 sidebar.selection = selection;

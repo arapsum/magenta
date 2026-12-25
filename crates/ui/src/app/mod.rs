@@ -109,6 +109,7 @@ pub struct MainView {
     response_runs: runs::ResponseRunCoordinator,
     history: ConversationHistory,
     projects: Option<ProjectCatalog>,
+    sidebar_picker: Option<Task<()>>,
     work_runtime: WorkRuntimeReadiness,
     storage_ready: StorageState,
     history_error: Option<crate::ErrorPresentation>,
@@ -344,6 +345,7 @@ impl MainView {
             history,
             response_runs: runs::ResponseRunCoordinator::default(),
             projects: services.projects,
+            sidebar_picker: None,
             work_runtime: services.work_runtime,
             storage_ready: StorageState::Loading,
             history_error: None,
@@ -515,9 +517,6 @@ impl MainView {
                         });
                     }
                     PromptComposerEvent::Cancel => main.stop_active_run(window, cx),
-                    PromptComposerEvent::RegisterProject(root) => {
-                        main.register_project(root.clone(), window, cx);
-                    }
                     PromptComposerEvent::WorkspaceChanged(root) => {
                         main.change_project(root.clone(), window, cx);
                     }

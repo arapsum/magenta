@@ -68,7 +68,7 @@ fn an_agent_decision_stays_reachable_behind_a_full_width_tool(cx: &mut TestAppCo
     cx.executor().allow_parking();
     visual.update(|w, cx| {
         view.update(cx, |main, cx| {
-            main.review_test_agent(folder.path(), false, w, cx)
+            main.review_test_agent(folder.path(), false, w, cx);
         });
     });
     visual.run_until_parked();

@@ -119,30 +119,6 @@ impl PromptComposer {
     }
 
     pub(crate) fn choose_workspace(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        self.pick_workspace(
-            "Attach project",
-            |root| PromptComposerEvent::WorkspaceChanged(Some(root)),
-            window,
-            cx,
-        );
-    }
-
-    pub(crate) fn choose_new_project(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
-        self.pick_workspace(
-            "Add project",
-            PromptComposerEvent::RegisterProject,
-            window,
-            cx,
-        );
-    }
-
-    fn pick_workspace(
-        &mut self,
-        label: &'static str,
-        on_pick: fn(PathBuf) -> PromptComposerEvent,
-        window: &Window,
-        cx: &mut Context<'_, Self>,
-    ) {
         if !self.can_change_project() || !self.agent_capability.available() {
             return;
         }
@@ -151,7 +127,7 @@ impl PromptComposer {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some(label.into()),
+            prompt: Some("Attach project".into()),
         });
         self.workspace_task = Some(cx.spawn_in(window, async move |composer, window| {
             let selection = picker.await;
@@ -160,7 +136,7 @@ impl PromptComposer {
                 match selection {
                     Ok(Ok(Some(paths))) if composer.can_change_project() => {
                         if let Some(root) = paths.into_iter().next() {
-                            cx.emit(on_pick(root));
+                            cx.emit(PromptComposerEvent::WorkspaceChanged(Some(root)));
                         }
                     }
                     Ok(Err(source)) => {

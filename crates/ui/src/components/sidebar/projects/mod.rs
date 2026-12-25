@@ -193,6 +193,7 @@ impl SidebarView {
             .when(can_add, |header| {
                 header.child(
                     Button::new("add-project")
+                        .debug_selector(|| "add-project".into())
                         .ghost()
                         .xsmall()
                         .icon(IconName::Plus)
