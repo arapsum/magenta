@@ -193,7 +193,7 @@ impl Review {
                 };
                 let path = change.path.clone();
                 let button = Button::new((label, index))
-                    .debug_selector(move || format!("agent-{label}-{index}").into())
+                    .debug_selector(move || format!("agent-{label}-{index}"))
                     .small()
                     .ghost()
                     .w_full()

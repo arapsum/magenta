@@ -185,6 +185,11 @@ impl Session {
 
     fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
         let has_draft = !self.input.read(cx).value().is_empty();
+        let hint = if cols < 52 {
+            "Shift+Esc to hide".to_owned()
+        } else {
+            format!("{cols} × {rows}  ·  Shift+Esc to hide")
+        };
         h_flex()
             .flex_none()
             .flex_wrap()
@@ -198,7 +203,7 @@ impl Session {
                     .text_color(cx.theme().muted_foreground)
                     .min_w_0()
                     .truncate()
-                    .child(format!("{cols} × {rows}  ·  Shift+Esc to hide")),
+                    .child(hint),
             )
             .when(has_draft, |row| {
                 row.child(render::button(

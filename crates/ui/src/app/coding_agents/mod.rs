@@ -190,7 +190,7 @@ impl Desk {
 impl MainView {
     /// The last window can disappear before app-quit observers run. Keep
     /// its owner alive until child processes and queued library writes finish.
-    pub(super) fn close_agent_sessions(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+    pub(super) fn close_agent_sessions(&mut self, window: &Window, cx: &Context<'_, Self>) {
         let desk = &mut self.coding_agents;
         if desk.closing() {
             return;

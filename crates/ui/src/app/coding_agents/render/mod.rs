@@ -180,7 +180,7 @@ impl MainView {
             .child(title)
             .when(
                 desk.sessions.len() > usize::from(session.is_some()),
-                |panel| panel.child(self.agent_tabs(cx)),
+                |panel| panel.child(self.agent_tabs(viewport.width, cx)),
             )
             .when(desk.storage_error, |panel| {
                 panel.child(
@@ -215,7 +215,9 @@ impl MainView {
         self.start_agent_setup(folder, String::new(), window, cx);
     }
 
-    fn agent_tabs(&self, cx: &Context<'_, Self>) -> AnyElement {
+    fn agent_tabs(&self, width: Pixels, cx: &Context<'_, Self>) -> AnyElement {
+        // Keep two sessions side by side even at the compact window width.
+        let tab_width = (width / 2. - px(25.)).clamp(px(115.), px(210.));
         let mut row = h_flex()
             .id("agent-tabs")
             .gap(px(5.))
@@ -233,7 +235,7 @@ impl MainView {
                 .small()
                 .ghost()
                 .flex_none()
-                .max_w(px(210.))
+                .max_w(tab_width)
                 .selected(self.coding_agents.active == Some(id))
                 .accessibility_label(tip.clone())
                 .tooltip(tip)

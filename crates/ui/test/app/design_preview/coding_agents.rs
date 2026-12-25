@@ -54,7 +54,7 @@ fn export_coding_agent_previews() {
                 });
             })
             .unwrap();
-            cx.run_until_parked();
+            save(&mut cx, handle, &format!("{name}-terminal-review"));
             cx.update_window(handle.into(), |_, w, cx| w.click("agent-confirm", cx))
                 .unwrap();
             let start = Instant::now();
