@@ -5124,7 +5124,6 @@ name = "magenta-core"
 version = "0.1.0-alpha.1"
 dependencies = [
  "futures-core",
- "futures-util",
  "hex",
  "rand 0.10.3",
  "regex",
