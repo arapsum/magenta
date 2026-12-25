@@ -101,10 +101,18 @@ before using previews with sensitive data.
 
 ### Run a coding CLI
 
-Choose **Coding agents** from **F1**, the **Session board** or a project's
-actions. Select the working folder and review an installed CLI. Native
-sessions can stream text, show tool requests and resume supported histories.
-Choose **Terminal** for an interactive CLI. Magenta's chat account is optional.
+Choose **Coding agents** in the sidebar or press **F1** and search for it.
+Select the working folder and review an installed CLI. Native sessions can
+stream text, show tool requests and resume supported histories. In a
+**Terminal** session, use **Alt+G** (**Option+G** on macOS) to switch between
+direct keyboard input and a chat composer connected to the same process.
+Magenta's chat account is optional.
+
+Open [Configuration](docs/coding-agents.md#choose-a-default-in-configuration)
+from the sidebar or search for it with **F1**. Find installed and missing
+agent profiles, pick a default, select a chat provider or edit prompt
+templates. **Back** returns to your chat or agent. Switching views keeps
+running sessions and unsent drafts in place.
 
 These programs run with your local permissions and can edit files directly.
 Check the executable, arguments and working folder before you start.
@@ -490,11 +498,12 @@ conversations in place.
 
 ### Plan and review a project task
 
-Attach a folder, then choose **Tasks** in the project toolbar or press **F1**
-and search for **Project tasks** or **Kanban**. Use **List** to read a brief
-beside the task list, or **Board** to see the whole project at once. In a
-narrow window, switch layouts from the **Tasks** or **Board** menu. Magenta
-remembers your choice for each folder while the window stays open.
+Attach a folder, then choose **Kanban** alongside **Files**, **Changes**
+and **Notes** in the project panel. You can also choose **Tasks** in the
+project toolbar or search for **Kanban** with **F1**. Use **List** to read
+a brief beside the task list, or **Board** to see the whole project.
+In a narrow window, switch layouts from the **Tasks** or **Board** menu.
+Magenta remembers your choice for each folder while the window stays open.
 
 The [Kanban board](docs/project-kanban.md) groups briefs by their last saved
 step. **To plan** includes new briefs and requested changes. **Plan review**
@@ -538,7 +547,7 @@ A local approval, build queue and model settings stay on the sender’s machine.
 Imports never run agents. **Delete task** asks before removing local history.
 Active claims must be resolved first.
 
-![Project tasks with a planner, a reviewer and an owner decision](assets/magenta-project-tasks.png)
+![A project chat beside a plan, reviewer feedback and the owner's approval controls](assets/magenta-project-tasks.png)
 
 ### Build an approved plan
 
@@ -828,8 +837,10 @@ Markdown, then choose **Save revision** or press **Ctrl+Enter**. The note
 keeps a link to that reply. Editing a note leaves the transcript and
 project files alone.
 
-Choose **Notes** in the title bar, **Working notes** in the tab menu
-or press **Ctrl+Shift+N**. The list shows the revision count and an excerpt
+Choose **Notes** in the title bar or project panel, **Working notes** in
+the tab menu, or press **Ctrl+Shift+N**. Notes opens beside the conversation
+when there is room. Switch to another panel and back to keep editing.
+The list shows the revision count and an excerpt
 from the latest version. Type to search titles and the current Markdown.
 Press ↑ or ↓ to select a note, Enter to edit, or **Ctrl+Enter** to open
 the saved body as a fresh draft. The draft starts without project access
@@ -860,7 +871,8 @@ other tab switches, switching away cancels a pending model retry.
 
 Choose **Prompts** beside **+** in the composer or press **Ctrl+Shift+P**
 (**Cmd+Shift+P** on macOS). In narrow windows choose **+ → Prompt library**.
-You can use the library while signed out.
+For a full workspace view, open **Configuration → Prompts**. You can use
+the library while signed out.
 
 1. Choose **New prompt** or **Save current draft** in the library. You can
    also choose **… → Save to prompt library** under a question you sent. Only

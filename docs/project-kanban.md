@@ -1,12 +1,12 @@
 # Kanban in Project tasks
 
-Choose **Tasks** in a project toolbar or press **F1** and search for
-**Kanban**. Choose **Board** to see where each project task stands. Switch
-back to **List** to read a plan beside the list of briefs. The two layouts
-share the same local tasks, and the window remembers your choice for each
-project folder.
+Choose **Kanban** in the project panel, **Tasks** in the project toolbar
+or search for **Kanban** with **F1**. Choose **Board** to see where each
+project task stands. Switch back to **List** to read a plan beside the
+list of briefs. Both layouts use the same local tasks. Magenta remembers
+the layout for each folder while the window stays open.
 
-![The native Hono project board in dark mode, with a single card in each of four columns](project-kanban/desktop.png)
+![Expanded Hono project board in dark mode showing all four stages and a plan awaiting a decision](project-kanban/desktop.png)
 
 ## Using the board
 
@@ -18,6 +18,9 @@ project folder.
   selected card in its current column. Use the arrow keys to navigate,
   **Enter** or **Space** to open, and **Esc** to return, then close.
   Magenta asks before discarding unsaved text.
+- **Beside chat**, the panel can fit two or three stages at a time. Use
+  **Show earlier stages** and **Show later stages** to reach either end
+  of the board. You can also scroll horizontally.
 - **On smaller screens**, the columns become collapsible groups. At narrow
   widths, use the **Tasks** or **Board** menu to switch layouts. The same
   task stays selected when you resize the window.
@@ -61,6 +64,12 @@ attention. A failed test takes priority over a pending commit or review.
 still be ready to claim. “All integrated” requires at least one item and a
 confirmed project commit for every item. Adding more work updates the count.
 
+Choose **Run with agent…** on an approved task to prepare a brief in the
+project folder. To work in a separate checkout, claim a build and choose
+**Run with agent…** on that build instead. Check the working folder and
+command in the [agent launcher](coding-agents.md#delegate-a-project-task).
+Opening the launcher leaves the brief unsent.
+
 The board refreshes from the [task store](../crates/storage/src/project_tasks.rs)
 when you return from detail or activate the board window. Refresh preserves
 the selected task by local ID and leaves drafts, active runs and pending
@@ -70,8 +79,14 @@ remains explicit.
 
 ## How it fits in the workspace
 
-Project tasks uses a single dialog over the chat and editor. The
-[Session board](session-board.md) tracks open chats and live work across
+The right panel switches between **Files**, **Changes**, **Kanban** and
+**Notes**. On wide screens, drag the divider to resize it or choose
+**Expand panel** for more room to read a plan. **Show beside chat** brings
+the conversation back. Small windows show one pane at a time. A CLI
+working in the same folder can stay beside the board. A different working
+folder hides the unrelated project tools.
+
+The [Session board](session-board.md) tracks open chats and live work across
 projects. The Review inbox collects decisions across conversations. Project
 room is for explicitly shared work. Each project board stays scoped to its
 folder, even when two folders have the same name.
@@ -107,7 +122,8 @@ MAGENTA_PREVIEW_DIR="$PWD/target/kanban-design/native" \
   -- --ignored --nocapture --test-threads=1
 ```
 
-The 1280 × 830 screenshots cover List, Board and task detail. The same
-window then shrinks to 420 × 680 and 360 × 600. Look for four distinct
-cards, three open plans, one decision and one blocked build item. The
-selected decision should remain visible after resizing.
+The 1280 × 830 screenshots cover List, the board beside chat, the expanded
+and restored board, and task detail. The same window then shrinks to
+420 × 680 and 360 × 600. Look for four distinct cards, three open plans,
+one decision and one blocked build item. The selected decision should
+remain visible after resizing.
