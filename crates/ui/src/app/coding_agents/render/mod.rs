@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 mod launch;
 mod live;
+mod terminal_chat;
 
 pub(super) fn button(
     id: &'static str,
@@ -191,7 +192,14 @@ impl MainView {
             .debug_selector(|| "coding-agents".into())
             .track_focus(&panel.focus)
             .tab_group()
-            .key_context("CodingAgents")
+            .key_context(if session.is_some_and(|s| s.terminal.is_some()) {
+                "CodingAgents TerminalSession"
+            } else {
+                "CodingAgents"
+            })
+            .on_action(
+                cx.listener(|main, _: &SwitchAgentView, w, cx| main.switch_agent_view(w, cx)),
+            )
             .on_action(cx.listener(|main, _: &FoldAgents, w, cx| main.fold_agents(w, cx)))
             .on_action(cx.listener(|main, _: &SendToAgent, w, cx| main.agent_submit(w, cx)))
             .role(Role::Group)

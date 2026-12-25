@@ -32,6 +32,7 @@ pub(super) struct Session {
     pub review: Option<changes::Review>,
     pub log: transcript::Log,
     pub scroll: ScrollHandle,
+    pub chat_view: bool,
     pub terminal: Option<Parser<Replies>>,
     pub surface_focus: FocusHandle,
     pub end_focus: FocusHandle,
@@ -144,6 +145,7 @@ impl Session {
             review: None,
             log: transcript::Log::default(),
             scroll: ScrollHandle::new(),
+            chat_view: false,
             terminal,
             surface_focus,
             end_focus: cx.focus_handle().tab_stop(true),
@@ -236,7 +238,7 @@ impl Session {
         if self.state == State::Exited && self.review.is_none() {
             self.end_focus.focus(window, cx);
         } else if self.review.is_some()
-            || self.terminal.is_some()
+            || (self.terminal.is_some() && !self.chat_view)
             || self.pending.first().is_some_and(|d| !d.question)
         {
             self.surface_focus.focus(window, cx);
@@ -261,7 +263,12 @@ impl MainView {
         let Some(session) = self.coding_agents.current() else {
             return;
         };
-        if session.confirm_end || session.review.is_some() || session.terminal.is_some() {
+        if session.confirm_end || session.review.is_some() {
+            return;
+        }
+        if session.terminal.is_some() {
+            session.submit_terminal(window, cx);
+            cx.notify();
             return;
         }
         if let Some(decision) = session.pending.first() {

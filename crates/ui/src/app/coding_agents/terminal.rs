@@ -92,14 +92,18 @@ pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) ->
             let Some(session) = desk.current() else {
                 return;
             };
-            if session.surface_focus != focus
+            if session.chat_view
+                || session.surface_focus != focus
                 || session.state == State::Exited
                 || session.review.is_some()
                 || session.confirm_end
             {
                 return;
             }
-            if key.modifiers.shift && key.key == "escape" {
+            if key.modifiers.alt && !key.modifiers.control && !key.modifiers.shift && key.key == "g"
+            {
+                main.switch_agent_view(window, cx);
+            } else if key.modifiers.shift && key.key == "escape" {
                 main.fold_agents(window, cx);
             } else if key.modifiers.control && key.key == "tab" {
                 if key.modifiers.shift {
@@ -132,6 +136,8 @@ impl Session {
             .min_h_0()
             .min_w_0()
             .overflow_hidden()
+            .role(Role::Terminal)
+            .debug_selector(|| "agent-terminal-screen".into())
             .aria_label("Interactive agent terminal")
             .font_family(cx.theme().mono_font_family.clone())
             .text_size(px(13.))

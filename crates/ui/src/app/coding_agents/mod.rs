@@ -37,11 +37,19 @@ struct FoldAgents;
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
 struct SendToAgent;
+#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta)]
+struct SwitchAgentView;
 
 pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
     let scope = Some("CodingAgents || (CodingAgents > Input)");
     cx.bind_keys([
         KeyBinding::new("escape", FoldAgents, scope),
+        KeyBinding::new(
+            "alt-g",
+            SwitchAgentView,
+            Some("TerminalSession || (TerminalSession > Input)"),
+        ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-enter"
