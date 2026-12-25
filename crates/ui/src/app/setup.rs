@@ -112,7 +112,7 @@ impl MainView {
                 || SetupItem {
                     title: "Project folder",
                     detail: if backend.supports_projects() {
-                        "Choose a folder to read files and review edits."
+                        "Read files and review edits."
                     } else {
                         "Project requests require OpenAI. Existing reviews remain available."
                     }
