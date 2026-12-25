@@ -301,6 +301,81 @@ fn setup_reopening_settings_keeps_a_deferred_theme_on_failure(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn setup_provider_change_keeps_live_theme(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    cx.update(|cx| crate::theme::toggle(cx).unwrap());
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    select_anthropic(&mut visual);
+    assert_eq!(
+        ports.settings.lock().chat_backend,
+        magenta_core::ChatBackend::Anthropic
+    );
+    cx.update(|cx| {
+        assert_eq!(
+            crate::settings::active_backend(cx),
+            magenta_core::ChatBackend::OpenAi
+        );
+        assert!(!gpui_kit::component::Theme::global(cx).is_dark());
+    });
+}
+
+fn select_anthropic(visual: &mut VisualTestContext) {
+    visual.run_until_parked();
+    let providers = visual.update(|window, cx| {
+        window.render_frame(cx);
+        let caret = window.find_by_label("Toggle Providers submenu").bounds();
+        point(px(80.), caret.center().y)
+    });
+    visual.simulate_click(providers, Modifiers::default());
+    visual.run_until_parked();
+    let button = visual.debug_bounds("settings-provider-anthropic").unwrap();
+    visual.simulate_click(button.center(), Modifiers::default());
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn setup_provider_failure_survives_reopening_settings(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let (resume, wait) = futures_channel::oneshot::channel();
+    let store = Arc::new(DelayedSetupSave {
+        ports: ports.clone(),
+        first_save: Mutex::new(Some(wait)),
+    });
+    cx.update(|cx| view.update(cx, |main, _| main.settings_store = store.clone()));
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    select_anthropic(&mut visual);
+    assert!(store.first_save.lock().is_none());
+    visual.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    let reopened = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(reopened.into(), cx);
+    visual.run_until_parked();
+    resume.send(true).unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("settings-save-error").is_some());
+    assert_eq!(
+        ports.settings.lock().chat_backend,
+        magenta_core::ChatBackend::OpenAi
+    );
+    assert!(!cx.update(|cx| crate::settings::provider_restart_pending(cx)));
+    select_anthropic(&mut visual);
+    assert!(visual.debug_bounds("settings-save-error").is_none());
+    assert_eq!(
+        ports.settings.lock().chat_backend,
+        magenta_core::ChatBackend::Anthropic
+    );
+    assert!(cx.update(|cx| crate::settings::provider_restart_pending(cx)));
+}
+
+#[gpui_kit::test]
 fn setup_waits_for_an_earlier_settings_write(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     let (window, view) = super::super::setup(cx, ports.clone());
@@ -408,6 +483,32 @@ fn export_setup_previews() {
         (AppearanceMode::Dark, "dark", 344.),
         (AppearanceMode::Light, "light", 360.),
     ] {
+        let (mut cx, window, view) = preview(appearance.clone(), (900., 650.), false);
+        let ports = Arc::new(TestPorts::default());
+        ports.fail_settings_save.store(true, Ordering::SeqCst);
+        cx.update(|cx| view.update(cx, |main, _| main.settings_store = ports));
+        let settings = open_appearance(&mut cx, window, &view);
+        // Exercise the shared write failure banner without depending on
+        // which setting happens to be visible in the scroll viewport.
+        cx.update(|cx| {
+            let page = view.read(cx).settings_view.clone().unwrap();
+            page.update(cx, |page, cx| page.update_generation_settings(|_| {}, cx));
+        });
+        cx.run_until_parked();
+        for (label, w, h) in [("wide", 900., 650.), ("compact", 640., 480.)] {
+            cx.update_window(settings.into(), |_, window, cx| {
+                window.resize(size(px(w), px(h)));
+                window.bounds_changed(cx);
+                window.render_frame(cx);
+            })
+            .unwrap();
+            save(
+                &mut cx,
+                settings,
+                &format!("{name}-{label}-settings-failure"),
+            );
+        }
+
         let (mut cx, window, _) = preview(appearance.clone(), (width, 810.), true);
         save(&mut cx, window, &format!("{name}-setup-folder"));
 

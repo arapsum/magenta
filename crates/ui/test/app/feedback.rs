@@ -321,6 +321,11 @@ fn successful_resend_retires_the_previous_failure(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn opening_search_retires_the_previous_failure(cx: &mut TestAppContext) {
+    after_late_failure(cx, NextAction::Search);
+}
+
+#[gpui_kit::test]
 fn switching_tabs_retires_the_previous_failure(cx: &mut TestAppContext) {
     after_late_failure(cx, NextAction::Switch);
 }
@@ -346,6 +351,7 @@ enum NextAction {
     QueuedSwitch,
     Reuse,
     Wait,
+    Search,
     Switch,
     Resend,
 }
@@ -380,6 +386,28 @@ fn remove_while_preparing(
     sender
 }
 
+fn check_late_navigation(
+    cx: &TestAppContext,
+    visual: &mut VisualTestContext,
+    view: &Entity<MainView>,
+    action: NextAction,
+    key: u64,
+) {
+    if matches!(action, NextAction::FailedLoad) {
+        view.read_with(cx, |main, cx| {
+            assert!(main.history_error.is_some());
+            assert_eq!(main.tab.key(), key);
+            assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Compare these");
+        });
+    }
+    if matches!(action, NextAction::QueuedSwitch) {
+        view.read_with(cx, |main, _| assert_ne!(main.tab.key(), key));
+        assert_eq!(notice_count(visual), 0);
+        visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
+        settle(visual);
+    }
+}
+
 fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
     let ports = super::temporary::connected();
     let (window, view) = setup(cx, ports.clone());
@@ -409,19 +437,7 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
     }
     sender.send(()).unwrap();
     settle(&visual);
-    if matches!(action, NextAction::FailedLoad) {
-        view.read_with(cx, |main, cx| {
-            assert!(main.history_error.is_some());
-            assert_eq!(main.tab.key(), key);
-            assert_eq!(main.tab.composer.read(cx).prompt_text(cx), "Compare these");
-        });
-    }
-    if matches!(action, NextAction::QueuedSwitch) {
-        view.read_with(cx, |main, _| assert_ne!(main.tab.key(), key));
-        assert_eq!(notice_count(&mut visual), 0);
-        visual.update(|window, cx| view.update(cx, |main, cx| main.select_tab(key, window, cx)));
-        settle(&visual);
-    }
+    check_late_navigation(cx, &mut visual, &view, action, key);
     assert_eq!(notice_count(&mut visual), 1);
     match action {
         NextAction::Reuse => {
@@ -446,6 +462,15 @@ fn after_late_failure(cx: &mut TestAppContext, action: NextAction) {
             visual
                 .background_executor
                 .advance_clock(Duration::from_secs(6));
+            settle(&visual);
+            assert_eq!(notice_count(&mut visual), 0);
+        }
+        NextAction::Search => {
+            visual.simulate_keystrokes(crate::app::OPEN_FINDER_KEY);
+            settle(&visual);
+            view.read_with(cx, |main, _| assert!(main.finder_open.is_open()));
+            assert_eq!(notice_count(&mut visual), 0);
+            visual.simulate_keystrokes("escape");
             settle(&visual);
             assert_eq!(notice_count(&mut visual), 0);
         }

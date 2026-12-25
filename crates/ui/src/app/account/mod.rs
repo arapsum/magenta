@@ -275,17 +275,25 @@ impl MainView {
             return;
         }
 
-        let account = self.account_state.clone();
         let setup = self.setup_readiness(cx);
-        match SettingsWindow::open(
-            Arc::clone(&self.settings_store),
-            account,
-            self.models.clone(),
-            self.model_catalog_state.is_loaded(),
-            setup,
-            destination,
-            cx,
-        ) {
+        let result = if let Some(view) = &self.settings_view {
+            view.update(cx, |settings, cx| {
+                settings.set_destination(destination, cx);
+                settings.set_setup(setup, cx);
+            });
+            SettingsWindow::show(view.clone(), cx)
+        } else {
+            SettingsWindow::open(
+                Arc::clone(&self.settings_store),
+                self.account_state.clone(),
+                self.models.clone(),
+                self.model_catalog_state.is_loaded(),
+                setup,
+                destination,
+                cx,
+            )
+        };
+        match result {
             Ok((handle, settings_view)) => {
                 let subscription = cx.subscribe_in(
                     &settings_view,
@@ -313,11 +321,6 @@ impl MainView {
                         }
                     },
                 );
-                if let Some(previous) = &self.settings_view {
-                    settings_view.update(cx, |settings, cx| {
-                        settings.inherit_deferred_save(previous.read(cx));
-                    });
-                }
                 self.settings_window = Some(handle);
                 self.settings_view = Some(settings_view);
                 self.settings_subscription = Some(subscription);

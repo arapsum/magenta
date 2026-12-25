@@ -17,7 +17,8 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
         .title("Configuration")
         .description("Magenta keeps your preferences in an editable local TOML file.")
         .item(SettingItem::render(move |_, _, cx| {
-            let saving_setup = open_view.read(cx).setup.saving;
+            let settings = open_view.read(cx);
+            let saving = settings.setup.saving || settings.pending_provider.is_some();
             let open_view = open_view.clone();
             let reload_view = reload_view.clone();
             let reset_view = reset_view.clone();
@@ -35,7 +36,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-open-file")
                         .primary()
                         .small()
-                        .disabled(saving_setup)
+                        .disabled(saving)
                         .icon(IconName::ExternalLink)
                         .label("Open file")
                         .on_click(move |_, _, cx| {
@@ -50,7 +51,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-reload")
                         .outline()
                         .small()
-                        .disabled(saving_setup)
+                        .disabled(saving)
                         .label("Reload")
                         .on_click(move |_, _, cx| {
                             reload_view.update(cx, SettingsWindow::reload);
@@ -64,7 +65,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-reset")
                         .danger()
                         .small()
-                        .disabled(saving_setup)
+                        .disabled(saving)
                         .label("Reset")
                         .on_click(move |_, _, cx| {
                             reset_view.update(cx, SettingsWindow::reset);

@@ -75,6 +75,13 @@ pub fn set_setup_acknowledged(acknowledged: bool, cx: &mut App) {
         .set_setup_acknowledged(acknowledged);
 }
 
+/// Record a provider preference without reapplying the saved appearance or
+/// changing the destination of any live conversation.
+pub fn set_preferred_backend(backend: ChatBackend, cx: &mut App) {
+    cx.global_mut::<SettingsGlobal>().values.chat_backend = backend;
+    cx.refresh_windows();
+}
+
 pub fn current(cx: &App) -> AppSettings {
     cx.global::<SettingsGlobal>().values.clone()
 }

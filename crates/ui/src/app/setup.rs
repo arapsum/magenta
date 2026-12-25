@@ -243,6 +243,12 @@ impl MainView {
         self.setup_save_task = Some(cx.spawn_in(window, async move |view, window| {
             if let Some(task) = prior {
                 task.await;
+                // A provider preference becomes current only after its save succeeds.
+                if let Ok(backend) =
+                    window.update(|_, cx| crate::settings::current(cx).chat_backend)
+                {
+                    next.chat_backend = backend;
+                }
             }
             let result = store.save(next.clone()).await;
             _ = view.update_in(window, |main, window, cx| {

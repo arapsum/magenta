@@ -6,8 +6,8 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _, div,
-    px,
+    Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use magenta_core::ChatBackend;
 
@@ -17,11 +17,18 @@ use crate::{backend, settings};
 pub(super) fn choices(
     view: &Entity<SettingsWindow>,
     active: ChatBackend,
+    selected: ChatBackend,
     saving: bool,
-    cx: &App,
+    failed: bool,
 ) -> SettingGroup {
-    let selected = settings::current(cx).chat_backend;
-    let detail = if active == selected {
+    let detail = if saving {
+        format!("Active now · {}. Saving settings…", backend::label(active))
+    } else if failed {
+        format!(
+            "Active now · {}. Check the save error and try again.",
+            backend::label(active)
+        )
+    } else if active == selected {
         format!(
             "Active now · {}. A change takes effect after you restart Magenta.",
             backend::label(active)
@@ -35,7 +42,17 @@ pub(super) fn choices(
     };
     let mut group = SettingGroup::new()
         .title("Chat provider")
-        .description(detail);
+        .item(SettingItem::render(move |_, _, cx| {
+            div()
+                .id("provider-status")
+                .role(gpui_kit::Role::Status)
+                .aria_label(detail.clone())
+                .text_size(px(12.))
+                .line_height(px(17.))
+                .text_color(cx.theme().muted_foreground)
+                .child(detail.clone())
+                .into_any_element()
+        }));
     for choice in [
         ChatBackend::OpenAi,
         ChatBackend::Anthropic,
@@ -51,6 +68,13 @@ pub(super) fn choices(
                 "Select"
             };
             h_flex()
+                .id(id)
+                .role(gpui_kit::Role::Group)
+                .aria_label(format!(
+                    "{}. {}",
+                    backend::label(choice),
+                    backend::description(choice)
+                ))
                 .w_full()
                 .justify_between()
                 .gap(px(8.))
@@ -79,7 +103,10 @@ pub(super) fn choices(
                         .label(action)
                         .on_click(move |_, _, cx| {
                             view.update(cx, |settings, cx| {
-                                settings.update_settings(|config| config.chat_backend = choice, cx);
+                                settings.pending_provider = Some(choice);
+                                settings.feedback = None;
+                                settings.persist(settings::current(cx), cx);
+                                cx.notify();
                             });
                         }),
                 )

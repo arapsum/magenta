@@ -7,7 +7,7 @@ mod setup;
 mod theme_picker;
 mod typography_preview;
 
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::sync::Arc;
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
@@ -18,8 +18,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Task, Window, WindowHandle, WindowOptions, div,
-    prelude::FluentBuilder as _, px, size,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Task, Window,
+    WindowHandle, WindowOptions, div, prelude::FluentBuilder as _, px, size,
 };
 use magenta_core::{AppSettings, ModelDescriptor, ProviderId, SettingsStore};
 
@@ -66,6 +66,7 @@ pub struct SettingsWindow {
     setup: SetupReadiness,
     destination: SettingsDestination,
     save_task: Option<Task<()>>,
+    pending_provider: Option<magenta_core::ChatBackend>,
     deferred_save: bool,
     feedback: Option<SettingsFeedback>,
 }
@@ -95,31 +96,33 @@ impl SettingsWindow {
         destination: SettingsDestination,
         cx: &mut App,
     ) -> anyhow::Result<(WindowHandle<gpui_kit::component::Root>, Entity<Self>)> {
-        let slot = Rc::new(RefCell::new(None));
-        let view_slot = Rc::clone(&slot);
+        let view = cx.new(|cx| Self {
+            focus: cx.focus_handle(),
+            store,
+            account,
+            models,
+            model_catalog_loaded,
+            setup,
+            destination,
+            save_task: None,
+            pending_provider: None,
+            deferred_save: false,
+            feedback: None,
+        });
+        Self::show(view, cx)
+    }
+
+    // The main window keeps this view alive. A replacement window must
+    // observe the same write task and its completion, including failures.
+    pub(super) fn show(
+        view: Entity<Self>,
+        cx: &mut App,
+    ) -> anyhow::Result<(WindowHandle<gpui_kit::component::Root>, Entity<Self>)> {
+        let content = view.clone();
         let handle = cx.open_window(settings_window_options(cx), move |window, cx| {
-            // Start inside the root key context without selecting a field or action.
-            let focus = cx.focus_handle();
-            window.focus(&focus, cx);
-            let view = cx.new(|_| Self {
-                focus,
-                store,
-                account,
-                models,
-                model_catalog_loaded,
-                setup,
-                destination,
-                save_task: None,
-                deferred_save: false,
-                feedback: None,
-            });
-            view_slot.replace(Some(view.clone()));
-            cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
+            window.focus(&content.read(cx).focus.clone(), cx);
+            cx.new(|cx| gpui_kit::component::Root::new(content, window, cx))
         })?;
-        let view = slot
-            .borrow_mut()
-            .take()
-            .expect("settings window view should be created with its window");
         Ok((handle, view))
     }
 
@@ -138,11 +141,6 @@ impl SettingsWindow {
         self.models.clear();
         self.model_catalog_loaded = false;
         cx.notify();
-    }
-
-    // The setup write belongs to the main window and can outlive Settings.
-    pub(super) const fn inherit_deferred_save(&mut self, previous: &Self) {
-        self.deferred_save = previous.deferred_save;
     }
 
     pub(super) const fn project_picker(&self) -> ProjectPicker {
@@ -199,10 +197,15 @@ impl SettingsWindow {
         self.save_task.take()
     }
 
-    fn persist(&mut self, value: AppSettings, cx: &Context<'_, Self>) {
+    fn persist(&mut self, mut value: AppSettings, cx: &Context<'_, Self>) {
         if self.setup.saving {
             self.deferred_save = true;
             return;
+        }
+        // A newer edit may replace this write. Carry the pending provider
+        // in the snapshot but only advertise it after persistence succeeds.
+        if let Some(backend) = self.pending_provider {
+            value.chat_backend = backend;
         }
         self.save_task.take();
         let store = Arc::clone(&self.store);
@@ -210,6 +213,11 @@ impl SettingsWindow {
             let result = store.save(value).await;
             _ = view.update(cx, |view, cx| {
                 view.save_task = None;
+                if let Some(backend) = view.pending_provider.take()
+                    && result.is_ok()
+                {
+                    settings::set_preferred_backend(backend, cx);
+                }
                 view.feedback = result
                     .err()
                     .map(|_| SettingsFeedback::Error(SETTINGS_ERROR));
@@ -326,8 +334,10 @@ impl SettingsWindow {
             .group(providers::choices(
                 view,
                 backend,
+                self.pending_provider
+                    .unwrap_or_else(|| settings::current(cx).chat_backend),
                 self.save_task.is_some() || self.setup.saving,
-                cx,
+                matches!(self.feedback, Some(SettingsFeedback::Error(_))),
             ));
         if backend != magenta_core::ChatBackend::OpenAi {
             return page.group(providers::preview_status(view, &self.setup));
@@ -372,6 +382,9 @@ impl SettingsWindow {
                 let detail = detail.clone();
                 let event_view = event_view.clone();
                 h_flex()
+                    .id("provider-account-status")
+                    .role(gpui_kit::Role::Group)
+                    .aria_label(format!("{status}. {detail}"))
                     .w_full()
                     .items_center()
                     .justify_between()
@@ -423,42 +436,6 @@ impl Render for SettingsWindow {
             .relative()
             .size_full()
             .bg(cx.theme().background)
-            .when_some(self.feedback.clone(), |this, feedback| {
-                let (icon, title, message, color) = match feedback {
-                    SettingsFeedback::Notice(message) => {
-                        (IconName::Info, "", message, cx.theme().muted_foreground)
-                    }
-                    SettingsFeedback::Error(error) => (
-                        IconName::CircleX,
-                        error.title,
-                        format!("{} Reference: {}", error.message, error.code),
-                        cx.theme().danger,
-                    ),
-                };
-                this.child(
-                    div()
-                        .px(px(16.))
-                        .py(px(8.))
-                        .text_size(px(12.))
-                        .text_color(color)
-                        .border_b_1()
-                        .border_color(cx.theme().border)
-                        .child(
-                            h_flex()
-                                .items_start()
-                                .gap(px(6.))
-                                .child(Icon::new(icon).xsmall())
-                                .child(
-                                    v_flex()
-                                        .gap(px(2.))
-                                        .when(!title.is_empty(), |this| {
-                                            this.child(div().font_medium().child(title))
-                                        })
-                                        .child(message),
-                                ),
-                        ),
-                )
-            })
             .child(
                 div().flex().flex_1().min_h_0().child(
                     Settings::new(settings_id)
@@ -474,6 +451,51 @@ impl Render for SettingsWindow {
                         .pages(pages),
                 ),
             )
+            .when_some(self.feedback.clone(), |this, feedback| {
+                let (icon, title, message, color) = match feedback {
+                    SettingsFeedback::Notice(message) => {
+                        (IconName::Info, "", message, cx.theme().muted_foreground)
+                    }
+                    SettingsFeedback::Error(error) => (
+                        IconName::CircleX,
+                        error.title,
+                        format!("{} Reference: {}", error.message, error.code),
+                        cx.theme().danger,
+                    ),
+                };
+                this.child(
+                    div()
+                        .id("settings-feedback")
+                        .when(!title.is_empty(), |this| {
+                            this.debug_selector(|| "settings-save-error".into())
+                                .role(gpui_kit::Role::Alert)
+                                .aria_label(format!("{title}. {message}"))
+                        })
+                        .px(px(16.))
+                        .py(px(8.))
+                        .text_size(px(12.))
+                        .text_color(color)
+                        .flex_none()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .child(
+                            h_flex()
+                                .items_start()
+                                .gap(px(6.))
+                                .child(Icon::new(icon).xsmall())
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(2.))
+                                        .when(!title.is_empty(), |this| {
+                                            this.child(div().font_medium().child(title))
+                                        })
+                                        .child(message),
+                                ),
+                        ),
+                )
+            })
             .child(
                 div()
                     .absolute()

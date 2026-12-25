@@ -17,6 +17,7 @@ pub(super) fn models_page(
     let current = settings::generation(cx);
     let page = SettingPage::new("Model defaults")
         .default_open(true)
+        .header_style(&super::settings_page_header_style())
         .icon(gpui_kit::component::Icon::new(
             gpui_kit::component::IconName::Settings,
         ))

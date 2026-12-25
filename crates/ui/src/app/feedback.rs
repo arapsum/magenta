@@ -43,6 +43,19 @@ impl MainView {
         self.present_composer_error(error, cx);
     }
 
+    pub(super) fn suspend_prompt_feedback(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.finder_open.is_open() {
+            window.remove_notification::<PromptFeedback>(cx);
+            if let Some((key, _)) = self.feedback.previous_image_owner.take() {
+                window.remove_notification1::<PreviousImageSelection>(key, cx);
+            }
+        }
+    }
+
     pub(super) fn sync_prompt_feedback(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         // Search owns the top of the window. Deliver new errors when it closes.
         if self.finder_open.is_open() {
