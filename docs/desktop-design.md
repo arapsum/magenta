@@ -96,6 +96,11 @@ mode. A wide temporary chat uses 65% of that dimming.
   Keyboard focus uses a separate ring. Keep focus visible even when the
   selected file and the tree cursor differ. Keep native close buttons,
   overflow menus, keyboard cycling and drag regions intact.
+- Check the outer focus ring against the surface behind it. GPUI Kit
+  paints this band at half opacity. The dark theme uses `#FFB1D7` and
+  the light theme uses `#5A0033` so even a borderless control retains
+  3:1 contrast on the shared surfaces. Keep the three-pixel band clear
+  of clipping. The stronger focus colors are reserved for interaction.
 - Active conversation and file tabs share the same top light and
   contact shadow. File tabs also carry a two-pixel magenta underline.
   Give compact file tabs equal space, reserve room for the tab menu

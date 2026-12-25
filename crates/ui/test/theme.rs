@@ -117,6 +117,13 @@ fn bundled_surfaces_keep_reading_and_focus_contrast(cx: &TestAppContext) {
                     assert!(contrast(ink, fill) >= 4.5, "{mode:?} {level:?} {ink:?}");
                 }
                 assert!(contrast(theme.ring, fill) >= 3., "{mode:?} {level:?}");
+                // GPUI Kit paints the outer focus ring at half opacity. A ghost
+                // button has no solid border to supplement that band.
+                let band = fill.blend(theme.ring.opacity(0.5));
+                assert!(
+                    contrast(band, fill) >= 3.,
+                    "{mode:?} {level:?} outer focus ring"
+                );
             }
             for fill in [theme.primary, theme.primary_hover, theme.primary_active] {
                 assert!(
