@@ -155,6 +155,18 @@ impl TaskQueue {
         Ok((project, build_draft(task, item)))
     }
 
+    /// Recheck the work item, branch and folder after the owner reviews a CLI launch.
+    /// # Errors
+    /// Rejects a reclaimed, submitted or replaced checkout.
+    pub async fn check_build_checkout(&self, version: ItemVersion) -> Result<PathBuf, Error> {
+        self.check_project().await?;
+        let board = self.load().await?;
+        let State::Building(claim) = self.current_item(&board, version)?.state() else {
+            return Err(Error::Stale);
+        };
+        self.resolve_checkout(&claim.worktree).await
+    }
+
     async fn resolve_checkout(&self, creation: &WorktreeCreation) -> Result<PathBuf, Error> {
         self.check_creation(creation)?;
         Ok(self

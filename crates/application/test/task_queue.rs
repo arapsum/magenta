@@ -154,6 +154,11 @@ fn task_queue_serializes_claims_and_reopens_the_winning_checkout() {
             .await
             .unwrap();
         assert_ne!(project.root, fixture.root);
+        let claim_version = version(&durable, item.id);
+        assert_eq!(
+            workflow.check_build_checkout(claim_version).await.unwrap(),
+            project.root
+        );
         assert!(draft.contains("Update API") && draft.contains("Check invalid requests."));
         assert!(project.root.join("api.txt").is_file());
         assert_eq!(
@@ -171,6 +176,11 @@ fn task_queue_serializes_claims_and_reopens_the_winning_checkout() {
             ),
             Err(BoardError::Queue(QueueError::ActiveClaims))
         );
+        workflow.edit(Change::Reclaim(claim_version)).await.unwrap();
+        assert!(matches!(
+            workflow.check_build_checkout(claim_version).await,
+            Err(Error::Stale)
+        ));
     });
 }
 
