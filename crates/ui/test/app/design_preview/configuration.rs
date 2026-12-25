@@ -12,13 +12,18 @@ fn export_configuration_previews() {
             let (mut cx, handle, view) = preview(appearance.clone(), size, false);
             cx.update(|cx| crate::settings::update(|s| s.reduce_motion = true, cx));
             cx.update_window(handle.into(), |_, w, cx| {
-                view.update(cx, |main, cx| main.open_configuration(w, cx));
+                view.update(cx, |main, cx| {
+                    main.open_configuration(w, cx);
+                    main.configuration.as_mut().unwrap().use_sample_programs();
+                });
             })
             .unwrap();
             save(&mut cx, handle, &format!("{theme}-{label}-config"));
             if label == "compact" {
-                cx.update_window(handle.into(), |_, w, cx| w.click("config-agent-0", cx))
-                    .unwrap();
+                cx.update_window(handle.into(), |_, w, cx| {
+                    w.click(("config-agent", 0_usize), cx);
+                })
+                .unwrap();
                 save(&mut cx, handle, &format!("{theme}-{label}-details"));
             }
             for (id, name) in [

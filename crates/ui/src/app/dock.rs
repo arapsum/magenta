@@ -30,6 +30,17 @@ impl MainView {
         self.active_tool(cx).is_some()
     }
 
+    pub(super) fn active_code_selection(&self, window: &Window, cx: &App) -> Option<String> {
+        if self.configuration.is_some() || !matches!(self.active_tool(cx), Some(Tool::Code(_))) {
+            return None;
+        }
+        self.tab
+            .workbench
+            .as_ref()?
+            .read(cx)
+            .selected_code(Some(window), cx)
+    }
+
     fn active_tool(&self, cx: &App) -> Option<Tool> {
         if self.coding_agents.visible() && !self.agent_project_available(cx) {
             return self

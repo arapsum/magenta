@@ -612,18 +612,11 @@ impl MainView {
         )
     }
 
-    fn active_code_selection(&self, window: &Window, cx: &gpui_kit::App) -> Option<String> {
-        if !self.tab.workbench_open {
-            return None;
-        }
-        self.tab
-            .workbench
-            .as_ref()?
-            .read(cx)
-            .selected_code(Some(window), cx)
-    }
-
     fn focus_conversation_input(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        // A history load can finish after Configuration has taken focus.
+        if self.configuration.is_some() {
+            return;
+        }
         if self.coding_agents.visible() {
             self.coding_agents.focus(window, cx);
         } else if self.tab.conversation.read(cx).is_viewing_older_messages() {

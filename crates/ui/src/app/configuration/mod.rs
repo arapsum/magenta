@@ -9,9 +9,19 @@ use gpui_kit::{App, Pixels, assets::IconName as Glyph, component::Disableable as
 use magenta_agents::Profile;
 use std::path::PathBuf;
 
+const SPLIT_WIDTH: Pixels = px(720.);
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta)]
 pub(super) struct Back;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta, no_json)]
+pub(super) enum CatalogAction {
+    Previous,
+    Next,
+    Open,
+}
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Page {
@@ -30,6 +40,7 @@ pub(super) struct Configuration {
     focus: FocusHandle,
     page: Page,
     search: Entity<InputState>,
+    scroll: gpui_kit::ScrollHandle,
     profiles: Vec<(Profile, Option<PathBuf>)>,
     selected: usize,
     detail: bool,
@@ -69,9 +80,7 @@ impl MainView {
                 if matches!(event, InputEvent::Change)
                     && let Some(c) = main.configuration.as_mut()
                 {
-                    c.detail = false;
-                    let first = c.matches(cx).next().unwrap_or(0);
-                    c.selected = first;
+                    c.select_first(cx);
                     cx.notify();
                 }
             }),
@@ -82,6 +91,7 @@ impl MainView {
             focus: cx.focus_handle(),
             page: Page::Agents,
             search,
+            scroll: gpui_kit::ScrollHandle::new(),
             profiles,
             selected: 0,
             detail: false,
@@ -141,7 +151,7 @@ impl MainView {
         };
         c.page = page;
         match page {
-            Page::Agents => c.search.focus_handle(cx).focus(window, cx),
+            Page::Agents => c.show_list(window, cx),
             Page::Providers => c.focus.focus(window, cx),
             Page::Prompts => self.open_prompt_library(None, window, cx),
         }
@@ -154,7 +164,7 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> Option<AnyElement> {
         let c = self.configuration.as_ref()?;
-        let compact = width < px(720.);
+        let compact = width < SPLIT_WIDTH;
         let back = Button::new("config-back")
             .debug_selector(|| "config-back".into())
             .small()
@@ -216,7 +226,18 @@ impl MainView {
                 .aria_label("Configuration")
                 .key_context("WorkspaceConfiguration")
                 .track_focus(&c.focus)
-                .on_action(cx.listener(|main, _: &Back, w, cx| main.configuration_back(w, cx)))
+                .on_action(cx.listener(move |main, _: &Back, w, cx| {
+                    if compact
+                        && let Some(c) = &mut main.configuration
+                        && c.page == Page::Agents
+                        && c.detail
+                    {
+                        c.show_list(w, cx);
+                        cx.notify();
+                    } else {
+                        main.configuration_back(w, cx);
+                    }
+                }))
                 .size_full()
                 .min_h_0()
                 .min_w_0()
@@ -239,6 +260,39 @@ impl MainView {
 }
 
 impl Configuration {
+    fn select_first(&mut self, cx: &App) {
+        self.detail = false;
+        let first = self.matches(cx).next().unwrap_or(0);
+        self.selected = first;
+        self.scroll.scroll_to_item(0);
+    }
+
+    #[cfg(test)]
+    pub(super) fn use_sample_programs(&mut self) {
+        // Keep local paths and custom profile arguments out of exported previews.
+        self.profiles = magenta_agents::builtins()
+            .into_iter()
+            .map(|profile| {
+                let path = matches!(profile.name.as_str(), "Codex" | "Oh My Pi")
+                    .then(|| PathBuf::from("/opt/agents/bin").join(&profile.program));
+                (profile, path)
+            })
+            .collect();
+        self.profiles.sort_by_key(|(_, path)| path.is_none());
+        self.selected = 0;
+    }
+
+    fn show_list(&mut self, w: &mut Window, cx: &mut App) {
+        self.detail = false;
+        self.search.focus_handle(cx).focus(w, cx);
+    }
+
+    fn show_profile(&mut self, index: usize, w: &mut Window, cx: &mut App) {
+        self.selected = index;
+        self.detail = true;
+        self.focus.focus(w, cx);
+    }
+
     fn matches(&self, cx: &App) -> impl Iterator<Item = usize> + '_ {
         let query = self.search.read(cx).value().trim().to_lowercase();
         self.profiles

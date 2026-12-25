@@ -1,6 +1,29 @@
 use super::{reuse_prompt::click, *};
 use gpui_kit::VisualTestContext;
 
+#[test]
+fn agent_state_and_view_icons_are_bundled() {
+    use gpui_kit::{
+        AssetSource as _,
+        assets::{Assets, IconName},
+    };
+    for icon in [
+        IconName::Bot,
+        IconName::Terminal,
+        IconName::Loader,
+        IconName::CircleAlert,
+        IconName::MessageSquare,
+        IconName::Globe,
+    ] {
+        let path = icon.path();
+        assert!(
+            crate::UiIcons.load(&path).unwrap().is_some()
+                || Assets.load(&path).is_ok_and(|icon| icon.is_some()),
+            "missing {path}"
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn workspace_agent_launcher_is_inline_and_returns_to_chat(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
@@ -112,7 +135,19 @@ fn configuration_search_and_provider_selection_leave_the_workspace_intact(cx: &m
     click(&mut visual, "sidebar-configuration");
     assert!(visual.debug_bounds("coding-agents").is_none());
     assert!(visual.debug_bounds("configuration").is_some());
-    visual.simulate_input("omp terminal");
+    // A late conversation callback must not steal the search field.
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| main.focus_conversation_input(w, cx));
+    });
+    visual.update(|_, cx| {
+        view.update(cx, |main, cx| {
+            main.configuration.as_mut().unwrap().use_sample_programs();
+            cx.notify();
+        });
+    });
+    visual.simulate_input("omp");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("down up down");
     visual.run_until_parked();
     click(&mut visual, "config-default");
     view.read_with(cx, |main, _| {
@@ -147,6 +182,34 @@ fn compact_configuration_preserves_pending_template_work(cx: &mut TestAppContext
     visual.simulate_input("Configuration");
     visual.run_until_parked();
     visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("configuration").is_some());
+    visual.update(|_, cx| {
+        view.update(cx, |main, cx| {
+            main.configuration.as_mut().unwrap().use_sample_programs();
+            cx.notify();
+        });
+    });
+    visual.run_until_parked();
+    visual.simulate_input("omp");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("config-agent-0").is_none());
+    assert!(visual.debug_bounds("config-agent-2").is_some());
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("agent-details").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("agent-details").is_none());
+    visual.simulate_input(" unknown");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("agent-details").is_none());
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a backspace"
+    } else {
+        "ctrl-a backspace"
+    });
     visual.run_until_parked();
     click(&mut visual, "config-agent-0");
     assert!(visual.debug_bounds("agent-details").is_some());

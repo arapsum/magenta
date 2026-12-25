@@ -10,6 +10,34 @@ fn symbol(p: &Profile) -> Icon {
 }
 
 impl MainView {
+    fn catalog_action(
+        &mut self,
+        action: &CatalogAction,
+        w: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(c) = &mut self.configuration else {
+            return;
+        };
+        let matches: Vec<_> = c.matches(cx).collect();
+        let Some(row) = matches.iter().position(|&i| i == c.selected) else {
+            return;
+        };
+        match action {
+            CatalogAction::Open => c.show_profile(c.selected, w, cx),
+            CatalogAction::Previous | CatalogAction::Next => {
+                let next = if *action == CatalogAction::Next {
+                    (row + 1).min(matches.len() - 1)
+                } else {
+                    row.saturating_sub(1)
+                };
+                c.selected = matches[next];
+                c.scroll.scroll_to_item(next);
+            }
+        }
+        cx.notify();
+    }
+
     pub(super) fn configuration_agents(
         &self,
         c: &Configuration,
@@ -20,6 +48,8 @@ impl MainView {
         let mut content = h_flex().size_full().items_stretch().min_w_0();
         if !compact || !c.detail || selected.is_none() {
             let list = v_flex()
+                .key_context("AgentSearch")
+                .on_action(cx.listener(Self::catalog_action))
                 .h_full()
                 .min_h_0()
                 .min_w_0()
@@ -41,6 +71,7 @@ impl MainView {
                 .child(
                     v_flex()
                         .id("configuration-catalog")
+                        .track_scroll(&c.scroll)
                         .flex_1()
                         .min_h_0()
                         .gap(px(3.))
@@ -60,9 +91,7 @@ impl MainView {
                         .on_click(cx.listener(|main, _, _, cx| {
                             if let Some(c) = &mut main.configuration {
                                 c.profiles = main.coding_agents.catalog(cx);
-                                let first = c.matches(cx).next().unwrap_or(0);
-                                c.selected = first;
-                                c.detail = false;
+                                c.select_first(cx);
                                 cx.notify();
                             }
                         })),
@@ -92,7 +121,7 @@ impl MainView {
         if path.is_none() {
             detail.push_str(" · Missing");
         }
-        let active = i == c.selected && !compact;
+        let active = i == c.selected;
         let button = Button::new(("config-agent", i))
             .debug_selector(move || format!("config-agent-{i}"))
             .ghost()
@@ -128,23 +157,20 @@ impl MainView {
                         )
                     }),
             )
-            .on_click(cx.listener(move |main, _, _, cx| {
+            .on_click(cx.listener(move |main, _, w, cx| {
                 if let Some(c) = &mut main.configuration {
-                    c.selected = i;
-                    c.detail = true;
+                    if compact {
+                        c.show_profile(i, w, cx);
+                    } else {
+                        c.selected = i;
+                    }
                     cx.notify();
                 }
             }));
         tabbable_button(button, true).into_any_element()
     }
 
-    fn profile_details(
-        &self,
-        p: &Profile,
-        path: Option<&PathBuf>,
-        compact: bool,
-        cx: &Context<'_, Self>,
-    ) -> AnyElement {
+    fn profile_actions(&self, p: &Profile, installed: bool, cx: &Context<'_, Self>) -> AnyElement {
         let preferred = self.coding_agents.preferred() == Some(p);
         let profile = p.clone();
         let launch = p.clone();
@@ -173,10 +199,25 @@ impl MainView {
             .small()
             .primary()
             .label("Open launcher")
-            .disabled(path.is_none())
+            .disabled(!installed)
             .on_click(
                 cx.listener(move |main, _, window, cx| main.configure_launch(&launch, window, cx)),
             );
+        h_flex()
+            .gap(px(8.))
+            .flex_wrap()
+            .child(tabbable_button(selection, true))
+            .child(tabbable_button(review, installed))
+            .into_any_element()
+    }
+
+    fn profile_details(
+        &self,
+        p: &Profile,
+        path: Option<&PathBuf>,
+        compact: bool,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
         let info = if p.transport == Transport::Terminal {
             "Switch between a text composer and the live terminal. The CLI manages its own tools and permissions."
         } else {
@@ -198,8 +239,7 @@ impl MainView {
                         .label("All agents")
                         .on_click(cx.listener(|main, _, w, cx| {
                             if let Some(c) = &mut main.configuration {
-                                c.detail = false;
-                                c.search.focus_handle(cx).focus(w, cx);
+                                c.show_list(w, cx);
                                 cx.notify();
                             }
                         })),
@@ -239,13 +279,7 @@ impl MainView {
             .when(self.coding_agents.storage_failed(), |v| {
                 v.child(hint(failed, cx).text_color(cx.theme().danger))
             })
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .flex_wrap()
-                    .child(tabbable_button(selection, true))
-                    .child(tabbable_button(review, path.is_some())),
-            );
+            .child(self.profile_actions(p, path.is_some(), cx));
         div()
             .id("agent-details")
             .debug_selector(|| "agent-details".into())

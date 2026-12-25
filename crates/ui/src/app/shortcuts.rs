@@ -7,7 +7,11 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     project_tasks::bind_keys(cx);
     coding_agents::bind_keys(cx);
     let code_query = Some("ProjectCodeQuery > Input");
+    let agent_query = Some("AgentSearch > Input");
     cx.bind_keys([
+        KeyBinding::new("up", configuration::CatalogAction::Previous, agent_query),
+        KeyBinding::new("down", configuration::CatalogAction::Next, agent_query),
+        KeyBinding::new("enter", configuration::CatalogAction::Open, agent_query),
         KeyBinding::new(
             "escape",
             configuration::Back,
