@@ -152,7 +152,7 @@ fn render_setup_panel(
                             .px(px(7.))
                             .py(px(3.))
                             .text_size(px(12.))
-                            .text_color(cx.theme().green)
+                            .text_color(cx.theme().success)
                             .bg(cx.theme().green.opacity(0.10))
                             .child(Icon::new(IconName::CircleCheck).xsmall())
                             .child("Ready"),
@@ -207,9 +207,9 @@ fn render_project_checks(
                 .ghost()
                 .compact()
                 .accessibility_label(if expanded {
-                    "Hide optional project checks"
+                    "Project tools, hide optional checks"
                 } else {
-                    "Show optional project checks"
+                    "Project tools, show optional checks"
                 })
                 .h(px(32.))
                 .px(px(10.))
@@ -353,7 +353,9 @@ fn render_setup_item(
     // Keep long account names, model IDs and paths on one line. Explanations
     // need to wrap, especially next to the folder picker in compact windows.
     let truncate_value = item.state == SetupItemState::Ready
-        && matches!(id, "setup-account" | "setup-models" | "setup-workspace");
+        && (matches!(id, "setup-models" | "setup-workspace")
+            || (id == "setup-account"
+                && crate::settings::active_backend(cx) == magenta_core::ChatBackend::OpenAi));
     let (icon, color) = match item.state {
         SetupItemState::Loading => (IconName::LoaderCircle, cx.theme().muted_foreground),
         SetupItemState::Ready => (IconName::CircleCheck, cx.theme().success),

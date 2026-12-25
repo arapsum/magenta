@@ -260,13 +260,18 @@ for repeatable checks with synthetic data.
   provider action and Diagnostics at 16 px in the Settings window.
 - On first use at 344 and 360 px, let the model and folder instructions
   wrap. Keep long paths, account names and model IDs on one line.
+  Wrap provider instructions including usage and billing guidance.
+  Give Project tools the same accessible name in both states, followed
+  by the action. Check the Ready label against its actual tinted fill.
   Expand Project tools at 720 × 800 and check that the capability
   descriptions and the composer fit together.
 - Open **Setup & readiness** and press Tab before clicking anything.
   Follow focus from Search to **Choose a project folder**. In Guidance,
   simulate a failed **Show on new chat** save. The action is disabled
   during the write. Keep the error beside the action until retry and
-  clear it when the preference is saved.
+  clear it when the preference is saved. Expose progress and success
+  as status text. If the theme changes during a delayed save, verify
+  that both preferences survive in the window and on disk.
 
 The native tests check text and primary-action contrast of at least
 4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid

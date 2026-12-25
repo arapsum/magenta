@@ -213,6 +213,19 @@ impl MainView {
                 main.setup_save_task = None;
                 match result {
                     Ok(()) => {
+                        // Settings can change in another window while this write is in
+                        // flight. Reapply only our preference to the latest values.
+                        let mut latest = crate::settings::current(cx);
+                        latest.onboarding.set_setup_acknowledged(acknowledged);
+                        if latest != next {
+                            main.persist_setup_acknowledgement(
+                                acknowledged,
+                                focus_composer,
+                                window,
+                                cx,
+                            );
+                            return;
+                        }
                         crate::settings::replace(next, cx);
                         main.sync_prompt_feedback(window, cx);
                         main.setup_error = None;

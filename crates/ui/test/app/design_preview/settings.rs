@@ -100,9 +100,106 @@ fn failed_setup_reset_can_be_retried_from_settings(cx: &mut TestAppContext) {
     assert_eq!(ports.saved_settings.lock().len(), 1);
 }
 
+struct DelayedSetupSave {
+    ports: Arc<TestPorts>,
+    first_save: Mutex<Option<futures_channel::oneshot::Receiver<()>>>,
+}
+
+impl SettingsStore for DelayedSetupSave {
+    fn load(&self) -> SettingsFuture<AppSettings> {
+        SettingsStore::load(&*self.ports)
+    }
+
+    fn save(&self, settings: AppSettings) -> SettingsFuture<()> {
+        let wait = self.first_save.lock().take();
+        let ports = self.ports.clone();
+        Box::pin(async move {
+            if let Some(wait) = wait {
+                wait.await.unwrap();
+            }
+            SettingsStore::save(&*ports, settings).await
+        })
+    }
+
+    fn reset(&self) -> SettingsFuture<AppSettings> {
+        SettingsStore::reset(&*self.ports)
+    }
+
+    fn path(&self) -> PathBuf {
+        SettingsStore::path(&*self.ports)
+    }
+}
+
+#[gpui_kit::test]
+fn delayed_setup_save_keeps_a_newer_appearance(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+
+    let (resume, wait) = futures_channel::oneshot::channel();
+    let store = Arc::new(DelayedSetupSave {
+        ports: ports.clone(),
+        first_save: Mutex::new(Some(wait)),
+    });
+    cx.update_window(window.into(), |_, window, cx| {
+        view.update(cx, |main, cx| {
+            main.settings_store = store.clone();
+            main.show_setup_on_new_chat(window, cx);
+        });
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert!(store.first_save.lock().is_none());
+    view.read_with(cx, |main, cx| assert!(main.setup_readiness(cx).saving));
+    let updated = cx.update(|cx| {
+        crate::settings::update(|settings| settings.appearance = AppearanceMode::Light, cx)
+    });
+    futures_util::FutureExt::now_or_never(store.save(updated))
+        .unwrap()
+        .unwrap();
+    resume.send(()).unwrap();
+    cx.run_until_parked();
+
+    let current = cx.update(|cx| crate::settings::current(cx));
+    assert_eq!(current.appearance, AppearanceMode::Light);
+    assert!(!current.onboarding.is_setup_acknowledged());
+    assert_eq!(current, *ports.settings.lock());
+    view.read_with(cx, |main, cx| assert!(!main.setup_readiness(cx).saving));
+}
+
 #[test]
 #[ignore = "Exports compact project guidance and failed setup reset through the native renderer"]
 fn export_setup_previews() {
+    for (backend, provider) in [
+        (ChatBackend::OpenAi, "openai"),
+        (ChatBackend::Anthropic, "anthropic"),
+        (ChatBackend::Ollama, "ollama"),
+    ] {
+        let (mut cx, window, view) = preview(AppearanceMode::Dark, (344., 910.), true);
+        cx.update_window(window.into(), |_, window, cx| {
+            crate::settings::set_active_backend(backend, cx);
+            crate::settings::update(|settings| settings.chat_backend = backend, cx);
+            view.update(cx, |main, cx| {
+                let mut account = main.account_state.connected().unwrap().clone();
+                account.provider = ProviderId::new(provider);
+                account.email =
+                    Some("a.long.example.account.for.compact.windows@example.com".into());
+                main.account_state = crate::app::AccountState::Connected(account);
+                let mut fixture = model("example-model");
+                fixture.provider = ProviderId::new(provider);
+                main.set_model_catalog(vec![fixture], window, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, window, &format!("dark-setup-{provider}"));
+    }
+
     for (appearance, name, width) in [
         (AppearanceMode::Dark, "dark", 344.),
         (AppearanceMode::Light, "light", 360.),

@@ -100,9 +100,10 @@ fn guidance_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> Sett
         .title("Guidance")
         .item(SettingItem::render(move |_, _, cx| {
             let show_view = show_view.clone();
+            // Keep Retry on the same baseline when the status wraps or clears.
             h_flex()
                 .w_full()
-                .items_center()
+                .items_start()
                 .justify_between()
                 .gap(px(16.))
                 .child(
@@ -138,7 +139,7 @@ fn guidance_status(
     let detail = div().text_size(px(12.)).id("setup-guidance-status");
     if let Some(error) = error {
         let message: gpui_kit::SharedString = format!(
-            "{}. Check the settings file and try again. Reference: {}",
+            "{}. Check settings.toml and retry. {}",
             error.title, error.code
         )
         .into();
@@ -150,15 +151,18 @@ fn guidance_status(
             .child(message);
     }
 
+    let message = if saving {
+        "Saving setup preference…"
+    } else if acknowledged {
+        "The first-run panel has been acknowledged."
+    } else {
+        "The panel will appear on the next empty conversation."
+    };
     detail
+        .role(gpui_kit::Role::Status)
+        .aria_label(message)
         .text_color(cx.theme().muted_foreground)
-        .child(if saving {
-            "Saving setup preference…"
-        } else if acknowledged {
-            "The first-run panel has been acknowledged."
-        } else {
-            "The panel will appear on the next empty conversation."
-        })
+        .child(message)
 }
 
 fn status_setting(
