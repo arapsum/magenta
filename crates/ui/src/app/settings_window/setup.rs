@@ -79,7 +79,11 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
     );
 
     let mut group = SettingGroup::new().title("Project tools");
-    if setup.project_picker != ProjectPicker::Unsupported {
+    if setup.project_picker == ProjectPicker::Disabled
+        && setup.file_tools.state == SetupItemState::Ready
+    {
+        group = group.description("You can change folders when the chat is idle.");
+    } else if setup.project_picker != ProjectPicker::Unsupported {
         group = group.description("Attach a project whenever you need access to files.");
     }
     group.items([
@@ -226,9 +230,14 @@ fn event_button(
         .when(
             matches!(event, SettingsWindowEvent::ChooseWorkspace),
             |button| {
+                let enabled = view.read(cx).project_picker() == ProjectPicker::Available;
                 button
-                    .accessibility_label("Choose a project folder")
-                    .disabled(view.read(cx).project_picker() != ProjectPicker::Available)
+                    .accessibility_label(if enabled {
+                        "Choose a project folder"
+                    } else {
+                        "Choose a project folder when the chat is idle"
+                    })
+                    .disabled(!enabled)
             },
         )
         .on_click(move |_, _, cx| {

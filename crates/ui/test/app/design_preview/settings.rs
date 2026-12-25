@@ -369,7 +369,7 @@ fn setup_provider_failure_survives_reopening_settings(cx: &mut TestAppContext) {
     visual.run_until_parked();
     resume.send(true).unwrap();
     visual.run_until_parked();
-    assert!(visual.debug_bounds("settings-save-error").is_some());
+    assert!(visual.debug_bounds("settings-provider-error").is_some());
     assert_eq!(
         ports.settings.lock().chat_backend,
         magenta_core::ChatBackend::OpenAi
@@ -377,7 +377,7 @@ fn setup_provider_failure_survives_reopening_settings(cx: &mut TestAppContext) {
     assert!(!cx.update(|cx| crate::settings::provider_restart_pending(cx)));
     assert!(visual.debug_bounds("settings-retry-save").is_none());
     select_anthropic(&mut visual);
-    assert!(visual.debug_bounds("settings-save-error").is_none());
+    assert!(visual.debug_bounds("settings-provider-error").is_none());
     assert_eq!(
         ports.settings.lock().chat_backend,
         magenta_core::ChatBackend::Anthropic
@@ -668,4 +668,13 @@ fn settings_failure(appearance: AppearanceMode, name: &str) {
     })
     .unwrap();
     save(&mut cx, settings, &format!("{name}-provider-restart"));
+    cx.update(|cx| {
+        crate::settings::set_preferred_backend(ChatBackend::OpenAi, cx);
+        let page = view.read(cx).settings_view.clone().unwrap();
+        page.update(cx, |page, cx| {
+            page.select_provider(ChatBackend::Anthropic, cx);
+        });
+    });
+    cx.run_until_parked();
+    save(&mut cx, settings, &format!("{name}-provider-failure"));
 }

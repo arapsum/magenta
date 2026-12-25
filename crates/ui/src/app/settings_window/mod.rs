@@ -67,6 +67,7 @@ pub struct SettingsWindow {
     destination: SettingsDestination,
     save_task: Option<Task<()>>,
     pending_provider: Option<magenta_core::ChatBackend>,
+    rejected_provider: Option<magenta_core::ChatBackend>,
     deferred_save: bool,
     feedback: Option<SettingsFeedback>,
 }
@@ -129,6 +130,7 @@ impl SettingsWindow {
             destination,
             save_task: None,
             pending_provider: None,
+            rejected_provider: None,
             deferred_save: false,
             feedback: None,
         })
@@ -175,7 +177,9 @@ impl SettingsWindow {
         // A successful setup write already includes intervening preferences.
         // On failure, still save them with the original acknowledgement.
         let deferred = finished && std::mem::take(&mut self.deferred_save);
-        if deferred && self.setup.error.is_some() {
+        if finished && self.setup.error.is_none() {
+            self.clear_unsaved();
+        } else if deferred {
             self.persist(settings::current(cx), cx);
         }
         cx.notify();
@@ -220,6 +224,12 @@ impl SettingsWindow {
         self.save_task.take()
     }
 
+    fn clear_unsaved(&mut self) {
+        if matches!(self.feedback, Some(SettingsFeedback::Unsaved(_))) {
+            self.feedback = None;
+        }
+    }
+
     fn persist(&mut self, mut value: AppSettings, cx: &Context<'_, Self>) {
         // Cancelling a task cannot undo a write that has reached disk.
         // Keep the provider result and coalesce subsequent appearance edits.
@@ -227,7 +237,9 @@ impl SettingsWindow {
             self.deferred_save = true;
             return;
         }
-        self.feedback = None;
+        if !matches!(self.feedback, Some(SettingsFeedback::Unsaved(_))) {
+            self.feedback = None;
+        }
         if let Some(backend) = self.pending_provider {
             value.chat_backend = backend;
         }
@@ -238,26 +250,26 @@ impl SettingsWindow {
             _ = view.update(cx, |view, cx| {
                 view.save_task = None;
                 let provider = view.pending_provider.take();
-                if let Some(backend) = provider
-                    && result.is_ok()
-                {
-                    settings::set_preferred_backend(backend, cx);
+                if result.is_ok() {
+                    if let Some(backend) = provider {
+                        settings::set_preferred_backend(backend, cx);
+                        view.rejected_provider = None;
+                    }
+                    if !view.deferred_save {
+                        view.clear_unsaved();
+                    }
+                } else if let Some(backend) = provider {
+                    // Retrying unrelated edits must never reselect a failed provider.
+                    view.rejected_provider = Some(backend);
+                } else {
+                    view.feedback = Some(SettingsFeedback::Unsaved(ErrorPresentation {
+                        title: "Local preferences couldn’t be saved",
+                        message: "These preferences apply only to this session.",
+                        ..SETTINGS_ERROR
+                    }));
                 }
                 if !view.setup.saving && std::mem::take(&mut view.deferred_save) {
                     view.persist(settings::current(cx), cx);
-                }
-                if result.is_err() {
-                    view.feedback = Some(if provider.is_some() {
-                        SettingsFeedback::Error(ErrorPresentation {
-                            message: "Select the provider again to retry.",
-                            ..SETTINGS_ERROR
-                        })
-                    } else {
-                        SettingsFeedback::Unsaved(ErrorPresentation {
-                            message: "Changes are in effect for this session only.",
-                            ..SETTINGS_ERROR
-                        })
-                    });
                 }
                 cx.notify();
             });
@@ -274,6 +286,7 @@ impl SettingsWindow {
                 match result {
                     Ok(value) => {
                         settings::replace(value, cx);
+                        view.rejected_provider = None;
                         view.feedback = Some(SettingsFeedback::Notice(
                             "Reloaded settings from disk.".to_owned(),
                         ));
@@ -321,6 +334,7 @@ impl SettingsWindow {
                 match result {
                     Ok(value) => {
                         settings::replace(value, cx);
+                        view.rejected_provider = None;
                         view.feedback = Some(SettingsFeedback::Notice(
                             "Restored default settings.".to_owned(),
                         ));
@@ -487,6 +501,24 @@ impl Render for SettingsWindow {
                         .pages(pages),
                 ),
             )
+            .when_some(self.provider_error(), |this, message| {
+                this.child(
+                    div()
+                        .id("settings-provider-error")
+                        .debug_selector(|| "settings-provider-error".into())
+                        .role(gpui_kit::Role::Alert)
+                        .aria_label(message.clone())
+                        .flex_none()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .px(px(16.))
+                        .py(px(8.))
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .text_color(cx.theme().danger)
+                        .child(message),
+                )
+            })
             .when_some(self.feedback.clone(), |this, feedback| {
                 this.child(feedback.render(self.provider_saving(), cx))
             })

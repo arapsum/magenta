@@ -18,7 +18,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
         .description("Magenta keeps your preferences in an editable local TOML file.")
         .item(SettingItem::render(move |_, _, cx| {
             let settings = open_view.read(cx);
-            let saving = settings.setup.saving || settings.pending_provider.is_some();
+            let saving = settings.provider_saving();
             let open_view = open_view.clone();
             let reload_view = reload_view.clone();
             let reset_view = reset_view.clone();
@@ -106,14 +106,4 @@ fn configuration_row(
 
 fn configuration_divider(cx: &App) -> impl IntoElement {
     div().h(px(1.)).w_full().bg(cx.theme().border)
-}
-
-impl super::SettingsWindow {
-    pub(in crate::app) fn provider_error(&self) -> Option<String> {
-        if let Some(super::SettingsFeedback::Error(e)) = &self.feedback {
-            Some(format!("{} {} ({})", e.title, e.message, e.code))
-        } else {
-            None
-        }
-    }
 }

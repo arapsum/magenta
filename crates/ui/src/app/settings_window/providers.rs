@@ -145,11 +145,21 @@ impl SettingsWindow {
             )
         } else {
             format!(
-                "Active now · {}. Restart Magenta to use {}.",
+                "Active now · {}. Saved for restart · {}.",
                 backend::label(active),
                 backend::label(selected)
             )
         }
+    }
+
+    pub(in crate::app) fn provider_error(&self) -> Option<String> {
+        self.rejected_provider.map(|provider| {
+            format!(
+                "Couldn’t save {}. Select it again in Providers to retry. ({})",
+                backend::label(provider),
+                super::SETTINGS_ERROR.code
+            )
+        })
     }
 
     pub(in crate::app) fn select_provider(
@@ -161,7 +171,6 @@ impl SettingsWindow {
             return;
         }
         self.pending_provider = Some(choice);
-        self.feedback = None;
         self.persist(settings::current(cx), cx);
         cx.notify();
     }
