@@ -17,7 +17,7 @@ fn wait(cx: &mut TestAppContext, done: impl Fn(&mut TestAppContext) -> bool) {
 }
 
 #[gpui_kit::test]
-fn coding_agents_open_without_an_account_and_escape_returns_to_the_draft(cx: &mut TestAppContext) {
+fn coding_agents_open_without_an_account(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     ports
         .settings
@@ -27,7 +27,7 @@ fn coding_agents_open_without_an_account_and_escape_returns_to_the_draft(cx: &mu
     let (window, view) = setup_at(cx, ports.clone(), size(px(360.), px(700.)));
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    visual.simulate_input("Keep");
+
     visual.simulate_keystrokes("f1");
     visual.simulate_input("Coding agents");
     visual.run_until_parked();
@@ -39,11 +39,7 @@ fn coding_agents_open_without_an_account_and_escape_returns_to_the_draft(cx: &mu
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
     assert!(visual.debug_bounds("coding-agents").is_none());
-    visual.simulate_input(" this");
-    assert_eq!(
-        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
-        "Keep this"
-    );
+    assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
 
@@ -61,11 +57,12 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
     window
         .update(cx, |_, w, cx| {
             view.update(cx, |main, cx| {
-                main.review_test_agent(folder.path(), false, w, cx)
-            })
+                main.review_test_agent(folder.path(), false, w, cx);
+            });
         })
         .unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
     click(&mut visual, "agent-confirm");
     wait(cx, |cx| {
         view.read_with(cx, |main, _| {
@@ -73,8 +70,7 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
         })
     });
     assert_eq!(
-        view.read_with(cx, |main, cx| main.test_agent_draft(cx))
-            .as_deref(),
+        view.read_with(cx, MainView::test_agent_draft).as_deref(),
         Some("Review the new health endpoint.")
     );
     assert_eq!(view.read_with(cx, |main, _| main.test_agent_output()), None);
@@ -110,11 +106,12 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
     window
         .update(cx, |_, w, cx| {
             view.update(cx, |main, cx| {
-                main.review_test_agent(folder.path(), true, w, cx)
-            })
+                main.review_test_agent(folder.path(), true, w, cx);
+            });
         })
         .unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
     click(&mut visual, "agent-confirm");
     wait(cx, |cx| {
         view.read_with(cx, |main, _| {
@@ -136,4 +133,48 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
             main.coding_agents.rows().any(|s| s.status == "Ended")
         })
     });
+}
+
+#[gpui_kit::test]
+fn folding_coding_agents_restores_the_chat_draft_and_cursor(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    *ports.account.lock() = Some(ProviderAccount {
+        provider: ProviderId::new("openai"),
+        name: None,
+        email: None,
+        plan: None,
+    });
+    ports.models.lock().push(model("test"));
+    let (window, view) = setup_at(cx, ports, size(px(1000.), px(740.)));
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |main, cx| main.focus_conversation_input(window, cx));
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_input("Keep");
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
+        "Keep"
+    );
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("Coding agents");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("coding-agents").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    visual.simulate_input(" this");
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
+        "Keep this"
+    );
 }

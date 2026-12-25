@@ -95,6 +95,23 @@ impl MainView {
         )
     }
 
+    fn session_agents_button(cx: &Context<'_, Self>) -> AnyElement {
+        tabbable_button(
+            Button::new("session-agents")
+                .debug_selector(|| "session-agents".into())
+                .outline()
+                .small()
+                .label("Coding agents")
+                .accessibility_label("Open coding agents")
+                .on_click(cx.listener(|main, _, window, cx| {
+                    main.close_session_board(window, cx);
+                    main.open_coding_agents(window, cx);
+                })),
+            true,
+        )
+        .into_any_element()
+    }
+
     fn session_list(&self, board: &SessionBoard, cx: &Context<'_, Self>) -> impl IntoElement {
         let rows = self.session_rows(cx);
         let has_attention = self.has_attention();
@@ -123,19 +140,7 @@ impl MainView {
                             })),
                         has_attention,
                     ))
-                    .child(tabbable_button(
-                        Button::new("session-agents")
-                            .debug_selector(|| "session-agents".into())
-                            .outline()
-                            .small()
-                            .label("Coding agents")
-                            .accessibility_label("Open coding agents")
-                            .on_click(cx.listener(|main, _, window, cx| {
-                                main.close_session_board(window, cx);
-                                main.open_coding_agents(window, cx);
-                            })),
-                        true,
-                    ))
+                    .child(Self::session_agents_button(cx))
                     .child(tabbable_button(
                         Button::new("session-prepare-drafts")
                             .debug_selector(|| "session-prepare-drafts".into())

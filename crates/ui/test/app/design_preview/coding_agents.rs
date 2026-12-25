@@ -11,26 +11,27 @@ fn export_coding_agent_previews() {
     ] {
         for (size, label) in [((360., 700.), "compact"), ((1280., 840.), "wide")] {
             let name = format!("{theme}-{label}");
-            let (mut cx, handle, view) = preview(appearance, size, false);
+            let (mut cx, handle, view) = preview(appearance.clone(), size, false);
             cx.update(|cx| crate::settings::update(|s| s.reduce_motion = true, cx));
             cx.update_window(handle.into(), |_, w, cx| {
-                view.update(cx, |main, cx| main.open_coding_agents(w, cx))
+                view.update(cx, |main, cx| main.open_coding_agents(w, cx));
             })
             .unwrap();
             save(&mut cx, handle, &format!("{name}-agents"));
             let dir = tempfile::tempdir().unwrap();
             cx.update_window(handle.into(), |_, w, cx| {
                 view.update(cx, |main, cx| {
-                    main.review_test_agent(dir.path(), false, w, cx)
-                })
+                    main.review_test_agent(dir.path(), false, w, cx);
+                });
             })
             .unwrap();
             save(&mut cx, handle, &format!("{name}-review"));
+            cx.allow_parking();
             cx.update_window(handle.into(), |_, w, cx| w.click("agent-confirm", cx))
                 .unwrap();
             let start = Instant::now();
             loop {
-                advance(&mut cx, start);
+                advance(&cx, start);
                 if view.read_with(&cx, |main, _| {
                     main.coding_agents.rows().any(|s| s.status == "Ready")
                 }) {
@@ -41,7 +42,7 @@ fn export_coding_agent_previews() {
             cx.update_window(handle.into(), |_, w, cx| w.click("agent-send", cx))
                 .unwrap();
             while !view.read_with(&cx, |main, _| main.has_attention()) {
-                advance(&mut cx, start);
+                advance(&cx, start);
             }
             save(&mut cx, handle, &format!("{name}-decision"));
             cx.update_window(handle.into(), |_, w, cx| w.click("agents-hide", cx))
@@ -51,7 +52,7 @@ fn export_coding_agent_previews() {
     }
 }
 
-fn advance(cx: &mut HeadlessAppContext, start: Instant) {
+fn advance(cx: &HeadlessAppContext, start: Instant) {
     assert!(
         start.elapsed() < Duration::from_secs(30),
         "agent preview timeout"

@@ -60,7 +60,7 @@ pub(super) struct Tabs {
     closed: Vec<ClosedTab>,
     split: Option<split::Split>,
     sessions: Option<sessions::SessionBoard>,
-    last_attention: Option<super::runs::ReviewTarget>,
+    last_attention: Option<sessions::SessionTarget>,
     previous: Option<u64>,
     commands: Arc<dyn CommandCatalog>,
     pub(super) repository: Option<Arc<dyn RepositoryAccess>>,

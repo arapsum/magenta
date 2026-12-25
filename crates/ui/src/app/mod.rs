@@ -324,7 +324,6 @@ impl MainView {
         );
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
         let focus_handle = cx.focus_handle();
-        focus_handle.focus(window, cx);
         let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
         let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
         let mut main = Self {
@@ -409,7 +408,8 @@ impl MainView {
         main
     }
 
-    fn initialize_window(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+    fn initialize_window(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.focus_handle.focus(window, cx);
         shortcuts::bind(cx);
         self.subscriptions
             .push(self.thread_find.subscribe(window, cx));

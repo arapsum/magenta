@@ -19,8 +19,9 @@ fn dimensions(size: Size<Pixels>) -> (u16, u16) {
 
 fn color(c: Color, default: Hsla) -> Hsla {
     let palette = [
-        0x141419, 0xdf6068, 0x79cf92, 0xecc47d, 0x7ca7ff, 0xe992ce, 0x61cfd6, 0xdcdce0, 0x888893,
-        0xff888a, 0x94e6ac, 0xffdc95, 0x9bbcff, 0xf5ade3, 0x88e5ed, 0xffffff,
+        0x14_14_19, 0xdf_60_68, 0x79_cf_92, 0xec_c4_7d, 0x7c_a7_ff, 0xe9_92_ce, 0x61_cf_d6,
+        0xdc_dc_e0, 0x88_88_93, 0xff_88_8a, 0x94_e6_ac, 0xff_dc_95, 0x9b_bc_ff, 0xf5_ad_e3,
+        0x88_e5_ed, 0xff_ff_ff,
     ];
     let val = match c {
         Color::Default => return default,
@@ -30,7 +31,7 @@ fn color(c: Color, default: Hsla) -> Hsla {
             let component = |v: u32| if v == 0 { 0 } else { 55 + 40 * v };
             component(i / 36) << 16 | component((i / 6) % 6) << 8 | component(i % 6)
         }
-        Color::Idx(i) => u32::from(8 + (i - 232) * 10) * 0x010101,
+        Color::Idx(i) => u32::from(8 + (i - 232) * 10) * 0x01_01_01,
         Color::Rgb(r, g, b) => u32::from_be_bytes([0, r, g, b]),
     };
     rgb(val).into()
@@ -53,8 +54,8 @@ fn line(screen: &Screen, row: u16) -> StyledText {
         } else {
             text.push(' ');
         }
-        let mut fg = color(cell.fgcolor(), rgb(0xe5e5ea).into());
-        let mut bg = color(cell.bgcolor(), rgb(0x121216).into());
+        let mut fg = color(cell.fgcolor(), rgb(0xe5_e5_ea).into());
+        let mut bg = color(cell.bgcolor(), rgb(0x12_12_16_u32).into());
         if cell.inverse()
             ^ (!screen.hide_cursor() && screen.scrollback() == 0 && cursor == (row, col))
         {
@@ -90,7 +91,7 @@ impl Session {
             .font_family(cx.theme().mono_font_family.clone())
             .text_size(px(13.))
             .line_height(px(LINE))
-            .bg(rgb(0x121216))
+            .bg(rgb(0x12_12_16_u32))
             .on_mouse_down(MouseButton::Left, move |_, w, cx| focus.focus(w, cx))
             .on_key_down(cx.listener(|main, event: &gpui_kit::KeyDownEvent, w, cx| {
                 if let Some(s) = main.coding_agents.current()
@@ -139,7 +140,7 @@ impl Session {
                     });
                 }
             });
-        let has_draft = !self.input.read(cx).value().is_empty();
+
         v_flex()
             .flex_1()
             .min_h_0()
@@ -148,64 +149,68 @@ impl Session {
                 div()
                     .flex()
                     .p(px(8.))
-                    .bg(rgb(0x121216))
+                    .bg(rgb(0x12_12_16_u32))
                     .flex_1()
                     .min_h_0()
                     .child(terminal),
             )
-            .child(
-                h_flex()
-                    .flex_none()
-                    .flex_wrap()
-                    .px(px(10.))
-                    .py(px(4.))
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(12.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child(format!("{} × {}", dims.1, dims.0)),
-                    )
-                    .when(has_draft, |row| {
-                        row.child(render::button(
-                            "terminal-draft",
-                            "Copy draft",
-                            false,
-                            true,
-                            cx,
-                            |main, _, cx| {
-                                if let Some(s) = main.coding_agents.session() {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(
-                                        s.input.read(cx).value().to_string(),
-                                    ));
-                                }
-                            },
-                        ))
-                    })
-                    .child(render::button(
-                        "terminal-copy",
-                        "Copy screen",
-                        false,
-                        true,
-                        cx,
-                        |main, _, cx| {
-                            if let Some(parser) = main
-                                .coding_agents
-                                .session()
-                                .and_then(|s| s.terminal.as_ref())
-                            {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    parser.screen().contents(),
-                                ));
-                            }
-                        },
-                    )),
-            )
+            .child(self.terminal_controls(dims.0.get(), dims.1.get(), cx))
             .into_any_element()
     }
 
-    fn terminal_key(&mut self, key: &Keystroke, cx: &mut App) {
+    fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
+        let has_draft = !self.input.read(cx).value().is_empty();
+        h_flex()
+            .flex_none()
+            .flex_wrap()
+            .px(px(10.))
+            .py(px(4.))
+            .gap(px(6.))
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(12.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("{cols} × {rows}")),
+            )
+            .when(has_draft, |row| {
+                row.child(render::button(
+                    "terminal-draft",
+                    "Copy draft",
+                    false,
+                    true,
+                    cx,
+                    |main, _, cx| {
+                        if let Some(s) = main.coding_agents.session() {
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                s.input.read(cx).value().to_string(),
+                            ));
+                        }
+                    },
+                ))
+            })
+            .child(render::button(
+                "terminal-copy",
+                "Copy screen",
+                false,
+                true,
+                cx,
+                |main, _, cx| {
+                    if let Some(parser) = main
+                        .coding_agents
+                        .session()
+                        .and_then(|s| s.terminal.as_ref())
+                    {
+                        cx.write_to_clipboard(ClipboardItem::new_string(
+                            parser.screen().contents(),
+                        ));
+                    }
+                },
+            ))
+            .into_any_element()
+    }
+
+    fn terminal_key(&mut self, key: &Keystroke, cx: &App) {
         let Some(parser) = &mut self.terminal else {
             return;
         };
@@ -266,7 +271,7 @@ fn key_bytes(key: &Keystroke, app: bool) -> Vec<u8> {
         k => key
             .key_char
             .as_deref()
-            .unwrap_or(if k.chars().count() == 1 { k } else { "" }),
+            .unwrap_or_else(|| if k.chars().count() == 1 { k } else { "" }),
     }
     .as_bytes()
     .to_vec();

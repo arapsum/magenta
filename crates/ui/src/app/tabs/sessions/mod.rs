@@ -19,7 +19,7 @@ pub(super) struct SessionBoard {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum SessionTarget {
+pub(super) enum SessionTarget {
     Tab {
         key: u64,
         conversation: Option<ConversationId>,
@@ -145,21 +145,34 @@ impl MainView {
         if !self.can_open_dialog(cx) || !self.has_attention() {
             return;
         }
-        if let Some(id) = self.coding_agents.attention() {
-            self.visit_agent(id, window, cx);
-            return;
-        }
-        let items = self.response_runs.inbox_items();
-        let mut pending = items.iter().filter(|item| item.state.needs_attention());
-        let first = pending.clone().next();
-        let item = pending
-            .find(|item| Some(item.target) == self.tabs.last_attention)
-            .and_then(|_| pending.next())
-            .or(first);
-        if let Some(item) = item {
-            let target = item.target;
+        let mut pending = self
+            .coding_agents
+            .rows()
+            .filter(|s| s.attention)
+            .map(|s| SessionTarget::Agent(s.id))
+            .chain(
+                self.response_runs
+                    .inbox_items()
+                    .into_iter()
+                    .filter(|item| item.state.needs_attention())
+                    .map(|item| SessionTarget::Review(item.target)),
+            );
+        let first = pending.next();
+        let item = if let Some(last) = self.tabs.last_attention
+            && (first == Some(last) || pending.any(|target| target == last))
+        {
+            pending.next().or(first)
+        } else {
+            first
+        };
+        drop(pending);
+        if let Some(target) = item {
             self.tabs.last_attention = Some(target);
-            self.visit_review_target(target, window, cx);
+            match target {
+                SessionTarget::Agent(id) => self.visit_agent(id, window, cx),
+                SessionTarget::Review(review) => self.visit_review_target(review, window, cx),
+                _ => (),
+            }
         }
     }
 
