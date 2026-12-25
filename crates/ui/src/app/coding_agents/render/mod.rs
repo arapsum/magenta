@@ -117,6 +117,7 @@ impl MainView {
     pub(in crate::app) fn render_coding_agents(
         &self,
         viewport: Size<Pixels>,
+        window: &Window,
         cx: &Context<'_, Self>,
     ) -> Option<AnyElement> {
         let desk = &self.coding_agents;
@@ -124,7 +125,7 @@ impl MainView {
         let compact = viewport.width < px(670.);
         let session = desk.session();
         let body = if let Some(s) = session {
-            s.render(compact, viewport, cx)
+            s.render(compact, window, cx)
         } else {
             desk.launcher.as_ref()?.render(desk, compact, cx)
         };
@@ -256,6 +257,11 @@ impl MainView {
             .overflow_x_scroll()
             .border_b_1()
             .border_color(cx.theme().border);
+        let tab_limit = if self.coding_agents.sessions.len() == 1 {
+            1.0
+        } else {
+            0.48
+        };
         for s in self.coding_agents.rows() {
             let id = s.id;
             let label = format!("{} · {}", s.name, folder_label(s.folder));
@@ -264,7 +270,7 @@ impl MainView {
                 .small()
                 .ghost()
                 .flex_none()
-                .max_w(gpui_kit::relative(0.48))
+                .max_w(gpui_kit::relative(tab_limit))
                 .selected(self.coding_agents.active == Some(id))
                 .accessibility_label(tip.clone())
                 .tooltip(tip)

@@ -5,7 +5,7 @@ impl Session {
     pub(super) fn render(
         &self,
         compact: bool,
-        viewport: Size<Pixels>,
+        window: &Window,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let mut body = v_flex()
@@ -36,10 +36,10 @@ impl Session {
             body = body.child(if self.chat_view() {
                 self.terminal_chat(cx)
             } else {
-                self.terminal_view(viewport, cx)
+                self.terminal_view(window, cx)
             });
         } else {
-            body = body.child(self.log.render(self, cx));
+            body = body.child(self.log.render(self, window, cx));
         }
         if self.confirm_end {
             body = body.child(
@@ -282,15 +282,19 @@ impl Session {
             )
             .child(
                 div()
-                    .id(("agent-permission", serial))
-                    .max_h(px(154.))
+                    .relative()
                     .min_w_0()
-                    .track_scroll(&self.decision_scroll)
-                    .overflow_y_scroll()
-                    .pr(px(10.))
-                    .text_size(px(13.))
-                    .line_height(px(19.))
-                    .child(d.detail.clone())
+                    .child(
+                        div()
+                            .id(("agent-permission", serial))
+                            .max_h(px(154.))
+                            .track_scroll(&self.decision_scroll)
+                            .overflow_y_scroll()
+                            .pr(px(10.))
+                            .text_size(px(13.))
+                            .line_height(px(19.))
+                            .child(d.detail.clone()),
+                    )
                     .vertical_scrollbar(&self.decision_scroll),
             )
             .on_prepaint(move |_, window, _| {

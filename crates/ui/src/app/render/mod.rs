@@ -44,7 +44,7 @@ impl MainView {
             if !narrow && self.dock_visible(cx) {
                 size.width -= self.dock_width(window, cx);
             }
-            if let Some(agent) = self.render_coding_agents(size, cx) {
+            if let Some(agent) = self.render_coding_agents(size, window, cx) {
                 return self.with_dock(agent, narrow, window, cx);
             }
         }

@@ -97,7 +97,7 @@ impl Log {
         }
     }
 
-    pub fn render(&self, s: &Session, cx: &Context<'_, MainView>) -> AnyElement {
+    pub fn render(&self, s: &Session, window: &Window, cx: &Context<'_, MainView>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let mut log = v_flex()
             .id(("cli-transcript", s.id))
@@ -122,9 +122,9 @@ impl Log {
                 _ => "Send a message to begin. Requests for permission appear here.",
             }));
         }
-        for entry in &self.entries {
+        for (index, entry) in self.entries.iter().enumerate() {
             match entry {
-                Entry::Text { user, body, .. } => {
+                Entry::Text { user, body, text } => {
                     let label = if *user {
                         "You".to_owned()
                     } else {
@@ -132,6 +132,11 @@ impl Log {
                     };
                     log = log.child(
                         v_flex()
+                            .id(("agent-message", index))
+                            .when(window.is_a11y_active(), |item| {
+                                item.role(Role::Group)
+                                    .aria_label(format!("{label}. {text}"))
+                            })
                             .flex_none()
                             .min_w_0()
                             .gap(px(6.))
@@ -160,6 +165,11 @@ impl Log {
                     };
                     log = log.child(
                         h_flex()
+                            .id(("agent-tool", index))
+                            .when(window.is_a11y_active(), |item| {
+                                item.role(Role::Group)
+                                    .aria_label(format!("{label}. {title}"))
+                            })
                             .gap(px(8.))
                             .min_w_0()
                             .flex_none()

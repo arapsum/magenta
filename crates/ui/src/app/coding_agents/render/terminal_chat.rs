@@ -48,8 +48,11 @@ impl Session {
             .as_ref()
             .map(|p| p.screen().contents())
             .unwrap_or_default();
+        let text = SharedString::from(text);
         v_flex()
             .id(("terminal-chat", self.id))
+            .role(Role::Group)
+            .aria_label(text.clone())
             .debug_selector(|| "terminal-chat".into())
             .track_scroll(&self.scroll)
             .flex_1()

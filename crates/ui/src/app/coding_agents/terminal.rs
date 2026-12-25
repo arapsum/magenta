@@ -37,7 +37,7 @@ fn color(c: Color, default: Hsla) -> Hsla {
     rgb(val).into()
 }
 
-fn line(screen: &Screen, row: u16) -> StyledText {
+fn line(screen: &Screen, row: u16, focused: bool) -> StyledText {
     let mut text = String::new();
     let mut styles = vec![];
     let cursor = screen.cursor_position();
@@ -57,7 +57,7 @@ fn line(screen: &Screen, row: u16) -> StyledText {
         let mut fg = color(cell.fgcolor(), rgb(0xe5_e5_ea).into());
         let mut bg = color(cell.bgcolor(), rgb(0x12_12_16_u32).into());
         if cell.inverse()
-            ^ (!screen.hide_cursor() && screen.scrollback() == 0 && cursor == (row, col))
+            ^ (focused && !screen.hide_cursor() && screen.scrollback() == 0 && cursor == (row, col))
         {
             std::mem::swap(&mut fg, &mut bg);
         }
@@ -122,12 +122,13 @@ pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) ->
 }
 
 impl Session {
-    pub fn terminal_view(&self, _viewport: Size<Pixels>, cx: &Context<'_, MainView>) -> AnyElement {
+    pub fn terminal_view(&self, window: &Window, cx: &Context<'_, MainView>) -> AnyElement {
         let screen = self.terminal.as_ref().expect("terminal session").screen();
         let view = cx.entity();
         let id = self.id;
         let dims = screen.size();
         let focus = self.surface_focus.clone();
+        let focused = focus.is_focused(window) && self.state != State::Exited;
         let terminal = v_flex()
             .id(("agent-terminal", id))
             .key_context("AgentTerminal")
@@ -139,6 +140,9 @@ impl Session {
             .role(Role::Terminal)
             .debug_selector(|| "agent-terminal-screen".into())
             .aria_label("Interactive agent terminal")
+            .when(window.is_a11y_active(), |terminal| {
+                terminal.aria_label(format!("Interactive agent terminal\n{}", screen.contents()))
+            })
             .font_family(cx.theme().mono_font_family.clone())
             .text_size(px(13.))
             .line_height(px(LINE))
@@ -163,7 +167,7 @@ impl Session {
                     .flex_none()
                     .h(px(LINE))
                     .whitespace_nowrap()
-                    .child(line(screen, r))
+                    .child(line(screen, r, focused))
             }))
             .on_prepaint(move |bounds, _, cx| {
                 let (rows, cols) = dimensions(bounds.size);
