@@ -103,10 +103,7 @@ pub(super) fn choices(
                         .label(action)
                         .on_click(move |_, _, cx| {
                             view.update(cx, |settings, cx| {
-                                settings.pending_provider = Some(choice);
-                                settings.feedback = None;
-                                settings.persist(settings::current(cx), cx);
-                                cx.notify();
+                                settings.select_provider(choice, cx);
                             });
                         }),
                 )
@@ -148,4 +145,29 @@ pub(super) fn preview_status(
                 )
                 .into_any_element()
         }))
+}
+
+impl SettingsWindow {
+    pub(in crate::app) fn select_provider(
+        &mut self,
+        choice: ChatBackend,
+        cx: &mut gpui_kit::Context<'_, Self>,
+    ) {
+        if self.provider_saving() || choice == self.selected_provider(cx) {
+            return;
+        }
+        self.pending_provider = Some(choice);
+        self.feedback = None;
+        self.persist(settings::current(cx), cx);
+        cx.notify();
+    }
+
+    pub(in crate::app) fn selected_provider(&self, cx: &gpui_kit::App) -> ChatBackend {
+        self.pending_provider
+            .unwrap_or_else(|| settings::current(cx).chat_backend)
+    }
+
+    pub(in crate::app) const fn provider_saving(&self) -> bool {
+        self.save_task.is_some() || self.setup.saving
+    }
 }
