@@ -210,7 +210,10 @@ impl Session {
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        if self.terminal.is_some() || self.pending.first().is_some_and(|d| !d.question) {
+        if self.review.is_some()
+            || self.terminal.is_some()
+            || self.pending.first().is_some_and(|d| !d.question)
+        {
             self.surface_focus.focus(window, cx);
         } else if self.pending.first().is_some_and(|d| d.question) {
             self.answer.focus_handle(cx).focus(window, cx);

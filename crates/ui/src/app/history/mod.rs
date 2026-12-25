@@ -561,6 +561,7 @@ impl MainView {
         {
             return false;
         }
+        self.close_agent_sessions(window, cx);
         self.temporary.take();
         let active_runs = self
             .response_runs
@@ -577,6 +578,7 @@ impl MainView {
             return false;
         }
         if self.operation != Operation::Idle
+            || self.coding_agents.closing()
             || self.response_runs.has_blocking_work()
             || self.operation_task.is_some()
         {

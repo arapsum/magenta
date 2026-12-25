@@ -232,6 +232,7 @@ impl MainView {
 
     pub(in crate::app) fn close_if_run_work_done(&self, window: &mut Window) {
         if self.close_requested.is_requested()
+            && !self.coding_agents.closing()
             && self.operation == super::super::history::Operation::Idle
             && self.operation_task.is_none()
             && !self.response_runs.has_blocking_work()

@@ -63,6 +63,7 @@ pub(super) struct Desk {
     library: Library,
     loaded: bool,
     saving: Option<Task<()>>,
+    closing: Option<Task<()>>,
     storage_error: bool,
 }
 
@@ -82,7 +83,14 @@ pub(super) struct Row<'a> {
 }
 
 impl Desk {
+    pub const fn closing(&self) -> bool {
+        self.closing.is_some()
+    }
+
     pub fn shutdown(&mut self) -> impl std::future::Future<Output = ()> + use<> {
+        self.launcher = None;
+        self.panel = None;
+        let closing = self.closing.take();
         let waits = self
             .sessions
             .drain(..)
@@ -90,6 +98,9 @@ impl Desk {
             .collect::<Vec<_>>();
         let save = self.saving.take();
         async move {
+            if let Some(job) = closing {
+                job.await;
+            }
             for wait in waits {
                 wait.await;
             }
@@ -177,6 +188,29 @@ impl Desk {
 }
 
 impl MainView {
+    /// The last window can disappear before app-quit observers run. Keep
+    /// its owner alive until child processes and queued library writes finish.
+    pub(super) fn close_agent_sessions(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        let desk = &mut self.coding_agents;
+        if desk.closing() {
+            return;
+        }
+        desk.launcher = None;
+        desk.panel = None;
+        if desk.sessions.is_empty() && desk.saving.is_none() {
+            return;
+        }
+        let finished = desk.shutdown();
+        desk.closing = Some(cx.spawn_in(window, async move |main, window| {
+            finished.await;
+            _ = main.update_in(window, |main, window, cx| {
+                main.coding_agents.closing = None;
+                main.close_if_run_work_done(window);
+                cx.notify();
+            });
+        }));
+    }
+
     pub(super) fn open_coding_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if !self.can_open_dialog(cx) {
             return;

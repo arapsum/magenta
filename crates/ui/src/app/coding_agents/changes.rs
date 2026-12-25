@@ -69,9 +69,17 @@ impl MainView {
                     .map_err(|_| STATUS_ERROR)
             };
             _ = view.update_in(window, |main, window, cx| {
-                if let Some(s) = main.coding_agents.sessions.iter_mut().find(|s| s.id == id)
+                let desk = &mut main.coding_agents;
+                let visible = desk.visible() && desk.active == Some(id);
+                if let Some(s) = desk.sessions.iter_mut().find(|s| s.id == id)
                     && matches!(s.review, Some(Review::Loading { .. }))
                 {
+                    // Constructing the patch viewer focuses its editor. A slow
+                    // read must never steal focus from a different session.
+                    if !visible {
+                        s.review = None;
+                        return;
+                    }
                     s.review = Some(match result {
                         Ok(Snapshot::Status(status)) => Review::Files(status),
                         Ok(Snapshot::Patch(path, change)) => {
@@ -143,7 +151,13 @@ impl Review {
                 .child("Reading Git changes…")
                 .into_any_element(),
             Self::Error(message) => div().p(px(12.)).child(*message).into_any_element(),
-            Self::Diff(_, preview) => preview.render(cx),
+            Self::Diff(_, preview) => div()
+                .debug_selector(|| "agent-diff".into())
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .child(preview.render(cx))
+                .into_any_element(),
             Self::Files(status) => Self::files(status, cx),
         };
         v_flex()
@@ -179,6 +193,7 @@ impl Review {
                 };
                 let path = change.path.clone();
                 let button = Button::new((label, index))
+                    .debug_selector(move || format!("agent-{label}-{index}").into())
                     .small()
                     .ghost()
                     .w_full()

@@ -2,7 +2,7 @@ use super::{reuse_prompt::click, *};
 use gpui_kit::VisualTestContext;
 use std::time::{Duration, Instant};
 
-fn wait(cx: &mut TestAppContext, done: impl Fn(&mut TestAppContext) -> bool) {
+fn wait(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
     let start = Instant::now();
     while !done(cx) {
         assert!(
@@ -51,7 +51,18 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
         .lock()
         .onboarding
         .set_setup_acknowledged(true);
-    let (window, view) = setup_at(cx, ports.clone(), size(px(1200.), px(800.)));
+    ports
+        .checkout_changes
+        .lock()
+        .push(magenta_core::RepositoryChange {
+            path: "src/main.rs".into(),
+            original_path: None,
+            unstaged: Some(magenta_core::RepositoryChangeKind::Modified),
+            staged: None,
+        });
+    *ports.checkout_patch.lock() =
+        "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -1 +1 @@\n-old\n+new\n".into();
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1200.), px(800.)));
     cx.run_until_parked();
     let folder = tempfile::tempdir().unwrap();
     window
@@ -74,6 +85,11 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
         Some("Review the new health endpoint.")
     );
     assert_eq!(view.read_with(cx, |main, _| main.test_agent_output()), None);
+    click(&mut visual, "agent-changes");
+    wait(cx, |_| visual.debug_bounds("agent-Unstaged-0").is_some());
+    click(&mut visual, "agent-Unstaged-0");
+    wait(cx, |_| visual.debug_bounds("agent-diff").is_some());
+    click(&mut visual, "agent-return");
     assert_eq!(view.read_with(cx, |main, _| main.test_agent_bookmarks()), 0);
     click(&mut visual, "agent-send");
     wait(cx, |cx| view.read_with(cx, |main, _| main.has_attention()));
@@ -92,6 +108,18 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
     click(&mut visual, "agent-handoff");
     assert!(visual.debug_bounds("agent-folder").is_some());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    window
+        .update(cx, |_, w, cx| {
+            view.update(cx, |main, cx| {
+                assert!(!main.request_close(w, cx));
+                assert!(main.coding_agents.closing());
+            });
+        })
+        .unwrap();
+    wait(cx, |cx| {
+        !view.read_with(cx, |main, _| main.coding_agents.closing())
+    });
+    assert!(window.update(cx, |_, _, _| ()).is_err());
 }
 
 #[gpui_kit::test]

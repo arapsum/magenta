@@ -22,7 +22,10 @@ impl Session {
             );
         }
         if let Some(review) = &self.review {
-            return body.child(review.render(cx)).into_any_element();
+            return body
+                .track_focus(&self.surface_focus)
+                .child(review.render(cx))
+                .into_any_element();
         }
         if self.terminal.is_some() {
             body = body.child(self.terminal_view(viewport, cx));
