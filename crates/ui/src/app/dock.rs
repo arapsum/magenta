@@ -30,6 +30,27 @@ impl MainView {
         self.active_tool(cx).is_some()
     }
 
+    pub(super) fn agent_center_visible(&self, window: &Window, cx: &App) -> bool {
+        self.coding_agents.visible()
+            && self.configuration.is_none()
+            && (self.thread_find.conversation.is_some()
+                || !self.active_tool(cx).is_some_and(|tool| {
+                    self.solo_tool(tool, self.compact_workbench(window, cx), cx)
+                }))
+    }
+
+    fn solo_tool(&self, tool: Tool, narrow: bool, cx: &App) -> bool {
+        let expanded = match tool {
+            Tool::Code(_) => self
+                .tab
+                .workbench
+                .as_ref()
+                .is_some_and(|w| w.read(cx).expanded_view()),
+            _ => self.dock.expanded,
+        };
+        narrow || expanded
+    }
+
     pub(super) fn active_code_selection(&self, window: &Window, cx: &App) -> Option<String> {
         if self.configuration.is_some() || !matches!(self.active_tool(cx), Some(Tool::Code(_))) {
             return None;
@@ -193,15 +214,7 @@ impl MainView {
         let Some(tool) = self.active_tool(cx) else {
             return center;
         };
-        let expanded = match tool {
-            Tool::Code(_) => self
-                .tab
-                .workbench
-                .as_ref()
-                .is_some_and(|w| w.read(cx).expanded_view()),
-            _ => self.dock.expanded,
-        };
-        let solo = narrow || expanded;
+        let solo = self.solo_tool(tool, narrow, cx);
         if solo && self.thread_find.conversation.is_some() {
             return center;
         }

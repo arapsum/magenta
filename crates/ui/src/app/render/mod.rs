@@ -39,6 +39,9 @@ impl MainView {
             return page;
         }
         if self.coding_agents.visible() {
+            if !self.agent_center_visible(window, cx) {
+                return self.with_dock(div().into_any_element(), narrow, window, cx);
+            }
             let mut size = window.viewport_size();
             size.width = self.panel_width(size.width, cx);
             if !narrow && self.dock_visible(cx) {
@@ -79,7 +82,7 @@ impl MainView {
         &self,
         content: AnyElement,
         width: gpui_kit::Pixels,
-        height: gpui_kit::Pixels,
+        window: &Window,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let view = cx.entity();
@@ -94,7 +97,7 @@ impl MainView {
                 self.titlebar_controls(width, cx),
                 self.titlebar_tools(width, cx),
             ))
-            .when_some(self.agent_bar(cx), gpui_kit::ParentElement::child)
+            .when_some(self.agent_bar(window, cx), gpui_kit::ParentElement::child)
             .when_some(self.background_task_bar(cx), gpui_kit::ParentElement::child)
             .child(
                 div().flex().flex_1().min_h_0().min_w_0().child(
@@ -174,7 +177,7 @@ impl MainView {
                                     )
                                     .child(content)
                                     .into_any_element(),
-                                gpui_kit::size(width, height),
+                                gpui_kit::size(width, window.viewport_size().height),
                                 cx,
                             ),
                         ),
@@ -362,7 +365,7 @@ impl MainView {
             .size_full()
             .bg(surface(SurfaceLevel::Base, cx))
             .when(show_sidebar, |this| this.child(self.sidebar.clone()))
-            .child(self.main_panel(content, panel_width, viewport.height, cx))
+            .child(self.main_panel(content, panel_width, window, cx))
             .when(self.loading_conversation.is_some(), |this| {
                 this.child(Self::loading_banner(cx))
             })

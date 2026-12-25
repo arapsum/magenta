@@ -54,9 +54,13 @@ fn folder_label(path: &Path) -> String {
 }
 
 impl MainView {
-    pub(in crate::app) fn agent_bar(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
+    pub(in crate::app) fn agent_bar(
+        &self,
+        window: &Window,
+        cx: &Context<'_, Self>,
+    ) -> Option<AnyElement> {
         let desk = &self.coding_agents;
-        if desk.visible() {
+        if self.agent_center_visible(window, cx) {
             return None;
         }
         let row = desk

@@ -57,6 +57,70 @@ fn workspace_agent_launcher_is_inline_and_returns_to_chat(cx: &mut TestAppContex
 
 #[cfg(unix)]
 #[gpui_kit::test]
+fn an_agent_decision_stays_reachable_behind_a_full_width_tool(cx: &mut TestAppContext) {
+    use std::time::{Duration, Instant};
+
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = setup_at(cx, ports.clone(), size(px(1280.), px(800.)));
+    let folder = tempfile::tempdir().unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    cx.executor().allow_parking();
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.review_test_agent(folder.path(), false, w, cx)
+        });
+    });
+    visual.run_until_parked();
+    click(&mut visual, "agent-confirm");
+    let wait_for = |cx: &mut TestAppContext, decision| {
+        let start = Instant::now();
+        while !view.read_with(cx, |main, _| {
+            main.coding_agents.rows().any(|row| {
+                if decision {
+                    row.attention
+                } else {
+                    row.status == "Ready"
+                }
+            })
+        }) {
+            assert!(start.elapsed() < Duration::from_secs(12));
+            std::thread::sleep(Duration::from_millis(12));
+            cx.background_executor
+                .advance_clock(Duration::from_millis(30));
+            cx.run_until_parked();
+        }
+    };
+    wait_for(cx, false);
+    click(&mut visual, "agent-send");
+    wait_for(cx, true);
+    for width in [1280., 360.] {
+        visual.simulate_resize(size(px(width), px(760.)));
+        visual.run_until_parked();
+        visual.update(|w, cx| {
+            view.update(cx, |main, cx| main.open_notes(None, w, cx));
+        });
+        visual.run_until_parked();
+        if width > 1000. {
+            assert!(visual.debug_bounds("agent-restore").is_none());
+            click(&mut visual, "dock-expand");
+        }
+        assert!(visual.debug_bounds("coding-agents").is_none());
+        assert!(visual.debug_bounds("working-notes").is_some());
+        assert!(visual.debug_bounds("agent-restore").is_some());
+        click(&mut visual, "agent-restore");
+        assert!(visual.debug_bounds("agent-decline").is_some());
+        assert!(visual.debug_bounds("agent-restore").is_none());
+    }
+    click(&mut visual, "agent-decline");
+    wait_for(cx, false);
+    click(&mut visual, "agent-end");
+    click(&mut visual, "agent-end-now");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
 fn switching_terminal_presentations_keeps_one_process_and_never_auto_sends(
     cx: &mut TestAppContext,
 ) {
