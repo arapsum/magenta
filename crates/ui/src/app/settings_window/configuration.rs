@@ -16,64 +16,67 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
     SettingGroup::new()
         .title("Configuration")
         .description("Magenta keeps your preferences in an editable local TOML file.")
-        .item(SettingItem::render(move |_, _, cx| {
-            let settings = open_view.read(cx);
-            let saving = settings.provider_saving();
-            let open_view = open_view.clone();
-            let reload_view = reload_view.clone();
-            let reset_view = reset_view.clone();
+        .item(
+            SettingItem::render(move |_, _, cx| {
+                let settings = open_view.read(cx);
+                let saving = settings.provider_saving();
+                let open_view = open_view.clone();
+                let reload_view = reload_view.clone();
+                let reset_view = reset_view.clone();
 
-            v_flex()
-                .w_full()
-                .overflow_hidden()
-                .rounded(px(10.))
-                .border_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().secondary.opacity(0.35))
-                .child(configuration_row(
-                    "Settings file",
-                    "Open the TOML file to edit preferences directly.",
-                    Button::new("settings-open-file")
-                        .primary()
-                        .small()
-                        .disabled(saving)
-                        .icon(IconName::ExternalLink)
-                        .label("Open file")
-                        .on_click(move |_, _, cx| {
-                            open_view.update(cx, SettingsWindow::open_settings_file);
-                        }),
-                    cx,
-                ))
-                .child(configuration_divider(cx))
-                .child(configuration_row(
-                    "Reload from disk",
-                    "Apply changes made outside Magenta.",
-                    Button::new("settings-reload")
-                        .outline()
-                        .small()
-                        .disabled(saving)
-                        .label("Reload")
-                        .on_click(move |_, _, cx| {
-                            reload_view.update(cx, SettingsWindow::reload);
-                        }),
-                    cx,
-                ))
-                .child(configuration_divider(cx))
-                .child(configuration_row(
-                    "Restore defaults",
-                    "Backs up this file before restoring Magenta's defaults.",
-                    Button::new("settings-reset")
-                        .danger()
-                        .small()
-                        .disabled(saving)
-                        .label("Reset")
-                        .on_click(move |_, _, cx| {
-                            reset_view.update(cx, SettingsWindow::reset);
-                        }),
-                    cx,
-                ))
-                .into_any_element()
-        }))
+                v_flex()
+                    .w_full()
+                    .overflow_hidden()
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().secondary.opacity(0.35))
+                    .child(configuration_row(
+                        "Settings file",
+                        "Open the TOML file to edit preferences directly.",
+                        Button::new("settings-open-file")
+                            .primary()
+                            .small()
+                            .disabled(saving)
+                            .icon(IconName::ExternalLink)
+                            .label("Open file")
+                            .on_click(move |_, _, cx| {
+                                open_view.update(cx, SettingsWindow::open_settings_file);
+                            }),
+                        cx,
+                    ))
+                    .child(configuration_divider(cx))
+                    .child(configuration_row(
+                        "Reload from disk",
+                        "Apply changes made outside Magenta.",
+                        Button::new("settings-reload")
+                            .outline()
+                            .small()
+                            .disabled(saving)
+                            .label("Reload")
+                            .on_click(move |_, _, cx| {
+                                reload_view.update(cx, SettingsWindow::reload);
+                            }),
+                        cx,
+                    ))
+                    .child(configuration_divider(cx))
+                    .child(configuration_row(
+                        "Restore defaults",
+                        "Backs up this file before restoring Magenta's defaults.",
+                        Button::new("settings-reset")
+                            .danger()
+                            .small()
+                            .disabled(saving)
+                            .label("Reset")
+                            .on_click(move |_, _, cx| {
+                                reset_view.update(cx, SettingsWindow::reset);
+                            }),
+                        cx,
+                    ))
+                    .into_any_element()
+            })
+            .keywords(["configuration", "settings file", "toml", "reload", "reset"]),
+        )
 }
 
 fn configuration_row(

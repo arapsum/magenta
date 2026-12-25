@@ -69,6 +69,7 @@ pub struct SettingsWindow {
     pending_provider: Option<magenta_core::ChatBackend>,
     rejected_provider: Option<magenta_core::ChatBackend>,
     deferred_save: bool,
+    unsaved: bool,
     feedback: Option<SettingsFeedback>,
 }
 
@@ -76,7 +77,6 @@ pub struct SettingsWindow {
 enum SettingsFeedback {
     Notice(String),
     Error(ErrorPresentation),
-    Unsaved(ErrorPresentation),
 }
 
 const SETTINGS_ERROR: ErrorPresentation = ErrorPresentation {
@@ -132,6 +132,7 @@ impl SettingsWindow {
             pending_provider: None,
             rejected_provider: None,
             deferred_save: false,
+            unsaved: false,
             feedback: None,
         })
     }
@@ -178,7 +179,7 @@ impl SettingsWindow {
         // On failure, still save them with the original acknowledgement.
         let deferred = finished && std::mem::take(&mut self.deferred_save);
         if finished && self.setup.error.is_none() {
-            self.clear_unsaved();
+            self.unsaved = false;
         } else if deferred {
             self.persist(settings::current(cx), cx);
         }
@@ -224,12 +225,6 @@ impl SettingsWindow {
         self.save_task.take()
     }
 
-    fn clear_unsaved(&mut self) {
-        if matches!(self.feedback, Some(SettingsFeedback::Unsaved(_))) {
-            self.feedback = None;
-        }
-    }
-
     fn persist(&mut self, mut value: AppSettings, cx: &Context<'_, Self>) {
         // Cancelling a task cannot undo a write that has reached disk.
         // Keep the provider result and coalesce subsequent appearance edits.
@@ -237,9 +232,7 @@ impl SettingsWindow {
             self.deferred_save = true;
             return;
         }
-        if !matches!(self.feedback, Some(SettingsFeedback::Unsaved(_))) {
-            self.feedback = None;
-        }
+        self.feedback = None;
         if let Some(backend) = self.pending_provider {
             value.chat_backend = backend;
         }
@@ -256,17 +249,13 @@ impl SettingsWindow {
                         view.rejected_provider = None;
                     }
                     if !view.deferred_save {
-                        view.clear_unsaved();
+                        view.unsaved = false;
                     }
                 } else if let Some(backend) = provider {
                     // Retrying unrelated edits must never reselect a failed provider.
                     view.rejected_provider = Some(backend);
                 } else {
-                    view.feedback = Some(SettingsFeedback::Unsaved(ErrorPresentation {
-                        title: "Local preferences couldn’t be saved",
-                        message: "These preferences apply only to this session.",
-                        ..SETTINGS_ERROR
-                    }));
+                    view.unsaved = true;
                 }
                 if !view.setup.saving && std::mem::take(&mut view.deferred_save) {
                     view.persist(settings::current(cx), cx);
@@ -286,6 +275,7 @@ impl SettingsWindow {
                 match result {
                     Ok(value) => {
                         settings::replace(value, cx);
+                        view.unsaved = false;
                         view.rejected_provider = None;
                         view.feedback = Some(SettingsFeedback::Notice(
                             "Reloaded settings from disk.".to_owned(),
@@ -312,6 +302,7 @@ impl SettingsWindow {
                 view.save_task = None;
                 match result {
                     Ok(()) => {
+                        view.unsaved = false;
                         cx.open_with_system(&path);
                         view.feedback =
                             Some(SettingsFeedback::Notice("Opened settings file.".to_owned()));
@@ -334,6 +325,7 @@ impl SettingsWindow {
                 match result {
                     Ok(value) => {
                         settings::replace(value, cx);
+                        view.unsaved = false;
                         view.rejected_provider = None;
                         view.feedback = Some(SettingsFeedback::Notice(
                             "Restored default settings.".to_owned(),
@@ -520,7 +512,15 @@ impl Render for SettingsWindow {
                 )
             })
             .when_some(self.feedback.clone(), |this, feedback| {
-                this.child(feedback.render(self.provider_saving(), cx))
+                this.child(feedback.render(None, cx))
+            })
+            .when(self.unsaved, |this| {
+                let warning = SettingsFeedback::Error(ErrorPresentation {
+                    title: "Local preferences couldn’t be saved",
+                    message: "These preferences apply only to this session.",
+                    ..SETTINGS_ERROR
+                });
+                this.child(warning.render(Some(self.provider_saving()), cx))
             })
             .child(
                 div()
@@ -564,8 +564,12 @@ fn settings_window_options(cx: &App) -> WindowOptions {
 }
 
 impl SettingsFeedback {
-    fn render(self, busy: bool, cx: &Context<'_, SettingsWindow>) -> impl IntoElement {
-        let unsaved = matches!(self, Self::Unsaved(_));
+    fn render(
+        self,
+        retry_busy: Option<bool>,
+        cx: &Context<'_, SettingsWindow>,
+    ) -> impl IntoElement {
+        let unsaved = retry_busy.is_some();
         let (icon, title, message, code, color) = match self {
             Self::Notice(message) => (
                 IconName::Info,
@@ -574,7 +578,7 @@ impl SettingsFeedback {
                 None,
                 cx.theme().muted_foreground,
             ),
-            Self::Error(error) | Self::Unsaved(error) => (
+            Self::Error(error) => (
                 IconName::CircleX,
                 error.title,
                 error.message.to_owned(),
@@ -583,11 +587,21 @@ impl SettingsFeedback {
             ),
         };
         div()
-            .id("settings-feedback")
+            .id(if unsaved {
+                "settings-unsaved"
+            } else {
+                "settings-feedback"
+            })
             .when_some(code, |this, code| {
-                this.debug_selector(|| "settings-save-error".into())
-                    .role(gpui_kit::Role::Alert)
-                    .aria_label(format!("{title}. {message} Reference: {code}"))
+                this.debug_selector(move || {
+                    if unsaved {
+                        "settings-save-error".into()
+                    } else {
+                        "settings-file-error".into()
+                    }
+                })
+                .role(gpui_kit::Role::Alert)
+                .aria_label(format!("{title}. {message} Reference: {code}"))
             })
             .px(px(16.))
             .py(px(8.))
@@ -631,7 +645,7 @@ impl SettingsFeedback {
                                     }),
                             ),
                     )
-                    .when(unsaved, |row| row.child(retry_save(busy, cx))),
+                    .when_some(retry_busy, |row, busy| row.child(retry_save(busy, cx))),
             )
     }
 }
@@ -645,9 +659,7 @@ fn retry_save(busy: bool, cx: &Context<'_, SettingsWindow>) -> impl IntoElement 
         .accessibility_label("Retry save")
         .disabled(busy)
         .on_click(cx.listener(|settings, _, window, cx| {
-            if !settings.provider_saving()
-                && matches!(settings.feedback, Some(SettingsFeedback::Unsaved(_)))
-            {
+            if !settings.provider_saving() && settings.unsaved {
                 settings.focus.focus(window, cx);
                 settings.persist(settings::current(cx), cx);
                 cx.notify();
