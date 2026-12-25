@@ -1,5 +1,6 @@
 //! Explicitly launched CLI sessions live at window scope, independently of
-//! account state, chat tabs and the built-in AgentFS command boundary.
+//! account state, chat tabs and the built-in `AgentFS` command boundary.
+mod changes;
 #[cfg(all(test, unix))]
 #[path = "../../../test/app/agent_fixture.rs"]
 mod fixture;
@@ -122,6 +123,15 @@ impl Desk {
         })
     }
 
+    pub fn using_folder(&self, folder: &Path) -> bool {
+        self.sessions
+            .iter()
+            .any(|s| s.launch.folder() == folder && s.state != State::Exited)
+            || self.launcher.as_ref().is_some_and(|form| {
+                form.verifying.is_some() && form.folder.as_deref() == Some(folder)
+            })
+    }
+
     pub fn attention(&self) -> Option<u64> {
         self.rows().find(|row| row.attention).map(|row| row.id)
     }
@@ -138,7 +148,7 @@ impl Desk {
         }
     }
 
-    fn save(&mut self, previous: Library, cx: &mut Context<'_, MainView>) {
+    fn save(&mut self, previous: Library, cx: &Context<'_, MainView>) {
         let Some(location) = cx.try_global::<Location>() else {
             return;
         };
@@ -215,6 +225,7 @@ impl MainView {
         if !self.coding_agents.visible() && !self.show_agents(window, cx) {
             return;
         }
+        self.coding_agents.launcher = None;
         self.coding_agents.active = Some(id);
         if let Some(session) = self.coding_agents.current() {
             session.unread = false;
@@ -225,6 +236,7 @@ impl MainView {
 
     fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if let Some(panel) = self.coding_agents.panel.take() {
+            self.coding_agents.launcher = None;
             self.update_composer_availability(cx);
             panel
                 .previous

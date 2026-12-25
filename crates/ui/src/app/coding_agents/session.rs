@@ -29,6 +29,7 @@ pub(super) struct Session {
     pub pending: Vec<Decision>,
     pub choices: Vec<Choice>,
     pub unread: bool,
+    pub review: Option<changes::Review>,
     pub log: transcript::Log,
     pub scroll: ScrollHandle,
     pub terminal: Option<Parser>,
@@ -105,6 +106,7 @@ impl Session {
             pending: vec![],
             choices: vec![],
             unread: false,
+            review: None,
             log: transcript::Log::default(),
             scroll: ScrollHandle::new(),
             terminal,
@@ -138,7 +140,10 @@ impl Session {
                 }
             }
             Event::Choices(choices) => self.choices = choices,
-            Event::Decision(decision) => self.pending.push(decision),
+            Event::Decision(decision) => {
+                self.review = None;
+                self.pending.push(decision);
+            }
             Event::Resolved(serial) => self.pending.retain(|d| d.serial != serial),
             Event::Notice(message) => self.notice = Some(message),
             Event::Done(message) => {
@@ -150,7 +155,7 @@ impl Session {
                 }
             }
             Event::Message { user, text } => self.log.message(user, &text, cx),
-            Event::Tool { id, title, state } => self.log.tool(id, title, state, cx),
+            Event::Tool { id, title, state } => self.log.tool(id, &title, &state, cx),
             Event::Exited => {
                 self.state = State::Exited;
                 self.pending.clear();
@@ -202,7 +207,7 @@ impl MainView {
         let Some(session) = self.coding_agents.current() else {
             return;
         };
-        if session.confirm_end || session.terminal.is_some() {
+        if session.confirm_end || session.review.is_some() || session.terminal.is_some() {
             return;
         }
         if let Some(decision) = session.pending.first() {

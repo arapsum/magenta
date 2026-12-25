@@ -88,6 +88,7 @@ pub enum SidebarEvent {
     NewProjectChat(magenta_core::Project),
     SearchProject(magenta_core::Project),
     ProjectWorktrees(magenta_core::Project),
+    ProjectAgents(magenta_core::Project),
     ProjectChanges,
 }
 

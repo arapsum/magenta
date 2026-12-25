@@ -202,6 +202,40 @@ impl MainView {
 }
 
 impl MainWindow {
+    fn delegate(
+        &self,
+        workflow: TaskQueue,
+        version: ItemVersion,
+        folder: PathBuf,
+        draft: String,
+        cx: &mut gpui_kit::App,
+    ) -> bool {
+        self.window
+            .update(cx, |_, window, cx| {
+                self.view
+                    .update(cx, |main, cx| {
+                        if main
+                            .project_tasks
+                            .as_ref()
+                            .is_some_and(|panel| panel.blocks_close(cx))
+                        {
+                            return false;
+                        }
+                        let board = main.project_tasks.take();
+                        if !main.can_open_dialog(cx) {
+                            main.project_tasks = board;
+                            return false;
+                        }
+                        main.refresh_projects(cx);
+                        main.setup_build_agent(workflow, version, folder, draft, window, cx);
+                        window.activate_window();
+                        true
+                    })
+                    .unwrap_or(false)
+            })
+            .unwrap_or(false)
+    }
+
     fn show(
         &self,
         project: Project,

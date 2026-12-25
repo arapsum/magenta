@@ -21,6 +21,9 @@ impl Session {
                     .py(px(6.)),
             );
         }
+        if let Some(review) = &self.review {
+            return body.child(review.render(cx)).into_any_element();
+        }
         if self.terminal.is_some() {
             body = body.child(self.terminal_view(viewport, cx));
         } else {
@@ -101,18 +104,38 @@ impl Session {
                         s.text_color(cx.theme().warning)
                     }),
             )
-            .child(button(
-                "agent-end",
-                if self.state == State::Exited {
-                    "Close"
-                } else {
-                    "End"
+            .when(
+                self.pending.is_empty() && !self.confirm_end && self.review.is_none(),
+                |row| {
+                    row.child(tabbable_button(
+                        Button::new("agent-changes")
+                            .small()
+                            .ghost()
+                            .icon(Icon::new(Glyph::GitCompare))
+                            .debug_selector(|| "agent-changes".into())
+                            .accessibility_label("Review Git changes")
+                            .tooltip("Review Git changes in this folder")
+                            .on_click(
+                                cx.listener(|main, _, w, cx| main.read_agent_changes(None, w, cx)),
+                            ),
+                        true,
+                    ))
                 },
-                false,
-                !self.confirm_end,
-                cx,
-                MainView::end_agent,
-            ))
+            )
+            .when(self.review.is_none(), |row| {
+                row.child(button(
+                    "agent-end",
+                    if self.state == State::Exited {
+                        "Close"
+                    } else {
+                        "End"
+                    },
+                    false,
+                    !self.confirm_end,
+                    cx,
+                    MainView::end_agent,
+                ))
+            })
             .into_any_element()
     }
 

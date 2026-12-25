@@ -447,6 +447,25 @@ impl MainView {
         }
     }
 
+    fn delegate_task(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(panel) = self.project_tasks.take() else {
+            return;
+        };
+        if panel.can_share(cx)
+            && panel.revision == panel.latest()
+            && let Some(draft) = panel.selected_task().and_then(implementation_draft)
+            && self.finder_project(cx).as_ref() == Some(&panel.origin)
+            && self.can_open_dialog(cx)
+        {
+            if let Some(focus) = panel.return_focus {
+                focus.focus(window, cx);
+            }
+            self.start_agent_setup(Some(panel.origin.1), draft, window, cx);
+        } else {
+            self.project_tasks = Some(panel);
+        }
+    }
+
     fn draft_approved_task(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let Some(panel) = self.project_tasks.take() else {
             return;

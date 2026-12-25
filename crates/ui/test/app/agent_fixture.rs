@@ -36,6 +36,14 @@ impl MainView {
         cx.notify();
     }
 
+    pub(in crate::app) fn test_launch_draft(&self, cx: &App) -> Option<(PathBuf, String)> {
+        let form = self.coding_agents.launcher.as_ref()?;
+        Some((
+            form.folder.clone()?,
+            form.draft.read(cx).value().to_string(),
+        ))
+    }
+
     pub(in crate::app) fn test_agent_draft(&self, cx: &App) -> Option<String> {
         self.coding_agents
             .session()

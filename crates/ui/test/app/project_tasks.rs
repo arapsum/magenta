@@ -457,3 +457,33 @@ fn project_tasks_queue_allows_approved_work_and_blocks_a_dependent_item(cx: &mut
     assert!(queue.items()[1].definition().prerequisites.contains(&1));
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 }
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn approved_task_prefills_a_local_agent_review_without_touching_the_chat(cx: &mut TestAppContext) {
+    let ports = connected();
+    ports.streams.lock().extend([
+        response("Implement an endpoint"),
+        response("Audit this privately"),
+    ]);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Original draft");
+    create(&mut visual);
+    click(&mut visual, "task-run");
+    assert!(visual.debug_bounds("task-agent").is_none());
+    click(&mut visual, "task-approve");
+    click(&mut visual, "task-agent");
+    view.read_with(cx, |main, app| {
+        let (folder, draft) = main.test_launch_draft(app).unwrap();
+        assert_eq!(folder, Path::new("/test-project"));
+        assert!(draft.contains("Implement an endpoint"));
+        assert!(!draft.contains("Audit this privately"));
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Original draft"
+        );
+        assert!(main.coding_agents.rows().next().is_none());
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}

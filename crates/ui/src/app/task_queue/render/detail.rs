@@ -219,7 +219,7 @@ impl QueueWindow {
         ]
     }
 
-    fn build_actions(&self, cx: &Context<'_, Self>) -> [AnyElement; 3] {
+    fn build_actions(&self, cx: &Context<'_, Self>) -> [AnyElement; 4] {
         [
             self.action(
                 "queue-open-build",
@@ -227,6 +227,13 @@ impl QueueWindow {
                 true,
                 cx,
                 |view, window, cx| view.open_build(false, window, cx),
+            ),
+            self.action(
+                "queue-agent",
+                "Run with agent…",
+                false,
+                cx,
+                |view, window, cx| view.delegate_build(window, cx),
             ),
             self.action(
                 "queue-worktree-changes",

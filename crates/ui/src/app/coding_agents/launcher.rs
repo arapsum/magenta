@@ -1,5 +1,7 @@
 use super::*;
 use gpui_kit::PathPromptOptions;
+use magenta_application::task_queue::TaskQueue;
+use magenta_core::task_queue::ItemVersion;
 
 pub(super) struct Launcher {
     pub folder: Option<PathBuf>,
@@ -10,6 +12,8 @@ pub(super) struct Launcher {
     pub error: Option<String>,
     pub custom: Option<Custom>,
     pub terminal: bool,
+    pub build: Option<(TaskQueue, ItemVersion)>,
+    pub verifying: Option<Task<()>>,
 }
 
 pub(super) struct Custom {
@@ -42,6 +46,8 @@ impl Launcher {
             error: None,
             custom: None,
             terminal: false,
+            build: None,
+            verifying: None,
         };
         launcher.discover(library);
         launcher
@@ -62,6 +68,7 @@ impl Launcher {
     }
 
     pub fn reset(&mut self) {
+        self.verifying = None;
         self.error = None;
         self.resume = None;
         self.review = None;
@@ -96,7 +103,7 @@ impl Launcher {
 }
 
 impl MainView {
-    pub(super) fn choose_agent_folder(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+    pub(super) fn choose_agent_folder(&self, window: &Window, cx: &Context<'_, Self>) {
         let Some(launcher) = &self.coding_agents.launcher else {
             return;
         };
@@ -187,7 +194,59 @@ impl MainView {
         cx.notify();
     }
 
+    pub(in crate::app) fn setup_build_agent(
+        &mut self,
+        workflow: TaskQueue,
+        version: ItemVersion,
+        folder: PathBuf,
+        draft: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.start_agent_setup(Some(folder), draft, window, cx);
+        if let Some(form) = &mut self.coding_agents.launcher {
+            form.build = Some((workflow, version));
+        }
+    }
+
     pub(super) fn confirm_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(form) = &mut self.coding_agents.launcher else {
+            return;
+        };
+        if form.verifying.is_some() {
+            return;
+        }
+        let Some((workflow, version)) = form.build.clone() else {
+            self.launch_agent(window, cx);
+            return;
+        };
+        let Some(review) = form.review.clone() else {
+            return;
+        };
+        let target = form.draft.clone();
+        form.verifying = Some(cx.spawn_in(window, async move |view, window| {
+            let result = workflow.check_build_checkout(version).await;
+            _ = view.update_in(window, |main, window, cx| {
+                let Some(form) = &mut main.coding_agents.launcher else {
+                    return;
+                };
+                if form.draft != target || form.review.as_ref() != Some(&review) {
+                    return;
+                }
+                form.verifying = None;
+                if result.is_ok_and(|path| path == review.folder()) {
+                    main.launch_agent(window, cx);
+                } else {
+                    let message = "Claim or checkout changed. Reopen the build queue item.";
+                    form.error = Some(message.into());
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn launch_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let desk = &mut self.coding_agents;
         if !desk.visible() || desk.active.is_some() {
             return;

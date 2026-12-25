@@ -71,6 +71,12 @@ impl MainView {
                     main.search_project_chats(project, window, cx);
                 });
             }
+            SidebarEvent::ProjectAgents(project) => {
+                let folder = project.root.clone();
+                cx.defer_in(window, move |main, window, cx| {
+                    main.start_agent_setup(Some(folder), String::new(), window, cx);
+                });
+            }
             SidebarEvent::ProjectWorktrees(project) => {
                 let project = project.clone();
                 cx.defer_in(window, move |main, window, cx| {

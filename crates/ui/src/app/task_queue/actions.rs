@@ -63,6 +63,9 @@ impl QueueWindow {
     }
 
     pub(super) fn edit(&mut self, change: Change, window: &Window, cx: &mut Context<'_, Self>) {
+        if matches!(change, Change::Reclaim(_)) && self.busy_checkout(cx) {
+            return;
+        }
         let workflow = self.workflow.clone();
         self.perform(
             "Saving queue…",
@@ -171,7 +174,58 @@ impl QueueWindow {
         }, window, cx);
     }
 
+    pub(super) fn delegate_build(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        let Some(version) = self
+            .item()
+            .filter(|item| matches!(item.state(), State::Building(_)))
+            .map(Item::version)
+        else {
+            return;
+        };
+        let workflow = self.workflow.clone();
+        self.perform(
+            "Opening build worktree…",
+            async move { workflow.open_build(version).await },
+            move |view, (project, draft), _, cx| {
+                if !view
+                    .main
+                    .delegate(view.workflow.clone(), version, project.root, draft, cx)
+                {
+                    view.error = Some(
+                        "Finish the current action in the main window, then try again.".into(),
+                    );
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn busy_checkout(&mut self, cx: &mut Context<'_, Self>) -> bool {
+        let Some(claim) = self.item().and_then(|item| item.state().claim()) else {
+            return false;
+        };
+        if self
+            .main
+            .view
+            .read_with(cx, |main, _| {
+                main.coding_agents.using_folder(&claim.worktree.destination)
+            })
+            .unwrap_or(false)
+        {
+            self.error = Some(
+                "End the coding agent in this worktree before submitting or reclaiming it.".into(),
+            );
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
     pub(super) fn submit(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        if self.busy_checkout(cx) {
+            return;
+        }
         let Some(version) = self.item().map(Item::version) else {
             return;
         };

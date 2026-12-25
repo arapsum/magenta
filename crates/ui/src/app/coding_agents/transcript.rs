@@ -65,7 +65,7 @@ impl Log {
         }
     }
 
-    pub fn tool(&mut self, id: String, title: String, state: String, cx: &mut App) {
+    pub fn tool(&mut self, id: String, title: &str, state: &str, cx: &mut App) {
         let title: String = title.chars().take(500).collect();
         let state: String = state.chars().take(48).collect();
         if let Some(Entry::Tool {

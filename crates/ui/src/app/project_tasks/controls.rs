@@ -418,6 +418,14 @@ impl TaskPanel {
                     .child("Review the draft before sending."),
             )
             .child(button(
+                "task-agent",
+                "Run with agent…",
+                false,
+                true,
+                cx,
+                MainView::delegate_task,
+            ))
+            .child(button(
                 "task-queue",
                 "Build queue",
                 false,

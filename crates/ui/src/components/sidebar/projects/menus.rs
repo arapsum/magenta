@@ -108,6 +108,13 @@ impl SidebarView {
                                 window,
                             ))
                             .item(event_item(
+                                "Coding agents…",
+                                Glyph::Bot,
+                                SidebarEvent::ProjectAgents(project.clone()),
+                                &view,
+                                window,
+                            ))
+                            .item(event_item(
                                 "Linked worktrees…",
                                 Glyph::GitFork,
                                 SidebarEvent::ProjectWorktrees(project.clone()),
