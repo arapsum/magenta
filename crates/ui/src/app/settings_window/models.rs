@@ -240,6 +240,9 @@ fn effort_options(
 ) -> Vec<(SharedString, SharedString)> {
     let preference = settings.for_mode(mode.clone()).cloned();
     let effective = resolve_generation_defaults(mode.clone(), settings, models).config;
+    if preference.is_none() && effective.is_none() {
+        return vec![(AUTOMATIC.into(), "Automatic".into())];
+    }
     let effective_effort = effective
         .as_ref()
         .map(|configuration| configuration.effort.clone());
@@ -320,7 +323,7 @@ fn selected_effort_value(
     resolve_generation_defaults(mode.clone(), settings, models)
         .config
         .map_or_else(
-            || "none".into(),
+            || AUTOMATIC.into(),
             |configuration| configuration.effort.wire_value().to_owned().into(),
         )
 }

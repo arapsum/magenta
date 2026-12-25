@@ -45,6 +45,11 @@ pub(super) fn choices(
         group = group.item(SettingItem::render(move |options, _, cx| {
             let view = view.clone();
             let id = choice.as_str();
+            let action = if choice == selected {
+                "Selected"
+            } else {
+                "Select"
+            };
             h_flex()
                 .w_full()
                 .justify_between()
@@ -70,12 +75,8 @@ pub(super) fn choices(
                         .outline()
                         .with_size(options.size())
                         .disabled(choice == selected || saving)
-                        .accessibility_label(format!("Select {}", backend::label(choice)))
-                        .label(if choice == selected {
-                            "Selected"
-                        } else {
-                            "Select"
-                        })
+                        .accessibility_label(format!("{action} {}", backend::label(choice)))
+                        .label(action)
                         .on_click(move |_, _, cx| {
                             view.update(cx, |settings, cx| {
                                 settings.update_settings(|config| config.chat_backend = choice, cx);

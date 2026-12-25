@@ -44,6 +44,10 @@ impl MainView {
     }
 
     pub(super) fn sync_prompt_feedback(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        // Search owns the top of the window. Deliver new errors when it closes.
+        if self.finder_open.is_open() {
+            return;
+        }
         self.update_prompt_notice(None, window, cx);
         if self.deferred_navigation.is_none()
             && self.loading_conversation.is_none()

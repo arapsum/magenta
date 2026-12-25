@@ -257,6 +257,50 @@ fn setup_holds_appearance_writes_until_the_preference_settles(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn setup_reopening_settings_keeps_a_deferred_theme_on_failure(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let (resume, wait) = futures_channel::oneshot::channel();
+    let store = Arc::new(DelayedSetupSave {
+        ports: ports.clone(),
+        first_save: Mutex::new(Some(wait)),
+    });
+    cx.update(|cx| view.update(cx, |main, _| main.settings_store = store.clone()));
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    cx.update_window(window.into(), |_, window, cx| {
+        view.update(cx, |main, cx| main.show_setup_on_new_chat(window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let light = visual.debug_bounds("settings-theme-light").unwrap();
+    visual.simulate_click(light.center(), Modifiers::default());
+    visual.run_until_parked();
+    assert_eq!(
+        cx.update(|cx| crate::settings::current(cx).appearance),
+        AppearanceMode::Light
+    );
+    visual.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    let reopened = open_appearance(cx, window, &view);
+    cx.run_until_parked();
+    assert_ne!(handle.window_id(), reopened.window_id());
+    resume.send(true).unwrap();
+    cx.run_until_parked();
+    let saved = ports.settings.lock();
+    assert!(saved.onboarding.is_setup_acknowledged());
+    assert_eq!(saved.appearance, AppearanceMode::Light);
+}
+
+#[gpui_kit::test]
 fn setup_waits_for_an_earlier_settings_write(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     let (window, view) = super::super::setup(cx, ports.clone());
@@ -354,6 +398,10 @@ fn export_setup_previews() {
         })
         .unwrap();
         save(&mut cx, window, &format!("dark-setup-{provider}"));
+        if !backend.supports_projects() {
+            let settings = open_setup_settings(&mut cx, window, &view);
+            save(&mut cx, settings, &format!("dark-readiness-{provider}"));
+        }
     }
 
     for (appearance, name, width) in [

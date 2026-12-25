@@ -57,6 +57,15 @@ fn provider_notice_leaves_draft_bounds_and_focus_intact_and_can_be_recalled(
     assert_eq!(notice_count(&mut visual), 0);
     visual.simulate_keystrokes("enter enter");
     assert_eq!(notice_count(&mut visual), 1);
+    visual.simulate_keystrokes(crate::app::OPEN_FINDER_KEY);
+    settle(&visual);
+    view.read_with(cx, |main, _| assert!(main.finder_open.is_open()));
+    assert_eq!(notice_count(&mut visual), 0);
+    visual.simulate_keystrokes("escape");
+    settle(&visual);
+    visual.update(|window, _| assert!(origin.is_focused(window)));
+    visual.simulate_keystrokes("enter");
+    assert_eq!(notice_count(&mut visual), 1);
     view.update(cx, |main, cx| {
         main.account_state = account;
         main.update_composer_availability(cx);

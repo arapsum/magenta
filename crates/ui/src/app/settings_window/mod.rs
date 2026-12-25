@@ -140,6 +140,11 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    // The setup write belongs to the main window and can outlive Settings.
+    pub(super) const fn inherit_deferred_save(&mut self, previous: &Self) {
+        self.deferred_save = previous.deferred_save;
+    }
+
     pub(super) const fn project_picker(&self) -> ProjectPicker {
         self.setup.project_picker
     }

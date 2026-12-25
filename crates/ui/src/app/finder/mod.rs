@@ -12,6 +12,7 @@ mod shell;
 use super::*;
 pub(super) use code::{CODE_SEARCH_KEY, CodeSearch};
 pub(super) use files::FileSearch;
+use gpui_kit::component::WindowExt as _;
 pub(super) use saved::SavedSearches;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -349,6 +350,12 @@ impl MainView {
         }
         if !self.finder_open.is_open() {
             self.finder_return_focus = window.focused(cx);
+            // Retire the visible prompt notice without clearing its recovery state.
+            cx.defer_in(window, |main, window, cx| {
+                if main.finder_open.is_open() {
+                    window.remove_notification::<feedback::PromptFeedback>(cx);
+                }
+            });
         }
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
         self.finder_search_task.take();
@@ -380,6 +387,7 @@ impl MainView {
         }
 
         self.finder_open = PanelState::Closed;
+        cx.defer_in(window, Self::sync_prompt_feedback);
         self.finder_filter = magenta_core::HistoryFilter::default();
         self.finder_saved.open = false;
         self.finder_files = None;

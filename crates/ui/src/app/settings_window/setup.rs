@@ -60,7 +60,7 @@ fn chat_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
 
     SettingGroup::new()
         .title("Chat")
-        .description("A connected account and usable model are required to start a conversation.")
+        .description("Check that your provider and model are ready for a conversation.")
         .items([
             status_setting(account, account_action, view),
             status_setting(models, model_action, view),
@@ -78,21 +78,22 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
         SettingsWindowEvent::ChooseWorkspace,
     );
 
-    SettingGroup::new()
-        .title("Project tools")
-        .description("Attach a project whenever you need access to files.")
-        .items([
-            status_setting(
-                workspace,
-                (setup.project_picker != ProjectPicker::Unsupported
-                    && setup.file_tools.state == SetupItemState::Ready)
-                    .then_some(choose),
-                view,
-            ),
-            status_setting(file_tools, None, view),
-            status_setting(commands, None, view),
-            status_setting(bubblewrap, None, view),
-        ])
+    let mut group = SettingGroup::new().title("Project tools");
+    if setup.project_picker != ProjectPicker::Unsupported {
+        group = group.description("Attach a project whenever you need access to files.");
+    }
+    group.items([
+        status_setting(
+            workspace,
+            (setup.project_picker != ProjectPicker::Unsupported
+                && setup.file_tools.state == SetupItemState::Ready)
+                .then_some(choose),
+            view,
+        ),
+        status_setting(file_tools, None, view),
+        status_setting(commands, None, view),
+        status_setting(bubblewrap, None, view),
+    ])
 }
 
 fn guidance_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingGroup {

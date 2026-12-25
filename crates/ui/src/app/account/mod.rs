@@ -313,6 +313,11 @@ impl MainView {
                         }
                     },
                 );
+                if let Some(previous) = &self.settings_view {
+                    settings_view.update(cx, |settings, cx| {
+                        settings.inherit_deferred_save(previous.read(cx));
+                    });
+                }
                 self.settings_window = Some(handle);
                 self.settings_view = Some(settings_view);
                 self.settings_subscription = Some(subscription);
