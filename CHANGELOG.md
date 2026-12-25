@@ -8,9 +8,15 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
-- Start a trusted local coding CLI from the Session board, a project, an
-  approved task or a claimed build worktree. Review native requests, resume
-  supported sessions or run the CLI in a dedicated terminal.
+- Start a trusted coding CLI from the sidebar, Session board, project,
+  approved task or claimed build worktree. Review native requests and
+  resume supported sessions. In a terminal session, switch between direct
+  input and a chat composer with Alt+G.
+- Search agent profiles, choose a default, select a chat provider and
+  manage saved prompts in Configuration.
+- Open Files, Changes, Kanban and Notes beside a chat or agent. Expand the
+  panel to review all four task stages. Pending agent decisions stay
+  reachable when the panel fills the window.
 
 - Stage or unstage a reviewed hunk, track reviewed diffs, collect local
   feedback into a draft and copy a branch summary for a pull request.

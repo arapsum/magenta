@@ -38,8 +38,15 @@ overlay. Installing Bubblewrap alone does not enable commands in this candidate.
 CLI starts only after a launch review. It can use its own accounts, network
 connections, tools and project configuration with your desktop permissions.
 It can write directly to disk outside AgentFS. Its authentication, logs and
-history survive Magenta sign-out. Custom profile arguments and resumable
-session IDs are stored locally in plain text.
+history survive Magenta sign-out. Magenta stores the default agent profile,
+custom arguments and resumable session IDs locally in plain text. Choosing
+a default never grants permission to launch it.
+
+In a terminal session, **Chat** and **Terminal** control the same running
+program. **Send to terminal** submits the draft followed by Enter to
+whatever is waiting for input. Check the current prompt before sending,
+especially if the program is waiting for approval. Magenta cannot restore
+a terminal process or an unsent agent draft after restart.
 
 ## Temporary and file-based messages
 
