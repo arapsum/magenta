@@ -75,6 +75,7 @@ pub struct SettingsWindow {
 enum SettingsFeedback {
     Notice(String),
     Error(ErrorPresentation),
+    Unsaved(ErrorPresentation),
 }
 
 const SETTINGS_ERROR: ErrorPresentation = ErrorPresentation {
@@ -169,10 +170,11 @@ impl SettingsWindow {
     }
 
     pub fn set_setup(&mut self, setup: SetupReadiness, cx: &mut Context<'_, Self>) {
+        let finished = self.setup.saving && !setup.saving;
         self.setup = setup;
         // A successful setup write already includes intervening preferences.
         // On failure, still save them with the original acknowledgement.
-        let deferred = !self.setup.saving && std::mem::take(&mut self.deferred_save);
+        let deferred = finished && std::mem::take(&mut self.deferred_save);
         if deferred && self.setup.error.is_some() {
             self.persist(settings::current(cx), cx);
         }
@@ -219,12 +221,13 @@ impl SettingsWindow {
     }
 
     fn persist(&mut self, mut value: AppSettings, cx: &Context<'_, Self>) {
-        if self.setup.saving {
+        // Cancelling a task cannot undo a write that has reached disk.
+        // Keep the provider result and coalesce subsequent appearance edits.
+        if self.setup.saving || (self.pending_provider.is_some() && self.save_task.is_some()) {
             self.deferred_save = true;
             return;
         }
-        // A newer edit may replace this write. Carry the pending provider
-        // in the snapshot but only advertise it after persistence succeeds.
+        self.feedback = None;
         if let Some(backend) = self.pending_provider {
             value.chat_backend = backend;
         }
@@ -234,14 +237,28 @@ impl SettingsWindow {
             let result = store.save(value).await;
             _ = view.update(cx, |view, cx| {
                 view.save_task = None;
-                if let Some(backend) = view.pending_provider.take()
+                let provider = view.pending_provider.take();
+                if let Some(backend) = provider
                     && result.is_ok()
                 {
                     settings::set_preferred_backend(backend, cx);
                 }
-                view.feedback = result
-                    .err()
-                    .map(|_| SettingsFeedback::Error(SETTINGS_ERROR));
+                if !view.setup.saving && std::mem::take(&mut view.deferred_save) {
+                    view.persist(settings::current(cx), cx);
+                }
+                if result.is_err() {
+                    view.feedback = Some(if provider.is_some() {
+                        SettingsFeedback::Error(ErrorPresentation {
+                            message: "Select the provider again to retry.",
+                            ..SETTINGS_ERROR
+                        })
+                    } else {
+                        SettingsFeedback::Unsaved(ErrorPresentation {
+                            message: "Changes are in effect for this session only.",
+                            ..SETTINGS_ERROR
+                        })
+                    });
+                }
                 cx.notify();
             });
         }));
@@ -354,11 +371,9 @@ impl SettingsWindow {
             .header_style(&settings_page_header_style())
             .group(providers::choices(
                 view,
-                backend,
-                self.pending_provider
-                    .unwrap_or_else(|| settings::current(cx).chat_backend),
-                self.save_task.is_some() || self.setup.saving,
-                matches!(self.feedback, Some(SettingsFeedback::Error(_))),
+                self.provider_status(cx),
+                self.selected_provider(cx),
+                self.provider_saving(),
             ));
         if backend != magenta_core::ChatBackend::OpenAi {
             return page.group(providers::preview_status(view, &self.setup));
@@ -473,49 +488,7 @@ impl Render for SettingsWindow {
                 ),
             )
             .when_some(self.feedback.clone(), |this, feedback| {
-                let (icon, title, message, color) = match feedback {
-                    SettingsFeedback::Notice(message) => {
-                        (IconName::Info, "", message, cx.theme().muted_foreground)
-                    }
-                    SettingsFeedback::Error(error) => (
-                        IconName::CircleX,
-                        error.title,
-                        format!("{} Reference: {}", error.message, error.code),
-                        cx.theme().danger,
-                    ),
-                };
-                this.child(
-                    div()
-                        .id("settings-feedback")
-                        .when(!title.is_empty(), |this| {
-                            this.debug_selector(|| "settings-save-error".into())
-                                .role(gpui_kit::Role::Alert)
-                                .aria_label(format!("{title}. {message}"))
-                        })
-                        .px(px(16.))
-                        .py(px(8.))
-                        .text_size(px(12.))
-                        .text_color(color)
-                        .flex_none()
-                        .border_t_1()
-                        .border_color(cx.theme().border)
-                        .child(
-                            h_flex()
-                                .items_start()
-                                .gap(px(6.))
-                                .child(Icon::new(icon).xsmall())
-                                .child(
-                                    v_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .gap(px(2.))
-                                        .when(!title.is_empty(), |this| {
-                                            this.child(div().font_medium().child(title))
-                                        })
-                                        .child(message),
-                                ),
-                        ),
-                )
+                this.child(feedback.render(self.provider_saving(), cx))
             })
             .child(
                 div()
@@ -556,4 +529,97 @@ fn settings_window_options(cx: &App) -> WindowOptions {
         titlebar.title = Some("Magenta Settings".into());
     }
     options
+}
+
+impl SettingsFeedback {
+    fn render(self, busy: bool, cx: &Context<'_, SettingsWindow>) -> impl IntoElement {
+        let unsaved = matches!(self, Self::Unsaved(_));
+        let (icon, title, message, code, color) = match self {
+            Self::Notice(message) => (
+                IconName::Info,
+                "",
+                message,
+                None,
+                cx.theme().muted_foreground,
+            ),
+            Self::Error(error) | Self::Unsaved(error) => (
+                IconName::CircleX,
+                error.title,
+                error.message.to_owned(),
+                Some(error.code),
+                cx.theme().danger,
+            ),
+        };
+        div()
+            .id("settings-feedback")
+            .when_some(code, |this, code| {
+                this.debug_selector(|| "settings-save-error".into())
+                    .role(gpui_kit::Role::Alert)
+                    .aria_label(format!("{title}. {message} Reference: {code}"))
+            })
+            .px(px(16.))
+            .py(px(8.))
+            .text_size(px(12.))
+            .text_color(color)
+            .flex_none()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(
+                h_flex()
+                    .items_start()
+                    .gap(px(6.))
+                    .child(
+                        h_flex()
+                            .h(px(18.))
+                            .items_center()
+                            .child(Icon::new(icon).xsmall()),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .line_height(px(18.))
+                            .gap(px(2.))
+                            .when(!title.is_empty(), |this| {
+                                this.child(div().font_medium().child(title))
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap_x(px(4.))
+                                    .child(div().min_w_0().child(message))
+                                    .when_some(code, |row, code| {
+                                        row.child(
+                                            div()
+                                                .flex_none()
+                                                .whitespace_nowrap()
+                                                .child(format!("Reference: {code}")),
+                                        )
+                                    }),
+                            ),
+                    )
+                    .when(unsaved, |row| row.child(retry_save(busy, cx))),
+            )
+    }
+}
+
+fn retry_save(busy: bool, cx: &Context<'_, SettingsWindow>) -> impl IntoElement {
+    let retry = Button::new("settings-retry-save")
+        .debug_selector(|| "settings-retry-save".into())
+        .small()
+        .outline()
+        .label("Retry save")
+        .accessibility_label("Retry save")
+        .disabled(busy)
+        .on_click(cx.listener(|settings, _, window, cx| {
+            if !settings.provider_saving()
+                && matches!(settings.feedback, Some(SettingsFeedback::Unsaved(_)))
+            {
+                settings.focus.focus(window, cx);
+                settings.persist(settings::current(cx), cx);
+                cx.notify();
+            }
+        }));
+    crate::components::tabbable_button(retry, !busy)
 }

@@ -15,13 +15,10 @@ impl MainView {
         let current = settings::active_backend(cx);
         let selected = settings.selected_provider(cx);
         let saving = settings.provider_saving();
-        let status = if saving {
-            "Saving settings…".into()
-        } else if selected == current {
-            "Provider changes take effect when Magenta restarts.".to_owned()
-        } else {
-            format!("Restart Magenta to use {}.", backend::label(selected))
-        };
+        let status = format!(
+            "{} CLI agents use their own accounts.",
+            settings.provider_status(cx)
+        );
         let mut content = v_flex()
             .w_full()
             .max_w(px(760.))
@@ -34,13 +31,12 @@ impl MainView {
                     .text_size(px(18.))
                     .child("Chat providers"),
             )
-            .child(hint(
-                format!(
-                    "Active now · {}. {status} CLI agents use their own accounts.",
-                    backend::label(current)
-                ),
-                cx,
-            ))
+            .child(
+                hint(status.clone(), cx)
+                    .id("config-provider-status")
+                    .role(Role::Status)
+                    .aria_label(status),
+            )
             .when_some(settings.provider_error(), |v, error| {
                 v.child(
                     div()

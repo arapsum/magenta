@@ -1,5 +1,10 @@
+mod provider_save;
+
 use super::*;
-use gpui_kit::{AppContext, Modifiers, VisualTestContext, point, test::TestQueryExt as _};
+use gpui_kit::{
+    AppContext, Modifiers, VisualTestContext, point,
+    test::{TestEventExt as _, TestQueryExt as _},
+};
 
 #[test]
 #[ignore = "Exports Appearance settings through the native offscreen renderer"]
@@ -323,7 +328,7 @@ fn setup_provider_change_keeps_live_theme(cx: &mut TestAppContext) {
     });
 }
 
-fn select_anthropic(visual: &mut VisualTestContext) {
+fn show_providers(visual: &mut VisualTestContext) {
     visual.run_until_parked();
     let providers = visual.update(|window, cx| {
         window.render_frame(cx);
@@ -332,6 +337,10 @@ fn select_anthropic(visual: &mut VisualTestContext) {
     });
     visual.simulate_click(providers, Modifiers::default());
     visual.run_until_parked();
+}
+
+fn select_anthropic(visual: &mut VisualTestContext) {
+    show_providers(visual);
     let button = visual.debug_bounds("settings-provider-anthropic").unwrap();
     visual.simulate_click(button.center(), Modifiers::default());
     visual.run_until_parked();
@@ -366,6 +375,7 @@ fn setup_provider_failure_survives_reopening_settings(cx: &mut TestAppContext) {
         magenta_core::ChatBackend::OpenAi
     );
     assert!(!cx.update(|cx| crate::settings::provider_restart_pending(cx)));
+    assert!(visual.debug_bounds("settings-retry-save").is_none());
     select_anthropic(&mut visual);
     assert!(visual.debug_bounds("settings-save-error").is_none());
     assert_eq!(
@@ -468,6 +478,10 @@ fn export_setup_previews() {
                 main.account_state = crate::app::AccountState::Connected(account);
                 let mut fixture = model("example-model");
                 fixture.provider = ProviderId::new(provider);
+                if !backend.supports_projects() {
+                    fixture.default_effort = EffortLevel::None;
+                    fixture.supported_efforts = vec![EffortLevel::None];
+                }
                 main.set_model_catalog(vec![fixture], window, cx);
             });
         })
@@ -483,32 +497,7 @@ fn export_setup_previews() {
         (AppearanceMode::Dark, "dark", 344.),
         (AppearanceMode::Light, "light", 360.),
     ] {
-        let (mut cx, window, view) = preview(appearance.clone(), (900., 650.), false);
-        let ports = Arc::new(TestPorts::default());
-        ports.fail_settings_save.store(true, Ordering::SeqCst);
-        cx.update(|cx| view.update(cx, |main, _| main.settings_store = ports));
-        let settings = open_appearance(&mut cx, window, &view);
-        // Exercise the shared write failure banner without depending on
-        // which setting happens to be visible in the scroll viewport.
-        cx.update(|cx| {
-            let page = view.read(cx).settings_view.clone().unwrap();
-            page.update(cx, |page, cx| page.update_generation_settings(|_| {}, cx));
-        });
-        cx.run_until_parked();
-        for (label, w, h) in [("wide", 900., 650.), ("compact", 640., 480.)] {
-            cx.update_window(settings.into(), |_, window, cx| {
-                window.resize(size(px(w), px(h)));
-                window.bounds_changed(cx);
-                window.render_frame(cx);
-            })
-            .unwrap();
-            save(
-                &mut cx,
-                settings,
-                &format!("{name}-{label}-settings-failure"),
-            );
-        }
-
+        settings_failure(appearance.clone(), name);
         let (mut cx, window, _) = preview(appearance.clone(), (width, 810.), true);
         save(&mut cx, window, &format!("{name}-setup-folder"));
 
@@ -638,4 +627,45 @@ fn change_font_size(visual: &mut VisualTestContext, label: &str, size: &str) {
     visual.simulate_keystrokes(select_all);
     visual.simulate_input(size);
     visual.run_until_parked();
+}
+
+fn settings_failure(appearance: AppearanceMode, name: &str) {
+    let (mut cx, window, view) = preview(appearance, (900., 650.), false);
+    let ports = Arc::new(TestPorts::default());
+    ports.fail_settings_save.store(true, Ordering::SeqCst);
+    cx.update(|cx| view.update(cx, |main, _| main.settings_store = ports));
+    let settings = open_appearance(&mut cx, window, &view);
+    // Exercise the shared write failure banner without depending on
+    // which setting happens to be visible in the scroll viewport.
+    cx.update(|cx| {
+        let page = view.read(cx).settings_view.clone().unwrap();
+        page.update(cx, |page, cx| page.update_generation_settings(|_| {}, cx));
+    });
+    cx.run_until_parked();
+    for (label, w, h) in [("wide", 900., 650.), ("compact", 640., 480.)] {
+        cx.update_window(settings.into(), |_, window, cx| {
+            window.resize(size(px(w), px(h)));
+            window.bounds_changed(cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        save(
+            &mut cx,
+            settings,
+            &format!("{name}-{label}-settings-failure"),
+        );
+    }
+
+    cx.update_window(settings.into(), |_, window, cx| {
+        crate::settings::set_preferred_backend(magenta_core::ChatBackend::Anthropic, cx);
+        window.render_frame(cx);
+        let caret = window.find_by_label("Toggle Providers submenu").bounds();
+        let position = point(px(80.), caret.center().y);
+        window.pointer_move(position, None, cx);
+        window.pointer_down(position, gpui_kit::MouseButton::Left, cx);
+        window.pointer_up(position, gpui_kit::MouseButton::Left, cx);
+        window.find_by_label("Selected Anthropic · Cloud");
+    })
+    .unwrap();
+    save(&mut cx, settings, &format!("{name}-provider-restart"));
 }

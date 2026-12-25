@@ -16,35 +16,16 @@ use crate::{backend, settings};
 
 pub(super) fn choices(
     view: &Entity<SettingsWindow>,
-    active: ChatBackend,
+    detail: String,
     selected: ChatBackend,
     saving: bool,
-    failed: bool,
 ) -> SettingGroup {
-    let detail = if saving {
-        format!("Active now · {}. Saving settings…", backend::label(active))
-    } else if failed {
-        format!(
-            "Active now · {}. Check the save error and try again.",
-            backend::label(active)
-        )
-    } else if active == selected {
-        format!(
-            "Active now · {}. A change takes effect after you restart Magenta.",
-            backend::label(active)
-        )
-    } else {
-        format!(
-            "Active now · {}. Restart Magenta to use {}.",
-            backend::label(active),
-            backend::label(selected)
-        )
-    };
     let mut group = SettingGroup::new()
         .title("Chat provider")
         .item(SettingItem::render(move |_, _, cx| {
             div()
                 .id("provider-status")
+                .debug_selector(|| "provider-status".into())
                 .role(gpui_kit::Role::Status)
                 .aria_label(detail.clone())
                 .text_size(px(12.))
@@ -129,6 +110,9 @@ pub(super) fn preview_status(
                 .items_center()
                 .child(
                     div()
+                        .id("available-provider-models")
+                        .role(gpui_kit::Role::Status)
+                        .aria_label(detail.clone())
                         .flex_1()
                         .min_w_0()
                         .text_color(cx.theme().muted_foreground)
@@ -148,6 +132,26 @@ pub(super) fn preview_status(
 }
 
 impl SettingsWindow {
+    pub(in crate::app) fn provider_status(&self, cx: &gpui_kit::App) -> String {
+        let active = settings::active_backend(cx);
+        let selected = self.selected_provider(cx);
+        let saving = self.provider_saving();
+        if saving {
+            format!("Active now · {}. Saving settings…", backend::label(active))
+        } else if active == selected {
+            format!(
+                "Active now · {}. A change takes effect after you restart Magenta.",
+                backend::label(active)
+            )
+        } else {
+            format!(
+                "Active now · {}. Restart Magenta to use {}.",
+                backend::label(active),
+                backend::label(selected)
+            )
+        }
+    }
+
     pub(in crate::app) fn select_provider(
         &mut self,
         choice: ChatBackend,
