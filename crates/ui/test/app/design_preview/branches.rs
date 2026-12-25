@@ -159,6 +159,7 @@ fn export_branch_previews() {
                         window,
                         cx,
                     )
+                    .docked()
                 });
                 main.projects = Some(catalog);
                 main.tab.workbench = Some(workbench.clone());

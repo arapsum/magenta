@@ -151,7 +151,8 @@ fn mount_files(
             );
             let catalog = ProjectCatalog::new(ports.clone(), Arc::new(PreviewProjectFiles(files)))
                 .with_landmarks(ports.clone());
-            let workbench = cx.new(|cx| AgentWorkbench::new(catalog.clone(), ports, window, cx));
+            let workbench =
+                cx.new(|cx| AgentWorkbench::new(catalog.clone(), ports, window, cx).docked());
             main.projects = Some(catalog);
             main.tab.workbench = Some(workbench.clone());
             main.tab_subscriptions = MainView::subscribe_to_tab(&main.tab, window, cx);
