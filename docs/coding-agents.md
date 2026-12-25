@@ -1,8 +1,11 @@
 # Run a coding agent in Magenta
 
-Open **F1 → Coding agents**, **Session board → Coding agents** or the
-**Coding agents…** action on a project. You can do this while signed out
-of Magenta. Install the CLI separately and use its own account setup.
+Choose **Coding agents** in the sidebar or on the
+[Session board](session-board.md), or search for it with **F1**.
+The **Coding agents…** action in a project opens the launcher in the
+main workspace with that folder selected.
+You can do this while signed out of Magenta. Install the CLI separately
+and use its own account setup.
 
 1. Choose a working folder. Check the full path, especially for a linked
    worktree.
@@ -15,8 +18,7 @@ of Magenta. Install the CLI separately and use its own account setup.
 4. In a native session, review the first message and choose **Send** or
    press **Ctrl+Enter** (**Cmd+Enter** on macOS). You can select a model
    or effort level when the CLI advertises those options. In a terminal,
-   type directly into the CLI. **Copy draft** copies a prepared brief for
-   you to inspect and paste yourself.
+   type directly or switch to **Chat** to review a draft before sending.
 
 **A CLI runs with your operating system permissions.** It can read local
 files, run commands, contact providers and edit your checkout directly.
@@ -24,6 +26,25 @@ Magenta's AgentFS review, built-in tool restrictions, chat sign-out and
 temporary chat settings do not control that program. Prefer a separate
 worktree for experiments. It keeps edits apart, without providing a
 security boundary. See the [threat model](threat-model.md#user-launched-coding-agents).
+
+## Choose a default in Configuration
+
+Open **Configuration** from the sidebar or search for it with **F1**.
+Under **Agents**, search by name, executable or connection type. For
+example, `omp terminal` finds the interactive Oh My Pi profile. Use **↑**
+and **↓** to select a result. On small screens, press **Enter** for details
+and **Esc** to return to search.
+
+![Configuration with Codex selected and its ACP executable, arguments and account visible](coding-agents/configuration.png)
+
+- **Rescan agents** updates availability after a new install.
+- **Set as default** remembers the exact profile and its connection type
+  for future launchers. **Clear default** removes the preference. Opening
+  a launcher still requires you to review and trust each launch.
+- **Providers** shares the choice in **Settings → Providers**. The current
+  chat provider remains active until restart. CLI accounts stay separate.
+- **Prompts** opens the prompt library in place. Finish or discard a pending
+  edit before leaving. **Back** returns to your earlier workspace.
 
 ## Installed programs
 
@@ -60,26 +81,45 @@ arguments are stored in plain text and can appear in process listings.
 
 The window can hold eight sessions, including ended sessions awaiting
 **Close**. **New session** starts another review in the current folder.
-Hide the panel to return to your previous draft. The activity strip and
-[Session board](session-board.md) keep waiting decisions visible. **F8**
-from the workspace visits pending decisions. **End** asks before stopping
-the process. Ending a session leaves its edits on disk.
+Choose a session in the sidebar to return to it. Hiding the agent restores
+your chat while the CLI keeps running. The activity strip keeps pending
+decisions visible even when a project panel fills the window. Select the
+request or press **F8** from the workspace to return to it. **End** asks
+before stopping the process. Ending a session leaves its edits on disk.
 
 - **Native** shows streamed text, tool status and requests for decisions.
   Check the requested action before choosing **Allow once** or **Decline**.
   Only explicit, supported requests appear here. Magenta offers no permanent
   grants or ACP filesystem and terminal services. Unsupported requests
-  are declined. **Stop** interrupts the current turn. **Esc** hides the panel.
+  are declined. **Stop** interrupts the current turn. **Esc** hides the agent.
 - **Terminal** forwards keystrokes, including **Esc**, to the focused CLI.
-  **Shift+Esc** hides the panel. Use **Ctrl+Shift+V** or **Cmd+V** to paste
-  text. Multiline paste requires bracketed paste support in the program.
+  **Ctrl+Tab** moves focus to session controls. **Shift+Esc** hides the
+  agent. Use **Ctrl+Shift+V** or **Cmd+V** to paste text. Multiline paste
+  requires bracketed paste support in the program.
   Scroll to see up to 2,000 lines of earlier output. **Copy screen** copies
   visible text. The terminal supports basic VT screen and keyboard input.
   Mouse reporting, terminal-driven clipboard access and advanced keyboard
   protocols are unavailable.
 - **Hand off…** prepares the latest available agent reply for another
-  session. Review the text and folder before sharing it. Previous messages,
-  terminal output, credentials and permissions are excluded.
+  session. If an unfinished launch is waiting, choose **Keep draft** or
+  **Replace draft**. Review the text and folder before sharing it. Previous
+  messages, terminal output, credentials and permissions are excluded.
+
+### Switch between Chat and Terminal
+
+In a live terminal session, choose **Chat** or **Terminal**, or press
+**Alt+G** (**Option+G** on macOS). Both views use the same running CLI.
+Switching views sends no input. A native session keeps its own structured
+conversation and permissions.
+
+**Chat** shows the current terminal screen as plain text with a composer.
+Check what the CLI is waiting for before you choose **Send to terminal**
+or press **Ctrl+Enter** (**Cmd+Enter** on macOS). This sends the draft
+followed by Enter, just like submitting a line at the prompt. Control
+characters are rejected. Multiline input requires bracketed paste support.
+Use **Terminal** for scrollback, full-screen interfaces and direct keys.
+
+![Terminal session in Chat view with an unsent draft beside the project’s Kanban board](coding-agents/terminal.png)
 
 ## Delegate a project task
 
@@ -107,9 +147,9 @@ A missing CLI, changed path, stale ID or expired sign-in can prevent
 recovery. Reinstall or sign in through the CLI, then retry. A failed resume
 never silently creates a new conversation.
 
-Magenta stores up to 24 custom profiles and 32 recent shortcuts in
-`coding-agents-v1.json` in its private data directory. A shortcut contains
-the profile, resolved executable, folder and session ID. It omits the
-transcript, terminal screen, unsent draft and approval decisions. Terminal
-processes cannot be resumed by Magenta. **Forget** removes a shortcut
-locally. Manage the CLI's saved history and credentials separately.
+Magenta stores the default profile, up to 24 custom profiles and 32 recent
+shortcuts in `coding-agents-v1.json` in its private data directory. A
+shortcut contains the profile, resolved executable, folder and session
+ID. It omits the transcript, terminal screen, unsent draft and approval
+decisions. Magenta cannot resume terminal processes. **Forget** removes a
+shortcut locally. Manage the CLI's saved history and credentials separately.
