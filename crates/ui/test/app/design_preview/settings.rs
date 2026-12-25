@@ -34,6 +34,102 @@ fn open_appearance(
     .unwrap()
 }
 
+fn open_setup_settings(
+    cx: &mut impl AppContext,
+    main_window: WindowHandle<Root>,
+    view: &Entity<MainView>,
+) -> WindowHandle<Root> {
+    cx.update_window(main_window.into(), |_, window, cx| {
+        view.update(cx, |main, cx| {
+            main.open_setup(window, cx);
+            main.settings_window.expect("open Setup & readiness")
+        })
+    })
+    .unwrap()
+}
+
+#[gpui_kit::test]
+fn setup_settings_accept_tab_without_a_pointer_click(cx: &mut TestAppContext) {
+    let (main_window, view) = super::super::setup(cx, Arc::new(TestPorts::default()));
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let handle = open_setup_settings(cx, main_window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    let origin = visual.update(|window, cx| window.focused(cx).unwrap());
+    visual.simulate_keystrokes("tab");
+    let first = visual.update(|window, cx| window.focused(cx).unwrap());
+    assert_ne!(origin, first);
+    visual.simulate_keystrokes("tab");
+    visual.update(|window, _| assert!(!first.is_focused(window)));
+    visual.simulate_keystrokes("shift-tab");
+    visual.update(|window, _| assert!(first.is_focused(window)));
+}
+
+#[gpui_kit::test]
+fn failed_setup_reset_can_be_retried_from_settings(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (main_window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let handle = open_setup_settings(cx, main_window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.simulate_resize(size(px(720.), px(1100.)));
+    visual.run_until_parked();
+
+    for fail in [true, false] {
+        ports.fail_settings_save.store(fail, Ordering::SeqCst);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("setup-settings-show-again", cx);
+        });
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds("setup-guidance-error").is_some(), fail);
+        view.read_with(cx, |main, cx| {
+            let setup = main.setup_readiness(cx);
+            assert_eq!(setup.acknowledged, fail);
+            assert_eq!(setup.error.is_some(), fail);
+            assert!(!setup.saving);
+        });
+    }
+    assert_eq!(ports.saved_settings.lock().len(), 1);
+}
+
+#[test]
+#[ignore = "Exports compact project guidance and failed setup reset through the native renderer"]
+fn export_setup_previews() {
+    for (appearance, name, width) in [
+        (AppearanceMode::Dark, "dark", 344.),
+        (AppearanceMode::Light, "light", 360.),
+    ] {
+        let (mut cx, window, _) = preview(appearance.clone(), (width, 810.), true);
+        save(&mut cx, window, &format!("{name}-setup-folder"));
+
+        let (mut cx, window, view) = preview(appearance, (720., 960.), false);
+        let ports = Arc::new(TestPorts::default());
+        ports.fail_settings_save.store(true, Ordering::SeqCst);
+        cx.update(|cx| view.update(cx, |main, _| main.settings_store = ports));
+        let settings = open_setup_settings(&mut cx, window, &view);
+        cx.update_window(settings.into(), |_, window, cx| {
+            window.resize(size(px(640.), px(1100.)));
+            window.bounds_changed(cx);
+            window.render_frame(cx);
+            window.click("setup-settings-show-again", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        view.read_with(&cx, |main, cx| {
+            assert!(main.setup_readiness(cx).error.is_some());
+        });
+        save(&mut cx, settings, &format!("{name}-setup-retry"));
+    }
+}
+
 #[gpui_kit::test]
 fn appearance_cards_select_and_reset_with_pointer_and_keyboard(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());

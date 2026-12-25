@@ -55,6 +55,7 @@ pub enum SettingsDestination {
 }
 
 pub struct SettingsWindow {
+    focus: gpui_kit::FocusHandle,
     store: Arc<dyn SettingsStore>,
     account: AccountState,
     models: Vec<ModelDescriptor>,
@@ -93,7 +94,11 @@ impl SettingsWindow {
         let slot = Rc::new(RefCell::new(None));
         let view_slot = Rc::clone(&slot);
         let handle = cx.open_window(settings_window_options(cx), move |window, cx| {
+            // Start inside the root key context without selecting a field or action.
+            let focus = cx.focus_handle();
+            window.focus(&focus, cx);
             let view = cx.new(|_| Self {
+                focus,
                 store,
                 account,
                 models,
@@ -386,6 +391,7 @@ impl Render for SettingsWindow {
             SettingsDestination::Appearance => "magenta-settings-appearance",
         };
         v_flex()
+            .track_focus(&self.focus)
             .relative()
             .size_full()
             .bg(cx.theme().background)

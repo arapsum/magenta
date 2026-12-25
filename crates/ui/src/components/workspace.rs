@@ -350,6 +350,10 @@ fn render_setup_item(
     action: Option<AnyElement>,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
+    // Keep long account names, model IDs and paths on one line. Explanations
+    // need to wrap, especially next to the folder picker in compact windows.
+    let truncate_value = item.state == SetupItemState::Ready
+        && matches!(id, "setup-account" | "setup-models" | "setup-workspace");
     let (icon, color) = match item.state {
         SetupItemState::Loading => (IconName::LoaderCircle, cx.theme().muted_foreground),
         SetupItemState::Ready => (IconName::CircleCheck, cx.theme().success),
@@ -379,7 +383,7 @@ fn render_setup_item(
                     div()
                         .text_size(px(12.))
                         .text_color(cx.theme().muted_foreground)
-                        .when(item.state != SetupItemState::Attention, Styled::truncate)
+                        .when(truncate_value, Styled::truncate)
                         .child(item.detail.clone()),
                 ),
         )

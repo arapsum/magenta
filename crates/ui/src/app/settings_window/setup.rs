@@ -94,6 +94,8 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
 fn guidance_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingGroup {
     let show_view = view.clone();
     let acknowledged = setup.acknowledged;
+    let saving = setup.saving;
+    let error = setup.error.filter(|_| acknowledged);
     SettingGroup::new()
         .title("Guidance")
         .item(SettingItem::render(move |_, _, cx| {
@@ -105,26 +107,18 @@ fn guidance_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> Sett
                 .gap(px(16.))
                 .child(
                     v_flex()
+                        .flex_1()
                         .min_w_0()
                         .gap(px(3.))
                         .child(div().font_medium().child("New-chat setup"))
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(if acknowledged {
-                                    "The first-run panel has been acknowledged."
-                                } else {
-                                    "The panel will appear on the next empty conversation."
-                                }),
-                        ),
+                        .child(guidance_status(acknowledged, saving, error, cx)),
                 )
                 .child(
                     Button::new("setup-settings-show-again")
                         .outline()
                         .small()
                         .label("Show on new chat")
-                        .disabled(!acknowledged)
+                        .disabled(!acknowledged || saving)
                         .on_click(move |_, _, cx| {
                             show_view.update(cx, |_, cx| {
                                 cx.emit(SettingsWindowEvent::ShowSetupOnNewChat);
@@ -133,6 +127,38 @@ fn guidance_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> Sett
                 )
                 .into_any_element()
         }))
+}
+
+fn guidance_status(
+    acknowledged: bool,
+    saving: bool,
+    error: Option<crate::ErrorPresentation>,
+    cx: &App,
+) -> impl IntoElement {
+    let detail = div().text_size(px(12.)).id("setup-guidance-status");
+    if let Some(error) = error {
+        let message: gpui_kit::SharedString = format!(
+            "{}. Check the settings file and try again. Reference: {}",
+            error.title, error.code
+        )
+        .into();
+        return detail
+            .debug_selector(|| "setup-guidance-error".into())
+            .role(gpui_kit::Role::Alert)
+            .aria_label(message.clone())
+            .text_color(cx.theme().danger)
+            .child(message);
+    }
+
+    detail
+        .text_color(cx.theme().muted_foreground)
+        .child(if saving {
+            "Saving setup preference…"
+        } else if acknowledged {
+            "The first-run panel has been acknowledged."
+        } else {
+            "The panel will appear on the next empty conversation."
+        })
 }
 
 fn status_setting(
@@ -186,6 +212,10 @@ fn event_button(
         .outline()
         .small()
         .label(label)
+        .when(
+            matches!(event, SettingsWindowEvent::ChooseWorkspace),
+            |button| button.accessibility_label("Choose a project folder"),
+        )
         .on_click(move |_, _, cx| {
             event_view.update(cx, |_, cx| cx.emit(event));
         })

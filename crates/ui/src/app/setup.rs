@@ -133,7 +133,7 @@ impl MainView {
                 },
                 AgentCapability::Files | AgentCapability::Commands => SetupItem {
                     title: "File tools",
-                    detail: "Project-scoped reading and reviewed edits are available.".to_owned(),
+                    detail: "Project search and edit previews are available.".to_owned(),
                     state: SetupItemState::Ready,
                 },
             },
@@ -145,8 +145,7 @@ impl MainView {
                 },
                 AgentCapability::Files => SetupItem {
                     title: "Commands",
-                    detail: "Unavailable until the reviewed workspace can be mounted safely."
-                        .to_owned(),
+                    detail: "Unavailable until the project can be mounted safely.".to_owned(),
                     state: SetupItemState::Unavailable,
                 },
                 AgentCapability::Unavailable => SetupItem {

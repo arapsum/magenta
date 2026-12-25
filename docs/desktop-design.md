@@ -258,6 +258,15 @@ for repeatable checks with synthetic data.
   720 × 660. Check that Retry, the reference and the composer fit.
   After dismissal, use the account menu to revisit setup. Check the
   provider action and Diagnostics at 16 px in the Settings window.
+- On first use at 344 and 360 px, let the model and folder instructions
+  wrap. Keep long paths, account names and model IDs on one line.
+  Expand Project tools at 720 × 800 and check that the capability
+  descriptions and the composer fit together.
+- Open **Setup & readiness** and press Tab before clicking anything.
+  Follow focus from Search to **Choose a project folder**. In Guidance,
+  simulate a failed **Show on new chat** save. The action is disabled
+  during the write. Keep the error beside the action until retry and
+  clear it when the preference is saved.
 
 The native tests check text and primary-action contrast of at least
 4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid
