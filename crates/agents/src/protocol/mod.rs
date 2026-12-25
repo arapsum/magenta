@@ -54,6 +54,7 @@ pub struct Protocol {
     choices: Vec<Choice>,
     models: Vec<Value>,
     streamed: Option<String>,
+    actions: std::collections::BTreeMap<String, String>,
 }
 
 fn items(value: &Value) -> impl Iterator<Item = &Value> {
@@ -89,6 +90,7 @@ impl Protocol {
             choices: vec![],
             models: vec![],
             streamed: None,
+            actions: std::collections::BTreeMap::new(),
         };
         let init = if codex {
             json!({"clientInfo":client(),"capabilities":{}})
@@ -193,7 +195,7 @@ impl Protocol {
             } else if self.codex {
                 self.codex_update(method, params);
             } else if method == "$/cancel_request" || method == "$/cancelRequest" {
-                self.resolved(&params["id"]);
+                self.resolved(params.get("requestId").unwrap_or_else(|| &params["id"]));
             } else if method == "session/update"
                 && params["sessionId"] == self.session
                 && !self.session.is_empty()
@@ -269,6 +271,7 @@ impl Protocol {
         self.deadline = None;
         self.turn = None;
         self.streamed = None;
+        self.actions.clear();
         self.requests
             .retain(|(_, r)| !matches!(r, Request::Prompt | Request::Interrupt));
         self.events.push(Event::Done(label));

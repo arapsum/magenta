@@ -54,7 +54,13 @@ impl Protocol {
             };
         let decision = if valid && self.pending.len() < 8 && params.to_string().len() <= 32 * 1024 {
             if self.codex {
-                codex(method, params)
+                codex(
+                    method,
+                    params,
+                    params["itemId"]
+                        .as_str()
+                        .and_then(|id| self.actions.get(id)),
+                )
             } else {
                 acp(method, params)
             }
@@ -106,7 +112,68 @@ impl Protocol {
     }
 }
 
-fn codex(method: &str, p: &Value) -> Option<(String, String, Reply)> {
+// Keep the prompt inert. Strip routing metadata, never tool arguments.
+// Show a simple command or path as text and retain unfamiliar values verbatim.
+pub(super) fn describe(value: &Value) -> Option<String> {
+    let mut lines = Vec::new();
+    for (key, field) in value.as_object()? {
+        if field.is_null()
+            || matches!(
+                key.as_str(),
+                "threadId"
+                    | "turnId"
+                    | "itemId"
+                    | "toolCallId"
+                    | "availableDecisions"
+                    | "status"
+                    | "approvalId"
+            )
+        {
+            continue;
+        }
+        if key == "rawInput"
+            && let Some(args) = field.as_object()
+        {
+            for (name, arg) in args {
+                lines.push(describe_field(name, arg));
+            }
+        } else if key == "changes"
+            && let Some(changes) = field.as_array()
+        {
+            for change in changes {
+                lines.push(describe_field("File change", change));
+            }
+        } else if key == "title"
+            && let Some(text) = field.as_str()
+        {
+            if !text.trim().is_empty() {
+                lines.insert(0, text.to_owned());
+            }
+        } else {
+            lines.push(describe_field(key, field));
+        }
+    }
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+fn describe_field(key: &str, field: &Value) -> String {
+    let label = match key {
+        "command" | "cmd" => "Command",
+        "cwd" => "Folder",
+        "path" | "filePath" | "file_path" => "File",
+        "reason" => "Reason",
+        "grantRoot" => "Access to",
+        "kind" => "Action",
+        _ => key,
+    };
+    let value = match field.as_str() {
+        Some(text) if !text.chars().any(char::is_control) && text.trim() == text => text.to_owned(),
+        _ => field.to_string(),
+    };
+    format!("{label}  {value}")
+}
+
+fn codex(method: &str, p: &Value, action: Option<&String>) -> Option<(String, String, Reply)> {
     let title = match method {
         "item/commandExecution/requestApproval" => "Run a command",
         "item/fileChange/requestApproval" => "Apply file changes",
@@ -133,9 +200,16 @@ fn codex(method: &str, p: &Value) -> Option<(String, String, Reply)> {
     {
         return None;
     }
+    let mut detail = describe(p);
+    if p["command"].is_null()
+        && p["changes"].is_null()
+        && let Some(context) = action
+    {
+        detail = Some(detail.map_or_else(|| context.clone(), |info| format!("{context}\n{info}")));
+    }
     Some((
         title.into(),
-        serde_json::to_string_pretty(p).ok()?,
+        detail?,
         Reply::Permission {
             yes: json!({"decision":"accept"}),
             no: json!({"decision":"decline"}),
@@ -157,10 +231,10 @@ fn acp(method: &str, p: &Value) -> Option<(String, String, Reply)> {
             let yes = selected("allow_once")?;
             let no = selected("reject_once")
                 .unwrap_or_else(|| json!({"outcome":{"outcome":"cancelled"}}));
-            let tool = p["toolCall"].as_object()?;
+            let tool = &p["toolCall"];
             Some((
                 "Tool permission".into(),
-                serde_json::to_string_pretty(tool).ok()?,
+                describe(tool)?,
                 Reply::Permission { yes, no },
             ))
         }

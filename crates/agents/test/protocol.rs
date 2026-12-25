@@ -42,12 +42,21 @@ fn codex_streams_only_once_and_scopes_permissions_to_the_current_turn() {
         panic!()
     };
     let serial = d.serial;
+    assert_eq!(d.detail, "Command  ls");
     p.input(Input::Answer {
         serial,
         answer: Answer::Decline,
     })
     .unwrap();
     assert_eq!(p.outbox.last().unwrap()["result"]["decision"], "decline");
+    p.receive(br#"{"method":"item/started","params":{"threadId":"t","turnId":"r","item":{"id":"f","type":"fileChange","changes":[{"path":"src/main.rs","diff":"-old"}]}}}"#).unwrap();
+    p.receive(br#"{"method":"item/fileChange/requestApproval","id":"f1","params":{"threadId":"t","turnId":"r","itemId":"f"}}"#).unwrap();
+    assert!(
+        matches!(p.events.last(),Some(Event::Decision(d)) if d.detail.contains("src/main.rs") && d.detail.contains("-old"))
+    );
+    p.receive(br#"{"method":"serverRequest/resolved","params":{"threadId":"t","requestId":"f1"}}"#)
+        .unwrap();
+    assert!(p.pending.is_empty());
     p.receive(br#"{"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"r","itemId":"a","delta":"yes"}}"#).unwrap();
     p.receive(br#"{"method":"item/completed","params":{"threadId":"t","turnId":"r","item":{"id":"a","type":"agentMessage","text":"yes"}}}"#).unwrap();
     p.receive(br#"{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"r","status":"completed"}}}"#).unwrap();
@@ -59,6 +68,32 @@ fn codex_streams_only_once_and_scopes_permissions_to_the_current_turn() {
         1
     );
     assert_eq!(p.phase, Phase::Idle);
+    assert!(p.actions.is_empty());
+}
+
+#[test]
+fn cancelled_acp_request_cannot_grant_a_reused_request_id() {
+    let mut p = start(Transport::Acp);
+    "a".clone_into(&mut p.session);
+    p.phase = Phase::Running;
+    let request = br#"{"jsonrpc":"2.0","id":"run","method":"session/request_permission","params":{"sessionId":"a","toolCall":{"toolCallId":"test","title":"Run tests","rawInput":{"command":"npm test","other":[1,2]}},"options":[{"kind":"allow_once","optionId":"yes"}]}}"#;
+    p.receive(request).unwrap();
+    let Some(Event::Decision(d)) = p.events.last() else {
+        panic!()
+    };
+    assert_eq!(d.detail, "Run tests\nCommand  npm test\nother  [1,2]");
+    let serial = d.serial;
+    p.receive(br#"{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":"run"}}"#)
+        .unwrap();
+    assert!(matches!(p.events.last(), Some(Event::Resolved(id)) if *id == serial));
+    p.receive(request).unwrap();
+    p.input(Input::Answer {
+        serial,
+        answer: Answer::AllowOnce,
+    })
+    .unwrap();
+    assert_eq!(p.pending.len(), 1);
+    assert_eq!(p.outbox.len(), 1);
 }
 
 #[test]

@@ -174,6 +174,25 @@ impl Protocol {
             Some("webSearch") => format!("Search · {}", string(&item["query"])),
             _ => return,
         };
+        // App Server approval requests may refer to an item by ID alone.
+        // Retain the proposed command or patch only for the active turn.
+        if complete {
+            self.actions.remove(&id);
+        } else if !id.is_empty() && self.actions.len() < 8 && id.len() <= 512 {
+            let detail = match item["type"].as_str() {
+                Some("fileChange") => Some(json!({"changes":item["changes"]})),
+                Some("commandExecution") => {
+                    Some(json!({"command":item["command"],"cwd":item["cwd"]}))
+                }
+                _ => None,
+            };
+            if let Some(action) = detail
+                && action.to_string().len() <= 32 * 1024
+                && let Some(text) = super::decisions::describe(&action)
+            {
+                self.actions.insert(id.clone(), text);
+            }
+        }
         let state = item["status"]
             .as_str()
             .unwrap_or(if complete { "completed" } else { "in_progress" })
