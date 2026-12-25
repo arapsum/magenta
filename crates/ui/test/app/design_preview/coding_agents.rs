@@ -19,9 +19,13 @@ fn export_coding_agent_previews() {
             .unwrap();
             save(&mut cx, handle, &format!("{name}-agents"));
             let dir = tempfile::tempdir().unwrap();
+            let east = dir.path().join("magenta-service-integration-east");
+            let west = dir.path().join("magenta-service-integration-west");
+            std::fs::create_dir(&east).unwrap();
+            std::fs::create_dir(&west).unwrap();
             cx.update_window(handle.into(), |_, w, cx| {
                 view.update(cx, |main, cx| {
-                    main.review_test_agent(dir.path(), false, w, cx);
+                    main.review_test_agent(&east, false, w, cx);
                 });
             })
             .unwrap();
@@ -45,12 +49,14 @@ fn export_coding_agent_previews() {
                 advance(&cx, start);
             }
             save(&mut cx, handle, &format!("{name}-decision"));
+            cx.update(|cx| view.update(cx, MainView::extend_test_permission));
+            save(&mut cx, handle, &format!("{name}-long-decision"));
             cx.update_window(handle.into(), |_, w, cx| w.click("agents-hide", cx))
                 .unwrap();
             save(&mut cx, handle, &format!("{name}-folded"));
             cx.update_window(handle.into(), |_, w, cx| {
                 view.update(cx, |main, cx| {
-                    main.review_test_agent(dir.path(), true, w, cx);
+                    main.review_test_agent(&west, true, w, cx);
                 });
             })
             .unwrap();

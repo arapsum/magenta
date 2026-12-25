@@ -34,6 +34,9 @@ pub(super) struct Session {
     pub scroll: ScrollHandle,
     pub terminal: Option<Parser<Replies>>,
     pub surface_focus: FocusHandle,
+    pub end_focus: FocusHandle,
+    pub decision_scroll: ScrollHandle,
+    pub invalid_choice: bool,
     pub confirm_end: bool,
     _terminal_keys: Option<Subscription>,
     _reader: Task<()>,
@@ -73,21 +76,26 @@ impl Session {
                         };
                         let before = session.pending.first().map(|d| d.serial);
                         let mut prompted = false;
+                        let mut redraw = visible;
                         for next in std::iter::once(event)
                             .chain(std::iter::from_fn(|| events.try_recv().ok()).take(96))
                         {
                             prompted |= matches!(next, Event::Message { user: true, .. });
+                            // Drain hidden output without re-rendering the active workspace.
+                            redraw |= !matches!(
+                                next,
+                                Event::Output(_) | Event::Message { .. } | Event::Tool { .. }
+                            );
                             session.accept(next, visible, cx);
                         }
-                        if before != session.pending.first().map(|d| d.serial) {
-                            session
-                                .answer
-                                .update(cx, |v, cx| v.set_value("", window, cx));
-                            if visible && !session.confirm_end {
-                                session.focus(window, cx);
-                            }
-                        }
+                        let changed = before != session.pending.first().map(|d| d.serial);
                         let ended = session.state == State::Exited;
+                        if changed {
+                            session.reset_answer(window, cx);
+                        }
+                        if (changed || ended) && visible && !session.confirm_end {
+                            session.focus(window, cx);
+                        }
                         // A fresh idle connection may have no durable history yet.
                         if !recorded
                             && (resumed || prompted)
@@ -98,7 +106,9 @@ impl Session {
                             desk.library.remember(bookmark);
                             desk.save(old, cx);
                         }
-                        cx.notify();
+                        if redraw {
+                            cx.notify();
+                        }
                         ended
                     })
                     .unwrap_or(true);
@@ -132,6 +142,9 @@ impl Session {
             scroll: ScrollHandle::new(),
             terminal,
             surface_focus,
+            end_focus: cx.focus_handle().tab_stop(true),
+            decision_scroll: ScrollHandle::new(),
+            invalid_choice: false,
             _terminal_keys: keys,
             confirm_end: false,
             _reader: reader,
@@ -209,8 +222,16 @@ impl Session {
         }
     }
 
+    fn reset_answer(&mut self, window: &mut Window, cx: &mut App) {
+        self.invalid_choice = false;
+        self.decision_scroll = ScrollHandle::new();
+        self.answer.update(cx, |v, cx| v.set_value("", window, cx));
+    }
+
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        if self.review.is_some()
+        if self.state == State::Exited && self.review.is_none() {
+            self.end_focus.focus(window, cx);
+        } else if self.review.is_some()
             || self.terminal.is_some()
             || self.pending.first().is_some_and(|d| !d.question)
         {
@@ -273,11 +294,18 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if let Some(s) = self.coding_agents.current()
-            && s.pending.first().is_some_and(|d| d.serial == serial)
-            && s.send(Command::Answer { serial, answer })
+            && let Some(decision) = s.pending.first()
+            && decision.serial == serial
         {
-            s.pending.remove(0);
-            s.answer.update(cx, |v, cx| v.set_value("", window, cx));
+            if let Answer::Text(text) = &answer
+                && !decision.choices.is_empty()
+                && !decision.choices.contains(text)
+            {
+                s.invalid_choice = true;
+            } else if s.send(Command::Answer { serial, answer }) {
+                s.pending.remove(0);
+                s.reset_answer(window, cx);
+            }
             s.focus(window, cx);
         }
         cx.notify();

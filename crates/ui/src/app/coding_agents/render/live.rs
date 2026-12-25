@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::base::ElementExt as _;
 
 impl Session {
     pub(super) fn render(
@@ -17,6 +18,7 @@ impl Session {
                 hint(message, cx)
                     .id("agent-notice")
                     .role(Role::Status)
+                    .aria_label(message)
                     .px(px(12.))
                     .py(px(6.)),
             );
@@ -97,12 +99,20 @@ impl Session {
                             .font_semibold()
                             .child(format!("{name} · {technology} {}", self.version)),
                     )
-                    .child(hint(folder, cx).truncate()),
+                    .child(
+                        hint(folder.clone(), cx)
+                            .id("agent-folder-path")
+                            .role(Role::Group)
+                            .aria_label(folder)
+                            .truncate()
+                            .text_ellipsis_start(),
+                    ),
             )
             .child(
                 hint(self.status(), cx)
                     .id("agent-status")
                     .role(Role::Status)
+                    .aria_label(self.status())
                     .when(!self.pending.is_empty(), |s| {
                         s.text_color(cx.theme().warning)
                     }),
@@ -126,18 +136,21 @@ impl Session {
                 },
             )
             .when(self.review.is_none(), |row| {
-                row.child(button(
-                    "agent-end",
-                    if self.state == State::Exited {
-                        "Close"
-                    } else {
-                        "End"
-                    },
-                    false,
-                    !self.confirm_end,
-                    cx,
-                    MainView::end_agent,
-                ))
+                let label = if self.state == State::Exited {
+                    "Close"
+                } else {
+                    "End"
+                };
+                let end = Button::new("agent-end")
+                    .small()
+                    .outline()
+                    .label(label)
+                    .accessibility_label(label)
+                    .accessibility_id("agent-end")
+                    .debug_selector(|| "agent-end".into())
+                    .disabled(self.confirm_end)
+                    .on_click(cx.listener(|main, _, window, cx| main.end_agent(window, cx)));
+                row.child(tabbable_button(end, !self.confirm_end).with_focus(Some(&self.end_focus)))
             })
             .into_any_element()
     }
@@ -196,6 +209,105 @@ impl Session {
 
     fn decision(&self, d: &Decision, cx: &Context<'_, MainView>) -> AnyElement {
         let serial = d.serial;
+        let scroll = self.decision_scroll.clone();
+        let overflow = scroll.max_offset().y > px(0.);
+        let text = if self.pending.len() > 1 {
+            format!("{} · {} pending", d.title, self.pending.len())
+        } else {
+            d.title.clone()
+        };
+        v_flex()
+            .flex_none()
+            .gap(px(8.))
+            .p(px(12.))
+            .border_t_1()
+            .border_color(cx.theme().warning.opacity(0.6))
+            .bg(cx.theme().warning.opacity(0.04))
+            .id("agent-decision")
+            .track_focus(&self.surface_focus)
+            .role(Role::Status)
+            .aria_label(format!(
+                "{text} · {} · {}",
+                self.launch.folder().display(),
+                d.detail
+            ))
+            .on_key_down(
+                cx.listener(move |main, event: &gpui_kit::KeyDownEvent, _, cx| {
+                    let delta = match event.keystroke.key.as_str() {
+                        "pageup" => px(133.),
+                        "pagedown" => px(-133.),
+                        _ => return,
+                    };
+                    if let Some(session) = main.coding_agents.session()
+                        && session
+                            .pending
+                            .first()
+                            .is_some_and(|active| active.serial == serial)
+                    {
+                        let scroll = &session.decision_scroll;
+                        let mut offset = scroll.offset();
+                        offset.y = (offset.y + delta).clamp(-scroll.max_offset().y, px(0.));
+                        scroll.set_offset(offset);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(
+                h_flex()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .flex_1()
+                            .font_semibold()
+                            .truncate()
+                            .child(text),
+                    )
+                    .when(overflow, |row| row.child(hint("PgUp / PgDn", cx))),
+            )
+            .child(
+                div()
+                    .id(("agent-permission", serial))
+                    .max_h(px(154.))
+                    .min_w_0()
+                    .track_scroll(&self.decision_scroll)
+                    .overflow_y_scroll()
+                    .pr(px(10.))
+                    .text_size(px(13.))
+                    .line_height(px(19.))
+                    .child(d.detail.clone())
+                    .vertical_scrollbar(&self.decision_scroll),
+            )
+            .on_prepaint(move |_, window, _| {
+                if overflow != (scroll.max_offset().y > px(0.)) {
+                    window.request_animation_frame();
+                }
+            })
+            .when(d.question, |body| {
+                body.child(
+                    Textarea::new(&self.answer)
+                        .w_full()
+                        .aria_label("Answer agent question"),
+                )
+            })
+            .when(self.invalid_choice, |body| {
+                let message = "Enter one of the listed choices.";
+                body.child(
+                    hint(message, cx)
+                        .id("agent-answer-error")
+                        .debug_selector(|| "agent-answer-error".into())
+                        .role(Role::Alert)
+                        .aria_label(message)
+                        .text_color(cx.theme().warning),
+                )
+            })
+            .child(self.decision_actions(d, cx))
+            .into_any_element()
+    }
+
+    fn decision_actions(&self, d: &Decision, cx: &Context<'_, MainView>) -> AnyElement {
+        let serial = d.serial;
         let submit = if d.question {
             button(
                 "agent-reply",
@@ -223,55 +335,20 @@ impl Session {
                 move |main, w, cx| main.decide_agent(serial, Answer::AllowOnce, w, cx),
             )
         };
-        let text = if self.pending.len() > 1 {
-            format!("{} · {} pending", d.title, self.pending.len())
-        } else {
-            d.title.clone()
-        };
-        v_flex()
-            .flex_none()
-            .gap(px(8.))
-            .p(px(12.))
-            .border_t_1()
-            .border_color(cx.theme().warning.opacity(0.6))
-            .bg(cx.theme().warning.opacity(0.04))
-            .id("agent-decision")
-            .track_focus(&self.surface_focus)
-            .role(Role::Status)
-            .child(div().font_semibold().truncate().child(text))
-            .child(
-                div()
-                    .id(("agent-permission", serial))
-                    .max_h(px(154.))
-                    .min_w_0()
-                    .overflow_y_scroll()
-                    .text_size(px(13.))
-                    .line_height(px(19.))
-                    .child(d.detail.clone()),
-            )
-            .when(d.question, |body| {
-                body.child(
-                    Textarea::new(&self.answer)
-                        .w_full()
-                        .aria_label("Answer agent question"),
-                )
-            })
-            .child(
-                h_flex()
-                    .gap(px(5.))
-                    .flex_wrap()
-                    .child(stop(self, cx))
-                    .child(div().flex_1())
-                    .child(button(
-                        "agent-decline",
-                        "Decline",
-                        false,
-                        true,
-                        cx,
-                        move |main, w, cx| main.decide_agent(serial, Answer::Decline, w, cx),
-                    ))
-                    .child(submit),
-            )
+        h_flex()
+            .gap(px(5.))
+            .flex_wrap()
+            .child(stop(self, cx))
+            .child(div().flex_1())
+            .child(button(
+                "agent-decline",
+                "Decline",
+                false,
+                true,
+                cx,
+                move |main, w, cx| main.decide_agent(serial, Answer::Decline, w, cx),
+            ))
+            .child(submit)
             .into_any_element()
     }
 }

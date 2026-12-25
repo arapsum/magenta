@@ -92,12 +92,22 @@ pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) ->
             let Some(session) = desk.current() else {
                 return;
             };
-            if session.surface_focus != focus || session.review.is_some() || session.confirm_end {
+            if session.surface_focus != focus
+                || session.state == State::Exited
+                || session.review.is_some()
+                || session.confirm_end
+            {
                 return;
             }
             if key.modifiers.shift && key.key == "escape" {
                 main.fold_agents(window, cx);
-            } else if session.state != State::Exited {
+            } else if key.modifiers.control && key.key == "tab" {
+                if key.modifiers.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+            } else {
                 session.terminal_key(key, cx);
             }
             cx.stop_propagation();
@@ -185,10 +195,12 @@ impl Session {
 
     fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
         let has_draft = !self.input.read(cx).value().is_empty();
-        let hint = if cols < 52 {
-            "Shift+Esc to hide".to_owned()
+        let hint = if self.state == State::Exited {
+            "Process ended".to_owned()
+        } else if cols < 68 {
+            "Ctrl+Tab controls\nShift+Esc hide".to_owned()
         } else {
-            format!("{cols} × {rows}  ·  Shift+Esc to hide")
+            format!("{cols} × {rows}  ·  Ctrl+Tab for controls  ·  Shift+Esc to hide")
         };
         h_flex()
             .flex_none()
@@ -202,7 +214,9 @@ impl Session {
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
                     .min_w_0()
-                    .truncate()
+                    .id("agent-terminal-keys")
+                    .role(Role::Note)
+                    .aria_label(hint.clone())
                     .child(hint),
             )
             .when(has_draft, |row| {

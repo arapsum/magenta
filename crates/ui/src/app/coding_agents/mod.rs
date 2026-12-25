@@ -215,8 +215,25 @@ impl MainView {
         if !self.can_open_dialog(cx) {
             return;
         }
+        if self.resume_agent_setup(window, cx) {
+            return;
+        }
         let folder = self.finder_project(cx).map(|(_, folder)| folder);
         self.start_agent_setup(folder, String::new(), window, cx);
+    }
+
+    fn resume_agent_setup(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> bool {
+        if self.coding_agents.launcher.is_none()
+            || (!self.coding_agents.visible() && !self.show_agents(window, cx))
+        {
+            return false;
+        }
+        self.coding_agents.active = None;
+        if let Some(panel) = &self.coding_agents.panel {
+            panel.focus.focus(window, cx);
+        }
+        cx.notify();
+        true
     }
 
     pub(super) fn start_agent_setup(
@@ -259,7 +276,9 @@ impl MainView {
         if !self.coding_agents.visible() && !self.show_agents(window, cx) {
             return;
         }
-        self.coding_agents.launcher = None;
+        if let Some(launcher) = &mut self.coding_agents.launcher {
+            launcher.verifying = None;
+        }
         self.coding_agents.active = Some(id);
         if let Some(session) = self.coding_agents.current() {
             session.unread = false;
@@ -270,7 +289,9 @@ impl MainView {
 
     fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if let Some(panel) = self.coding_agents.panel.take() {
-            self.coding_agents.launcher = None;
+            if let Some(launcher) = &mut self.coding_agents.launcher {
+                launcher.verifying = None;
+            }
             self.update_composer_availability(cx);
             panel
                 .previous

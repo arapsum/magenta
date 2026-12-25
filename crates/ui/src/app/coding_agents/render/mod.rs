@@ -78,6 +78,11 @@ impl MainView {
             h_flex()
                 .id("agent-bar")
                 .role(Role::Status)
+                .aria_label(format!(
+                    "{} · {} · {status}",
+                    row.name,
+                    row.folder.display()
+                ))
                 .flex_none()
                 .h(px(36.))
                 .px(px(12.))
@@ -91,6 +96,7 @@ impl MainView {
                         .flex_1()
                         .min_w_0()
                         .truncate()
+                        .text_ellipsis_start()
                         .text_size(px(13.))
                         .child(label),
                 )
@@ -150,7 +156,11 @@ impl MainView {
             .when(session.is_some(), |row| {
                 row.child(button(
                     "agents-new",
-                    "New session",
+                    if desk.launcher.is_some() {
+                        "Resume draft"
+                    } else {
+                        "New session"
+                    },
                     false,
                     true,
                     cx,
@@ -180,7 +190,7 @@ impl MainView {
             .child(title)
             .when(
                 desk.sessions.len() > usize::from(session.is_some()),
-                |panel| panel.child(self.agent_tabs(viewport.width, cx)),
+                |panel| panel.child(self.agent_tabs(cx)),
             )
             .when(desk.storage_error, |panel| {
                 panel.child(
@@ -208,6 +218,9 @@ impl MainView {
     }
 
     fn new_agent_here(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.resume_agent_setup(window, cx) {
+            return;
+        }
         let folder = self
             .coding_agents
             .session()
@@ -215,9 +228,9 @@ impl MainView {
         self.start_agent_setup(folder, String::new(), window, cx);
     }
 
-    fn agent_tabs(&self, width: Pixels, cx: &Context<'_, Self>) -> AnyElement {
-        // Keep two sessions side by side even at the compact window width.
-        let tab_width = (width / 2. - px(25.)).clamp(px(115.), px(210.));
+    fn agent_tabs(&self, cx: &Context<'_, Self>) -> AnyElement {
+        // The native window can include resize margins outside this panel.
+        // Reserve space for a second session inside the actual tab strip.
         let mut row = h_flex()
             .id("agent-tabs")
             .gap(px(5.))
@@ -230,12 +243,12 @@ impl MainView {
         for s in self.coding_agents.rows() {
             let id = s.id;
             let label = format!("{} · {}", s.name, folder_label(s.folder));
-            let tip = format!("{label} · {}", s.status);
+            let tip = format!("{} · {} · {}", s.name, s.folder.display(), s.status);
             let tab = Button::new(("agent-tab", id))
                 .small()
                 .ghost()
                 .flex_none()
-                .max_w(tab_width)
+                .max_w(gpui_kit::relative(0.48))
                 .selected(self.coding_agents.active == Some(id))
                 .accessibility_label(tip.clone())
                 .tooltip(tip)
@@ -245,7 +258,13 @@ impl MainView {
                 .when(!s.attention && s.unread, |tab| {
                     tab.child(div().text_color(cx.theme().magenta).child("New"))
                 })
-                .child(div().truncate().min_w_0().child(label))
+                .child(
+                    div()
+                        .truncate()
+                        .text_ellipsis_start()
+                        .min_w_0()
+                        .child(label),
+                )
                 .on_click(cx.listener(move |main, _, w, cx| main.visit_agent(id, w, cx)));
             row = row.child(tabbable_button(tab, true));
         }

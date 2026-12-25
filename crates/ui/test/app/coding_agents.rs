@@ -2,6 +2,17 @@ use super::{reuse_prompt::click, *};
 use gpui_kit::VisualTestContext;
 use std::time::{Duration, Instant};
 
+fn press_enter(visual: &mut VisualTestContext) {
+    // The native button activates on release.
+    let keystroke = gpui_kit::Keystroke::parse("enter").unwrap();
+    visual.simulate_event(gpui_kit::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    visual.simulate_event(gpui_kit::KeyUpEvent { keystroke });
+}
+
 fn wait(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
     let start = Instant::now();
     while !done(cx) {
@@ -94,8 +105,24 @@ fn coding_agent_waits_for_send_and_keeps_an_approval_while_folded(cx: &mut TestA
     click(&mut visual, "agent-send");
     wait(cx, |cx| view.read_with(cx, |main, _| main.has_attention()));
     assert_eq!(view.read_with(cx, |main, _| main.test_agent_bookmarks()), 1);
+    check_permission_paging(cx, &view, &mut visual);
+    let second = tempfile::tempdir().unwrap();
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.review_test_agent(second.path(), false, w, cx);
+        });
+    });
+    let launch = view.read_with(cx, MainView::test_launch_draft).unwrap();
     click(&mut visual, "agents-hide");
     assert!(visual.debug_bounds("agent-restore").is_some());
+    visual.simulate_keystrokes("f8");
+    visual.run_until_parked();
+    click(&mut visual, "agents-new");
+    assert_eq!(
+        view.read_with(cx, MainView::test_launch_draft),
+        Some(launch)
+    );
+    click(&mut visual, "agents-hide");
     visual.simulate_keystrokes("f8");
     visual.run_until_parked();
     click(&mut visual, "agent-decline");
@@ -149,6 +176,19 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
                 .is_some_and(|s| s.contains("Ready"))
         })
     });
+    let terminal = visual.update(|window, cx| window.focused(cx).unwrap());
+    visual.simulate_keystrokes("ctrl-tab");
+    visual.run_until_parked();
+    visual.update(|window, _| assert!(!terminal.is_focused(window)));
+    press_enter(&mut visual);
+    visual.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard().unwrap().text().unwrap(),
+        "Review the new health endpoint."
+    );
+    visual.simulate_keystrokes("shift-tab");
+    visual.run_until_parked();
+    visual.update(|window, _| assert!(terminal.is_focused(window)));
     visual.simulate_keystrokes("h i escape enter");
     wait(cx, |cx| {
         view.read_with(cx, |main, _| {
@@ -168,6 +208,14 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
             main.coding_agents.rows().any(|s| s.status == "Ended")
         })
     });
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    click(&mut visual, "agent-restore");
+    visual.simulate_keystrokes("tab shift-tab");
+    visual.run_until_parked();
+    press_enter(&mut visual);
+    visual.run_until_parked();
+    assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
 }
 
 #[gpui_kit::test]
@@ -211,5 +259,84 @@ fn folding_coding_agents_restores_the_chat_draft_and_cursor(cx: &mut TestAppCont
     assert_eq!(
         view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
         "Keep this"
+    );
+}
+
+#[gpui_kit::test]
+fn invalid_agent_choice_stays_editable_until_corrected(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(360.), px(700.)));
+    cx.run_until_parked();
+    let folder = tempfile::tempdir().unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.review_test_agent(folder.path(), false, w, cx);
+        });
+    });
+    click(&mut visual, "agent-confirm");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, _| {
+            main.coding_agents.rows().any(|s| s.status == "Ready")
+        })
+    });
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a"
+    } else {
+        "ctrl-a"
+    });
+    visual.simulate_input("Choose the review target.");
+    click(&mut visual, "agent-send");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, cx| main.test_agent_question(cx).is_some())
+    });
+    visual.simulate_input("lcoal");
+    click(&mut visual, "agent-reply");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("agent-answer-error").is_some());
+    assert_eq!(
+        view.read_with(cx, MainView::test_agent_question).as_deref(),
+        Some("lcoal")
+    );
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a"
+    } else {
+        "ctrl-a"
+    });
+    visual.simulate_input("local");
+    click(&mut visual, "agent-reply");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, _| {
+            main.test_agent_output().as_deref() == Some("local")
+        })
+    });
+    assert!(visual.debug_bounds("agent-answer-error").is_none());
+    click(&mut visual, "agent-end");
+    click(&mut visual, "agent-end-now");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, _| {
+            main.coding_agents.rows().any(|s| s.status == "Ended")
+        })
+    });
+    press_enter(&mut visual);
+    visual.run_until_parked();
+    assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
+}
+
+fn check_permission_paging(
+    cx: &TestAppContext,
+    view: &Entity<MainView>,
+    visual: &mut VisualTestContext,
+) {
+    cx.update(|cx| view.update(cx, MainView::extend_test_permission));
+    visual.run_until_parked();
+    visual.simulate_keystrokes("pagedown");
+    visual.run_until_parked();
+    assert!(view.read_with(cx, |main, _| main.test_permission_offset()) < px(0.));
+    visual.simulate_keystrokes("pageup");
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, _| main.test_permission_offset()),
+        px(0.)
     );
 }

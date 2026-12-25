@@ -39,6 +39,15 @@ else:
         prompt = read()
         if prompt.get("method") != "session/prompt":
             break
+        if prompt["params"]["prompt"][0].get("text") == "Choose the review target.":
+            send(id="target", method="session/elicitation/create", params=dict(
+                sessionId="fixture", mode="form", message="Review target",
+                requestedSchema=dict(type="object", properties=dict(
+                    target=dict(type="string", enum=["local", "remote"])))))
+            response = read()["result"]
+            message(response.get("content", {}).get("target", "Declined"))
+            result(prompt, stopReason="end_turn")
+            continue
         message("I found **one change** in `src/server.ts`. I can run the focused test.")
         update("tool_call", toolCallId="read", title="Read src/server.ts", status="completed")
         send(id="check", method="session/request_permission", params=dict(

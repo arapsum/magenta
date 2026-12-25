@@ -44,6 +44,36 @@ impl MainView {
         ))
     }
 
+    pub(in crate::app) fn extend_test_permission(&mut self, cx: &mut Context<'_, Self>) {
+        use std::fmt::Write as _;
+        let permission = self
+            .coding_agents
+            .current()
+            .unwrap()
+            .pending
+            .first_mut()
+            .unwrap();
+        for n in 1..=12 {
+            write!(permission.detail, "\n  tests/endpoint-{n:02}.ts").unwrap();
+        }
+        cx.notify();
+    }
+
+    pub(in crate::app) fn test_permission_offset(&self) -> Pixels {
+        self.coding_agents
+            .session()
+            .unwrap()
+            .decision_scroll
+            .offset()
+            .y
+    }
+
+    pub(in crate::app) fn test_agent_question(&self, cx: &App) -> Option<String> {
+        let session = self.coding_agents.session()?;
+        session.pending.first().filter(|d| d.question)?;
+        Some(session.answer.read(cx).value().to_string())
+    }
+
     pub(in crate::app) fn test_agent_bookmarks(&self) -> usize {
         self.coding_agents.library.recent().len()
     }
