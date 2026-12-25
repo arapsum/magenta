@@ -2,22 +2,41 @@
 use super::*;
 
 impl MainView {
+    pub(super) fn new_sidebar(
+        projects: Option<ProjectCatalog>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Entity<SidebarView> {
+        cx.new(|cx| {
+            let mut sidebar = SidebarView::new(window, cx);
+            sidebar.set_project_catalog(projects, cx);
+            sidebar
+        })
+    }
+
+    fn sidebar_new_chat(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        tracing::info!(operation = "sidebar.new_chat", "started a new chat");
+        self.navigate(None, window, cx);
+        self.focus_conversation_input(window, cx);
+    }
+
     pub(super) fn on_sidebar_event(
         &mut self,
         event: &SidebarEvent,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if !matches!(event, SidebarEvent::Configuration)
+            && self.configuration.is_some()
+            && !self.leave_configuration(cx)
+        {
+            return;
+        }
         match event {
+            SidebarEvent::Configuration => self.open_configuration(window, cx),
             SidebarEvent::CodingAgents => self.open_coding_agents(window, cx),
             SidebarEvent::VisitAgent(id) => self.visit_agent(*id, window, cx),
-            SidebarEvent::NewChat => {
-                tracing::info!(operation = "sidebar.new_chat", "started a new chat");
-                self.navigate(None, window, cx);
-                self.tab
-                    .composer
-                    .update(cx, |composer, cx| composer.focus(window, cx));
-            }
+            SidebarEvent::NewChat => self.sidebar_new_chat(window, cx),
             SidebarEvent::OpenConversation(id) => {
                 tracing::info!(
                     conversation_id = id.0,

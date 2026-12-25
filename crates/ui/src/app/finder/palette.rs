@@ -14,6 +14,7 @@ pub(super) enum Command {
     Inbox,
     SessionBoard,
     CodingAgents,
+    Configuration,
     JumpAttention,
     MultiChatDrafts,
     Compare,
@@ -48,7 +49,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 41] = [
+    const ALL: [Self; 42] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -59,6 +60,7 @@ impl Command {
         Self::Inbox,
         Self::SessionBoard,
         Self::CodingAgents,
+        Self::Configuration,
         Self::JumpAttention,
         Self::MultiChatDrafts,
         Self::Compare,
@@ -104,6 +106,7 @@ impl Command {
             Self::Inbox => "Review inbox",
             Self::SessionBoard => "Session board",
             Self::CodingAgents => "Coding agents",
+            Self::Configuration => "Configuration",
             Self::JumpAttention => "Jump to attention",
             Self::MultiChatDrafts => "Multi-chat drafts",
             Self::Compare => "Compare models",
@@ -173,7 +176,7 @@ impl Command {
             | Self::FocusOther => Glyph::Columns2,
             Self::LatestUnread => Glyph::MessageSquare,
             Self::Sidebar => Glyph::PanelLeft,
-            Self::Settings => Glyph::Settings,
+            Self::Settings | Self::Configuration => Glyph::Settings,
             Self::Setup => Glyph::ListChecks,
         }
     }
@@ -224,6 +227,7 @@ impl Command {
             Self::FocusOther => "switch split pane",
             Self::Sidebar => "show hide panel",
             Self::Settings => "appearance theme preferences",
+            Self::Configuration => "agent profiles providers prompts defaults",
             Self::Setup => "provider account connect project status",
         }
     }
@@ -327,6 +331,11 @@ impl MainView {
             return;
         }
         self.close_finder(window, cx);
+        if !matches!(command, Command::Configuration | Command::Library)
+            && !self.leave_configuration(cx)
+        {
+            return;
+        }
         match command {
             Command::NewTab => self.on_tab_action(tabs::TabAction::New, window, cx),
             Command::Library => self.open_prompt_library(None, window, cx),
@@ -337,6 +346,7 @@ impl MainView {
             Command::OpenSession => self.open_activity(activity::Scope::Session, window, cx),
             Command::Inbox => self.open_review_inbox(window, cx),
             Command::CodingAgents => self.open_coding_agents(window, cx),
+            Command::Configuration => self.open_configuration(window, cx),
             Command::SessionBoard => self.on_tab_action(tabs::TabAction::SessionBoard, window, cx),
             Command::JumpAttention => {
                 self.on_tab_action(tabs::TabAction::JumpAttention, window, cx);

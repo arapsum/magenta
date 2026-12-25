@@ -306,6 +306,9 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if !self.leave_configuration(cx) {
+            return;
+        }
         self.park_tools(cx);
         if let Some(workbench) = &self.tab.workbench {
             self.tab.workbench_open = true;

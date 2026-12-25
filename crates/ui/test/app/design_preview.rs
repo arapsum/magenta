@@ -6,6 +6,7 @@ mod code_search;
 mod coding_agents;
 mod commits;
 mod comparison;
+mod configuration;
 mod feedback;
 mod history_tools;
 mod journeys;

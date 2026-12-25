@@ -15,19 +15,22 @@ impl Render for PromptLibrary {
             .debug_selector(|| "prompt-library".into())
             .key_context("PromptLibrary")
             .track_focus(&self.focus)
-            .focus_trap("prompt-library-focus", &self.focus)
-            .role(Role::Dialog)
+            .role(if self.embedded {
+                Role::Group
+            } else {
+                Role::Dialog
+            })
             .aria_label("Prompt library")
             .on_action(cx.listener(|library, action: &PromptAction, window, cx| {
                 library.on_action(*action, window, cx);
             }))
             .w_full()
-            .max_w(px(580.))
+            .max_w(px(if self.embedded { 860. } else { 580. }))
             .h_full()
-            .max_h(px(502.))
+            .when(!self.embedded, |v| v.max_h(px(502.)))
             .min_w_0()
             .min_h_0()
-            .floating_panel(cx)
+            .when(!self.embedded, |v| v.floating_panel(cx))
             .overflow_hidden()
             .text_size(px(13.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -72,6 +75,15 @@ impl Render for PromptLibrary {
                 Screen::Edit(editor) => self.editor(editor, cx),
                 Screen::Delete(preview) => self.confirm_delete(preview.index, cx),
             });
+        if self.embedded {
+            return div()
+                .flex()
+                .size_full()
+                .min_h_0()
+                .justify_center()
+                .child(dialog)
+                .into_any_element();
+        }
         div()
             .id("prompt-library-overlay")
             .absolute()
@@ -91,7 +103,8 @@ impl Render for PromptLibrary {
                     }
                 }),
             )
-            .child(dialog)
+            .child(dialog.focus_trap("prompt-library-focus", &self.focus))
+            .into_any_element()
     }
 }
 

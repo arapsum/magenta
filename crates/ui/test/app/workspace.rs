@@ -46,8 +46,8 @@ fn switching_terminal_presentations_keeps_one_process_and_never_auto_sends(
     cx.executor().allow_parking();
     visual.update(|w, cx| {
         view.update(cx, |main, cx| {
-            main.review_test_agent(folder.path(), true, w, cx)
-        })
+            main.review_test_agent(folder.path(), true, w, cx);
+        });
     });
     visual.run_until_parked();
     click(&mut visual, "agent-confirm");
@@ -95,4 +95,73 @@ fn switching_terminal_presentations_keeps_one_process_and_never_auto_sends(
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     click(&mut visual, "agent-end");
     click(&mut visual, "agent-end-now");
+}
+
+#[gpui_kit::test]
+fn configuration_search_and_provider_selection_leave_the_workspace_intact(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = setup_at(cx, ports.clone(), size(px(1250.), px(820.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "sidebar-agents");
+    click(&mut visual, "sidebar-configuration");
+    assert!(visual.debug_bounds("coding-agents").is_none());
+    assert!(visual.debug_bounds("configuration").is_some());
+    visual.simulate_input("omp terminal");
+    visual.run_until_parked();
+    click(&mut visual, "config-default");
+    view.read_with(cx, |main, _| {
+        let profile = main.coding_agents.preferred().unwrap();
+        assert_eq!(profile.name, "Oh My Pi");
+        assert_eq!(profile.transport, magenta_agents::Transport::Terminal);
+        assert_eq!(main.coding_agents.rows().count(), 0);
+    });
+    click(&mut visual, "config-providers");
+    click(&mut visual, "config-provider-anthropic");
+    assert_eq!(ports.settings.lock().chat_backend, ChatBackend::Anthropic);
+    let owner = view.read_with(cx, |main, _| main.settings_view.clone().unwrap());
+    click(&mut visual, "config-back");
+    assert!(visual.debug_bounds("coding-agents").is_some());
+    click(&mut visual, "sidebar-configuration");
+    assert!(view.read_with(cx, |main, _| main.settings_view.as_ref() == Some(&owner)));
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn compact_configuration_preserves_pending_template_work(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = setup_at(cx, ports.clone(), size(px(360.), px(700.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes("f1");
+    visual.simulate_input("Configuration");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "config-agent-0");
+    assert!(visual.debug_bounds("agent-details").is_some());
+    click(&mut visual, "config-list");
+    click(&mut visual, "config-prompts");
+    assert!(view.read_with(cx, |main, _| !main.has_dialog()));
+    click(&mut visual, "library-new");
+    visual.simulate_input("Scope");
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("Review each open task.");
+    click(&mut visual, "config-providers");
+    assert!(visual.debug_bounds("library-error").is_some());
+    click(&mut visual, "library-save");
+    assert_eq!(ports.prompts.lock()[0].name, "Scope");
+    click(&mut visual, "library-close");
+    assert!(visual.debug_bounds("configuration").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }

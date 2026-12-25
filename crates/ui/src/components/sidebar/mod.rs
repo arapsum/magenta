@@ -1,5 +1,5 @@
 mod agents;
-pub(crate) use agents::AgentRow;
+pub use agents::AgentRow;
 mod account_dropdown;
 mod account_menu;
 mod model;
@@ -58,7 +58,16 @@ const ACCOUNT_MENU_GAP: gpui_kit::Pixels = px(6.);
 #[action(namespace = magenta)]
 struct CancelConversationRename;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WorkspaceSelection {
+    Chat,
+    Configuration,
+    Launcher,
+    Agent(u64),
+}
+
 pub struct SidebarView {
+    pub(crate) selection: WorkspaceSelection,
     pub(crate) agents: Vec<AgentRow>,
     collapsed: bool,
     conversations: Vec<ConversationSummary>,
@@ -95,6 +104,7 @@ impl SidebarView {
         ]);
         Self {
             collapsed: false,
+            selection: WorkspaceSelection::Chat,
             agents: Vec::new(),
             conversations: Vec::new(),
             archived: Vec::new(),

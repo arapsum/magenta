@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::sidebar::AgentRow;
+use crate::components::sidebar::{AgentRow, WorkspaceSelection};
 
 impl Desk {
     pub(in crate::app) fn project_matches(&self, root: &Path) -> bool {
@@ -36,11 +36,19 @@ impl MainView {
                 attention: r.attention,
                 busy: r.busy,
                 unread: r.unread,
-                active: desk.visible() && desk.active == Some(r.id),
             })
             .collect::<Vec<_>>();
-        if self.sidebar.read(cx).agents != rows {
+        let selection = if self.configuration.is_some() {
+            WorkspaceSelection::Configuration
+        } else if desk.visible() {
+            desk.active
+                .map_or(WorkspaceSelection::Launcher, WorkspaceSelection::Agent)
+        } else {
+            WorkspaceSelection::Chat
+        };
+        if self.sidebar.read(cx).agents != rows || self.sidebar.read(cx).selection != selection {
             self.sidebar.update(cx, |sidebar, cx| {
+                sidebar.selection = selection;
                 sidebar.agents = rows;
                 cx.notify();
             });
@@ -48,10 +56,74 @@ impl MainView {
     }
 
     pub(super) fn reveal_agent(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        self.leave_configuration(cx);
         if self.compact_workbench(window, cx) {
             self.park_tools(cx);
         }
         self.dock.expanded = false;
         self.reveal_chat(window, cx);
+    }
+}
+
+impl Desk {
+    pub(in crate::app) const fn active_id(&self) -> Option<u64> {
+        self.active
+    }
+    pub(in crate::app) fn catalog(&mut self, cx: &App) -> Vec<(Profile, Option<PathBuf>)> {
+        self.load(cx);
+        let mut profiles: Vec<_> = self
+            .library
+            .profiles()
+            .iter()
+            .cloned()
+            .chain(magenta_agents::builtins())
+            .map(|p| {
+                let path = p.locate();
+                (p, path)
+            })
+            .collect();
+        profiles.sort_by_key(|(p, path)| (self.preferred() != Some(p), path.is_none()));
+        profiles
+    }
+    pub(in crate::app) const fn preferred(&self) -> Option<&Profile> {
+        self.library.preferred()
+    }
+    pub(in crate::app) const fn storage_failed(&self) -> bool {
+        self.storage_error
+    }
+    pub(in crate::app) fn set_preference(
+        &mut self,
+        profile: Option<&Profile>,
+        cx: &Context<'_, MainView>,
+    ) {
+        let previous = self.library.clone();
+        self.library.prefer(profile);
+        self.save(previous, cx);
+    }
+}
+
+impl MainView {
+    pub(in crate::app) fn configure_launch(
+        &mut self,
+        profile: &Profile,
+        w: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.leave_configuration(cx) {
+            return;
+        }
+        self.open_coding_agents(w, cx);
+        if let Some(launcher) = &mut self.coding_agents.launcher
+            && launcher.review.is_none()
+            && launcher.build.is_none()
+            && launcher.custom.is_none()
+        {
+            launcher.terminal = profile.transport == Transport::Terminal;
+            launcher.profiles.sort_by_key(|(p, _)| p != profile);
+            if launcher.folder.is_some() {
+                launcher.prepare(profile, None);
+            }
+        }
+        cx.notify();
     }
 }

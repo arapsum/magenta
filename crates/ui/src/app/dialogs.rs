@@ -6,7 +6,7 @@ impl MainView {
         self.review_inbox.is_some()
             || self.session_board_is_open()
             || self.activity.is_some()
-            || self.library.is_some()
+            || (self.library.is_some() && self.configuration.is_none())
             || self.worktrees.is_some()
             || self.commits.is_some()
             || self.comparison.is_some()
@@ -17,6 +17,7 @@ impl MainView {
 
     pub(super) fn can_open_dialog(&self, cx: &gpui_kit::App) -> bool {
         !self.has_dialog()
+            && self.library.is_none()
             && !self.finder_open.is_open()
             && !self.close_requested.is_requested()
             && !self.sidebar.read(cx).rename_is_open()

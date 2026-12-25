@@ -90,7 +90,8 @@ impl SidebarView {
         view: Entity<Self>,
         cx: &App,
     ) -> AnyElement {
-        let selected = self.active_conversation == Some(conversation.id);
+        let selected = self.selection == WorkspaceSelection::Chat
+            && self.active_conversation == Some(conversation.id);
         let id = conversation.id;
         let group_name: SharedString = format!("conversation-row-{}", id.0).into();
         let metadata = (!conversation.pinned).then(|| conversation.updated.clone());
@@ -609,12 +610,30 @@ impl SidebarView {
             .child(Self::review_inbox_button(view.clone(), cx))
             .child(
                 Self::navigation_button(
+                    "sidebar-configuration",
+                    Icon::new(gpui_kit::assets::IconName::Settings),
+                    "Configuration",
+                    cx,
+                )
+                .debug_selector(|| "sidebar-configuration".into())
+                .selected(self.selection == WorkspaceSelection::Configuration)
+                .when(self.selection == WorkspaceSelection::Configuration, |b| {
+                    b.bg(cx.theme().tab_active)
+                })
+                .on_click({
+                    let view = view.clone();
+                    move |_, _, cx| view.update(cx, |_, cx| cx.emit(SidebarEvent::Configuration))
+                }),
+            )
+            .child(
+                Self::navigation_button(
                     "sidebar-agents",
                     Icon::new(gpui_kit::assets::IconName::Bot),
                     "Coding agents",
                     cx,
                 )
                 .debug_selector(|| "sidebar-agents".into())
+                .selected(self.selection == WorkspaceSelection::Launcher)
                 .on_click({
                     let view = view.clone();
                     move |_, _, cx| {
@@ -622,11 +641,13 @@ impl SidebarView {
                     }
                 }),
             )
-            .children(
-                self.agents
-                    .iter()
-                    .map(|agent| agent.render(view.clone(), cx)),
-            );
+            .children(self.agents.iter().map(|agent| {
+                agent.render(
+                    self.selection == WorkspaceSelection::Agent(agent.id),
+                    view.clone(),
+                    cx,
+                )
+            }));
         let mut content = v_flex().w_full().gap(px(3.)).child(controls).child(
             div()
                 .mx(px(4.))

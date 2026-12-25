@@ -84,6 +84,30 @@ enum LibraryEvent {
 impl EventEmitter<LibraryEvent> for PromptLibrary {}
 
 impl MainView {
+    pub(super) fn release_embedded_library(&mut self, cx: &mut Context<'_, Self>) -> bool {
+        if let Some(l) = &self.library {
+            let view = l.view.read(cx);
+            if !view.embedded {
+                return false;
+            }
+            if !matches!(
+                view.screen,
+                Screen::Browse | Screen::Failed | Screen::Loading
+            ) || l.saving(cx)
+            {
+                l.view.update(cx, |v, cx| {
+                    v.error = Some(
+                        "Finish or go back from this prompt before leaving Configuration.".into(),
+                    );
+                    cx.notify();
+                });
+                return false;
+            }
+            self.library = None;
+        }
+        true
+    }
+
     pub(super) fn open_prompt_library(
         &mut self,
         from_message: Option<String>,
@@ -93,6 +117,7 @@ impl MainView {
         if !self.can_open_dialog(cx) {
             return;
         }
+        self.select_prompt_page();
         let return_focus = window.focused(cx);
         let composer = self.tab.composer.read(cx);
         let initial = Source {
@@ -104,6 +129,9 @@ impl MainView {
         };
         let store = self.prompt_store.clone();
         let view = cx.new(|cx| PromptLibrary::new(store, initial, window, cx));
+        if self.configuration.is_some() {
+            view.update(cx, |v, _| v.embedded = true);
+        }
         let subscription = cx.subscribe_in(&view, window, |main, _, event, window, cx| {
             main.finish_library(event, window, cx);
         });
@@ -138,6 +166,11 @@ impl MainView {
             });
             return;
         }
+        if dialog.view.read(cx).embedded && matches!(event, LibraryEvent::Dismiss) {
+            self.library = None;
+            self.configuration_back(window, cx);
+            return;
+        }
         match event {
             LibraryEvent::Dismiss if dialog.target != (self.tab.key(), self.tab.id) => {
                 self.library = None;
@@ -165,6 +198,9 @@ impl MainView {
                 self.start_navigation(history::Navigation::ReusePrompt(text.clone()), window, cx);
             }
         }
+        if self.library.is_none() {
+            self.configuration = None;
+        }
         cx.notify();
     }
 }
@@ -178,6 +214,7 @@ struct Source {
 }
 
 pub(super) struct PromptLibrary {
+    embedded: bool,
     store: Arc<dyn PromptStore>,
     source: Source,
     focus: FocusHandle,

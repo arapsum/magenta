@@ -155,7 +155,10 @@ impl TaskPanel {
 
 impl MainView {
     pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if !self.can_open_dialog(cx) {
+        if self.coding_agents.visible() && !self.agent_project_available(cx) {
+            self.fold_agents(window, cx);
+        }
+        if !self.can_open_dialog(cx) || !self.leave_configuration(cx) {
             return;
         }
         let current = self.finder_project(cx);

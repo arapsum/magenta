@@ -33,6 +33,11 @@ impl MainView {
         window: &Window,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        if let Some(page) =
+            self.configuration_view(self.panel_width(window.viewport_size().width, cx), cx)
+        {
+            return page;
+        }
         if self.coding_agents.visible() {
             let mut size = window.viewport_size();
             size.width = self.panel_width(size.width, cx);
@@ -78,7 +83,7 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let view = cx.entity();
-        let chat = !self.coding_agents.visible();
+        let chat = !self.coding_agents.visible() && self.configuration.is_none();
         div()
             .flex()
             .flex_col()
@@ -157,15 +162,15 @@ impl MainView {
                                     })
                                     .when_some(
                                         chat.then(|| self.render_archived_banner(cx)).flatten(),
-                                        |this, banner| this.child(banner),
+                                        gpui_kit::ParentElement::child,
                                     )
                                     .when_some(
                                         chat.then(|| self.branch_banner(cx)).flatten(),
-                                        |this, banner| this.child(banner),
+                                        gpui_kit::ParentElement::child,
                                     )
                                     .when_some(
                                         chat.then(|| self.render_thread_find(cx)).flatten(),
-                                        |this, find| this.child(find),
+                                        gpui_kit::ParentElement::child,
                                     )
                                     .child(content)
                                     .into_any_element(),
@@ -398,9 +403,12 @@ impl MainView {
             .when_some(self.render_worktrees(viewport, cx), |this, panel| {
                 this.child(panel)
             })
-            .when_some(self.library.as_ref(), |this, library| {
-                this.child(library.view.clone())
-            })
+            .when_some(
+                self.library
+                    .as_ref()
+                    .filter(|_| self.configuration.is_none()),
+                |this, library| this.child(library.view.clone()),
+            )
             .when_some(self.comparison.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, viewport_width, cx))
             })

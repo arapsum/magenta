@@ -56,7 +56,7 @@ impl Notes {
 }
 
 impl MainView {
-    pub(super) fn hide_notes(&mut self) {
+    pub(super) const fn hide_notes(&mut self) {
         if let Some(notes) = &mut self.notes {
             notes.docked = false;
         }
@@ -68,7 +68,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.can_open_dialog(cx) {
+        if !self.can_open_dialog(cx) || !self.leave_configuration(cx) {
             return;
         }
         if let Some(source) = &source
@@ -94,7 +94,7 @@ impl MainView {
                 }
                 match &panel.screen {
                     Screen::Edit(e) if e.preview.is_none() => {
-                        e.body.focus_handle(cx).focus(window, cx)
+                        e.body.focus_handle(cx).focus(window, cx);
                     }
                     Screen::Browse => panel.search.focus_handle(cx).focus(window, cx),
                     _ => panel.focus.focus(window, cx),

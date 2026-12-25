@@ -167,7 +167,7 @@ impl MainView {
         size: Size<Pixels>,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        if self.coding_agents.visible() {
+        if self.coding_agents.visible() || self.configuration.is_some() {
             return active;
         }
         let Some(split) = &self.tabs.split else {

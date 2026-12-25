@@ -176,6 +176,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if !self.leave_configuration(cx) {
+            return;
+        }
         self.fold_agents(window, cx);
         self.close_thread_find(false, window, cx);
         self.deferred_navigation = Some(navigation);

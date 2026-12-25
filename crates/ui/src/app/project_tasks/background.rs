@@ -55,7 +55,7 @@ impl MainView {
     }
 
     pub(super) fn restore_task(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if !self.can_open_dialog(cx) {
+        if !self.can_open_dialog(cx) || !self.leave_configuration(cx) {
             return;
         }
         // Only an explicit return to the board can change tabs. A provider

@@ -3,6 +3,7 @@ mod activity;
 mod coding_agents;
 mod commits;
 mod compare;
+mod configuration;
 mod deletion;
 mod dialogs;
 mod dock;
@@ -129,6 +130,7 @@ pub struct MainView {
     worktrees: Option<worktrees::WorktreePanel>,
     task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
     coding_agents: coding_agents::Desk,
+    configuration: Option<configuration::Configuration>,
     dock: dock::Dock,
     project_tasks: Option<project_tasks::TaskPanel>,
     board_projects: std::collections::HashSet<std::path::PathBuf>,
@@ -308,11 +310,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        let sidebar = cx.new(|cx| {
-            let mut sidebar = SidebarView::new(window, cx);
-            sidebar.set_project_catalog(services.projects.clone(), cx);
-            sidebar
-        });
+        let sidebar = Self::new_sidebar(services.projects.clone(), window, cx);
         let tabs = tabs::Tabs::new(
             services.command_catalog,
             services.repository,
@@ -367,6 +365,7 @@ impl MainView {
             worktrees: None,
             task_store: services.task_store,
             coding_agents: coding_agents::Desk::default(),
+            configuration: None,
             dock: dock::Dock::default(),
             project_tasks: None,
             board_projects: std::collections::HashSet::new(),

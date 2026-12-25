@@ -92,6 +92,10 @@ impl MainView {
         if self.has_dialog() || self.finder_open.is_open() {
             return;
         }
+        if action == TabAction::Close && self.configuration.is_some() {
+            self.configuration_back(window, cx);
+            return;
+        }
         if action == TabAction::Close && self.coding_agents.visible() {
             self.fold_agents(window, cx);
             return;

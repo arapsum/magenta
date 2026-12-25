@@ -8,6 +8,11 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     coding_agents::bind_keys(cx);
     let code_query = Some("ProjectCodeQuery > Input");
     cx.bind_keys([
+        KeyBinding::new(
+            "escape",
+            configuration::Back,
+            Some("WorkspaceConfiguration || (WorkspaceConfiguration > Input)"),
+        ),
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {

@@ -4,7 +4,7 @@ use crate::components::tabbable_button;
 use gpui_kit::assets::IconName as Glyph;
 
 #[derive(PartialEq, Eq)]
-pub(crate) struct AgentRow {
+pub struct AgentRow {
     pub id: u64,
     pub name: String,
     pub folder: PathBuf,
@@ -12,11 +12,10 @@ pub(crate) struct AgentRow {
     pub attention: bool,
     pub busy: bool,
     pub unread: bool,
-    pub active: bool,
 }
 
 impl AgentRow {
-    pub(super) fn render(&self, view: Entity<SidebarView>, cx: &App) -> AnyElement {
+    pub(super) fn render(&self, active: bool, view: Entity<SidebarView>, cx: &App) -> AnyElement {
         let id = self.id;
         let label = format!(
             "{} · {} · {}",
@@ -39,16 +38,16 @@ impl AgentRow {
             (Glyph::Terminal, cx.theme().muted_foreground)
         };
         let button = Button::new(("sidebar-agent", id))
-            .debug_selector(move || format!("sidebar-agent-{id}").into())
+            .debug_selector(move || format!("sidebar-agent-{id}"))
             .ghost()
             .w_full()
             .h(ROW_HEIGHT)
             .px(px(8.))
             .rounded(ROW_RADIUS)
-            .selected(self.active)
+            .selected(active)
             .accessibility_label(label.clone())
             .tooltip(label)
-            .when(self.active, |b| b.bg(cx.theme().tab_active))
+            .when(active, |b| b.bg(cx.theme().tab_active))
             .child(
                 h_flex()
                     .items_center()
@@ -73,7 +72,7 @@ impl AgentRow {
                     ),
             )
             .on_click(move |_, _, cx| {
-                view.update(cx, |_, cx| cx.emit(SidebarEvent::VisitAgent(id)))
+                view.update(cx, |_, cx| cx.emit(SidebarEvent::VisitAgent(id)));
             });
         tabbable_button(button, true).into_any_element()
     }

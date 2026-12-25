@@ -107,3 +107,13 @@ fn configuration_row(
 fn configuration_divider(cx: &App) -> impl IntoElement {
     div().h(px(1.)).w_full().bg(cx.theme().border)
 }
+
+impl super::SettingsWindow {
+    pub(in crate::app) fn provider_error(&self) -> Option<String> {
+        if let Some(super::SettingsFeedback::Error(e)) = &self.feedback {
+            Some(format!("{} {} ({})", e.title, e.message, e.code))
+        } else {
+            None
+        }
+    }
+}

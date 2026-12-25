@@ -49,6 +49,7 @@ impl PromptLibrary {
             },
         );
         let mut library = Self {
+            embedded: false,
             store,
             source,
             focus: cx.focus_handle(),
