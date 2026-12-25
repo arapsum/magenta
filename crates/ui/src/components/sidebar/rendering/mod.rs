@@ -601,8 +601,8 @@ impl SidebarView {
         .into_any_element()
     }
 
-    pub(super) fn render_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
-        let controls = v_flex()
+    fn workspace_controls(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
+        v_flex()
             .w_full()
             .gap(px(2.))
             .child(div().mb(px(10.)).child(self.search_button(cx)))
@@ -634,6 +634,9 @@ impl SidebarView {
                 )
                 .debug_selector(|| "sidebar-agents".into())
                 .selected(self.selection == WorkspaceSelection::Launcher)
+                .when(self.selection == WorkspaceSelection::Launcher, |b| {
+                    b.bg(cx.theme().tab_active)
+                })
                 .on_click({
                     let view = view.clone();
                     move |_, _, cx| {
@@ -647,7 +650,12 @@ impl SidebarView {
                     view.clone(),
                     cx,
                 )
-            }));
+            }))
+            .into_any_element()
+    }
+
+    pub(super) fn render_content(&self, view: Entity<Self>, cx: &App) -> AnyElement {
+        let controls = self.workspace_controls(&view, cx);
         let mut content = v_flex().w_full().gap(px(3.)).child(controls).child(
             div()
                 .mx(px(4.))

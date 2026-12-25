@@ -21,7 +21,7 @@ gpui_kit::assets::icon_assets!(
         GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Kanban, Layers, List, Locate, Lock,
         Lightbulb, ListChecks, ListFilter, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
         MessageSquarePlus, MessageSquareQuote, Maximize2, Minimize2, NotebookPen, PenLine, Pencil, Pin, PinOff, Quote, RotateCcw, Rows2, Scale, ScanText, Send, Shrink,
-        Sparkles, Star, TextWrap, Trash, Wrench, X,
+        Sparkles, Star, Terminal, TextWrap, Trash, Wrench, X,
     ]
 );
 
