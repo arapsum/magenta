@@ -107,7 +107,6 @@ impl SidebarView {
         let toggle_view = view.clone();
         let switch_view = view.clone();
         let group_view = view.clone();
-        let add_view = view.clone();
         let title = if expanded {
             "Collapse projects"
         } else {
@@ -191,21 +190,23 @@ impl SidebarView {
                 )
             })
             .when(can_add, |header| {
-                header.child(
-                    Button::new("add-project")
-                        .debug_selector(|| "add-project".into())
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Plus)
-                        .tooltip("Add project")
-                        .accessibility_id("add-project")
-                        .accessibility_label("Add project")
-                        .on_click(move |_, _, cx| {
-                            add_view.update(cx, |_, cx| cx.emit(SidebarEvent::AddProject));
-                        }),
-                )
+                header.child(Self::add_project_button(view.clone()))
             })
             .into_any_element()
+    }
+
+    fn add_project_button(view: Entity<Self>) -> Button {
+        Button::new("add-project")
+            .debug_selector(|| "add-project".into())
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .tooltip("Add project")
+            .accessibility_id("add-project")
+            .accessibility_label("Add project")
+            .on_click(move |_, _, cx| {
+                view.update(cx, |_, cx| cx.emit(SidebarEvent::AddProject));
+            })
     }
 
     fn project_group_tree(
