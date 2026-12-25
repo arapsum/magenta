@@ -275,61 +275,67 @@ impl MainView {
             return;
         }
 
+        let view = self.ensure_settings_view(window, cx);
         let setup = self.setup_readiness(cx);
-        let result = if let Some(view) = &self.settings_view {
-            view.update(cx, |settings, cx| {
-                settings.set_destination(destination, cx);
-                settings.set_setup(setup, cx);
-            });
-            SettingsWindow::show(view.clone(), cx)
-        } else {
-            SettingsWindow::open(
-                Arc::clone(&self.settings_store),
-                self.account_state.clone(),
-                self.models.clone(),
-                self.model_catalog_state.is_loaded(),
-                setup,
-                destination,
-                cx,
-            )
-        };
-        match result {
-            Ok((handle, settings_view)) => {
-                let subscription = cx.subscribe_in(
-                    &settings_view,
-                    window,
-                    |main, _, event: &SettingsWindowEvent, window, cx| match event {
-                        SettingsWindowEvent::Account(action) => {
-                            main.run_account_action(*action, window, cx);
-                        }
-                        SettingsWindowEvent::TypographyChanged => {
-                            for tab in main.open_tabs() {
-                                tab.conversation
-                                    .update(cx, ConversationView::refresh_math_typography);
-                            }
-                        }
-                        SettingsWindowEvent::GenerationDefaultsChanged => {
-                            main.apply_generation_defaults(window, cx);
-                            main.sync_settings_setup(cx);
-                        }
-                        SettingsWindowEvent::ReloadModels => main.load_models(window, cx),
-                        SettingsWindowEvent::ChooseWorkspace => {
-                            main.choose_project(window, cx);
-                        }
-                        SettingsWindowEvent::ShowSetupOnNewChat => {
-                            main.show_setup_on_new_chat(window, cx);
-                        }
-                    },
-                );
-                self.settings_window = Some(handle);
-                self.settings_view = Some(settings_view);
-                self.settings_subscription = Some(subscription);
-            }
+        view.update(cx, |settings, cx| {
+            settings.set_destination(destination, cx);
+            settings.set_setup(setup, cx);
+        });
+        match SettingsWindow::show(view, cx) {
+            Ok((handle, _)) => self.settings_window = Some(handle),
             Err(error) => tracing::error!(
                 ?error,
                 operation = "settings.open",
                 "could not open settings"
             ),
         }
+    }
+
+    pub(super) fn ensure_settings_view(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Entity<SettingsWindow> {
+        if let Some(view) = &self.settings_view {
+            return view.clone();
+        }
+        let settings_view = SettingsWindow::create(
+            Arc::clone(&self.settings_store),
+            self.account_state.clone(),
+            self.models.clone(),
+            self.model_catalog_state.is_loaded(),
+            self.setup_readiness(cx),
+            SettingsDestination::Appearance,
+            cx,
+        );
+        let subscription = cx.subscribe_in(
+            &settings_view,
+            window,
+            |main, _, event: &SettingsWindowEvent, window, cx| match event {
+                SettingsWindowEvent::Account(action) => {
+                    main.run_account_action(*action, window, cx);
+                }
+                SettingsWindowEvent::TypographyChanged => {
+                    for tab in main.open_tabs() {
+                        tab.conversation
+                            .update(cx, ConversationView::refresh_math_typography);
+                    }
+                }
+                SettingsWindowEvent::GenerationDefaultsChanged => {
+                    main.apply_generation_defaults(window, cx);
+                    main.sync_settings_setup(cx);
+                }
+                SettingsWindowEvent::ReloadModels => main.load_models(window, cx),
+                SettingsWindowEvent::ChooseWorkspace => {
+                    main.choose_project(window, cx);
+                }
+                SettingsWindowEvent::ShowSetupOnNewChat => {
+                    main.show_setup_on_new_chat(window, cx);
+                }
+            },
+        );
+        self.settings_subscription = Some(subscription);
+        self.settings_view = Some(settings_view.clone());
+        settings_view
     }
 }

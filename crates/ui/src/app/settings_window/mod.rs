@@ -87,6 +87,7 @@ const SETTINGS_ERROR: ErrorPresentation = ErrorPresentation {
 impl EventEmitter<SettingsWindowEvent> for SettingsWindow {}
 
 impl SettingsWindow {
+    #[cfg(test)]
     pub fn open(
         store: Arc<dyn SettingsStore>,
         account: AccountState,
@@ -96,7 +97,28 @@ impl SettingsWindow {
         destination: SettingsDestination,
         cx: &mut App,
     ) -> anyhow::Result<(WindowHandle<gpui_kit::component::Root>, Entity<Self>)> {
-        let view = cx.new(|cx| Self {
+        let view = Self::create(
+            store,
+            account,
+            models,
+            model_catalog_loaded,
+            setup,
+            destination,
+            cx,
+        );
+        Self::show(view, cx)
+    }
+
+    pub(super) fn create(
+        store: Arc<dyn SettingsStore>,
+        account: AccountState,
+        models: Vec<ModelDescriptor>,
+        model_catalog_loaded: bool,
+        setup: SetupReadiness,
+        destination: SettingsDestination,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        cx.new(|cx| Self {
             focus: cx.focus_handle(),
             store,
             account,
@@ -108,8 +130,7 @@ impl SettingsWindow {
             pending_provider: None,
             deferred_save: false,
             feedback: None,
-        });
-        Self::show(view, cx)
+        })
     }
 
     // The main window keeps this view alive. A replacement window must
