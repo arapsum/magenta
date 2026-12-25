@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/agents",
     "crates/application",
     "crates/core",
     "crates/desktop",
@@ -43,6 +44,7 @@ keyring = "4.2.0"
 keyring-core = "1.0.1"
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }
 magenta-application = { path = "crates/application" }
+magenta-agents = { path = "crates/agents" }
 magenta-core = { path = "crates/core" }
 magenta-providers = { path = "crates/providers" }
 magenta-storage = { path = "crates/storage" }

@@ -15,6 +15,7 @@ chrono.workspace = true
 anyhow.workspace = true
 futures-util.workspace = true
 magenta-application.workspace = true
+magenta-agents.workspace = true
 magenta-core.workspace = true
 gpui-kit.workspace = true
 parking_lot.workspace = true
