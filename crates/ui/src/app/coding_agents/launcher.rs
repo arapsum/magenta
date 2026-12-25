@@ -45,7 +45,9 @@ impl Launcher {
             resume: None,
             error: None,
             custom: None,
-            terminal: false,
+            terminal: library
+                .preferred()
+                .is_some_and(|p| p.transport == Transport::Terminal),
             build: None,
             verifying: None,
         };
@@ -64,7 +66,8 @@ impl Launcher {
                 (p, path)
             })
             .collect();
-        self.profiles.sort_by_key(|(_, path)| path.is_none());
+        self.profiles
+            .sort_by_key(|(p, path)| (path.is_none(), library.preferred() != Some(p)));
     }
 
     pub fn reset(&mut self) {

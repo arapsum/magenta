@@ -73,3 +73,32 @@ fn recovery_is_bounded_and_rejects_stale_writes() {
     fs::write(&path, b"garbage").unwrap();
     assert!(Library::read(&path).is_err());
 }
+
+#[test]
+fn preferences_follow_exact_profiles_and_upgrade_old_libraries() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("agents.json");
+    fs::write(&path, br#"{"profiles":[],"recent":[]}"#).unwrap();
+    let original = Library::read(&path).unwrap();
+    assert_eq!(original.preferred(), None);
+    let mut library = original.clone();
+    let mut profile = custom();
+    library.prefer(Some(&profile));
+    assert_eq!(library.preferred(), None);
+    library.save_profile(profile.clone()).unwrap();
+    library.prefer(Some(&profile));
+    library.write(&path, &original).unwrap();
+    assert_eq!(Library::read(&path).unwrap().preferred(), Some(&profile));
+    profile.arguments.push("changed".into());
+    library.save_profile(profile.clone()).unwrap();
+    assert_eq!(library.preferred(), None);
+    library.prefer(Some(&profile));
+    library.remove_profile("Test");
+    assert_eq!(library, original);
+    let terminal = builtins()
+        .into_iter()
+        .find(|p| p.transport == Transport::Terminal)
+        .unwrap();
+    library.prefer(Some(&terminal));
+    assert_eq!(library.preferred(), Some(&terminal));
+}

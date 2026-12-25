@@ -43,6 +43,8 @@ impl Bookmark {
 pub struct Library {
     profiles: Vec<Profile>,
     recent: Vec<Bookmark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    preferred: Option<Profile>,
 }
 
 impl Library {
@@ -54,6 +56,19 @@ impl Library {
     #[must_use]
     pub fn recent(&self) -> &[Bookmark] {
         &self.recent
+    }
+
+    /// The launch picker opens on this profile. It conveys no trust or consent.
+    #[must_use]
+    pub const fn preferred(&self) -> Option<&Profile> {
+        self.preferred.as_ref()
+    }
+
+    /// Keep only a known profile. Updating a command requires a fresh choice.
+    pub fn prefer(&mut self, profile: Option<&Profile>) {
+        self.preferred = profile
+            .filter(|p| self.profiles.contains(p) || crate::builtins().contains(p))
+            .cloned();
     }
 
     /// Insert or replace a named user profile. Custom paths must be absolute.
@@ -68,6 +83,9 @@ impl Library {
             .iter_mut()
             .find(|item| item.name == profile.name)
         {
+            if self.preferred.as_ref() == Some(old) && *old != profile {
+                self.preferred = None;
+            }
             *old = profile;
         } else if self.profiles.len() < MAX_PROFILES {
             self.profiles.push(profile);
@@ -78,6 +96,12 @@ impl Library {
     }
 
     pub fn remove_profile(&mut self, name: &str) {
+        if self
+            .preferred()
+            .is_some_and(|p| p.name == name && p.program.is_absolute())
+        {
+            self.preferred = None;
+        }
         self.profiles.retain(|p| p.name != name);
         self.recent
             .retain(|b| b.profile.name != name || !b.profile.program.is_absolute());
@@ -109,7 +133,7 @@ impl Library {
         if data.len() > MAX_BYTES {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        let library: Self = serde_json::from_slice(&data)?;
+        let mut library: Self = serde_json::from_slice(&data)?;
         if library.profiles.len() > MAX_PROFILES
             || library.recent.len() > MAX_BOOKMARKS
             || library
@@ -120,6 +144,9 @@ impl Library {
         {
             return Err(io::ErrorKind::InvalidData.into());
         }
+        // A built-in may be renamed or removed in a later version.
+        let preferred = library.preferred.take();
+        library.prefer(preferred.as_ref());
         Ok(library)
     }
 
