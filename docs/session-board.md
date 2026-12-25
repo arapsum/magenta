@@ -11,8 +11,12 @@ responses and saves in flight. **Unread replies** shows background results.
 **Idle** includes ready chats and unsent drafts. Select a row to open its chat
 or the decision it needs. **Esc** closes the board.
 
-Press **F8** or choose **Jump to attention** to open the next decision in
-review-inbox order. Repeated presses cycle through outstanding decisions.
+Choose [Coding agents](coding-agents.md) to start or resume a local CLI.
+Its session row shows the working folder and status. A pending decision
+stays visible when you hide the agent panel.
+
+Press **F8** or choose **Jump to attention** to cycle through waiting CLI
+sessions followed by outstanding decisions in review-inbox order.
 An owner question opens its reply form, where you can review the question and
 choose whether to reply. Workspace approvals and edits open at the associated
 message. Magenta can find pending work after you close its tab.

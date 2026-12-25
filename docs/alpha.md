@@ -30,9 +30,16 @@ restarting to avoid restoring that entry. Disconnecting Magenta leaves your
 browser session signed in.
 
 Bubblewrap is optional for conversations and file tools. The desktop probes its
-availability, but currently disables **all agent commands**, including when
+availability, but currently disables **built-in agent commands**, including when
 Bubblewrap is installed, until commands can run against the reviewed AgentFS
 overlay. Installing Bubblewrap alone does not enable commands in this candidate.
+
+[Coding agents](coding-agents.md) are a separate, opt-in preview. An external
+CLI starts only after a launch review. It can use its own accounts, network
+connections, tools and project configuration with your desktop permissions.
+It can write directly to disk outside AgentFS. Its authentication, logs and
+history survive Magenta sign-out. Custom profile arguments and resumable
+session IDs are stored locally in plain text.
 
 ## Temporary and file-based messages
 

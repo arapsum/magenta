@@ -8,6 +8,10 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 
 ### Added
 
+- Start a trusted local coding CLI from the Session board, a project, an
+  approved task or a claimed build worktree. Review native requests, resume
+  supported sessions or run the CLI in a dedicated terminal.
+
 - Stage or unstage a reviewed hunk, track reviewed diffs, collect local
   feedback into a draft and copy a branch summary for a pull request.
 - Preview Markdown, annotate plan passages, browse CSV and TSV files
@@ -183,7 +187,7 @@ automation, and the remaining Alpha exit checks are tracked in [ROADMAP.md](ROAD
 ### Known limitations
 
 - OpenAI through ChatGPT sign-in is the only production provider.
-- Desktop command execution remains disabled while the reviewed AgentFS overlay
+- Built-in agent command execution remains disabled while the reviewed AgentFS overlay
   cannot be mounted inside the command sandbox.
 - Local data is unencrypted. Workbench tabs are session-local, and interrupted
   streaming can lose text that has not reached a terminal save. Reviews

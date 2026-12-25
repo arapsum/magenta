@@ -8,6 +8,29 @@ the same user can access files and services available to that user. Magenta’s
 workspace and approval checks govern what Magenta does on the user’s behalf.
 [Alpha support and privacy contract](alpha.md).
 
+## User-launched coding agents
+
+The [coding agent launcher](../crates/ui/src/app/coding_agents/launcher.rs)
+is a separate trust boundary. Only the user can authorize a specific local
+executable, argument list and working folder. Discovery and reading recovery
+metadata do not start processes. The worker checks the resolved program and
+checkout again, clears the inherited environment, restores selected runtime
+variables, and passes literal arguments. This check cannot pin the interpreter,
+package dependencies, project hooks or the contents of a directory.
+
+The child has the desktop user's OS access and can read credentials, load
+project instructions, contact providers, spawn processes and change files
+directly. AgentFS reviews and built-in tool restrictions do not cover it.
+A linked Git worktree separates edits but provides no OS isolation. The
+host offers no ACP filesystem or terminal service. Native approvals apply
+only to requests the agent actually makes. Terminal interactions belong to
+the CLI. Verify diffs before trusting a report of completed work.
+
+The local library contains custom arguments, executable and folder paths and
+agent session IDs. Treat the profile as private. The CLI manages its own
+history, logs, sign-in and retention, even after Magenta forgets a shortcut.
+See [the process owner](../crates/agents/src/session.rs) and [profile storage](../crates/agents/src/library.rs).
+
 ## Sign-in and provider requests
 
 - **ChatGPT sign-in.** The browser flow uses PKCE and a fresh state value.

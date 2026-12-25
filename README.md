@@ -94,10 +94,22 @@ and review the new draft before sending.
 | Ollama · Local | Preview. Install a chat model and [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) with `OLLAMA_NO_CLOUD=1` on the **server**. Magenta accepts text models only at `127.0.0.1:11434` and requires the server to confirm local-only mode. |
 
 Both previews support streaming, cancellation, comparisons and `/explain`.
-Project agents require OpenAI. Existing project reviews remain available
+Built-in project agents require OpenAI. Existing project reviews remain available
 in the inbox. Use **Reload models** after starting Ollama or installing a
 model. See [what leaves the device](docs/alpha.md#network-and-diagnostics)
 before using previews with sensitive data.
+
+### Run a coding CLI
+
+Choose **Coding agents** from **F1**, the **Session board** or a project's
+actions. Select the working folder and review an installed CLI. Native
+sessions can stream text, show tool requests and resume supported histories.
+Choose **Terminal** for an interactive CLI. Magenta's chat account is optional.
+
+These programs run with your local permissions and can edit files directly.
+Check the executable, arguments and working folder before you start.
+See [Coding agents](docs/coding-agents.md) for supported profiles, task
+delegation, Git review and the limits of recovery.
 
 ### Conversation tabs
 
@@ -1010,8 +1022,9 @@ verification commands. The package names below are also the names accepted by
 | [magenta-providers](crates/providers/README.md) | ChatGPT authentication, Claude and Ollama previews, model discovery, streaming and deterministic tests | core |
 | [magenta-storage](crates/storage/README.md) | Turso history and agent data, legacy SQLite, embeddings, attachments, TOML settings | core |
 | [magenta-workspace](crates/workspace/README.md) | Workspace access, AgentFS review, code indexing, repository operations, Bubblewrap commands | core |
-| [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | application, core |
-| [magenta-desktop](crates/desktop/README.md) | `magenta` executable, adapter wiring, assets, windows and diagnostics | All six library crates |
+| [magenta-agents](crates/agents/README.md) | CLI discovery, ACP and Codex connections, terminals and recovery metadata | None |
+| [magenta-ui](crates/ui/README.md) | GPUI conversations, composer, workbench, Changes panel, themes and settings | agents, application, core |
+| [magenta-desktop](crates/desktop/README.md) | `magenta` executable, adapter wiring, assets, windows and diagnostics | application, core, providers, storage, ui, workspace |
 
 The [workspace feature map](docs/workspace-round-two.md) links the ten
 reference products to sixteen features and their acceptance checks.
@@ -1200,6 +1213,8 @@ an ordinary prompt beginning with `/remember ` also saves the following text
 as active project memory. Command subjects and tasks skip this shortcut.
 
 ## Agent behavior and limits
+
+The limits below govern Magenta’s built-in workspace agent. [External CLIs](docs/coding-agents.md) run with their own tool policies.
 
 File tools resolve paths beneath the selected canonical workspace root. Use
 relative paths and `.` for the root. Parent traversal, paths escaping through
