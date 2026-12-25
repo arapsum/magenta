@@ -283,6 +283,7 @@ impl MainView {
         if workbench.update(cx, |workbench, cx| {
             workbench.open_project_search_match(&root, hit.path, position, window, cx)
         }) {
+            self.park_tools(cx);
             self.tab.workbench_open = true;
             cx.notify();
         }

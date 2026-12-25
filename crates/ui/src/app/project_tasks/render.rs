@@ -52,23 +52,14 @@ impl TaskPanel {
             .is_some_and(|board| !board.tasks().is_empty());
         let board = self.on_board();
         let stacked = Self::stacked(width, cx);
-        let large = has_tasks || board;
         let show_layout = self.board.is_some()
             && self.preview.is_none()
-            && (!compact || board || self.view.page == Page::Detail);
-        let height = if board {
-            self.board_height(stacked)
-        } else if has_tasks {
-            px(716.)
-        } else {
-            px(492.)
-        };
+            && (width >= px(480.) || board || self.view.page == Page::Detail);
         let panel = v_flex()
             .id("project-tasks")
             .debug_selector(|| "project-tasks".into())
             .track_focus(&self.focus)
             .key_context("ProjectTasks")
-            .focus_trap("project-task-focus", &self.focus)
             .on_action(cx.listener(|main, _: &DismissTasks, window, cx| {
                 let intent = if main
                     .project_tasks
@@ -81,37 +72,28 @@ impl TaskPanel {
                 };
                 main.task_intent(intent, false, window, cx);
             }))
-            .role(Role::Dialog)
+            .role(Role::Group)
             .aria_label("Project tasks")
             .size_full()
             .min_w_0()
             .min_h_0()
-            .max_w(px(if large { 980. } else { 620. }))
-            .max_h(height)
-            .floating_panel(cx)
+            .bg(cx.theme().background)
             .overflow_hidden()
             .text_size(px(13.))
             .child(self.header(compact, cx))
             .when(show_layout, |panel| {
-                panel.child(self.layout_bar(compact, cx))
+                panel.child(self.layout_bar(compact, width, cx))
             })
             .child(if board {
                 self.board_body(stacked, cx)
             } else {
-                let list =
-                    has_tasks && !compact && self.preview.is_none() && self.view.page == Page::List;
+                let list = has_tasks
+                    && width >= px(562.)
+                    && self.preview.is_none()
+                    && self.view.page == Page::List;
                 self.detail(list, compact, cx)
             });
-        div()
-            .absolute()
-            .inset_0()
-            .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .p(px(if compact { 8. } else { 22. }))
-            .child(panel)
-            .into_any_element()
+        panel.into_any_element()
     }
 
     fn detail(&self, show_list: bool, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
@@ -120,7 +102,7 @@ impl TaskPanel {
             .flex_1()
             .min_h_0()
             .w_full()
-            .when(show_list, |row| row.child(self.list(cx)))
+            .when(show_list, |row| row.child(self.list(compact, cx)))
             .child(
                 v_flex()
                     .flex_1()
@@ -316,10 +298,10 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn list(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    fn list(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let tasks = self.board.as_ref().map_or(&[][..], TaskBoard::tasks);
         v_flex()
-            .w(px(236.))
+            .w(px(if compact { 174. } else { 236. }))
             .h_full()
             .flex_none()
             .p(px(10.))

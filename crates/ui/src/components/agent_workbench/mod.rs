@@ -326,6 +326,7 @@ pub struct AgentWorkbench {
     session_generation: u64,
     next_load_generation: u64,
     refresh_pending: bool,
+    docked: bool,
     section: WorkbenchSection,
     changes_view: ChangesView,
     change_path_input: Entity<InputState>,

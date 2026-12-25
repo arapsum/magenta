@@ -306,6 +306,7 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.park_tools(cx);
         if let Some(workbench) = &self.tab.workbench {
             self.tab.workbench_open = true;
             workbench.update(cx, |workbench, cx| {

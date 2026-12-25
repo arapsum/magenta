@@ -366,3 +366,39 @@ fn kanban_keeps_a_running_pair_and_failed_save_attached_to_their_card(cx: &mut T
     );
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 }
+
+#[gpui_kit::test]
+fn dock_switches_tools_without_blocking_chat_or_losing_a_brief(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Keep the message");
+    open(&mut visual);
+    click(&mut visual, "task-new");
+    visual.simulate_input("Keep this brief");
+    visual.run_until_parked();
+    view.read_with(cx, |main, cx| {
+        assert!(!main.has_dialog());
+        assert!(main.can_open_dialog(cx));
+    });
+    click(&mut visual, "dock-notes");
+    assert!(visual.debug_bounds("working-notes").is_some());
+    assert!(visual.debug_bounds("project-tasks").is_none());
+    click(&mut visual, "workbench-files");
+    assert!(visual.debug_bounds("agent-workbench").is_some());
+    click(&mut visual, "task-restore");
+    assert!(visual.debug_bounds("task-input").is_some());
+    click(&mut visual, "task-save");
+    let board = TaskStore::load(&*ports, Path::new("/test-project")).unwrap();
+    assert_eq!(board.tasks().last().unwrap().brief(), "Keep this brief");
+    click(&mut visual, "dock-expand");
+    click(&mut visual, "dock-expand");
+    view.read_with(cx, |main, app| {
+        assert_eq!(
+            main.tab.composer.read(app).prompt_text(app),
+            "Keep the message"
+        )
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

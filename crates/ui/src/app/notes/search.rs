@@ -15,7 +15,9 @@ impl NotesPanel {
             self.selected = position;
             self.scroll.scroll_to_item(position);
         }
-        self.search.focus_handle(cx).focus(window, cx);
+        if self.focus.contains_focused(window, cx) {
+            self.search.focus_handle(cx).focus(window, cx);
+        }
     }
 
     pub(super) fn filter(&mut self, cx: &mut Context<'_, Self>) {

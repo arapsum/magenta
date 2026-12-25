@@ -42,6 +42,7 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 
 pub(super) struct Notes {
     pub(super) view: Entity<NotesPanel>,
+    pub(super) docked: bool,
     return_focus: Option<FocusHandle>,
     target: (u64, Option<ConversationId>),
     _subscription: Subscription,
@@ -55,6 +56,12 @@ impl Notes {
 }
 
 impl MainView {
+    pub(super) fn hide_notes(&mut self) {
+        if let Some(notes) = &mut self.notes {
+            notes.docked = false;
+        }
+    }
+
     pub(super) fn open_notes(
         &mut self,
         source: Option<NoteSource>,
@@ -69,6 +76,34 @@ impl MainView {
         {
             return;
         }
+        self.park_task(cx);
+        self.dock.expanded = false;
+        if let Some(notes) = &mut self.notes
+            && (source.is_none() || notes.blocks_close(cx))
+        {
+            if !notes.docked {
+                if !notes.blocks_close(cx) {
+                    notes.target = (self.tab.key(), self.tab.id);
+                }
+                notes.return_focus = window.focused(cx);
+            }
+            notes.docked = true;
+            notes.view.update(cx, |panel, cx| {
+                if source.is_some() {
+                    panel.error = Some("Finish the current note before creating another.".into());
+                }
+                match &panel.screen {
+                    Screen::Edit(e) if e.preview.is_none() => {
+                        e.body.focus_handle(cx).focus(window, cx)
+                    }
+                    Screen::Browse => panel.search.focus_handle(cx).focus(window, cx),
+                    _ => panel.focus.focus(window, cx),
+                }
+                cx.notify();
+            });
+            cx.notify();
+            return;
+        }
         let return_focus = window.focused(cx);
         self.close_thread_find(false, window, cx);
         let store = self.note_store.clone();
@@ -80,6 +115,7 @@ impl MainView {
             main.finish_notes(event, window, cx);
         });
         self.notes = Some(Notes {
+            docked: true,
             view,
             return_focus,
             target: (self.tab.key(), self.tab.id),
@@ -119,8 +155,7 @@ impl MainView {
                 self.start_navigation(Navigation::ReusePrompt(markdown.clone()), window, cx);
             }
             NotesEvent::QuoteInDraft(markdown) => {
-                // Notes suspend submission while open. Recheck the original destination
-                // with the dialog removed, then keep the panel available if the draft changed.
+                // Recheck the destination because the user can navigate while editing.
                 if same_tab && self.can_quote_in_draft(cx) && self.can_open_dialog(cx) {
                     self.tab.composer.update(cx, |composer, cx| {
                         composer.append_quote(markdown, window, cx);

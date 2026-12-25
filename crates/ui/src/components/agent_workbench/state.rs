@@ -7,6 +7,15 @@ enum FileTarget {
 }
 
 impl AgentWorkbench {
+    pub(crate) const fn docked(mut self) -> Self {
+        self.docked = true;
+        self
+    }
+
+    pub(crate) const fn section(&self) -> WorkbenchSection {
+        self.section
+    }
+
     pub fn new(
         catalog: ProjectCatalog,
         repository: Arc<dyn RepositoryAccess>,
@@ -75,6 +84,7 @@ impl AgentWorkbench {
             session_generation: 0,
             next_load_generation: 0,
             refresh_pending: false,
+            docked: false,
             section: WorkbenchSection::Files,
             changes_view: ChangesView::WorkingTree,
             change_path_input,

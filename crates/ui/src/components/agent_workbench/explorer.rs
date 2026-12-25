@@ -305,26 +305,32 @@ impl AgentWorkbench {
         v_flex()
             .size_full()
             .min_h_0()
-            .child(
-                h_flex()
-                    .w_full()
-                    .flex_none()
-                    .h(px(36.))
-                    .pl(px(5.))
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        h_flex()
-                            .h_full()
-                            .debug_selector(|| "workbench-section-selector".into())
-                            .child(self.section_button(WorkbenchSection::Files, view.clone(), cx))
-                            .child(self.section_button(
-                                WorkbenchSection::Changes,
-                                view.clone(),
-                                cx,
-                            )),
-                    ),
-            )
+            .when(!self.docked, |panel| {
+                panel.child(
+                    h_flex()
+                        .w_full()
+                        .flex_none()
+                        .h(px(36.))
+                        .pl(px(5.))
+                        .border_b_1()
+                        .border_color(cx.theme().border)
+                        .child(
+                            h_flex()
+                                .h_full()
+                                .debug_selector(|| "workbench-section-selector".into())
+                                .child(self.section_button(
+                                    WorkbenchSection::Files,
+                                    view.clone(),
+                                    cx,
+                                ))
+                                .child(self.section_button(
+                                    WorkbenchSection::Changes,
+                                    view.clone(),
+                                    cx,
+                                )),
+                        ),
+                )
+            })
             .child(if self.section == WorkbenchSection::Files {
                 v_flex()
                     .flex_1()

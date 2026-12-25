@@ -5,6 +5,7 @@ mod commits;
 mod compare;
 mod deletion;
 mod dialogs;
+mod dock;
 mod export;
 mod feedback;
 mod finder;
@@ -128,6 +129,7 @@ pub struct MainView {
     worktrees: Option<worktrees::WorktreePanel>,
     task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
     coding_agents: coding_agents::Desk,
+    dock: dock::Dock,
     project_tasks: Option<project_tasks::TaskPanel>,
     board_projects: std::collections::HashSet<std::path::PathBuf>,
     task_queue_windows: Vec<task_queue::OpenQueue>,
@@ -365,6 +367,7 @@ impl MainView {
             worktrees: None,
             task_store: services.task_store,
             coding_agents: coding_agents::Desk::default(),
+            dock: dock::Dock::default(),
             project_tasks: None,
             board_projects: std::collections::HashSet::new(),
             task_queue_windows: Vec::new(),

@@ -6,7 +6,6 @@ use crate::components::{
 };
 
 use super::*;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 
 impl MainView {
     pub(super) const SIDEBAR_MIN_WIDTH: gpui_kit::Pixels = px(696.);
@@ -58,32 +57,7 @@ impl MainView {
                 cx,
             )
         };
-        let Some(workbench) = self.tab.workbench.as_ref() else {
-            return conversation;
-        };
-        if !self.tab.workbench_open {
-            return conversation;
-        }
-        if narrow || workbench.read(cx).expanded_view() {
-            if self.thread_find.conversation.is_some() {
-                return conversation;
-            }
-            return workbench.clone().into_any_element();
-        }
-        h_resizable("conversation-workbench")
-            .child(
-                resizable_panel()
-                    .size(px(560.))
-                    .size_range(px(360.)..px(840.))
-                    .child(conversation),
-            )
-            .child(
-                resizable_panel()
-                    .size(px(960.))
-                    .size_range(px(480.)..gpui_kit::Pixels::MAX)
-                    .child(workbench.clone()),
-            )
-            .into_any_element()
+        self.with_dock(conversation, narrow, window, cx)
     }
 
     fn main_panel(
@@ -236,7 +210,11 @@ impl MainView {
         width >= Self::SIDEBAR_MIN_WIDTH && !self.sidebar.read(cx).is_collapsed()
     }
 
-    fn panel_width(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> gpui_kit::Pixels {
+    pub(super) fn panel_width(
+        &self,
+        width: gpui_kit::Pixels,
+        cx: &gpui_kit::App,
+    ) -> gpui_kit::Pixels {
         if self.show_sidebar(width, cx) {
             width - crate::components::sidebar::EXPANDED_WIDTH
         } else {
@@ -415,14 +393,8 @@ impl MainView {
             .when_some(self.temporary.as_ref(), |this, dialog| {
                 this.child(dialog.render(self, viewport_width, window, cx))
             })
-            .when_some(self.visible_task_board(), |this, tasks| {
-                this.child(tasks.render(viewport_width, cx))
-            })
             .when_some(self.activity.as_ref(), |this, activity| {
                 this.child(activity.view.clone())
-            })
-            .when_some(self.notes.as_ref(), |this, notes| {
-                this.child(notes.view.clone())
             })
             .when_some(
                 self.render_coding_agents(viewport, cx),

@@ -10,6 +10,32 @@ impl MainView {
         }
     }
 
+    pub(in crate::app) fn park_task(&mut self, cx: &App) {
+        if let Some(panel) = self
+            .project_tasks
+            .as_mut()
+            .filter(|panel| !panel.minimized())
+        {
+            panel.placement = if panel.blocks_close(cx) {
+                Placement::Background
+            } else {
+                Placement::Parked
+            };
+        }
+    }
+
+    pub(in crate::app) fn open_kanban(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some((_, root)) = self.finder_project(cx) {
+            self.board_projects.insert(root);
+            self.open_project_tasks(window, cx);
+            if self.visible_task_board().is_some_and(|p| {
+                p.view.page == Page::List && p.board.is_some() && !p.blocks_close(cx)
+            }) {
+                self.task_intent(Intent::Board, false, window, cx);
+            }
+        }
+    }
+
     pub(super) fn minimize_task(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let Some(panel) = self
             .project_tasks
@@ -56,12 +82,15 @@ impl MainView {
         else {
             return;
         };
-        panel.placement = Placement::Dialog;
-        if panel.view.page == Page::Board {
+        let resume_run = panel.placement != Placement::Parked;
+        panel.placement = Placement::Docked;
+        if resume_run && panel.view.page == Page::Board && panel.selected.is_some() {
             panel.view.page = Page::Detail;
         }
         panel.return_focus = window.focused(cx);
-        panel.focus.focus(window, cx);
+        panel.focus_page(window, cx);
+        self.hide_notes();
+        self.refresh_task_board(window, cx);
         self.update_composer_availability(cx);
         cx.notify();
     }
@@ -70,25 +99,27 @@ impl MainView {
         let panel = self
             .project_tasks
             .as_ref()
-            .filter(|panel| panel.minimized())?;
-        let task = panel.selected_task()?;
+            .filter(|panel| panel.minimized() && panel.placement != Placement::Parked)?;
+        let task = panel.selected_task();
         let name = panel
             .origin
             .1
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
-        let label = if panel.error.is_some() {
+        let label = if task.is_none() {
+            "Task draft"
+        } else if panel.error.is_some() {
             "Needs attention"
         } else if panel.saving.is_some() {
             "Saving…"
         } else if panel.run.as_ref().is_some_and(AgentRun::active) {
-            if task.stage() == Stage::NeedsPlan {
+            if task.is_some_and(|t| t.stage() == Stage::NeedsPlan) {
                 "Planning…"
             } else {
                 "Reviewing…"
             }
-        } else if task.stage() == Stage::NeedsDecision {
+        } else if task.is_some_and(|t| t.stage() == Stage::NeedsDecision) {
             "Ready for your decision"
         } else {
             "Task paused"
@@ -102,7 +133,8 @@ impl MainView {
         } else {
             format!(
                 "{name}  /  {}",
-                task.brief().lines().next().unwrap_or_default()
+                task.and_then(|t| t.brief().lines().next())
+                    .unwrap_or("New task")
             )
         };
         Some(

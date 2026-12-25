@@ -353,6 +353,7 @@ impl MainView {
             Command::ReopenFile => {
                 if let Some(workbench) = self.tab.workbench.clone() {
                     self.close_thread_find(false, window, cx);
+                    self.park_tools(cx);
                     self.tab.workbench_open = true;
                     workbench.update(cx, |bench, cx| bench.reopen_file(window, cx));
                     cx.notify();

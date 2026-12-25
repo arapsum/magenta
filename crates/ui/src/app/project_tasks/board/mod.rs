@@ -44,6 +44,7 @@ pub(super) struct BoardView {
     viewport: Option<(bool, gpui_kit::Size<Pixels>)>,
     scroll: [ScrollHandle; 4],
     stack: ScrollHandle,
+    lanes: ScrollHandle,
 }
 
 impl BoardView {
@@ -58,6 +59,7 @@ impl BoardView {
             viewport: None,
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             stack: ScrollHandle::new(),
+            lanes: ScrollHandle::new(),
         }
     }
 }
@@ -91,26 +93,6 @@ impl TaskPanel {
     }
 
     pub(super) fn stacked(width: Pixels, cx: &App) -> bool {
-        // Four 212 px cards, three 12 px gaps, 16 px gutters and the frame.
-        let inner = (width - px(44.)).min(px(980.)) - px(2.);
-        inner < px(916.) + (cx.theme().font_size - px(15.)).max(px(0.)) * 32.
-    }
-
-    pub(super) fn board_height(&self, stacked: bool) -> Pixels {
-        if stacked {
-            return px(716.);
-        }
-        let count = self
-            .columns()
-            .iter()
-            .map(Vec::len)
-            .max()
-            .unwrap_or_default();
-        match count {
-            0..=1 => px(372.),
-            2 => px(446.),
-            3 => px(560.),
-            _ => px(716.),
-        }
+        width < px(470.) + (cx.theme().font_size - px(15.)).max(px(0.)) * 12.
     }
 }

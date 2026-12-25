@@ -214,6 +214,7 @@ impl MainView {
         if workbench.update(cx, |workbench, cx| {
             workbench.quick_open(&root, path, target, window, cx)
         }) {
+            self.park_tools(cx);
             self.tab.workbench_open = true;
             cx.notify();
         }

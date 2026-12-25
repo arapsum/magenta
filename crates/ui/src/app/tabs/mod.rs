@@ -99,7 +99,7 @@ impl Tabs {
         let workbench = projects
             .zip(self.repository.clone())
             .map(|(catalog, repository)| {
-                cx.new(|cx| AgentWorkbench::new(catalog, repository, window, cx))
+                cx.new(|cx| AgentWorkbench::new(catalog, repository, window, cx).docked())
             });
         configure_agent_composer(&composer, agent, cx);
         composer.update(cx, |composer, cx| {
@@ -203,6 +203,7 @@ impl MainView {
     }
 
     fn leave_tab(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.park_task(cx);
         self.close_thread_find(false, window, cx);
         self.tab
             .composer

@@ -129,7 +129,9 @@ impl NotesPanel {
             cx.subscribe(&title, |_, _, _: &InputEvent, cx| cx.notify()),
             cx.subscribe(&body, |_, _, _: &InputEvent, cx| cx.notify()),
         ];
-        body.read(cx).focus_handle(cx).focus(window, cx);
+        if self.focus.contains_focused(window, cx) {
+            body.read(cx).focus_handle(cx).focus(window, cx);
+        }
         self.screen = Screen::Edit(Box::new(Editor {
             note,
             base,

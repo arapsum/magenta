@@ -25,6 +25,7 @@ impl TaskPanel {
         for (index, column) in columns.iter().enumerate() {
             offset += 1; // The stacked layout includes each header in its scroll area.
             if let Some(row) = column.iter().position(|task| task.id() == id) {
+                self.view.lanes.scroll_to_item(index);
                 self.view.scroll[index].scroll_to_item(row);
                 self.view.stack.scroll_to_item(offset + row);
                 self.view.folded[index] = false;
@@ -84,6 +85,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        let stacked = TaskPanel::stacked(self.dock_width(window, cx), cx);
         let Some(panel) = self.project_tasks.as_mut().filter(|p| p.on_board()) else {
             return;
         };
@@ -95,9 +97,7 @@ impl MainView {
             if let Some(id) = panel.view.cursor {
                 self.task_intent(Intent::Select(id), false, window, cx);
             }
-        } else if let Some(id) =
-            panel.neighbor(key, TaskPanel::stacked(window.viewport_size().width, cx))
-        {
+        } else if let Some(id) = panel.neighbor(key, stacked) {
             panel.reveal_card(Some(id));
             cx.notify();
         } else {

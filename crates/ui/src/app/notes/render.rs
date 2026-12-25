@@ -32,78 +32,65 @@ impl Render for NotesPanel {
             Screen::Compare(_) => "Compare revisions",
             _ => "Working notes",
         };
-        div()
-            .id("notes-overlay")
-            .absolute()
-            .inset_0()
-            .flex()
-            .justify_center()
-            .items_center()
-            .occlude()
-            .p(px(12.))
-            .child(
-                v_flex()
-                    .id("working-notes")
-                    .debug_selector(|| "working-notes".into())
-                    .key_context("WorkingNotes")
-                    .track_focus(&self.focus)
-                    .focus_trap("working-notes-focus", &self.focus)
-                    .role(Role::Dialog)
-                    .aria_label(label)
-                    .on_action(cx.listener(
-                        |notes, action: &NotesAction, window, cx| match action {
-                            NotesAction::Back => notes.back(false, window, cx),
-                            NotesAction::Save => notes.save_or_open_draft(window, cx),
-                            NotesAction::Previous => notes.move_selection(false, cx),
-                            NotesAction::Next => notes.move_selection(true, cx),
-                            NotesAction::Open => {}
-                        },
-                    ))
-                    .w_full()
-                    .max_w(px(if go_back { 780. } else { 620. }))
-                    .h_full()
-                    .max_h(px(if go_back { 640. } else { 508. }))
-                    .floating_panel(cx)
-                    .overflow_hidden()
-                    .child(self.header(label, go_back, busy, cx))
-                    .when_some(self.error.as_ref(), |dialog, error| {
-                        dialog.child(
-                            div()
-                                .id("notes-error")
-                                .debug_selector(|| "notes-error".into())
-                                .role(Role::Alert)
-                                .px(px(16.))
-                                .py(px(6.))
-                                .text_color(theme.danger)
-                                .child(error.clone()),
-                        )
-                    })
-                    .when_some(self.status, |dialog, status| {
-                        dialog.child(
-                            div()
-                                .px(px(16.))
-                                .py(px(6.))
-                                .text_color(theme.muted_foreground)
-                                .child(status),
-                        )
-                    })
-                    .child(match &self.screen {
-                        Screen::Loading => {
-                            div().p(px(16.)).child("Opening notes…").into_any_element()
-                        }
-                        Screen::Failed => div()
-                            .p(px(16.))
-                            .child(button("notes-retry", "Retry").on_click(
-                                cx.listener(|panel, _, window, cx| panel.load(window, cx)),
-                            ))
-                            .into_any_element(),
-                        Screen::Browse => self.browser(compact, cx),
-                        Screen::Edit(editor) => self.editor(editor, busy, cx),
-                        Screen::Compare(comparison) => self
-                            .comparison(comparison, compact, busy, cx)
-                            .into_any_element(),
-                    }),
+        v_flex()
+            .id("working-notes")
+            .debug_selector(|| "working-notes".into())
+            .key_context("WorkingNotes")
+            .track_focus(&self.focus)
+            .role(Role::Group)
+            .aria_label(label)
+            .on_action(
+                cx.listener(|notes, action: &NotesAction, window, cx| match action {
+                    NotesAction::Back => notes.back(false, window, cx),
+                    NotesAction::Save => notes.save_or_open_draft(window, cx),
+                    NotesAction::Previous => notes.move_selection(false, cx),
+                    NotesAction::Next => notes.move_selection(true, cx),
+                    NotesAction::Open => {}
+                }),
             )
+            .w_full()
+            .h_full()
+            .min_w_0()
+            .min_h_0()
+            .bg(theme.background)
+            .overflow_hidden()
+            .child(self.header(label, go_back, busy, cx))
+            .when_some(self.error.as_ref(), |dialog, error| {
+                dialog.child(
+                    div()
+                        .id("notes-error")
+                        .debug_selector(|| "notes-error".into())
+                        .role(Role::Alert)
+                        .px(px(16.))
+                        .py(px(6.))
+                        .text_color(theme.danger)
+                        .child(error.clone()),
+                )
+            })
+            .when_some(self.status, |dialog, status| {
+                dialog.child(
+                    div()
+                        .px(px(16.))
+                        .py(px(6.))
+                        .text_color(theme.muted_foreground)
+                        .child(status),
+                )
+            })
+            .child(match &self.screen {
+                Screen::Loading => div().p(px(16.)).child("Opening notes…").into_any_element(),
+                Screen::Failed => div()
+                    .p(px(16.))
+                    .child(
+                        button("notes-retry", "Retry")
+                            .on_click(cx.listener(|panel, _, window, cx| panel.load(window, cx))),
+                    )
+                    .into_any_element(),
+                Screen::Browse => self.browser(compact, cx),
+                Screen::Edit(editor) => self.editor(editor, busy, cx),
+                Screen::Compare(comparison) => self
+                    .comparison(comparison, compact, busy, cx)
+                    .into_any_element(),
+            })
     }
 }
 

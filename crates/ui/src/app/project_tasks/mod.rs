@@ -45,7 +45,8 @@ enum Intent {
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Placement {
-    Dialog,
+    Docked,
+    Parked,
     Background,
     ReturnPrompt(u64),
 }
@@ -75,7 +76,7 @@ pub(super) struct TaskPanel {
 
 impl TaskPanel {
     const fn minimized(&self) -> bool {
-        !matches!(self.placement, Placement::Dialog)
+        !matches!(self.placement, Placement::Docked)
     }
 
     fn selected_task(&self) -> Option<&ProjectTask> {
@@ -124,11 +125,11 @@ impl TaskPanel {
         self.run = None;
         self.confirmation = None;
         self.set_revision(self.latest(), cx);
-        if self.minimized() {
-            return;
-        }
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
+        if self.minimized() || !self.focus.contains_focused(window, cx) {
+            return;
+        }
         if self.view.page == Page::Board {
             self.focus_board(window, cx);
         } else if id.is_none() {
@@ -154,8 +155,27 @@ impl TaskPanel {
 
 impl MainView {
     pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.can_open_dialog(cx) {
+            return;
+        }
         let current = self.finder_project(cx);
+        if self.project_tasks.as_ref().is_some_and(|panel| {
+            panel.placement == Placement::Parked
+                && !panel.blocks_close(cx)
+                && current
+                    .as_ref()
+                    .is_some_and(|(_, root)| root != &panel.origin.1)
+        }) {
+            self.project_tasks = None;
+        }
+        self.hide_notes();
+
         if let Some(panel) = &mut self.project_tasks {
+            if panel.placement == Placement::Parked
+                && let Some((tab, _)) = &current
+            {
+                panel.origin.0 = *tab;
+            }
             if panel.minimized()
                 && let Some((tab, root)) = current
                 && root != panel.origin.1
@@ -169,10 +189,11 @@ impl MainView {
             self.restore_task(window, cx);
             return;
         }
-        let Some(origin) = current.filter(|_| self.can_open_dialog(cx)) else {
+        let Some(origin) = current else {
             return;
         };
         self.close_thread_find(false, window, cx);
+        self.dock.expanded = false;
         let input = cx.new(|cx| TextareaState::new(window, cx).rows(4));
         let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -197,7 +218,7 @@ impl MainView {
         self.project_tasks = Some(TaskPanel {
             view: BoardView::new(self.board_projects.contains(&origin.1), cx),
             origin,
-            placement: Placement::Dialog,
+            placement: Placement::Docked,
             focus,
             return_focus,
             input,

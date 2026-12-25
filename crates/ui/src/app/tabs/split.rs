@@ -179,7 +179,7 @@ impl MainView {
             return active;
         };
         let stacked =
-            split.stacked || size.width < MIN_PANE_WIDTH * 2. + px(2.) || self.tab.workbench_open;
+            split.stacked || size.width < MIN_PANE_WIDTH * 2. + px(2.) || self.dock_visible(cx);
         let content_height = size.height - WINDOW_CHROME_HEIGHT;
         let headers_only = stacked && content_height < MIN_PANE_HEIGHT * 2. + px(2.);
         let active_label = self.pane_heading(

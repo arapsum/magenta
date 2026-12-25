@@ -38,6 +38,7 @@ impl TaskPanel {
     pub(in crate::app::project_tasks) fn layout_bar(
         &self,
         compact: bool,
+        width: Pixels,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let count = self
@@ -69,7 +70,7 @@ impl TaskPanel {
                     })),
                 self.saving.is_none(),
             ));
-        } else if !compact {
+        } else if !compact || width >= px(480.) {
             row = row.child(
                 h_flex()
                     .gap(px(2.))
@@ -203,6 +204,8 @@ impl TaskPanel {
         h_flex()
             .id("kanban-columns")
             .debug_selector(|| "kanban-columns".into())
+            .track_scroll(&self.view.lanes)
+            .overflow_x_scroll()
             .items_stretch()
             .size_full()
             .min_h_0()
@@ -213,7 +216,7 @@ impl TaskPanel {
                 let handle = &self.view.scroll[i];
                 v_flex()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(207.))
                     .min_h_0()
                     .gap(px(8.))
                     .child(self.column_header(i, tasks.len(), false, cx))
@@ -233,6 +236,7 @@ impl TaskPanel {
                             .vertical_scrollbar(handle),
                     )
             }))
+            .horizontal_scrollbar(&self.view.lanes)
             .into_any_element()
     }
 
