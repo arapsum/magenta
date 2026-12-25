@@ -606,7 +606,27 @@ impl SidebarView {
             .gap(px(2.))
             .child(div().mb(px(10.)).child(self.search_button(cx)))
             .child(Self::new_chat_button(view.clone(), cx))
-            .child(Self::review_inbox_button(view.clone(), cx));
+            .child(Self::review_inbox_button(view.clone(), cx))
+            .child(
+                Self::navigation_button(
+                    "sidebar-agents",
+                    Icon::new(gpui_kit::assets::IconName::Bot),
+                    "Coding agents",
+                    cx,
+                )
+                .debug_selector(|| "sidebar-agents".into())
+                .on_click({
+                    let view = view.clone();
+                    move |_, _, cx| {
+                        view.update(cx, |_, cx| cx.emit(SidebarEvent::CodingAgents));
+                    }
+                }),
+            )
+            .children(
+                self.agents
+                    .iter()
+                    .map(|agent| agent.render(view.clone(), cx)),
+            );
         let mut content = v_flex().w_full().gap(px(3.)).child(controls).child(
             div()
                 .mx(px(4.))

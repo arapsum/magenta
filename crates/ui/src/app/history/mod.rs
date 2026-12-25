@@ -176,6 +176,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.fold_agents(window, cx);
         self.close_thread_find(false, window, cx);
         self.deferred_navigation = Some(navigation);
         // Invalidate pending reads immediately, including when a save must finish first.
@@ -485,6 +486,7 @@ impl MainView {
     pub(super) fn can_write(&self, cx: &Context<'_, Self>) -> bool {
         self.storage_ready.is_ready()
             && self.saved_provider_matches(cx)
+            && !self.coding_agents.visible()
             && self.activity.is_none()
             && self.operation == Operation::Idle
             && self.loading_conversation.is_none()

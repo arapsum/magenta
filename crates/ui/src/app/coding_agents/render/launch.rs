@@ -9,6 +9,9 @@ impl Launcher {
     ) -> AnyElement {
         let mut body = v_flex()
             .id("agent-setup")
+            .w_full()
+            .max_w(px(820.))
+            .mx_auto()
             .flex_1()
             .min_h_0()
             .min_w_0()

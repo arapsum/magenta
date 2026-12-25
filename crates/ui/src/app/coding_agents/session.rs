@@ -71,6 +71,10 @@ impl Session {
                     .update_in(cx, |main, window, cx| {
                         let desk = &mut main.coding_agents;
                         let visible = desk.visible() && desk.active == Some(id);
+                        let focused = desk
+                            .panel
+                            .as_ref()
+                            .is_some_and(|p| p.focus.contains_focused(window, cx));
                         let Some(session) = desk.sessions.iter_mut().find(|s| s.id == id) else {
                             return true;
                         };
@@ -93,7 +97,7 @@ impl Session {
                         if changed {
                             session.reset_answer(window, cx);
                         }
-                        if (changed || ended) && visible && !session.confirm_end {
+                        if (changed || ended) && visible && focused && !session.confirm_end {
                             session.focus(window, cx);
                         }
                         // A fresh idle connection may have no durable history yet.

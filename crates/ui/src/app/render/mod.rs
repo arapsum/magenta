@@ -33,6 +33,16 @@ impl MainView {
         window: &Window,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        if self.coding_agents.visible() {
+            let mut size = window.viewport_size();
+            size.width = self.panel_width(size.width, cx);
+            if !narrow && self.dock_visible(cx) {
+                size.width -= self.dock_width(window, cx);
+            }
+            if let Some(agent) = self.render_coding_agents(size, cx) {
+                return self.with_dock(agent, narrow, window, cx);
+            }
+        }
         let conversation = if self.tab.id.is_some() {
             self.tab.conversation.clone().into_any_element()
         } else {
@@ -68,6 +78,7 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let view = cx.entity();
+        let chat = !self.coding_agents.visible();
         div()
             .flex()
             .flex_col()
@@ -144,15 +155,18 @@ impl MainView {
                                                 ),
                                         )
                                     })
-                                    .when_some(self.render_archived_banner(cx), |this, banner| {
-                                        this.child(banner)
-                                    })
-                                    .when_some(self.branch_banner(cx), |this, banner| {
-                                        this.child(banner)
-                                    })
-                                    .when_some(self.render_thread_find(cx), |this, find| {
-                                        this.child(find)
-                                    })
+                                    .when_some(
+                                        chat.then(|| self.render_archived_banner(cx)).flatten(),
+                                        |this, banner| this.child(banner),
+                                    )
+                                    .when_some(
+                                        chat.then(|| self.branch_banner(cx)).flatten(),
+                                        |this, banner| this.child(banner),
+                                    )
+                                    .when_some(
+                                        chat.then(|| self.render_thread_find(cx)).flatten(),
+                                        |this, find| this.child(find),
+                                    )
                                     .child(content)
                                     .into_any_element(),
                                 gpui_kit::size(width, height),
@@ -396,10 +410,6 @@ impl MainView {
             .when_some(self.activity.as_ref(), |this, activity| {
                 this.child(activity.view.clone())
             })
-            .when_some(
-                self.render_coding_agents(viewport, cx),
-                gpui_kit::ParentElement::child,
-            )
             .when_some(self.render_session_board(viewport, cx), |this, board| {
                 this.child(board)
             })
@@ -414,6 +424,7 @@ impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
+        self.sync_agent_rows(cx);
         let compact_workbench = self.compact_workbench(window, cx);
         if self.tab.workbench_open
             && let Some(workbench) = &self.tab.workbench

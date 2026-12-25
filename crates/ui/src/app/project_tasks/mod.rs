@@ -478,10 +478,12 @@ impl MainView {
             && self.finder_project(cx).as_ref() == Some(&panel.origin)
             && self.can_open_dialog(cx)
         {
-            if let Some(focus) = panel.return_focus {
+            let folder = panel.origin.1.clone();
+            if let Some(focus) = &panel.return_focus {
                 focus.focus(window, cx);
             }
-            self.start_agent_setup(Some(panel.origin.1), draft, window, cx);
+            self.project_tasks = Some(panel);
+            self.start_agent_setup(Some(folder), draft, window, cx);
         } else {
             self.project_tasks = Some(panel);
         }

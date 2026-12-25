@@ -9,6 +9,7 @@ mod render;
 mod session;
 mod terminal;
 mod transcript;
+mod workspace;
 
 use gpui_kit::{App, Global, Pixels, ScrollHandle, Size, component::input::TextareaState};
 use magenta_agents::{
@@ -18,7 +19,7 @@ use magenta_agents::{
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::components::{MessageMarkdown, tabbable_button, visual::FloatingSurface as _};
+use crate::components::{MessageMarkdown, tabbable_button};
 use launcher::Launcher;
 use session::{Session, State};
 
@@ -228,6 +229,7 @@ impl MainView {
         {
             return false;
         }
+        self.reveal_agent(window, cx);
         self.coding_agents.active = None;
         if let Some(panel) = &self.coding_agents.panel {
             panel.focus.focus(window, cx);
@@ -246,6 +248,7 @@ impl MainView {
         if !self.coding_agents.visible() && !self.show_agents(window, cx) {
             return;
         }
+        self.reveal_agent(window, cx);
         let desk = &mut self.coding_agents;
         desk.active = None;
         desk.launcher = Some(Launcher::new(folder, draft, &desk.library, window, cx));
@@ -279,6 +282,7 @@ impl MainView {
         if let Some(launcher) = &mut self.coding_agents.launcher {
             launcher.verifying = None;
         }
+        self.reveal_agent(window, cx);
         self.coding_agents.active = Some(id);
         if let Some(session) = self.coding_agents.current() {
             session.unread = false;
@@ -287,7 +291,7 @@ impl MainView {
         cx.notify();
     }
 
-    fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(super) fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if let Some(panel) = self.coding_agents.panel.take() {
             if let Some(launcher) = &mut self.coding_agents.launcher {
                 launcher.verifying = None;

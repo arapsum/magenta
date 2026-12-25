@@ -67,6 +67,8 @@ impl ConversationActivity {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidebarEvent {
+    CodingAgents,
+    VisitAgent(u64),
     NewChat,
     OpenConversation(ConversationId),
     RenameConversation(ConversationId, String),

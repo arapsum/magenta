@@ -625,7 +625,9 @@ impl MainView {
     }
 
     fn focus_conversation_input(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.tab.conversation.read(cx).is_viewing_older_messages() {
+        if self.coding_agents.visible() {
+            self.coding_agents.focus(window, cx);
+        } else if self.tab.conversation.read(cx).is_viewing_older_messages() {
             self.focus_handle.focus(window, cx);
         } else {
             self.tab

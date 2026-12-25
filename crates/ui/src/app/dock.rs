@@ -31,6 +31,13 @@ impl MainView {
     }
 
     fn active_tool(&self, cx: &App) -> Option<Tool> {
+        if self.coding_agents.visible() && !self.agent_project_available(cx) {
+            return self
+                .notes
+                .as_ref()
+                .filter(|n| n.docked)
+                .map(|_| Tool::Notes);
+        }
         if self.visible_task_board().is_some() {
             return Some(Tool::Kanban);
         }
@@ -42,6 +49,11 @@ impl MainView {
             .as_ref()
             .filter(|_| self.tab.workbench_open)
             .map(|bench| Tool::Code(bench.read(cx).section()))
+    }
+
+    pub(super) fn agent_project_available(&self, cx: &App) -> bool {
+        self.finder_project(cx)
+            .is_some_and(|(_, root)| self.coding_agents.project_matches(&root))
     }
 
     fn choose_tool(&mut self, tool: Tool, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -64,7 +76,7 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let compact = width < px(470.);
-        let project = self.finder_project(cx).is_some();
+        let project = self.agent_project_available(cx);
         let mut bar = h_flex()
             .id("project-panel-tabs")
             .debug_selector(|| "project-panel-tabs".into())

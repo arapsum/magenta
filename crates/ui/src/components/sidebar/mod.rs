@@ -1,3 +1,5 @@
+mod agents;
+pub(crate) use agents::AgentRow;
 mod account_dropdown;
 mod account_menu;
 mod model;
@@ -57,6 +59,7 @@ const ACCOUNT_MENU_GAP: gpui_kit::Pixels = px(6.);
 struct CancelConversationRename;
 
 pub struct SidebarView {
+    pub(crate) agents: Vec<AgentRow>,
     collapsed: bool,
     conversations: Vec<ConversationSummary>,
     archived: Vec<ConversationSummary>,
@@ -92,6 +95,7 @@ impl SidebarView {
         ]);
         Self {
             collapsed: false,
+            agents: Vec::new(),
             conversations: Vec::new(),
             archived: Vec::new(),
             showing_archived: false,

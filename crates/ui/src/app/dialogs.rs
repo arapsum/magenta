@@ -5,7 +5,6 @@ impl MainView {
     pub(super) const fn has_dialog(&self) -> bool {
         self.review_inbox.is_some()
             || self.session_board_is_open()
-            || self.coding_agents.visible()
             || self.activity.is_some()
             || self.library.is_some()
             || self.worktrees.is_some()

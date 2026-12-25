@@ -153,6 +153,24 @@ impl MainView {
                     .text_size(px(15.))
                     .child("Coding agents"),
             )
+            .when(
+                self.agent_project_available(cx) && !self.dock_visible(cx),
+                |row| {
+                    row.child(tabbable_button(
+                        Button::new("agents-project")
+                            .debug_selector(|| "agents-project".into())
+                            .small()
+                            .ghost()
+                            .icon(Icon::new(Glyph::PanelRightOpen).small())
+                            .tooltip("Open project tools")
+                            .accessibility_label("Open project tools")
+                            .on_click(cx.listener(|main, _, w, cx| {
+                                main.open_workspace_section(WorkbenchSection::Files, w, cx)
+                            })),
+                        true,
+                    ))
+                },
+            )
             .when(session.is_some(), |row| {
                 row.child(button(
                     "agents-new",
@@ -173,18 +191,14 @@ impl MainView {
             .debug_selector(|| "coding-agents".into())
             .track_focus(&panel.focus)
             .tab_group()
-            .focus_trap("agent-focus", &panel.focus)
             .key_context("CodingAgents")
             .on_action(cx.listener(|main, _: &FoldAgents, w, cx| main.fold_agents(w, cx)))
             .on_action(cx.listener(|main, _: &SendToAgent, w, cx| main.agent_submit(w, cx)))
-            .role(Role::Dialog)
+            .role(Role::Group)
             .aria_label("Coding agents")
             .size_full()
             .min_w_0()
             .min_h_0()
-            .max_w(px(if session.is_some() { 960. } else { 680. }))
-            .max_h(px(if session.is_some() { 780. } else { 670. }))
-            .floating_panel(cx)
             .overflow_hidden()
             .text_size(px(13.))
             .child(title)
@@ -203,18 +217,7 @@ impl MainView {
                 )
             })
             .child(body);
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .occlude()
-                .flex()
-                .items_center()
-                .justify_center()
-                .p(px(if compact { 8. } else { 22. }))
-                .child(panel)
-                .into_any_element(),
-        )
+        Some(panel.into_any_element())
     }
 
     fn new_agent_here(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

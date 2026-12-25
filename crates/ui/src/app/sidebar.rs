@@ -9,6 +9,8 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         match event {
+            SidebarEvent::CodingAgents => self.open_coding_agents(window, cx),
+            SidebarEvent::VisitAgent(id) => self.visit_agent(*id, window, cx),
             SidebarEvent::NewChat => {
                 tracing::info!(operation = "sidebar.new_chat", "started a new chat");
                 self.navigate(None, window, cx);

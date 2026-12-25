@@ -46,6 +46,7 @@ mod temporary;
 mod thread_organization;
 mod titles;
 mod unread;
+mod workspace;
 mod workspace_review;
 mod worktrees;
 use magenta_application::{ConversationHistory, ProjectCatalog, RegenerateMessage, SendMessage};
