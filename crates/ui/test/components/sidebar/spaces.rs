@@ -123,13 +123,25 @@ fn open_site_menu(visual: &mut VisualTestContext) {
     click(visual, "project-more-/work/site");
 }
 
-fn choose_color(visual: &mut VisualTestContext, index: usize) {
+fn choose_color(visual: &mut VisualTestContext, label: &str) {
     open_site_menu(visual);
-    visual.update(|window, cx| {
-        let mut menu = window.within("popup-menu");
-        menu.hover(7_usize, cx);
-        menu.within("submenu").within("popup-menu").click(index, cx);
+    let target = visual.update(|window, _| {
+        window
+            .within("popup-menu")
+            .find_by_label("Project color")
+            .bounds()
+            .center()
     });
+    visual.simulate_mouse_move(target, None, Modifiers::default());
+    visual.run_until_parked();
+    let swatch = visual.update(|window, _| {
+        window
+            .within("submenu")
+            .find_by_label(label)
+            .bounds()
+            .center()
+    });
+    visual.simulate_click(swatch, Modifiers::default());
     visual.run_until_parked();
 }
 
@@ -158,7 +170,7 @@ fn hiding_and_restoring_a_project_preserves_its_color_pin_group_and_chats(cx: &m
         vec![conversation("/work/site", 42)],
     );
     let root = Path::new("/work/site");
-    choose_color(&mut visual, 1);
+    choose_color(&mut visual, "Blue");
     assert_eq!(
         fixture.0.lock().preferences[root].color,
         Some(ProjectColor::Blue)
@@ -166,8 +178,7 @@ fn hiding_and_restoring_a_project_preserves_its_color_pin_group_and_chats(cx: &m
     assert!(visual.debug_bounds("project-color-/work/site").is_some());
 
     open_site_menu(&mut visual);
-    visual.update(|window, cx| window.within("popup-menu").click(9_usize, cx));
-    visual.run_until_parked();
+    click_menu_item(&mut visual, "Hide from sidebar");
     assert!(visual.debug_bounds("project-row-/work/site").is_none());
     assert!(fixture.0.lock().preferences[root].hidden);
     sidebar.read_with(cx, |sidebar, _| {
@@ -187,7 +198,7 @@ fn hiding_and_restoring_a_project_preserves_its_color_pin_group_and_chats(cx: &m
     click(&mut visual, "project-disclosure-/work/site");
     assert!(visual.debug_bounds("sidebar-conversation-42").is_some());
 
-    choose_color(&mut visual, 0);
+    choose_color(&mut visual, "No color");
     assert_eq!(fixture.0.lock().preferences[root].color, None);
     assert!(visual.debug_bounds("project-color-/work/site").is_none());
 }

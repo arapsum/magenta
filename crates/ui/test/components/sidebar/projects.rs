@@ -53,10 +53,21 @@ fn click(visual: &mut VisualTestContext, selector: &'static str) {
     visual.run_until_parked();
 }
 
-fn click_site_action(visual: &mut VisualTestContext, index: usize) {
-    click(visual, "project-more-/work/site");
-    visual.update(|window, cx| window.within("popup-menu").click(index, cx));
+fn click_menu_item(visual: &mut VisualTestContext, label: &str) {
+    let target = visual.update(|window, _| {
+        window
+            .within("popup-menu")
+            .find_by_label(label)
+            .bounds()
+            .center()
+    });
+    visual.simulate_click(target, Modifiers::default());
     visual.run_until_parked();
+}
+
+fn click_site_action(visual: &mut VisualTestContext, label: &str) {
+    click(visual, "project-more-/work/site");
+    click_menu_item(visual, label);
 }
 
 #[gpui_kit::test]
@@ -263,7 +274,7 @@ fn project_menu_edits_display_name_without_changing_the_folder(cx: &mut TestAppC
     let sidebar = sidebar_slot.take().unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
-    click_site_action(&mut visual, 6);
+    click_site_action(&mut visual, "Rename display name…");
     assert!(visual.debug_bounds("project-editor").is_some());
     visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_input("  Web store  ");
@@ -281,14 +292,14 @@ fn project_menu_edits_display_name_without_changing_the_folder(cx: &mut TestAppC
         Some("Web store")
     );
 
-    click_site_action(&mut visual, 5);
+    click_site_action(&mut visual, "Pin project");
     assert!(fixture.0.lock().preferences[Path::new("/work/site")].pinned);
 
     click(&mut visual, "project-group-Client work");
     assert!(visual.debug_bounds("project-row-/work/site").is_some());
     assert!(fixture.0.lock().groups[0].collapsed);
 
-    click_site_action(&mut visual, 7);
+    click_site_action(&mut visual, "Reset display name");
     sidebar.read_with(cx, |sidebar, _| {
         assert_eq!(
             sidebar
