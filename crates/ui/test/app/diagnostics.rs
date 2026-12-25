@@ -9,7 +9,7 @@ use super::*;
 use crate::app::{
     AccountState,
     settings_window::SettingsDestination,
-    setup::{SetupItem, SetupPrimaryAction},
+    setup::{ProjectPicker, SetupItem, SetupPrimaryAction},
 };
 
 struct FixtureStore(PathBuf);
@@ -45,6 +45,7 @@ fn fixture_readiness() -> SetupReadiness {
         account: item(SetupItemState::Ready),
         models: item(SetupItemState::Ready),
         workspace: item(SetupItemState::Ready),
+        project_picker: ProjectPicker::Available,
         file_tools: item(SetupItemState::Ready),
         commands: item(SetupItemState::Unavailable),
         bubblewrap: item(SetupItemState::Ready),

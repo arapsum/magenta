@@ -67,6 +67,14 @@ pub fn setup_acknowledged(cx: &App) -> bool {
         .is_setup_acknowledged()
 }
 
+/// Acknowledging setup must not reapply the saved theme over a live theme switch.
+pub fn set_setup_acknowledged(acknowledged: bool, cx: &mut App) {
+    cx.global_mut::<SettingsGlobal>()
+        .values
+        .onboarding
+        .set_setup_acknowledged(acknowledged);
+}
+
 pub fn current(cx: &App) -> AppSettings {
     cx.global::<SettingsGlobal>().values.clone()
 }

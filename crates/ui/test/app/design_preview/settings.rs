@@ -102,7 +102,7 @@ fn failed_setup_reset_can_be_retried_from_settings(cx: &mut TestAppContext) {
 
 struct DelayedSetupSave {
     ports: Arc<TestPorts>,
-    first_save: Mutex<Option<futures_channel::oneshot::Receiver<()>>>,
+    first_save: Mutex<Option<futures_channel::oneshot::Receiver<bool>>>,
 }
 
 impl SettingsStore for DelayedSetupSave {
@@ -114,8 +114,12 @@ impl SettingsStore for DelayedSetupSave {
         let wait = self.first_save.lock().take();
         let ports = self.ports.clone();
         Box::pin(async move {
-            if let Some(wait) = wait {
-                wait.await.unwrap();
+            if let Some(wait) = wait
+                && wait.await.unwrap()
+            {
+                return Err(SettingsError::new(std::io::Error::other(
+                    "delayed write failed",
+                )));
             }
             SettingsStore::save(&*ports, settings).await
         })
@@ -163,7 +167,7 @@ fn delayed_setup_save_keeps_a_newer_appearance(cx: &mut TestAppContext) {
     futures_util::FutureExt::now_or_never(store.save(updated))
         .unwrap()
         .unwrap();
-    resume.send(()).unwrap();
+    resume.send(false).unwrap();
     cx.run_until_parked();
 
     let current = cx.update(|cx| crate::settings::current(cx));
@@ -171,6 +175,153 @@ fn delayed_setup_save_keeps_a_newer_appearance(cx: &mut TestAppContext) {
     assert!(!current.onboarding.is_setup_acknowledged());
     assert_eq!(current, *ports.settings.lock());
     view.read_with(cx, |main, cx| assert!(!main.setup_readiness(cx).saving));
+}
+
+#[gpui_kit::test]
+fn setup_dismissal_keeps_live_theme(cx: &mut TestAppContext) {
+    let (window, view) = super::super::setup(cx, Arc::new(TestPorts::default()));
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, window, cx| {
+        crate::theme::toggle(cx).unwrap();
+        assert!(!gpui_kit::component::Theme::global(cx).is_dark());
+        view.update(cx, |main, cx| main.acknowledge_setup(false, window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update(|cx| {
+        assert!(crate::settings::setup_acknowledged(cx));
+        assert!(!gpui_kit::component::Theme::global(cx).is_dark());
+    });
+}
+
+#[gpui_kit::test]
+fn setup_holds_appearance_writes_until_the_preference_settles(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let store = Arc::new(DelayedSetupSave {
+        ports: ports.clone(),
+        first_save: Mutex::new(None),
+    });
+    cx.update(|cx| view.update(cx, |main, _| main.settings_store = store.clone()));
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+
+    for fail in [true, false] {
+        let (resume, wait) = futures_channel::oneshot::channel();
+        *store.first_save.lock() = Some(wait);
+        cx.update_window(window.into(), |_, window, cx| {
+            view.update(cx, |main, cx| main.show_setup_on_new_chat(window, cx));
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(store.first_save.lock().is_none());
+        let before = ports.saved_settings.lock().len();
+        for name in ["settings-theme-light", "settings-theme-dark"] {
+            let center = visual.debug_bounds(name).unwrap().center();
+            visual.simulate_click(center, Modifiers::default());
+            visual.run_until_parked();
+        }
+        assert_eq!(ports.saved_settings.lock().len(), before);
+        if fail {
+            visual.simulate_keystrokes("home");
+            visual.run_until_parked();
+        }
+        resume.send(fail).unwrap();
+        cx.run_until_parked();
+        let current = cx.update(|cx| crate::settings::current(cx));
+        assert_eq!(current.onboarding.is_setup_acknowledged(), fail);
+        assert_eq!(
+            current.appearance,
+            if fail {
+                AppearanceMode::System
+            } else {
+                AppearanceMode::Dark
+            }
+        );
+        assert_eq!(current, *ports.settings.lock());
+        if fail {
+            visual.simulate_keystrokes("end");
+            visual.run_until_parked();
+            assert_eq!(ports.settings.lock().appearance, AppearanceMode::Dark);
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn setup_waits_for_an_earlier_settings_write(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let (resume, wait) = futures_channel::oneshot::channel();
+    let store = Arc::new(DelayedSetupSave {
+        ports: ports.clone(),
+        first_save: Mutex::new(Some(wait)),
+    });
+    cx.update(|cx| view.update(cx, |main, _| main.settings_store = store.clone()));
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    let light = visual.debug_bounds("settings-theme-light").unwrap();
+    visual.simulate_click(light.center(), Modifiers::default());
+    visual.run_until_parked();
+    assert!(store.first_save.lock().is_none());
+
+    cx.update_window(window.into(), |_, window, cx| {
+        view.update(cx, |main, cx| main.acknowledge_setup(false, window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    view.read_with(cx, |main, cx| assert!(main.setup_readiness(cx).saving));
+    resume.send(false).unwrap();
+    cx.run_until_parked();
+    let current = cx.update(|cx| crate::settings::current(cx));
+    assert!(current.onboarding.is_setup_acknowledged());
+    assert_eq!(current.appearance, AppearanceMode::Light);
+    assert_eq!(current, *ports.settings.lock());
+}
+
+#[gpui_kit::test]
+fn setup_folder_follows_active_composer_availability(cx: &mut TestAppContext) {
+    let (window, view) = super::super::setup(cx, Arc::new(TestPorts::default()));
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let composer = view.read_with(cx, |main, _| main.tab.composer.clone());
+    cx.update(|cx| {
+        composer.update(cx, |composer, cx| {
+            composer.set_agent_capability(AgentCapability::Files, cx);
+        });
+    });
+    let _settings = open_setup_settings(cx, window, &view);
+    for busy in [false, true, false] {
+        cx.update(|cx| composer.update(cx, |composer, cx| composer.set_generating(busy, cx)));
+        cx.run_until_parked();
+        view.read_with(cx, |main, cx| {
+            let expected = if busy {
+                crate::app::setup::ProjectPicker::Disabled
+            } else {
+                crate::app::setup::ProjectPicker::Available
+            };
+            assert_eq!(main.setup_readiness(cx).project_picker, expected);
+            assert_eq!(
+                main.settings_view
+                    .as_ref()
+                    .unwrap()
+                    .read(cx)
+                    .project_picker(),
+                expected
+            );
+        });
+    }
 }
 
 #[test]
@@ -186,6 +337,11 @@ fn export_setup_previews() {
             crate::settings::set_active_backend(backend, cx);
             crate::settings::update(|settings| settings.chat_backend = backend, cx);
             view.update(cx, |main, cx| {
+                if !backend.supports_projects() {
+                    main.tab.composer.update(cx, |composer, cx| {
+                        composer.set_agent_capability(AgentCapability::Unavailable, cx);
+                    });
+                }
                 let mut account = main.account_state.connected().unwrap().clone();
                 account.provider = ProviderId::new(provider);
                 account.email =
@@ -224,6 +380,16 @@ fn export_setup_previews() {
             assert!(main.setup_readiness(cx).error.is_some());
         });
         save(&mut cx, settings, &format!("{name}-setup-retry"));
+        for (busy, state) in [(true, "busy"), (false, "idle")] {
+            cx.update(|cx| {
+                view.update(cx, |main, cx| {
+                    main.tab
+                        .composer
+                        .update(cx, |composer, cx| composer.set_generating(busy, cx));
+                });
+            });
+            save(&mut cx, settings, &format!("{name}-setup-{state}"));
+        }
     }
 }
 

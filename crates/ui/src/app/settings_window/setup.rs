@@ -10,7 +10,9 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-use super::super::setup::{SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness};
+use super::super::setup::{
+    ProjectPicker, SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness,
+};
 use super::{SettingsWindow, SettingsWindowEvent, settings_page_header_style};
 
 pub(super) fn setup_page(
@@ -82,7 +84,9 @@ fn work_group(view: &Entity<SettingsWindow>, setup: &SetupReadiness) -> SettingG
         .items([
             status_setting(
                 workspace,
-                (setup.file_tools.state == SetupItemState::Ready).then_some(choose),
+                (setup.project_picker != ProjectPicker::Unsupported
+                    && setup.file_tools.state == SetupItemState::Ready)
+                    .then_some(choose),
                 view,
             ),
             status_setting(file_tools, None, view),
@@ -138,17 +142,17 @@ fn guidance_status(
 ) -> impl IntoElement {
     let detail = div().text_size(px(12.)).id("setup-guidance-status");
     if let Some(error) = error {
-        let message: gpui_kit::SharedString = format!(
-            "{}. Check settings.toml and retry. {}",
-            error.title, error.code
-        )
-        .into();
+        let message = format!("{}. Check settings.toml and retry.", error.title);
         return detail
             .debug_selector(|| "setup-guidance-error".into())
             .role(gpui_kit::Role::Alert)
-            .aria_label(message.clone())
+            .aria_label(format!("{message} {}", error.code))
             .text_color(cx.theme().danger)
-            .child(message);
+            .flex()
+            .flex_wrap()
+            .gap_x(px(4.))
+            .child(div().min_w_0().child(message))
+            .child(div().flex_none().whitespace_nowrap().child(error.code));
     }
 
     let message = if saving {
@@ -178,7 +182,8 @@ fn status_setting(
             SetupItemState::Attention => (IconName::TriangleAlert, cx.theme().warning),
             SetupItemState::Unavailable => (IconName::Info, cx.theme().muted_foreground),
         };
-        let action = action.map(|(id, label, event)| event_button(id, label, event, &action_view));
+        let action =
+            action.map(|(id, label, event)| event_button(id, label, event, &action_view, cx));
         h_flex()
             .id(item.title)
             .role(gpui_kit::Role::Group)
@@ -210,6 +215,7 @@ fn event_button(
     label: &'static str,
     event: SettingsWindowEvent,
     view: &Entity<SettingsWindow>,
+    cx: &App,
 ) -> Button {
     let event_view = view.clone();
     Button::new(id)
@@ -218,7 +224,11 @@ fn event_button(
         .label(label)
         .when(
             matches!(event, SettingsWindowEvent::ChooseWorkspace),
-            |button| button.accessibility_label("Choose a project folder"),
+            |button| {
+                button
+                    .accessibility_label("Choose a project folder")
+                    .disabled(view.read(cx).project_picker() != ProjectPicker::Available)
+            },
         )
         .on_click(move |_, _, cx| {
             event_view.update(cx, |_, cx| cx.emit(event));

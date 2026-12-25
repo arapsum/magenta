@@ -29,7 +29,10 @@ use self::{
     models::models_page,
     setup::setup_page,
 };
-use super::{AccountAction, AccountState, setup::SetupReadiness};
+use super::{
+    AccountAction, AccountState,
+    setup::{ProjectPicker, SetupReadiness},
+};
 use crate::{
     ErrorPresentation,
     components::{provider_icon, titlebar},
@@ -63,6 +66,7 @@ pub struct SettingsWindow {
     setup: SetupReadiness,
     destination: SettingsDestination,
     save_task: Option<Task<()>>,
+    deferred_save: bool,
     feedback: Option<SettingsFeedback>,
 }
 
@@ -106,6 +110,7 @@ impl SettingsWindow {
                 setup,
                 destination,
                 save_task: None,
+                deferred_save: false,
                 feedback: None,
             });
             view_slot.replace(Some(view.clone()));
@@ -135,8 +140,18 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    pub(super) const fn project_picker(&self) -> ProjectPicker {
+        self.setup.project_picker
+    }
+
     pub fn set_setup(&mut self, setup: SetupReadiness, cx: &mut Context<'_, Self>) {
         self.setup = setup;
+        // A successful setup write already includes intervening preferences.
+        // On failure, still save them with the original acknowledgement.
+        let deferred = !self.setup.saving && std::mem::take(&mut self.deferred_save);
+        if deferred && self.setup.error.is_some() {
+            self.persist(settings::current(cx), cx);
+        }
         cx.notify();
     }
 
@@ -175,7 +190,15 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    pub(super) const fn take_pending_save(&mut self) -> Option<Task<()>> {
+        self.save_task.take()
+    }
+
     fn persist(&mut self, value: AppSettings, cx: &Context<'_, Self>) {
+        if self.setup.saving {
+            self.deferred_save = true;
+            return;
+        }
         self.save_task.take();
         let store = Arc::clone(&self.store);
         self.save_task = Some(cx.spawn(async move |view, cx| {
@@ -298,7 +321,7 @@ impl SettingsWindow {
             .group(providers::choices(
                 view,
                 backend,
-                self.save_task.is_some(),
+                self.save_task.is_some() || self.setup.saving,
                 cx,
             ));
         if backend != magenta_core::ChatBackend::OpenAi {

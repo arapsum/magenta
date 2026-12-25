@@ -470,6 +470,9 @@ impl MainView {
         let mut subscriptions = vec![
             cx.observe_in(composer, window, move |main, composer, window, cx| {
                 main.sync_prompt_feedback(window, cx);
+                if main.tab.composer == composer {
+                    main.sync_project_picker(cx);
+                }
                 let has_draft = composer.read(cx).has_draft(cx);
                 if main.tab.id.is_none() || has_draft != draft_visible {
                     cx.notify();

@@ -14,7 +14,7 @@ use magenta_core::ConversationMode;
 
 use crate::app::{
     MainView,
-    setup::{SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness},
+    setup::{ProjectPicker, SetupItem, SetupItemState, SetupPrimaryAction, SetupReadiness},
 };
 use crate::components::prompt_input::PromptComposer;
 
@@ -250,22 +250,21 @@ fn render_project_checks(
         .child(render_setup_item(
             "setup-workspace",
             &setup.workspace,
-            crate::settings::active_backend(cx)
-                .supports_projects()
-                .then(|| {
-                    Button::new("setup-choose-workspace")
-                        .ghost()
-                        .small()
-                        .label("Choose…")
-                        .accessibility_label("Choose a project folder")
-                        .tooltip("Choose a project folder")
-                        .on_click(move |_, window, cx| {
-                            workspace_view.update(cx, |main, cx| {
-                                main.choose_project(window, cx);
-                            });
-                        })
-                        .into_any_element()
-                }),
+            (setup.project_picker != ProjectPicker::Unsupported).then(|| {
+                Button::new("setup-choose-workspace")
+                    .disabled(setup.project_picker != ProjectPicker::Available)
+                    .ghost()
+                    .small()
+                    .label("Choose…")
+                    .accessibility_label("Choose a project folder")
+                    .tooltip("Choose a project folder")
+                    .on_click(move |_, window, cx| {
+                        workspace_view.update(cx, |main, cx| {
+                            main.choose_project(window, cx);
+                        });
+                    })
+                    .into_any_element()
+            }),
             cx,
         ))
         .when(expanded, |this| {

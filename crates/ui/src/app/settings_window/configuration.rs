@@ -1,5 +1,5 @@
 use gpui_kit::component::{
-    ActiveTheme as _, IconName, Sizable as _, StyledExt as _,
+    ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     setting::{SettingGroup, SettingItem},
@@ -17,6 +17,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
         .title("Configuration")
         .description("Magenta keeps your preferences in an editable local TOML file.")
         .item(SettingItem::render(move |_, _, cx| {
+            let saving_setup = open_view.read(cx).setup.saving;
             let open_view = open_view.clone();
             let reload_view = reload_view.clone();
             let reset_view = reset_view.clone();
@@ -34,6 +35,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-open-file")
                         .primary()
                         .small()
+                        .disabled(saving_setup)
                         .icon(IconName::ExternalLink)
                         .label("Open file")
                         .on_click(move |_, _, cx| {
@@ -48,6 +50,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-reload")
                         .outline()
                         .small()
+                        .disabled(saving_setup)
                         .label("Reload")
                         .on_click(move |_, _, cx| {
                             reload_view.update(cx, SettingsWindow::reload);
@@ -61,6 +64,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                     Button::new("settings-reset")
                         .danger()
                         .small()
+                        .disabled(saving_setup)
                         .label("Reset")
                         .on_click(move |_, _, cx| {
                             reset_view.update(cx, SettingsWindow::reset);

@@ -36,6 +36,13 @@ impl SetupItem {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectPicker {
+    Unsupported,
+    Disabled,
+    Available,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SetupReadiness {
     pub(crate) acknowledged: bool,
@@ -44,6 +51,7 @@ pub struct SetupReadiness {
     pub(crate) account: SetupItem,
     pub(crate) models: SetupItem,
     pub(crate) workspace: SetupItem,
+    pub(crate) project_picker: ProjectPicker,
     pub(crate) file_tools: SetupItem,
     pub(crate) commands: SetupItem,
     pub(crate) bubblewrap: SetupItem,
@@ -108,6 +116,7 @@ impl MainView {
             },
             account,
             models,
+            project_picker: self.project_picker(cx),
             workspace: workspace.map_or_else(
                 || SetupItem {
                     title: "Project folder",
@@ -171,6 +180,25 @@ impl MainView {
         }
     }
 
+    fn project_picker(&self, cx: &App) -> ProjectPicker {
+        let composer = self.tab.composer.read(cx);
+        if !crate::settings::active_backend(cx).supports_projects() {
+            ProjectPicker::Unsupported
+        } else if composer.agent_capability().available() && composer.can_change_project() {
+            ProjectPicker::Available
+        } else {
+            ProjectPicker::Disabled
+        }
+    }
+
+    pub(super) fn sync_project_picker(&self, cx: &mut Context<'_, Self>) {
+        if let Some(view) = &self.settings_view
+            && view.read(cx).project_picker() != self.project_picker(cx)
+        {
+            self.sync_settings_setup(cx);
+        }
+    }
+
     pub(crate) fn sync_settings_setup(&self, cx: &mut Context<'_, Self>) {
         let Some(settings_view) = self.settings_view.as_ref() else {
             return;
@@ -203,11 +231,19 @@ impl MainView {
             return;
         }
 
+        // Finish any earlier Settings write before this window saves its snapshot.
+        let prior = self
+            .settings_view
+            .as_ref()
+            .and_then(|view| view.update(cx, |settings, _| settings.take_pending_save()));
         let mut next = crate::settings::current(cx);
         next.onboarding.set_setup_acknowledged(acknowledged);
         let store = Arc::clone(&self.settings_store);
         self.setup_error = None;
         self.setup_save_task = Some(cx.spawn_in(window, async move |view, window| {
+            if let Some(task) = prior {
+                task.await;
+            }
             let result = store.save(next.clone()).await;
             _ = view.update_in(window, |main, window, cx| {
                 main.setup_save_task = None;
@@ -226,7 +262,7 @@ impl MainView {
                             );
                             return;
                         }
-                        crate::settings::replace(next, cx);
+                        crate::settings::set_setup_acknowledged(acknowledged, cx);
                         main.sync_prompt_feedback(window, cx);
                         main.setup_error = None;
                         if focus_composer && !main.has_dialog() && !main.finder_open.is_open() {

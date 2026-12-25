@@ -272,6 +272,10 @@ for repeatable checks with synthetic data.
   clear it when the preference is saved. Expose progress and success
   as status text. If the theme changes during a delayed save, verify
   that both preferences survive in the window and on disk.
+  Keep the error reference on one line and the action level with
+  its heading across failure, retry and confirmation. Recheck the
+  folder picker when a reply starts, finishes or changes tabs. Only
+  offer project controls when the active provider supports them.
 
 The native tests check text and primary-action contrast of at least
 4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid
