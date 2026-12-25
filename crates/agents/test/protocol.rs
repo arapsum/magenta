@@ -16,6 +16,22 @@ fn start(transport: Transport) -> Protocol {
 }
 
 #[test]
+fn codex_waits_for_the_turn_id_before_applying_an_early_completion() {
+    let mut p = start(Transport::Codex);
+    p.phase = Phase::Running;
+    p.session = "t".into();
+    for id in ["old", "r", "late"] {
+        p.codex_update("turn/completed", &json!({"threadId":"t","turn":{"id":id,"status": if id == "r" {"completed"} else {"failed"}}}));
+    }
+    assert!(matches!(p.phase, Phase::Running));
+    p.codex_result(Request::Prompt, &json!({"turn":{"id":"r"}}))
+        .unwrap();
+    assert!(matches!(p.phase, Phase::Idle));
+    assert!(matches!(p.events.last(), Some(Event::Done("Complete"))));
+    assert!(p.early_completions.is_empty());
+}
+
+#[test]
 fn codex_never_reuses_an_unscoped_or_delayed_action_for_a_new_turn() {
     let mut p = start(Transport::Codex);
     p.phase = Phase::Running;
@@ -98,6 +114,10 @@ fn codex_streams_only_once_and_scopes_permissions_to_the_current_turn() {
     .unwrap();
     p.input(Input::Prompt("Hello".into())).unwrap();
     assert_eq!(p.outbox.last().unwrap()["params"]["effort"], "high");
+    // A previous completion can arrive while turn/start is outstanding.
+    p.receive(br#"{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"previous","status":"completed"}}}"#).unwrap();
+    assert!(matches!(p.phase, Phase::Running));
+    assert!(!p.events.iter().any(|e| matches!(e, Event::Done(_))));
     p.receive(br#"{"id":4,"result":{"turn":{"id":"r"}}}"#)
         .unwrap();
     p.receive(br#"{"method":"item/commandExecution/requestApproval","id":"x","params":{"threadId":"t","turnId":"other","command":"ls"}}"#).unwrap();

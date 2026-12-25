@@ -46,6 +46,7 @@ pub struct Protocol {
     resumable: bool,
     phase: Phase,
     turn: Option<String>,
+    early_completions: Vec<(String, &'static str)>,
     next: u64,
     requests: Vec<(u64, Request)>,
     pending: Vec<Pending>,
@@ -82,6 +83,7 @@ impl Protocol {
             resumable: codex,
             phase: Phase::Connecting,
             turn: None,
+            early_completions: Vec::new(),
             next: 0,
             requests: vec![],
             pending: vec![],
@@ -270,6 +272,7 @@ impl Protocol {
         self.phase = Phase::Idle;
         self.deadline = None;
         self.turn = None;
+        self.early_completions.clear();
         self.streamed = None;
         self.actions.clear();
         self.requests

@@ -64,8 +64,18 @@ impl Protocol {
                 self.efforts();
             }
             Request::Prompt => {
-                self.turn = Some(result["turn"]["id"].as_str().ok_or(BAD)?.to_owned());
-                if self.phase == Phase::Cancelling {
+                let id = result["turn"]["id"]
+                    .as_str()
+                    .filter(|id| !id.is_empty())
+                    .ok_or(BAD)?;
+                let completion = self
+                    .early_completions
+                    .drain(..)
+                    .find_map(|(turn, label)| (turn == id).then_some(label));
+                self.turn = Some(id.to_owned());
+                if let Some(label) = completion {
+                    self.finish(label);
+                } else if self.phase == Phase::Cancelling {
                     self.interrupt();
                 }
             }
@@ -137,14 +147,24 @@ impl Protocol {
             }
             "item/started" | "item/completed" => self.codex_item(method, p),
             "turn/completed" => {
-                if self.turn.as_ref().is_some_and(|id| p["turn"]["id"] != *id) {
+                let Some(id) = p["turn"]["id"].as_str().filter(|id| !id.is_empty()) else {
                     return;
-                }
-                self.finish(match p["turn"]["status"].as_str() {
+                };
+                let label = match p["turn"]["status"].as_str() {
                     Some("completed") => "Complete",
                     Some("interrupted") => "Stopped",
                     _ => "Turn failed. Check sign-in and model access.",
-                });
+                };
+                if self.turn.as_deref() == Some(id) {
+                    self.finish(label);
+                } else if self.turn.is_none() && id.len() <= 1024 {
+                    // A fast turn may complete before the start response identifies it.
+                    // Keep only recent IDs and terminal statuses, never payloads.
+                    if self.early_completions.len() == 8 {
+                        self.early_completions.remove(0);
+                    }
+                    self.early_completions.push((id.to_owned(), label));
+                }
             }
             "serverRequest/resolved" => self.resolved(&p["requestId"]),
             _ => (),
