@@ -16,8 +16,8 @@ enum Reply {
 }
 
 impl Reply {
-    fn result(&self, answer: &Answer) -> Value {
-        match self {
+    fn result(&self, answer: &Answer) -> Option<Value> {
+        Some(match self {
             Self::Permission { yes, no } => {
                 if matches!(answer, Answer::AllowOnce) {
                     yes.clone()
@@ -29,13 +29,14 @@ impl Reply {
                 Answer::Text(text) if choices.is_empty() || choices.contains(text) => {
                     json!({"action":"accept","content":{(key):text}})
                 }
-                _ => json!({"action":"decline"}),
+                Answer::Decline => json!({"action":"decline"}),
+                _ => return None,
             },
             Self::Question(key) => match answer {
                 Answer::Text(text) => json!({"answers":{(key):{"answers":[text]}}}),
                 _ => json!({"answers":{}}),
             },
-        }
+        })
     }
 }
 
@@ -81,6 +82,10 @@ impl Protocol {
             title,
             detail,
             question: !matches!(reply, Reply::Permission { .. }),
+            choices: match &reply {
+                Reply::Form { choices, .. } => choices.clone(),
+                _ => vec![],
+            },
         }));
         self.pending.push(Pending {
             serial,
@@ -91,9 +96,11 @@ impl Protocol {
     }
 
     pub(super) fn answer(&mut self, serial: u64, answer: &Answer) {
-        if let Some(pos) = self.pending.iter().position(|p| p.serial == serial) {
+        if let Some(pos) = self.pending.iter().position(|p| p.serial == serial)
+            && let Some(result) = self.pending[pos].reply.result(answer)
+        {
             let pending = self.pending.remove(pos);
-            self.write(json!({"id":pending.id,"result":pending.reply.result(answer)}));
+            self.write(json!({"id":pending.id,"result":result}));
             self.events.push(Event::Resolved(serial));
         }
     }

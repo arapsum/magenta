@@ -46,6 +46,8 @@ pub struct Decision {
     pub title: String,
     pub detail: String,
     pub question: bool,
+    /// Exact permitted text answers. Empty for free-form input and permissions.
+    pub choices: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

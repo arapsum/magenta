@@ -113,3 +113,37 @@ fn acp_never_falls_back_to_a_new_session_or_permanent_grants() {
     p.deadline = Some(Instant::now());
     assert!(p.check_timeout().is_err());
 }
+
+#[test]
+fn acp_form_typo_keeps_the_request_pending_until_corrected_or_declined() {
+    let mut p = start(Transport::Acp);
+    "a".clone_into(&mut p.session);
+    p.phase = Phase::Running;
+    let request = br#"{"jsonrpc":"2.0","id":"destination","method":"session/elicitation/create","params":{"sessionId":"a","mode":"form","message":"Destination","requestedSchema":{"type":"object","properties":{"target":{"type":"string","enum":["local","remote"]}}}}}"#;
+    for answer in [Answer::Text("local".into()), Answer::Decline] {
+        p.receive(request).unwrap();
+        let Some(Event::Decision(d)) = p.events.last() else {
+            panic!()
+        };
+        assert_eq!(d.choices, ["local", "remote"]);
+        let serial = d.serial;
+        let before = p.outbox.len();
+        p.input(Input::Answer {
+            serial,
+            answer: Answer::Text("lcoal".into()),
+        })
+        .unwrap();
+        assert_eq!(p.pending.len(), 1);
+        assert_eq!(p.outbox.len(), before);
+        let declined = matches!(answer, Answer::Decline);
+        p.input(Input::Answer { serial, answer }).unwrap();
+        assert!(p.pending.is_empty());
+        let value = &p.outbox[before]["result"];
+        if declined {
+            assert_eq!(value["action"], "decline");
+        } else {
+            assert_eq!(value["action"], "accept");
+            assert_eq!(value["content"]["target"], "local");
+        }
+    }
+}
