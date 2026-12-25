@@ -11,6 +11,67 @@ use crate::{
 
 pub use vt100::{Color, Parser, Screen};
 
+/// Screen replies for full-screen CLIs that probe the cursor and terminal
+/// during startup. No clipboard, device identity or host data is exposed.
+#[derive(Default)]
+pub struct Replies(Vec<u8>);
+
+impl Replies {
+    /// Drain the replies for one block of terminal output.
+    pub fn take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.0)
+    }
+
+    fn push(&mut self, bytes: &[u8]) {
+        if self.0.len() + bytes.len() <= 4096 {
+            self.0.extend_from_slice(bytes);
+        }
+    }
+}
+
+impl vt100::Callbacks for Replies {
+    fn unhandled_csi(
+        &mut self,
+        screen: &mut Screen,
+        prefix: Option<u8>,
+        intermediate: Option<u8>,
+        params: &[&[u16]],
+        code: char,
+    ) {
+        if prefix.is_some() || intermediate.is_some() {
+            return;
+        }
+        match (code, params) {
+            ('n', [[6]]) => {
+                let (row, col) = screen.cursor_position();
+                self.push(format!("\x1b[{};{}R", row + 1, col + 1).as_bytes());
+            }
+            ('n', [[5]]) => self.push(b"\x1b[0n"),
+            ('c', [] | [[0]]) => self.push(b"\x1b[?1;2c"),
+            _ => (),
+        }
+    }
+
+    fn unhandled_osc(&mut self, _: &mut Screen, params: &[&[u8]]) {
+        match params {
+            [b"10", b"?"] => self.push(b"\x1b]10;rgb:e5e5/e5e5/eaea\x1b\\"),
+            [b"11", b"?"] => self.push(b"\x1b]11;rgb:1212/1212/1616\x1b\\"),
+            _ => (),
+        }
+    }
+}
+
+/// The interactive screen used by a Magenta terminal session.
+#[must_use]
+pub fn display() -> Parser<Replies> {
+    Parser::new_with_callbacks(
+        Parser::DEFAULT_ROWS,
+        Parser::DEFAULT_COLS,
+        2000,
+        Replies::default(),
+    )
+}
+
 pub(crate) fn run(worker: &Worker, launch: &Launch) -> Result<(), ()> {
     let pty = native_pty_system().openpty(size(24, 80)).map_err(|_| ())?;
     let mut cmd = CommandBuilder::new(launch.executable());

@@ -164,6 +164,46 @@ fn terminal_has_a_controlling_tty_and_reports_size_and_keys() {
 }
 
 #[test]
+fn terminal_answers_cursor_probes_without_forwarding_clipboard_data() {
+    let mut display = terminal::display();
+    display.process(b"abc\x1b[6");
+    display.process(b"n\x1b[c\x1b]52;c;?\x07\x1b]52;c;eA==\x07");
+    assert_eq!(display.callbacks_mut().take(), b"\x1b[1;4R\x1b[?1;2c");
+    display.process(b"\x1b]11;?\x07");
+    assert!(display.callbacks_mut().take().starts_with(b"\x1b]11;rgb:"));
+    display.process(&b"\x1b[6n".repeat(2000));
+    assert!(display.callbacks_mut().take().len() <= 4096);
+}
+
+#[test]
+#[ignore = "requires an installed terminal CLI and isolated home"]
+fn installed_agent_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    let index = std::env::var("MAGENTA_TEST_AGENT")
+        .unwrap()
+        .parse::<usize>()
+        .unwrap();
+    let cmd = builtins()[index].prepare(dir.path()).unwrap();
+    assert_eq!(cmd.profile().transport, Transport::Terminal);
+    let (control, rx) = connect(cmd, None);
+    expect_ready(&rx);
+    let display = std::cell::RefCell::new(terminal::display());
+    until(&rx, |event| {
+        let mut display = display.borrow_mut();
+        if let Event::Output(bytes) = event {
+            display.process(bytes);
+            let reply = display.callbacks_mut().take();
+            if !reply.is_empty() {
+                control.send(Input::Keys(reply)).unwrap();
+            }
+        }
+        display.screen().contents().trim().len() >= 40
+    });
+    control.end();
+    until(&rx, |e| matches!(e, Event::Exited));
+}
+
+#[test]
 fn malformed_and_oversized_frames_close_and_never_echo_raw_output() {
     let dir = tempfile::tempdir().unwrap();
     for script in ["echo secret_data", "head -c 1048577 /dev/zero"] {
