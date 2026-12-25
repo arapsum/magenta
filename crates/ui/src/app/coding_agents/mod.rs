@@ -46,6 +46,16 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
     cx.bind_keys([
         KeyBinding::new("escape", FoldAgents, scope),
         KeyBinding::new(
+            "pageup",
+            gpui_kit::component::input::MovePageUp,
+            Some("AgentDecision"),
+        ),
+        KeyBinding::new(
+            "pagedown",
+            gpui_kit::component::input::MovePageDown,
+            Some("AgentDecision"),
+        ),
+        KeyBinding::new(
             "alt-g",
             SwitchAgentView,
             Some("TerminalSession || (TerminalSession > Input)"),
@@ -66,6 +76,7 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 pub(super) struct Desk {
     panel: Option<Panel>,
     launcher: Option<Launcher>,
+    interrupted: Option<Box<Launcher>>,
     active: Option<u64>,
     next: u64,
     sessions: Vec<Session>,
@@ -143,6 +154,14 @@ impl Desk {
         })
     }
 
+    // Leaving an unconfirmed replacement keeps the original input entity,
+    // its folder, review and any unsaved custom profile fields.
+    fn keep_launcher(&mut self) {
+        if let Some(original) = self.interrupted.take() {
+            self.launcher = Some(*original);
+        }
+    }
+
     pub fn using_folder(&self, folder: &Path) -> bool {
         self.sessions
             .iter()
@@ -205,6 +224,7 @@ impl MainView {
             return;
         }
         desk.launcher = None;
+        desk.interrupted = None;
         desk.panel = None;
         if desk.sessions.is_empty() && desk.saving.is_none() {
             return;
@@ -238,8 +258,16 @@ impl MainView {
             return false;
         }
         self.reveal_agent(window, cx);
-        self.coding_agents.active = None;
-        if let Some(panel) = &self.coding_agents.panel {
+        let desk = &mut self.coding_agents;
+        desk.keep_launcher();
+        desk.active = None;
+        if let Some(form) = &mut desk.launcher
+            && form.review.is_none()
+            && form.custom.is_none()
+        {
+            form.discover(&desk.library);
+        }
+        if let Some(panel) = &desk.panel {
             panel.focus.focus(window, cx);
         }
         cx.notify();
@@ -259,6 +287,16 @@ impl MainView {
         self.reveal_agent(window, cx);
         let desk = &mut self.coding_agents;
         desk.active = None;
+        desk.keep_launcher();
+        if let Some(mut old) = desk.launcher.take()
+            && (old.review.is_some()
+                || old.custom.is_some()
+                || old.build.is_some()
+                || !old.draft.read(cx).value().is_empty())
+        {
+            old.verifying = None;
+            desk.interrupted = Some(Box::new(old));
+        }
         desk.launcher = Some(Launcher::new(folder, draft, &desk.library, window, cx));
         if let Some(panel) = &desk.panel {
             panel.focus.focus(window, cx);
@@ -287,6 +325,7 @@ impl MainView {
         if !self.coding_agents.visible() && !self.show_agents(window, cx) {
             return;
         }
+        self.coding_agents.keep_launcher();
         if let Some(launcher) = &mut self.coding_agents.launcher {
             launcher.verifying = None;
         }
@@ -301,6 +340,7 @@ impl MainView {
 
     pub(super) fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if let Some(panel) = self.coding_agents.panel.take() {
+            self.coding_agents.keep_launcher();
             if let Some(launcher) = &mut self.coding_agents.launcher {
                 launcher.verifying = None;
             }

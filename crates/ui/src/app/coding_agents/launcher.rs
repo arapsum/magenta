@@ -213,6 +213,9 @@ impl MainView {
     }
 
     pub(super) fn confirm_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.coding_agents.interrupted.is_some() {
+            return;
+        }
         let Some(form) = &mut self.coding_agents.launcher else {
             return;
         };

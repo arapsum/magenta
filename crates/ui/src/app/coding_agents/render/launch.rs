@@ -18,6 +18,11 @@ impl Launcher {
             .overflow_y_scroll()
             .gap(px(12.))
             .p(px(if compact { 12. } else { 18. }));
+        if let Some(original) = &desk.interrupted {
+            return body
+                .child(self.replacement(original, cx))
+                .into_any_element();
+        }
         if let Some(error) = &self.error {
             body = body.child(
                 div()
@@ -101,6 +106,57 @@ impl Launcher {
         .into_any_element()
     }
 
+    fn replacement(&self, original: &Self, cx: &Context<'_, MainView>) -> AnyElement {
+        let heading = "Replace your launch draft?";
+        let folder = |form: &Self| {
+            form.folder.as_deref().map_or_else(
+                || "No folder selected".to_owned(),
+                |path| path.display().to_string(),
+            )
+        };
+        let current = format!("Current folder · {}", folder(original));
+        let next = format!("New folder · {}", folder(self));
+        let detail = "Replacing the draft discards unsaved text and launch settings.";
+        v_flex()
+            .id("agent-replacement")
+            .role(Role::Group)
+            .aria_label(format!("{heading} {current}. {next}. {detail}"))
+            .gap(px(8.))
+            .min_w_0()
+            .flex_none()
+            .child(section(heading))
+            .child(hint(current, cx))
+            .child(hint(next, cx))
+            .child(hint(detail, cx).text_color(cx.theme().warning))
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .child(button(
+                        "agent-keep",
+                        "Keep draft",
+                        true,
+                        true,
+                        cx,
+                        |main, w, cx| {
+                            main.resume_agent_setup(w, cx);
+                        },
+                    ))
+                    .child(button(
+                        "agent-replace",
+                        "Replace draft",
+                        false,
+                        true,
+                        cx,
+                        |main, w, cx| {
+                            main.coding_agents.interrupted = None;
+                            main.resume_agent_setup(w, cx);
+                        },
+                    )),
+            )
+            .into_any_element()
+    }
+
     fn profile_list(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let mut list = v_flex()
             .flex_none()
@@ -146,6 +202,16 @@ impl Launcher {
             )))
             .child(
                 v_flex()
+                    .id("agent-launch-summary")
+                    .role(Role::Group)
+                    .aria_label(format!(
+                        "{heading} {} · {}. Executable {}. Arguments {args}. Working folder {}. {}",
+                        p.name,
+                        p.transport.label(),
+                        launch.executable().display(),
+                        launch.folder().display(),
+                        resume.map_or_else(String::new, |b| format!("Session {}", b.session)),
+                    ))
                     .flex_none()
                     .p(px(12.))
                     .gap(px(5.))
@@ -166,6 +232,11 @@ impl Launcher {
             )
             .child(
                 div()
+                    .id("agent-launch-warning")
+                    .role(Role::Note)
+                    .aria_label(format!(
+                        "Only start agents and open folders you trust. {warning}"
+                    ))
                     .text_color(cx.theme().warning)
                     .child("Only start agents and open folders you trust."),
             )
@@ -177,13 +248,14 @@ impl Launcher {
                             .w_full()
                             .aria_label("Optional first message"),
                     )
-                    .child(hint(
+                    .child(launch_note(
+                        "agent-first-message-note",
                         "You can edit this draft after connecting. Starting won’t send it.",
                         cx,
                     ))
             })
             .when(terminal && !self.draft.read(cx).value().is_empty(), |col| {
-                col.child(hint(copy, cx))
+                col.child(launch_note("agent-copy-note", copy, cx))
             })
             .child(
                 h_flex()
@@ -201,6 +273,14 @@ impl Launcher {
             )
             .into_any_element()
     }
+}
+
+fn launch_note(id: &'static str, text: &'static str, cx: &App) -> AnyElement {
+    hint(text, cx)
+        .id(id)
+        .role(Role::Note)
+        .aria_label(text)
+        .into_any_element()
 }
 
 fn tab(terminal: bool, current: bool, cx: &Context<'_, MainView>) -> AnyElement {
