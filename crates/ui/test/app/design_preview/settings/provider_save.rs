@@ -178,7 +178,7 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
     let handle = open_appearance(cx, window, &view);
     let mut visual = VisualTestContext::from_window(handle.into(), cx);
     ports.fail_settings_save.store(true, Ordering::SeqCst);
-    visual.simulate_resize(size(px(720.), px(1100.)));
+    visual.simulate_resize(size(px(640.), px(480.)));
     visual.run_until_parked();
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
@@ -195,7 +195,7 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
         });
         visual.simulate_input(query);
         visual.run_until_parked();
-        visual.update(|w, cx| w.click(id, cx));
+        visual.update(|w, cx| activate(w, id, cx));
         visual.run_until_parked();
         assert!(visual.debug_bounds("settings-retry-save").is_some());
         assert!(visual.debug_bounds("settings-save-error").is_some());
@@ -206,10 +206,24 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
     }
     assert!(cx.read_from_clipboard().and_then(|c| c.text()).is_some());
     ports.fail_settings_save.store(false, Ordering::SeqCst);
-    visual.update(|w, cx| w.click("settings-retry-save", cx));
+    visual.update(|w, cx| activate(w, "settings-retry-save", cx));
     visual.run_until_parked();
     assert!(visual.debug_bounds("settings-save-error").is_none());
     assert_eq!(ports.settings.lock().appearance, AppearanceMode::Light);
+}
+
+fn activate(w: &mut gpui_kit::Window, id: &'static str, cx: &mut gpui_kit::App) {
+    for _ in 0..16 {
+        w.press("tab", cx);
+        if w.try_find(id)
+            .is_some_and(|button| button.focused() == Some(true))
+        {
+            assert!(w.find(id).visible(), "{id} offscreen");
+            w.press("enter", cx);
+            return;
+        }
+    }
+    panic!("Tab did not reach {id}");
 }
 
 #[test]
@@ -233,23 +247,55 @@ fn export_settings_recovery_previews() {
             w.resize(size(px(640.), px(480.)));
             w.bounds_changed(cx);
             w.render_frame(cx);
-            let p = point(px(90.), px(23.));
-            w.pointer_move(p, None, cx);
-            w.pointer_down(p, gpui_kit::MouseButton::Left, cx);
-            w.pointer_up(p, gpui_kit::MouseButton::Left, cx);
-            let mut key = gpui_kit::Keystroke::parse("d").unwrap();
-            key.key_char = Some("diagnostic summary".into());
-            w.dispatch_keystroke(key, cx);
         })
         .unwrap();
-        save(&mut cx, settings, &format!("{theme}-diagnostics-unsaved"));
-        cx.update_window(settings.into(), |_, w, cx| {
-            w.resize(size(px(640.), px(650.)));
-            w.bounds_changed(cx);
-            w.render_frame(cx);
-            w.click("settings-copy-diagnostics", cx);
-        })
-        .unwrap();
-        save(&mut cx, settings, &format!("{theme}-diagnostics-copied"));
+        for (query, id, capture) in [
+            ("settings file", "settings-open-file", "file-error"),
+            (
+                "diagnostic summary",
+                "settings-copy-diagnostics",
+                "diagnostics-copied",
+            ),
+        ] {
+            cx.update_window(settings.into(), |_, w, cx| {
+                let p = point(px(90.), px(23.));
+                w.pointer_move(p, None, cx);
+                w.pointer_down(p, gpui_kit::MouseButton::Left, cx);
+                w.pointer_up(p, gpui_kit::MouseButton::Left, cx);
+                w.press(
+                    if cfg!(target_os = "macos") {
+                        "cmd-a"
+                    } else {
+                        "ctrl-a"
+                    },
+                    cx,
+                );
+                let mut key = gpui_kit::Keystroke::parse("d").unwrap();
+                key.key_char = Some(query.into());
+                w.dispatch_keystroke(key, cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            if id == "settings-copy-diagnostics" {
+                save(&mut cx, settings, &format!("{theme}-diagnostics-unsaved"));
+            }
+            cx.update_window(settings.into(), |_, w, cx| activate(w, id, cx))
+                .unwrap();
+            save(&mut cx, settings, &format!("{theme}-{capture}"));
+        }
     }
+}
+
+#[gpui_kit::test]
+fn setup_provider_selection_accepts_tab_and_enter(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let (window, view) = super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let handle = open_appearance(cx, window, &view);
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    show_providers(&mut visual);
+    visual.update(|w, cx| activate(w, "settings-provider-anthropic", cx));
+    visual.run_until_parked();
+    assert_eq!(ports.settings.lock().chat_backend, ChatBackend::Anthropic);
 }

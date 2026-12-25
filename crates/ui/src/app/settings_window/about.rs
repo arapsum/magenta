@@ -15,6 +15,7 @@ use gpui_kit::{
 
 use super::{SettingsFeedback, SettingsWindow, settings_page_header_style};
 use crate::app::setup::{SetupItemState, SetupReadiness};
+use crate::components::tabbable_button;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const ALPHA_PLATFORM: &str = "Ubuntu 24.04 · Wayland and X11";
@@ -177,6 +178,7 @@ fn location_setting(
     );
     SettingItem::render(move |_, _, cx| {
         let path = path.clone();
+        let enabled = path.is_some();
         let view = view.clone();
         v_flex()
             .w_full()
@@ -196,7 +198,7 @@ fn location_setting(
                     .text_color(cx.theme().muted_foreground)
                     .child(display.clone()),
             )
-            .child(
+            .child(tabbable_button(
                 Button::new(kind.id())
                     .debug_selector(move || kind.id().into())
                     .outline()
@@ -211,7 +213,8 @@ fn location_setting(
                             });
                         }
                     }),
-            )
+                enabled,
+            ))
     })
     .keywords([kind.label(), kind.action()])
 }
@@ -235,6 +238,32 @@ fn diagnostics_group(view: &Entity<SettingsWindow>, summary: String) -> SettingG
                         .child("Review this summary before sharing it. You choose what to paste into the public GitHub report."),
                 )
                 .child(
+                    h_flex()
+                        .w_full()
+                        .flex_wrap()
+                        .gap(px(8.))
+                        .child(tabbable_button(Button::new("settings-copy-diagnostics")
+                            .debug_selector(|| "settings-copy-diagnostics".into())
+                            .outline()
+                            .small()
+                            .icon(IconName::Copy)
+                            .label("Copy diagnostics")
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                                view.update(cx, |settings, cx| {
+                                    settings.feedback = Some(SettingsFeedback::Notice("Copied diagnostic summary.".to_owned()));
+                                    cx.notify();
+                                });
+                            }), true))
+                        .child(tabbable_button(Button::new("settings-report-problem")
+                            .debug_selector(|| "settings-report-problem".into())
+                            .outline()
+                            .small()
+                            .icon(IconName::ExternalLink)
+                            .label("Report a problem")
+                            .on_click(|_, _, cx| cx.open_url(ISSUE_FORMS)), true)),
+                )
+                .child(
                     div()
                         .id("settings-diagnostic-preview")
                         .debug_selector(|| "settings-diagnostic-preview".into())
@@ -247,32 +276,6 @@ fn diagnostics_group(view: &Entity<SettingsWindow>, summary: String) -> SettingG
                         .text_size(px(12.))
                         .line_height(px(18.))
                         .child(summary.clone()),
-                )
-                .child(
-                    h_flex()
-                        .w_full()
-                        .flex_wrap()
-                        .gap(px(8.))
-                        .child(Button::new("settings-copy-diagnostics")
-                            .debug_selector(|| "settings-copy-diagnostics".into())
-                            .outline()
-                            .small()
-                            .icon(IconName::Copy)
-                            .label("Copy diagnostics")
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
-                                view.update(cx, |settings, cx| {
-                                    settings.feedback = Some(SettingsFeedback::Notice("Copied diagnostic summary.".to_owned()));
-                                    cx.notify();
-                                });
-                            }))
-                        .child(Button::new("settings-report-problem")
-                            .debug_selector(|| "settings-report-problem".into())
-                            .outline()
-                            .small()
-                            .icon(IconName::ExternalLink)
-                            .label("Report a problem")
-                            .on_click(|_, _, cx| cx.open_url(ISSUE_FORMS))),
                 )
         }).keywords(["diagnostic summary", "report a problem", "feedback"]),
     )

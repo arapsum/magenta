@@ -8,6 +8,7 @@ use gpui_kit::component::{
 use gpui_kit::{App, Entity, IntoElement, ParentElement as _, Styled as _, div, px};
 
 use super::SettingsWindow;
+use crate::components::tabbable_button;
 
 pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup {
     let open_view = view.clone();
@@ -43,6 +44,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                             .on_click(move |_, _, cx| {
                                 open_view.update(cx, SettingsWindow::open_settings_file);
                             }),
+                        !saving,
                         cx,
                     ))
                     .child(configuration_divider(cx))
@@ -57,6 +59,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                             .on_click(move |_, _, cx| {
                                 reload_view.update(cx, SettingsWindow::reload);
                             }),
+                        !saving,
                         cx,
                     ))
                     .child(configuration_divider(cx))
@@ -71,6 +74,7 @@ pub(super) fn configuration_group(view: &Entity<SettingsWindow>) -> SettingGroup
                             .on_click(move |_, _, cx| {
                                 reset_view.update(cx, SettingsWindow::reset);
                             }),
+                        !saving,
                         cx,
                     ))
                     .into_any_element()
@@ -83,6 +87,7 @@ fn configuration_row(
     title: &'static str,
     description: &'static str,
     action: Button,
+    enabled: bool,
     cx: &App,
 ) -> impl IntoElement {
     h_flex()
@@ -104,7 +109,7 @@ fn configuration_row(
                         .child(description),
                 ),
         )
-        .child(action)
+        .child(tabbable_button(action, enabled))
 }
 
 fn configuration_divider(cx: &App) -> impl IntoElement {

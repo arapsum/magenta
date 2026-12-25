@@ -12,6 +12,7 @@ use gpui_kit::{
 use magenta_core::ChatBackend;
 
 use super::{SettingsWindow, SettingsWindowEvent, SetupReadiness};
+use crate::components::tabbable_button;
 use crate::{backend, settings};
 
 pub(super) fn choices(
@@ -74,7 +75,7 @@ pub(super) fn choices(
                                 .child(backend::description(choice)),
                         ),
                 )
-                .child(
+                .child(tabbable_button(
                     Button::new(format!("settings-provider-{id}"))
                         .debug_selector(move || format!("settings-provider-{id}"))
                         .outline()
@@ -87,7 +88,8 @@ pub(super) fn choices(
                                 settings.select_provider(choice, cx);
                             });
                         }),
-                )
+                    choice != selected && !saving,
+                ))
                 .into_any_element()
         }));
     }
@@ -118,7 +120,7 @@ pub(super) fn preview_status(
                         .text_color(cx.theme().muted_foreground)
                         .child(detail.clone()),
                 )
-                .child(
+                .child(tabbable_button(
                     Button::new("settings-reload-provider")
                         .outline()
                         .with_size(options.size())
@@ -126,7 +128,8 @@ pub(super) fn preview_status(
                         .on_click(move |_, _, cx| {
                             view.update(cx, |_, cx| cx.emit(SettingsWindowEvent::ReloadModels));
                         }),
-                )
+                    true,
+                ))
                 .into_any_element()
         }))
 }
