@@ -24,6 +24,7 @@ enum SessionTarget {
         key: u64,
         conversation: Option<ConversationId>,
     },
+    Agent(u64),
     Review(ReviewTarget),
     Conversation(ConversationId),
 }
@@ -40,6 +41,7 @@ impl SessionTarget {
                 ..
             }
             | Self::Conversation(id) => ("session-conversation", id.0),
+            Self::Agent(id) => ("session-agent", id),
             Self::Review(target) => ("session-conversation", target.conversation.0),
         }
     }
@@ -76,7 +78,8 @@ impl MainView {
     }
 
     pub(in crate::app) fn has_attention(&self) -> bool {
-        self.storage_ready.is_ready() && self.response_runs.has_attention()
+        self.coding_agents.attention().is_some()
+            || (self.storage_ready.is_ready() && self.response_runs.has_attention())
     }
 
     pub(in crate::app) fn can_prepare_multi_chat_drafts(&self, cx: &App) -> bool {
@@ -142,6 +145,10 @@ impl MainView {
         if !self.can_open_dialog(cx) || !self.has_attention() {
             return;
         }
+        if let Some(id) = self.coding_agents.attention() {
+            self.visit_agent(id, window, cx);
+            return;
+        }
         let items = self.response_runs.inbox_items();
         let mut pending = items.iter().filter(|item| item.state.needs_attention());
         let first = pending.clone().next();
@@ -172,6 +179,7 @@ impl MainView {
         }
         self.close_session_board(window, cx);
         match target {
+            SessionTarget::Agent(id) => self.visit_agent(id, window, cx),
             SessionTarget::Review(target) => self.visit_review_target(target, window, cx),
             SessionTarget::Tab { key, .. } => {
                 self.start_navigation(Navigation::SelectTab(key), window, cx);
@@ -182,6 +190,27 @@ impl MainView {
 
     fn session_rows(&self, cx: &App) -> Vec<SessionRow> {
         let mut rows = Vec::new();
+        rows.extend(self.coding_agents.rows().map(|s| SessionRow {
+            title: format!(
+                "{} · {}",
+                s.name,
+                s.folder.file_name().unwrap_or_default().to_string_lossy()
+            ),
+            project: Some(s.folder.to_owned()),
+            target: SessionTarget::Agent(s.id),
+            group: if s.attention {
+                SessionGroup::Attention
+            } else if s.busy {
+                SessionGroup::InProgress
+            } else if s.unread {
+                SessionGroup::Unread
+            } else {
+                SessionGroup::Idle
+            },
+            status: s.status,
+            active: false,
+            closed: false,
+        }));
         let mut seen = HashSet::new();
         for item in self.response_runs.inbox_items() {
             let id = item.target.conversation;

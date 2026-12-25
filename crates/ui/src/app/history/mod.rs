@@ -593,6 +593,7 @@ impl MainView {
         // A pending preparation must not create a new run after shutdown has begun.
         self.operation_task.take();
         self.temporary.take();
+        let agents = self.coding_agents.shutdown();
         let history = self.history.clone();
 
         self.response_runs.stop_all_active();
@@ -617,6 +618,7 @@ impl MainView {
                     );
                 }
             }
+            agents.await;
         }
     }
 

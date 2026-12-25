@@ -75,6 +75,7 @@ pub enum Event {
 
 /// Dropping the owner is equivalent to explicitly ending the session.
 pub struct Control {
+    finished: async_channel::Receiver<()>,
     sender: SyncSender<Packet>,
     stopping: Arc<AtomicBool>,
 }
@@ -100,6 +101,15 @@ impl Control {
             .map_err(|_| "Agent busy or disconnected. Try again.")
     }
 
+    /// Request shutdown now and return a future that resolves once the child has been reaped.
+    pub fn shutdown(&self) -> impl std::future::Future<Output = ()> + use<> {
+        self.end();
+        let done = self.finished.clone();
+        async move {
+            let _ = done.recv().await;
+        }
+    }
+
     pub fn end(&self) {
         self.stopping.store(true, Ordering::Release);
     }
@@ -118,6 +128,7 @@ pub fn connect(
     launch: Launch,
     resume: Option<String>,
 ) -> (Control, async_channel::Receiver<Event>) {
+    let (completed, finished) = async_channel::bounded(1);
     let (events, stream) = async_channel::bounded(128);
     let (sender, inbox) = mpsc::sync_channel(32);
     let stopping = Arc::new(AtomicBool::new(false));
@@ -128,12 +139,21 @@ pub fn connect(
         stopping: stopping.clone(),
     };
     thread::spawn(move || {
-        if let Err(message) = worker.run(&launch, resume) {
+        let result = worker.run(&launch, resume);
+        drop(completed);
+        if let Err(message) = result {
             let _ = worker.events.send_blocking(Event::Notice(message));
         }
         let _ = worker.events.send_blocking(Event::Exited);
     });
-    (Control { sender, stopping }, stream)
+    (
+        Control {
+            finished,
+            sender,
+            stopping,
+        },
+        stream,
+    )
 }
 
 pub enum Packet {

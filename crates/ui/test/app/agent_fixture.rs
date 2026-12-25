@@ -1,0 +1,52 @@
+//! A disposable local agent fixture for the real renderer and input tests.
+use super::*;
+
+impl MainView {
+    pub(in crate::app) fn review_test_agent(
+        &mut self,
+        folder: &Path,
+        terminal: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.start_agent_setup(
+            Some(folder.to_owned()),
+            "Review the new health endpoint.".into(),
+            window,
+            cx,
+        );
+        let profile = Profile {
+            name: "Test agent".into(),
+            program: "python3".into(),
+            arguments: vec![format!(
+                "{}/test/app/agent_fixture.py",
+                env!("CARGO_MANIFEST_DIR")
+            )],
+            transport: if terminal {
+                Transport::Terminal
+            } else {
+                Transport::Acp
+            },
+        };
+        self.coding_agents
+            .launcher
+            .as_mut()
+            .unwrap()
+            .prepare(&profile, None);
+        cx.notify();
+    }
+
+    pub(in crate::app) fn test_agent_draft(&self, cx: &App) -> Option<String> {
+        self.coding_agents
+            .session()
+            .map(|s| s.input.read(cx).value().to_string())
+    }
+
+    pub(in crate::app) fn test_agent_output(&self) -> Option<String> {
+        let session = self.coding_agents.session()?;
+        if let Some(parser) = &session.terminal {
+            return Some(parser.screen().contents());
+        }
+        session.log.latest().map(str::to_owned)
+    }
+}

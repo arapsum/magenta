@@ -1,0 +1,282 @@
+use super::*;
+use magenta_agents::terminal::Parser;
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum State {
+    Starting,
+    Ready,
+    Working,
+    Stopping,
+    Exited,
+}
+
+impl State {
+    pub const fn busy(self) -> bool {
+        matches!(self, Self::Starting | Self::Working | Self::Stopping)
+    }
+}
+
+pub(super) struct Session {
+    pub id: u64,
+    pub launch: Launch,
+    pub control: Control,
+    pub bookmark: Option<Bookmark>,
+    pub version: String,
+    pub state: State,
+    pub notice: Option<&'static str>,
+    pub input: Entity<TextareaState>,
+    pub answer: Entity<TextareaState>,
+    pub pending: Vec<Decision>,
+    pub choices: Vec<Choice>,
+    pub unread: bool,
+    pub log: transcript::Log,
+    pub scroll: ScrollHandle,
+    pub terminal: Option<Parser>,
+    pub terminal_focus: FocusHandle,
+    pub confirm_end: bool,
+    _reader: Task<()>,
+}
+
+impl Session {
+    pub fn start(
+        id: u64,
+        launch: Launch,
+        resume: Option<String>,
+        draft: String,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
+    ) -> Self {
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .placeholder("Message the agent…")
+        });
+        input.update(cx, |v, cx| v.set_value(draft, window, cx));
+        let terminal = (launch.profile().transport == Transport::Terminal)
+            .then(|| Parser::new(Parser::DEFAULT_ROWS, Parser::DEFAULT_COLS, 2000));
+        let (control, events) = magenta_agents::connect(launch.clone(), resume);
+        let reader = cx.spawn(async move |view, cx| {
+            while let Ok(event) = events.recv().await {
+                let ended = view
+                    .update(cx, |main, cx| {
+                        let desk = &mut main.coding_agents;
+                        let visible = desk.visible() && desk.active == Some(id);
+                        let Some(session) = desk.sessions.iter_mut().find(|s| s.id == id) else {
+                            return true;
+                        };
+                        let first = session.bookmark.is_none();
+                        for next in std::iter::once(event)
+                            .chain(std::iter::from_fn(|| events.try_recv().ok()).take(96))
+                        {
+                            session.accept(next, visible, cx);
+                        }
+                        let ended = session.state == State::Exited;
+                        if first && let Some(bookmark) = session.bookmark.clone() {
+                            let old = desk.library.clone();
+                            desk.library.remember(bookmark);
+                            desk.save(old, cx);
+                        }
+                        cx.notify();
+                        ended
+                    })
+                    .unwrap_or(true);
+                if ended {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(12))
+                    .await;
+            }
+        });
+        Self {
+            id,
+            launch,
+            control,
+            bookmark: None,
+            version: String::new(),
+            state: State::Starting,
+            notice: None,
+            input,
+            answer: cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .rows(2)
+                    .placeholder("Your answer…")
+            }),
+            pending: vec![],
+            choices: vec![],
+            unread: false,
+            log: transcript::Log::default(),
+            scroll: ScrollHandle::new(),
+            terminal,
+            terminal_focus: cx.focus_handle().tab_stop(true),
+            confirm_end: false,
+            _reader: reader,
+        }
+    }
+
+    fn accept(&mut self, event: Event, visible: bool, cx: &mut App) {
+        match event {
+            Event::Ready {
+                id,
+                resumable,
+                version,
+            } => {
+                self.state = State::Ready;
+                self.version = version;
+                if resumable {
+                    self.bookmark = Some(Bookmark {
+                        profile: self.launch.profile().clone(),
+                        folder: self.launch.folder().into(),
+                        executable: self.launch.executable().into(),
+                        session: id,
+                    });
+                }
+            }
+            Event::Output(bytes) => {
+                if let Some(parser) = &mut self.terminal {
+                    parser.process(&bytes);
+                }
+            }
+            Event::Choices(choices) => self.choices = choices,
+            Event::Decision(decision) => self.pending.push(decision),
+            Event::Resolved(serial) => self.pending.retain(|d| d.serial != serial),
+            Event::Notice(message) => self.notice = Some(message),
+            Event::Done(message) => {
+                self.state = State::Ready;
+                self.unread = !visible;
+                self.log.finish(cx);
+                if message != "Complete" {
+                    self.notice = Some(message);
+                }
+            }
+            Event::Message { user, text } => self.log.message(user, &text, cx),
+            Event::Tool { id, title, state } => self.log.tool(id, title, state, cx),
+            Event::Exited => {
+                self.state = State::Exited;
+                self.pending.clear();
+                self.confirm_end = false;
+                self.log.finish(cx);
+                self.unread = !visible;
+            }
+        }
+        if self.scroll.max_offset().y + self.scroll.offset().y <= px(3.) {
+            self.scroll.scroll_to_bottom();
+        }
+    }
+
+    pub const fn status(&self) -> &'static str {
+        if !self.pending.is_empty() {
+            return "Needs a decision";
+        }
+        match self.state {
+            State::Starting => "Connecting…",
+            State::Working => "Working",
+            State::Stopping => "Stopping…",
+            State::Ready if self.unread => "Reply ready",
+            State::Ready => "Ready",
+            State::Exited => "Ended",
+        }
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        if self.terminal.is_some() {
+            self.terminal_focus.focus(window, cx);
+        } else if self.pending.first().is_some_and(|d| d.question) {
+            self.answer.focus_handle(cx).focus(window, cx);
+        } else {
+            self.input.focus_handle(cx).focus(window, cx);
+        }
+    }
+
+    pub fn send(&mut self, command: Command) -> bool {
+        if let Err(message) = self.control.send(command) {
+            self.notice = Some(message);
+            return false;
+        }
+        true
+    }
+}
+
+impl MainView {
+    pub(super) fn agent_submit(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(session) = self.coding_agents.current() else {
+            return;
+        };
+        if session.confirm_end || session.terminal.is_some() {
+            return;
+        }
+        if let Some(decision) = session.pending.first() {
+            if decision.question && session.answer.focus_handle(cx).is_focused(window) {
+                let value = session.answer.read(cx).value().to_string();
+                if !value.trim().is_empty() {
+                    let serial = decision.serial;
+                    self.decide_agent(serial, Answer::Text(value), window, cx);
+                }
+            }
+            return;
+        }
+        if session.state != State::Ready {
+            return;
+        }
+        let text = session.input.read(cx).value().to_string();
+        if !text.trim().is_empty() && session.send(Command::Prompt(text)) {
+            session.state = State::Working;
+            session.notice = None;
+            session
+                .input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            session.focus(window, cx);
+            session.scroll.scroll_to_bottom();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn decide_agent(
+        &mut self,
+        serial: u64,
+        answer: Answer,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(s) = self.coding_agents.current()
+            && s.pending.first().is_some_and(|d| d.serial == serial)
+            && s.send(Command::Answer { serial, answer })
+        {
+            s.pending.remove(0);
+            s.answer.update(cx, |v, cx| v.set_value("", window, cx));
+            s.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn end_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(s) = self.coding_agents.current() {
+            if s.state == State::Exited {
+                self.remove_agent(window, cx);
+                return;
+            }
+            if s.confirm_end {
+                s.control.end();
+                s.state = State::Stopping;
+                s.confirm_end = false;
+            } else {
+                s.confirm_end = true;
+            }
+            cx.notify();
+        }
+    }
+
+    pub(super) fn handoff_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(s) = self.coding_agents.session() else {
+            return;
+        };
+        let Some(last) = s.log.latest() else {
+            return;
+        };
+        let draft = format!(
+            "Review this handoff from {} and verify the work in this folder.\n\n{last}",
+            s.launch.profile().name
+        );
+        self.start_agent_setup(Some(s.launch.folder().into()), draft, window, cx);
+    }
+}

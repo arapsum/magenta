@@ -1,0 +1,251 @@
+use super::*;
+use gpui_kit::{
+    assets::IconName as Glyph,
+    component::{
+        Disableable as _,
+        input::Textarea,
+        menu::{DropdownMenu as _, PopupMenuItem},
+    },
+};
+mod launch;
+mod live;
+
+pub(super) fn button(
+    id: &'static str,
+    label: &'static str,
+    primary: bool,
+    enabled: bool,
+    cx: &Context<'_, MainView>,
+    action: impl Fn(&mut MainView, &mut Window, &mut Context<'_, MainView>) + 'static,
+) -> AnyElement {
+    let button = Button::new(id)
+        .small()
+        .label(label)
+        .accessibility_label(label)
+        .accessibility_id(id)
+        .debug_selector(move || id.into())
+        .when(primary, Button::primary)
+        .when(!primary, Button::outline)
+        .disabled(!enabled)
+        .on_click(cx.listener(move |main, _, window, cx| action(main, window, cx)));
+    tabbable_button(button, enabled)
+        .raised(primary)
+        .into_any_element()
+}
+
+fn hint(text: impl Into<SharedString>, cx: &App) -> gpui_kit::Div {
+    div()
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
+}
+
+fn section(text: &'static str) -> gpui_kit::Div {
+    div().font_semibold().text_size(px(13.)).child(text)
+}
+
+fn folder_label(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
+impl MainView {
+    pub(in crate::app) fn agent_bar(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
+        let desk = &self.coding_agents;
+        if desk.visible() {
+            return None;
+        }
+        let row = desk
+            .rows()
+            .max_by_key(|r| (r.attention, r.unread, r.busy, Some(r.id) == desk.active))?;
+        let id = row.id;
+        let color = if row.attention {
+            cx.theme().warning
+        } else {
+            cx.theme().magenta
+        };
+        let label = format!("{}  /  {}", row.name, folder_label(row.folder));
+        let pending = desk.rows().filter(|r| r.attention).count();
+        let status = if pending > 1 {
+            format!("{pending} decisions")
+        } else {
+            row.status.to_owned()
+        };
+        Some(
+            h_flex()
+                .id("agent-bar")
+                .role(Role::Status)
+                .flex_none()
+                .h(px(36.))
+                .px(px(12.))
+                .gap(px(8.))
+                .border_b_1()
+                .border_color(cx.theme().border)
+                .bg(color.opacity(0.04))
+                .child(Icon::new(Glyph::Bot).small().text_color(color))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.))
+                        .child(label),
+                )
+                .child(div().text_size(px(12.)).text_color(color).child(status))
+                .child(button(
+                    "agent-restore",
+                    "Open",
+                    false,
+                    self.can_open_dialog(cx),
+                    cx,
+                    move |main, w, cx| main.visit_agent(id, w, cx),
+                ))
+                .into_any_element(),
+        )
+    }
+
+    pub(in crate::app) fn render_coding_agents(
+        &self,
+        viewport: Size<Pixels>,
+        cx: &Context<'_, Self>,
+    ) -> Option<AnyElement> {
+        let desk = &self.coding_agents;
+        let panel = desk.panel.as_ref()?;
+        let compact = viewport.width < px(670.);
+        let close = Button::new("agents-hide")
+            .debug_selector(|| "agents-hide".into())
+            .ghost()
+            .small()
+            .icon(IconName::Close)
+            .accessibility_label("Hide coding agents")
+            .tooltip("Hide (Esc) · Keep sessions running")
+            .on_click(cx.listener(|main, _, w, cx| main.fold_agents(w, cx)));
+        let session = desk.session();
+        let body = if let Some(s) = session {
+            s.render(compact, viewport, cx)
+        } else {
+            desk.launcher.as_ref()?.render(desk, compact, cx)
+        };
+        let title = h_flex()
+            .items_center()
+            .gap(px(9.))
+            .flex_none()
+            .h(px(46.))
+            .px(px(12.))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(Icon::new(Glyph::Bot).small().text_color(cx.theme().magenta))
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .truncate()
+                    .font_semibold()
+                    .text_size(px(15.))
+                    .child("Coding agents"),
+            )
+            .when(session.is_some(), |row| {
+                row.child(button(
+                    "agents-new",
+                    "New session",
+                    false,
+                    true,
+                    cx,
+                    Self::new_agent_here,
+                ))
+            })
+            .child(tabbable_button(close, true));
+        let panel = v_flex()
+            .id("coding-agents")
+            .debug_selector(|| "coding-agents".into())
+            .track_focus(&panel.focus)
+            .tab_group()
+            .focus_trap("agent-focus", &panel.focus)
+            .key_context("CodingAgents")
+            .on_action(cx.listener(|main, _: &FoldAgents, w, cx| main.fold_agents(w, cx)))
+            .on_action(cx.listener(|main, _: &SendToAgent, w, cx| main.agent_submit(w, cx)))
+            .role(Role::Dialog)
+            .aria_label("Coding agents")
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .max_w(px(if session.is_some() { 960. } else { 680. }))
+            .max_h(px(if session.is_some() { 780. } else { 670. }))
+            .floating_panel(cx)
+            .overflow_hidden()
+            .text_size(px(13.))
+            .child(title)
+            .when(!desk.sessions.is_empty(), |panel| {
+                panel.child(self.agent_tabs(cx))
+            })
+            .when(desk.storage_error, |panel| {
+                panel.child(
+                    hint(
+                        "Can’t save session history. Check the private profile and restart.",
+                        cx,
+                    )
+                    .px(px(12.))
+                    .py(px(4.)),
+                )
+            })
+            .child(body);
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .occlude()
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(if compact { 8. } else { 22. }))
+                .child(panel)
+                .into_any_element(),
+        )
+    }
+
+    fn new_agent_here(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let folder = self
+            .coding_agents
+            .session()
+            .map(|s| s.launch.folder().to_owned());
+        self.start_agent_setup(folder, String::new(), window, cx);
+    }
+
+    fn agent_tabs(&self, cx: &Context<'_, Self>) -> AnyElement {
+        let mut row = h_flex()
+            .id("agent-tabs")
+            .gap(px(5.))
+            .px(px(10.))
+            .h(px(40.))
+            .flex_none()
+            .overflow_x_scroll()
+            .border_b_1()
+            .border_color(cx.theme().border);
+        for s in self.coding_agents.rows() {
+            let id = s.id;
+            let label = format!("{} · {}", s.name, folder_label(s.folder));
+            let tip = format!("{label} · {}", s.status);
+            let tab = Button::new(("agent-tab", id))
+                .small()
+                .ghost()
+                .flex_none()
+                .max_w(px(210.))
+                .selected(self.coding_agents.active == Some(id))
+                .accessibility_label(tip.clone())
+                .tooltip(tip)
+                .when(s.attention, |tab| {
+                    tab.child(div().text_color(cx.theme().warning).child("Decision"))
+                })
+                .when(!s.attention && s.unread, |tab| {
+                    tab.child(div().text_color(cx.theme().magenta).child("New"))
+                })
+                .child(div().truncate().min_w_0().child(label))
+                .on_click(cx.listener(move |main, _, w, cx| main.visit_agent(id, w, cx)));
+            row = row.child(tabbable_button(tab, true));
+        }
+        row.into_any_element()
+    }
+}

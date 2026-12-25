@@ -1,5 +1,6 @@
 mod account;
 mod activity;
+mod coding_agents;
 mod commits;
 mod compare;
 mod deletion;
@@ -57,6 +58,7 @@ use magenta_core::{
 };
 
 pub use self::account::{AccountAction, AccountState};
+pub use self::coding_agents::set_coding_agent_profile;
 pub use self::finder::FinderAction;
 pub use self::rooms::set_project_room_profile;
 pub use self::settings_window::set_diagnostic_locations;
@@ -125,6 +127,7 @@ pub struct MainView {
     commits: Option<commits::CommitPanel>,
     worktrees: Option<worktrees::WorktreePanel>,
     task_store: Arc<dyn magenta_core::project_tasks::TaskStore>,
+    coding_agents: coding_agents::Desk,
     project_tasks: Option<project_tasks::TaskPanel>,
     board_projects: std::collections::HashSet<std::path::PathBuf>,
     task_queue_windows: Vec<task_queue::OpenQueue>,
@@ -362,6 +365,7 @@ impl MainView {
             commits: None,
             worktrees: None,
             task_store: services.task_store,
+            coding_agents: coding_agents::Desk::default(),
             project_tasks: None,
             board_projects: std::collections::HashSet::new(),
             task_queue_windows: Vec::new(),

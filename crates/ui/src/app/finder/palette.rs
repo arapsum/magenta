@@ -13,6 +13,7 @@ pub(super) enum Command {
     OpenSession,
     Inbox,
     SessionBoard,
+    CodingAgents,
     JumpAttention,
     MultiChatDrafts,
     Compare,
@@ -47,7 +48,7 @@ pub(super) enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 40] = [
+    const ALL: [Self; 41] = [
         Self::NewTab,
         Self::Library,
         Self::Notes,
@@ -57,6 +58,7 @@ impl Command {
         Self::OpenSession,
         Self::Inbox,
         Self::SessionBoard,
+        Self::CodingAgents,
         Self::JumpAttention,
         Self::MultiChatDrafts,
         Self::Compare,
@@ -101,6 +103,7 @@ impl Command {
             Self::OpenSession => "Open external session",
             Self::Inbox => "Review inbox",
             Self::SessionBoard => "Session board",
+            Self::CodingAgents => "Coding agents",
             Self::JumpAttention => "Jump to attention",
             Self::MultiChatDrafts => "Multi-chat drafts",
             Self::Compare => "Compare models",
@@ -147,6 +150,7 @@ impl Command {
             Self::ReferenceChat => Glyph::MessageSquareQuote,
             Self::OpenSession => Glyph::FileText,
             Self::Inbox => Glyph::Inbox,
+            Self::CodingAgents => Glyph::Bot,
             Self::SessionBoard | Self::IdleTabs => Glyph::Layers,
             Self::JumpAttention | Self::NextQuestion => Glyph::ArrowDown,
             Self::Compare => Glyph::GitCompare,
@@ -184,6 +188,9 @@ impl Command {
             Self::ReferenceChat => "quote saved digest conversation excerpt history context",
             Self::OpenSession => "claude code codex jsonl history reader local log",
             Self::Inbox => "approvals running responses changes",
+            Self::CodingAgents => {
+                "cli terminal acp codex omp oh my pi opencode claude gemini start resume"
+            }
             Self::SessionBoard => "open chats background work running idle agent status",
             Self::JumpAttention => "next pending decision approval question workspace review",
             Self::MultiChatDrafts => "delegate prepare prompt instruction recipients open tabs",
@@ -329,6 +336,7 @@ impl MainView {
             Command::ReferenceChat => self.open_activity(activity::Scope::Chats, window, cx),
             Command::OpenSession => self.open_activity(activity::Scope::Session, window, cx),
             Command::Inbox => self.open_review_inbox(window, cx),
+            Command::CodingAgents => self.open_coding_agents(window, cx),
             Command::SessionBoard => self.on_tab_action(tabs::TabAction::SessionBoard, window, cx),
             Command::JumpAttention => {
                 self.on_tab_action(tabs::TabAction::JumpAttention, window, cx);

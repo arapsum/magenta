@@ -1,0 +1,247 @@
+//! Explicitly launched CLI sessions live at window scope, independently of
+//! account state, chat tabs and the built-in AgentFS command boundary.
+#[cfg(all(test, unix))]
+#[path = "../../../test/app/agent_fixture.rs"]
+mod fixture;
+mod launcher;
+mod render;
+mod session;
+mod terminal;
+mod transcript;
+
+use gpui_kit::{App, Global, Pixels, ScrollHandle, Size, component::input::TextareaState};
+use magenta_agents::{
+    Answer, Bookmark, Choice, Control, Decision, Event, Input as Command, Launch, Library, Profile,
+    Transport,
+};
+use std::path::{Path, PathBuf};
+
+use super::*;
+use crate::components::{MessageMarkdown, tabbable_button, visual::FloatingSurface as _};
+use launcher::Launcher;
+use session::{Session, State};
+
+struct Location(PathBuf);
+impl Global for Location {}
+
+/// Use the same private desktop profile as the other local project tools.
+pub fn set_coding_agent_profile(directory: &Path, cx: &mut App) {
+    cx.set_global(Location(directory.join("coding-agents-v1.json")));
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta)]
+struct FoldAgents;
+#[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
+#[action(namespace = magenta)]
+struct SendToAgent;
+
+pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
+    let scope = Some("CodingAgents || (CodingAgents > Input)");
+    cx.bind_keys([
+        KeyBinding::new("escape", FoldAgents, scope),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-enter"
+            } else {
+                "ctrl-enter"
+            },
+            SendToAgent,
+            scope,
+        ),
+    ]);
+}
+
+#[derive(Default)]
+pub(super) struct Desk {
+    panel: Option<Panel>,
+    launcher: Option<Launcher>,
+    active: Option<u64>,
+    next: u64,
+    sessions: Vec<Session>,
+    library: Library,
+    loaded: bool,
+    saving: Option<Task<()>>,
+    storage_error: bool,
+}
+
+struct Panel {
+    focus: FocusHandle,
+    previous: Option<FocusHandle>,
+}
+
+pub(super) struct Row<'a> {
+    pub id: u64,
+    pub name: &'a str,
+    pub folder: &'a Path,
+    pub attention: bool,
+    pub busy: bool,
+    pub status: &'static str,
+    pub unread: bool,
+}
+
+impl Desk {
+    pub fn shutdown(&mut self) -> impl std::future::Future<Output = ()> + use<> {
+        let waits = self
+            .sessions
+            .drain(..)
+            .map(|s| s.control.shutdown())
+            .collect::<Vec<_>>();
+        let save = self.saving.take();
+        async move {
+            for wait in waits {
+                wait.await;
+            }
+            if let Some(job) = save {
+                job.await;
+            }
+        }
+    }
+
+    pub const fn visible(&self) -> bool {
+        self.panel.is_some()
+    }
+    fn session(&self) -> Option<&Session> {
+        let id = self.active?;
+        self.sessions.iter().find(|s| s.id == id)
+    }
+    fn current(&mut self) -> Option<&mut Session> {
+        let id = self.active?;
+        self.sessions.iter_mut().find(|s| s.id == id)
+    }
+
+    pub fn rows(&self) -> impl Iterator<Item = Row<'_>> {
+        self.sessions.iter().map(|s| Row {
+            id: s.id,
+            name: &s.launch.profile().name,
+            folder: s.launch.folder(),
+            attention: !s.pending.is_empty(),
+            busy: s.state.busy(),
+            status: s.status(),
+            unread: s.unread,
+        })
+    }
+
+    pub fn attention(&self) -> Option<u64> {
+        self.rows().find(|row| row.attention).map(|row| row.id)
+    }
+
+    fn load(&mut self, cx: &App) {
+        if !self.loaded {
+            self.loaded = true;
+            if let Some(location) = cx.try_global::<Location>() {
+                match Library::read(&location.0) {
+                    Ok(data) => self.library = data,
+                    Err(_) => self.storage_error = true,
+                }
+            }
+        }
+    }
+
+    fn save(&mut self, previous: Library, cx: &mut Context<'_, MainView>) {
+        let Some(location) = cx.try_global::<Location>() else {
+            return;
+        };
+        if self.storage_error || self.library == previous {
+            return;
+        }
+        let path = location.0.clone();
+        let library = self.library.clone();
+        let last_write = self.saving.take();
+        self.saving = Some(cx.spawn(async move |view, cx| {
+            if let Some(job) = last_write {
+                job.await;
+            }
+            let result = cx
+                .background_executor()
+                .spawn(async move { library.write(&path, &previous) })
+                .await;
+            if result.is_err() {
+                _ = view.update(cx, |main, cx| {
+                    main.coding_agents.storage_error = true;
+                    cx.notify();
+                });
+            }
+        }));
+    }
+}
+
+impl MainView {
+    pub(super) fn open_coding_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.can_open_dialog(cx) {
+            return;
+        }
+        let folder = self.finder_project(cx).map(|(_, folder)| folder);
+        self.start_agent_setup(folder, String::new(), window, cx);
+    }
+
+    pub(super) fn start_agent_setup(
+        &mut self,
+        folder: Option<PathBuf>,
+        draft: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if !self.coding_agents.visible() && !self.show_agents(window, cx) {
+            return;
+        }
+        let desk = &mut self.coding_agents;
+        desk.active = None;
+        desk.launcher = Some(Launcher::new(folder, draft, &desk.library, window, cx));
+        if let Some(panel) = &desk.panel {
+            panel.focus.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    fn show_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> bool {
+        if !self.can_open_dialog(cx) {
+            return false;
+        }
+        self.close_thread_find(false, window, cx);
+        self.coding_agents.load(cx);
+        self.coding_agents.panel = Some(Panel {
+            focus: cx.focus_handle(),
+            previous: window.focused(cx),
+        });
+        self.update_composer_availability(cx);
+        true
+    }
+
+    pub(super) fn visit_agent(&mut self, id: u64, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.coding_agents.sessions.iter().any(|s| s.id == id) {
+            return;
+        }
+        if !self.coding_agents.visible() && !self.show_agents(window, cx) {
+            return;
+        }
+        self.coding_agents.active = Some(id);
+        if let Some(session) = self.coding_agents.current() {
+            session.unread = false;
+            session.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    fn fold_agents(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(panel) = self.coding_agents.panel.take() {
+            self.update_composer_availability(cx);
+            panel
+                .previous
+                .unwrap_or_else(|| self.focus_handle.clone())
+                .focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn remove_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let desk = &mut self.coding_agents;
+        desk.sessions.retain(|s| Some(s.id) != desk.active);
+        if let Some(id) = desk.sessions.last().map(|s| s.id) {
+            self.visit_agent(id, window, cx);
+        } else {
+            desk.active = None;
+            self.fold_agents(window, cx);
+        }
+    }
+}

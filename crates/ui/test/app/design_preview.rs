@@ -3,6 +3,7 @@
 mod activity;
 mod branches;
 mod code_search;
+mod coding_agents;
 mod commits;
 mod comparison;
 mod feedback;

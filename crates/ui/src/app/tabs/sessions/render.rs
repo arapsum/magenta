@@ -124,6 +124,19 @@ impl MainView {
                         has_attention,
                     ))
                     .child(tabbable_button(
+                        Button::new("session-agents")
+                            .debug_selector(|| "session-agents".into())
+                            .outline()
+                            .small()
+                            .label("Coding agents")
+                            .accessibility_label("Open coding agents")
+                            .on_click(cx.listener(|main, _, window, cx| {
+                                main.close_session_board(window, cx);
+                                main.open_coding_agents(window, cx);
+                            })),
+                        true,
+                    ))
+                    .child(tabbable_button(
                         Button::new("session-prepare-drafts")
                             .debug_selector(|| "session-prepare-drafts".into())
                             .outline()

@@ -17,6 +17,8 @@ mod behavior;
 mod bookmarks;
 mod branch;
 mod code_search;
+#[cfg(unix)]
+mod coding_agents;
 mod commits;
 mod compare;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
