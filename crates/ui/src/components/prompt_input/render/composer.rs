@@ -66,7 +66,7 @@ impl PromptComposer {
         );
         let tooltip = self.workspace_root.as_ref().map_or_else(
             || "Let Magenta read files and propose changes in a folder".to_owned(),
-            |root| format!("Change project · {}", root.display()),
+            |root| format!("Project · {}", root.display()),
         );
         let available = self.can_change_project() && self.agent_capability.available();
         let button = Button::new("prompt-workspace")
@@ -93,6 +93,9 @@ impl PromptComposer {
                         div()
                             .min_w_0()
                             .max_w(px(if self.narrow_layout { 128. } else { 180. }))
+                            .when(!available && self.workspace_root.is_some(), |name| {
+                                name.text_color(cx.theme().muted_foreground)
+                            })
                             .truncate()
                             .child(label),
                     )

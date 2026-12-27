@@ -11,6 +11,7 @@ pub(in crate::components::prompt_input) enum ModelPickerAction {
     Previous,
     Next,
     Select,
+    Confirm,
 }
 
 struct ModelPickerBindings;
@@ -20,8 +21,16 @@ impl Global for ModelPickerBindings {}
 pub(in crate::components::prompt_input) struct ModelPicker {
     pub search: Entity<InputState>,
     pub trigger: FocusHandle,
+    // Last committed geometry only. The trigger can move when a draft
+    // wraps, the project rail changes, or a large font is selected.
+    pub surface_top: std::rc::Rc<std::cell::Cell<gpui_kit::Pixels>>,
+    pub controls_top: std::rc::Rc<std::cell::Cell<gpui_kit::Pixels>>,
+    pub open: bool,
     pub scroll: ScrollHandle,
     highlighted: Option<usize>,
+    pub pending: Option<ModelDescriptor>,
+    pub automatic: bool,
+    pub effort: Option<EffortLevel>,
 }
 
 impl ModelPicker {
@@ -32,6 +41,11 @@ impl ModelPicker {
                 KeyBinding::new("up", ModelPickerAction::Previous, search),
                 KeyBinding::new("down", ModelPickerAction::Next, search),
                 KeyBinding::new("enter", ModelPickerAction::Select, search),
+                KeyBinding::new(
+                    "ctrl-enter",
+                    ModelPickerAction::Confirm,
+                    Some("PromptModelPicker"),
+                ),
                 KeyBinding::new("escape", Cancel, search),
             ]);
             cx.set_global(ModelPickerBindings);
@@ -40,12 +54,21 @@ impl ModelPicker {
             search: cx
                 .new(|cx| InputState::new(window, cx).placeholder("Search models by name or ID")),
             trigger: cx.focus_handle(),
+            surface_top: std::rc::Rc::default(),
+            controls_top: std::rc::Rc::default(),
             scroll: ScrollHandle::new(),
             highlighted: None,
+            pending: None,
+            open: false,
+            automatic: false,
+            effort: None,
         }
     }
 
     pub fn reset(&mut self, window: &mut Window, cx: &mut App) {
+        self.pending = None;
+        self.automatic = false;
+        self.effort = None;
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
         self.reset_results();
@@ -87,6 +110,81 @@ impl ModelOption<'_> {
 }
 
 impl PromptComposer {
+    pub(crate) const fn reset_model_menu(&mut self) {
+        self.model_picker.open = false;
+    }
+    pub(crate) const fn model_menu_open(&self) -> bool {
+        self.model_picker.open
+    }
+    pub(super) fn filter_changed(&mut self, cx: &App) {
+        self.model_picker.reset_results();
+        let query = self.model_picker.query(cx);
+        let eligible = self
+            .model_picker_options(&query)
+            .into_iter()
+            .any(|item| match item {
+                ModelOption::Automatic => self.model_picker.automatic,
+                ModelOption::Catalog(m) => self
+                    .model_picker
+                    .pending
+                    .as_ref()
+                    .is_some_and(|p| m.provider == p.provider && m.id == p.id),
+                ModelOption::Unavailable(_) => false,
+            });
+        if !eligible {
+            self.model_picker.pending = None;
+            self.model_picker.effort = None;
+            self.model_picker.automatic = false;
+        }
+    }
+
+    pub(in crate::components::prompt_input) fn preview_choice(
+        &mut self,
+        model: Option<ModelDescriptor>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.model_picker.automatic = model.is_none();
+        self.model_picker.effort = model.as_ref().map(|m| m.default_effort.clone());
+        self.model_picker.pending = model;
+        cx.notify();
+    }
+
+    pub(in crate::components::prompt_input) fn confirm_choice(
+        &mut self,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        if self.model_picker.automatic {
+            self.select_automatic(cx);
+            return true;
+        }
+        if self.model_picker.pending.is_none() && self.model_picker.effort.is_none() {
+            return self.model.is_some();
+        }
+        let Some(proposed) = self.model_picker.pending.as_ref().or(self.model.as_ref()) else {
+            return false;
+        };
+        let Some(current) = self
+            .models
+            .iter()
+            .find(|m| m.provider == proposed.provider && m.id == proposed.id)
+        else {
+            return false;
+        };
+        let effort = self
+            .model_picker
+            .effort
+            .as_ref()
+            .or(self.effort.as_ref())
+            .cloned()
+            .unwrap_or_else(|| current.default_effort.clone());
+        if !current.supported_efforts.is_empty() && !current.supported_efforts.contains(&effort) {
+            return false;
+        }
+        self.select_model(current.clone(), cx);
+        self.select_effort(effort, cx);
+        true
+    }
+
     pub(in crate::components::prompt_input) fn model_picker_options(
         &self,
         query: &str,
@@ -131,8 +229,10 @@ impl PromptComposer {
         let active = self.model_picker.highlighted(&options, !query.is_empty());
         if action == ModelPickerAction::Select {
             match active.and_then(|index| options.get(index)) {
-                Some(ModelOption::Automatic) => self.select_automatic(cx),
-                Some(ModelOption::Catalog(model)) => self.select_model((*model).clone(), cx),
+                Some(ModelOption::Automatic) => self.preview_choice(None, cx),
+                Some(ModelOption::Catalog(model)) => {
+                    self.preview_choice(Some((*model).clone()), cx);
+                }
                 _ => {}
             }
             return;

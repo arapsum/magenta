@@ -15,6 +15,7 @@ pub(in crate::components::prompt_input) struct QuoteCard {
     pub index: usize,
     pub source: SharedString,
     pub body: MessageMarkdown,
+    pub scroll: gpui_kit::ScrollHandle,
     pub editor: Option<Entity<TextareaState>>,
 }
 
@@ -150,6 +151,7 @@ impl PromptComposer {
         self.quote_card = Some(QuoteCard {
             index,
             body: MessageMarkdown::new(&source, cx),
+            scroll: gpui_kit::ScrollHandle::new(),
             source,
             editor: None,
         });

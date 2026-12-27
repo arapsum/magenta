@@ -1,17 +1,14 @@
 use super::*;
 use crate::components::tabbable_button;
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::{StatefulInteractiveElement as _, component::scroll::ScrollableElement as _};
 
 impl PromptComposer {
     pub(super) fn render_quote(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
         let card = self.quote_card.as_ref()?;
         let index = card.index;
         let count = self.input.read(cx).tokens().len();
-        let label = if count == 1 {
-            "Quote".to_owned()
-        } else {
-            format!("Quote {} of {count}", index + 1)
-        };
+        let overflow = card.scroll.max_offset().y > px(1.);
+        let label = quote_label(index, count, overflow && card.editor.is_none());
         let header = h_flex()
             .w_full()
             .min_w_0()
@@ -40,6 +37,9 @@ impl PromptComposer {
             return Some(Self::source_editor(card_view, header, editor, cx));
         }
 
+        let scroll = card.scroll.clone();
+        let keys = scroll.clone();
+        let ring = cx.theme().ring;
         let edit = Button::new("quote-edit")
             .debug_selector(|| "quote-edit".into())
             .ghost()
@@ -78,8 +78,24 @@ impl PromptComposer {
                         .w_full()
                         .min_w_0()
                         .max_h(px(if self.narrow_layout { 66. } else { 110. }))
-                        .overflow_y_scrollbar()
-                        .child(card.body.render(cx)),
+                        .track_scroll(&card.scroll)
+                        .overflow_y_scroll()
+                        .when(overflow, |v| {
+                            v.focusable()
+                                .tab_stop(true)
+                                .aria_label("Quoted Markdown. Use Page Up or Page Down to scroll.")
+                                .focus_visible(move |v| v.bg(ring.opacity(0.08)))
+                                .on_key_down(move |event, _, cx| {
+                                    visual::page_scroll(event, &keys, cx);
+                                })
+                        })
+                        .on_prepaint(move |_, window, _| {
+                            if (scroll.max_offset().y > px(1.)) != overflow {
+                                window.request_animation_frame();
+                            }
+                        })
+                        .child(card.body.render(cx))
+                        .vertical_scrollbar(&card.scroll),
                 )
                 .into_any_element(),
         )
@@ -253,11 +269,31 @@ impl PromptComposer {
                     .min_h(px(if self.thread_is_active() || self.narrow_layout {
                         34.
                     } else {
-                        66.
+                        76.
                     }))
                     .p_0()
-                    .text_size(px(15.))
-                    .line_height(px(22.)),
+                    .text_size(px(if self.narrow_layout || self.thread_is_active() {
+                        17.
+                    } else {
+                        21.
+                    }))
+                    .line_height(px(if self.narrow_layout || self.thread_is_active() {
+                        25.
+                    } else {
+                        30.
+                    })),
             )
     }
+}
+
+fn quote_label(index: usize, count: usize, overflow: bool) -> String {
+    let mut label = if count == 1 {
+        "Quote".to_owned()
+    } else {
+        format!("Quote {} of {count}", index + 1)
+    };
+    if overflow {
+        label.push_str(" · Scroll ↕");
+    }
+    label
 }

@@ -181,10 +181,11 @@ impl PromptComposer {
         generating: bool,
         blocker: Option<&'static str>,
         can_add_attachment: bool,
+        beside: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let generation_controls =
-            self.generation_controls(submit_view.clone(), generating, blocker, cx);
+            self.generation_controls(submit_view.clone(), generating, blocker, beside, cx);
 
         h_flex()
             .w_full()
@@ -516,6 +517,7 @@ impl PromptComposer {
         submit_view: Entity<Self>,
         generating: bool,
         blocker: Option<&'static str>,
+        beside: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         if !generating && let Some(label) = self.preparation_label() {
@@ -543,11 +545,13 @@ impl PromptComposer {
         } else {
             "Send message"
         };
+        let controls_top = self.model_picker.controls_top.clone();
         h_flex()
             .min_w_0()
             .items_center()
             .gap(px(6.))
-            .child(self.model_selector(submit_view.clone(), cx))
+            .on_prepaint(move |bounds, _, _| controls_top.set(bounds.top()))
+            .child(self.model_selector(submit_view.clone(), beside, cx))
             .child(
                 Button::new("prompt-submit")
                     .debug_selector(|| "prompt-submit".into())

@@ -220,9 +220,22 @@ impl SlashMode {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Placement {
+    Reading,
+    Dock,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ModelLabel {
+    Icon,
+    Full,
+}
+
 pub struct PromptComposer {
+    pub(super) placement: Placement,
     pub(in crate::components) starters: super::StarterSet,
     pub(super) narrow_layout: bool,
+    pub(super) model_label: ModelLabel,
     pub(super) input: Entity<TextareaState>,
     pub(super) quote_card: Option<quotes::QuoteCard>,
     pub(super) preview: Entity<TextViewState>,

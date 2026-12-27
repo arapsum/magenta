@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn catalog() -> Vec<ModelDescriptor> {
+pub(super) fn catalog() -> Vec<ModelDescriptor> {
     let selected = ModelDescriptor {
         display_name: "GPT-6.1 Terra".into(),
         description: Some("For multi-step work across code, research, and long documents.".into()),

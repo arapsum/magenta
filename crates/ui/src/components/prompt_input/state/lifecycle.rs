@@ -4,7 +4,7 @@ impl PromptComposer {
     pub fn new(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Ask Magenta anything…")
+                .placeholder("Ask a question or paste a snippet…")
                 .auto_grow(1, 5)
                 .submit_on_enter(true)
         });
@@ -33,7 +33,7 @@ impl PromptComposer {
             ),
             cx.subscribe(&model_picker.search, |composer, _, event, cx| {
                 match event {
-                    InputEvent::Change => composer.model_picker.reset_results(),
+                    InputEvent::Change => composer.filter_changed(cx),
                     InputEvent::Focus | InputEvent::Blur => {}
                     InputEvent::PressEnter { .. } => return,
                 }
@@ -43,7 +43,9 @@ impl PromptComposer {
 
         Self {
             starters: super::super::StarterSet::First,
+            placement: super::Placement::Reading,
             narrow_layout: false,
+            model_label: ModelLabel::Full,
             input,
             quote_card: None,
             preview,
@@ -84,6 +86,18 @@ impl PromptComposer {
             command_palette_state: CommandPaletteState::Closed,
             selected_command: None,
             slash_mode: SlashMode::default(),
+        }
+    }
+
+    pub(crate) fn set_review_dock(&mut self, value: bool, cx: &mut Context<'_, Self>) {
+        let placement = if value {
+            super::Placement::Dock
+        } else {
+            super::Placement::Reading
+        };
+        if placement != self.placement {
+            self.placement = placement;
+            cx.notify();
         }
     }
 

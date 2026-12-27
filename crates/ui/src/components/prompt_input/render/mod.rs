@@ -28,6 +28,40 @@ mod quotes;
 mod text_files;
 mod workspace;
 
+impl PromptComposer {
+    const fn icon_only(&self) -> bool {
+        matches!(self.model_label, super::state::ModelLabel::Icon)
+    }
+    fn fit_width(
+        &mut self,
+        narrow: bool,
+        tight: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        use super::state::ModelLabel;
+        self.narrow_layout = narrow;
+        if tight != self.icon_only() {
+            self.model_label = if tight {
+                ModelLabel::Icon
+            } else {
+                ModelLabel::Full
+            };
+            self.input.update(cx, |input, cx| {
+                input.set_placeholder(
+                    if tight {
+                        "Ask anything…"
+                    } else {
+                        "Ask a question or paste a snippet…"
+                    },
+                    window,
+                    cx,
+                );
+            });
+        }
+    }
+}
+
 impl Render for PromptComposer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let _ = &self.subscriptions;
@@ -52,16 +86,24 @@ impl Render for PromptComposer {
         let can_add_attachment =
             backend.accepts_images() && self.attachments.len() < MAX_ATTACHMENTS;
         let narrow_layout = self.narrow_layout;
+        let compact_model = self.icon_only();
+        let docked = self.placement == super::state::Placement::Dock;
         let layout_view = cx.entity();
+        let surface_top = self.model_picker.surface_top.clone();
         let max_width = if self.thread_is_active() {
-            px(736.)
+            px(753.)
         } else {
-            px(660.)
+            px(836.)
         };
-        let min_height = if self.thread_is_active() || narrow_layout {
-            96.
+        let min_height = if docked {
+            106.
+        } else if self.thread_is_active()
+            || narrow_layout
+            || window.viewport_size().height < px(675.)
+        {
+            100.
         } else {
-            128.
+            126.
         };
         let palette = self.command_palette_element(&submit_view, cx);
 
@@ -72,13 +114,29 @@ impl Render for PromptComposer {
             .items_center()
             .child(
                 visual::composer_surface(focus, cx)
+                    .when(docked, |v| {
+                        v.rounded(px(14.))
+                            .bg(cx.theme().tab_bar_segmented)
+                            .shadow(visual::inset(cx))
+                            .px(px(13.))
+                            .py(px(10.))
+                    })
+                    .when(!docked && !narrow_layout, |v| {
+                        if self.thread_is_active() || window.viewport_size().height < px(675.) {
+                            v.px(px(16.)).py(px(12.)).rounded(px(14.))
+                        } else {
+                            v.p(px(17.)).rounded(px(16.))
+                        }
+                    })
                     .id("prompt-composer-surface")
                     .debug_selector(|| "prompt-composer-surface".into())
                     .on_prepaint(move |bounds, window, cx| {
+                        surface_top.set(bounds.top());
                         let narrow = bounds.size.width < px(560.);
-                        if narrow != narrow_layout {
+                        let tight = bounds.size.width < px(345.);
+                        if narrow != narrow_layout || tight != compact_model {
                             layout_view.update(cx, |composer, cx| {
-                                composer.narrow_layout = narrow;
+                                composer.fit_width(narrow, tight, window, cx);
                                 cx.notify();
                             });
                             // A native resize can be the last event. Notifications
@@ -95,9 +153,13 @@ impl Render for PromptComposer {
                         generating,
                         blocker,
                         can_add_attachment,
+                        window.viewport_size().width >= px(1520.)
+                            && !self.narrow_layout
+                            && !docked
+                            && self.thread_is_active(),
                         cx,
                     ))
-                    .when(self.workspace_root.is_some(), |this| {
+                    .when(self.workspace_root.is_some() && !docked, |this| {
                         this.child(self.workspace_rail(submit_view, cx))
                     }),
             )

@@ -401,8 +401,8 @@ fn active_chat_thread_uses_the_reading_column_width(cx: &mut TestAppContext) {
         .size
         .width;
 
-    assert_eq!(new_chat_width, gpui_kit::px(660.));
-    assert_eq!(thread_width, gpui_kit::px(736.));
+    assert_eq!(new_chat_width, gpui_kit::px(836.));
+    assert_eq!(thread_width, gpui_kit::px(753.));
 }
 
 #[gpui_kit::test]

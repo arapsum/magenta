@@ -3,6 +3,10 @@ use magenta_application::resolve_generation_defaults;
 use super::*;
 
 impl PromptComposer {
+    pub(crate) fn catalog(&self) -> &[magenta_core::ModelDescriptor] {
+        &self.models
+    }
+
     pub(crate) const fn active_generation_is_automatic(&self) -> bool {
         matches!(self.selection, GenerationSelection::Default)
             && self.generation_settings.for_mode(self.mode()).is_none()
@@ -72,6 +76,14 @@ impl PromptComposer {
     pub(crate) fn set_models(&mut self, models: Vec<ModelDescriptor>, cx: &mut Context<'_, Self>) {
         self.models = models;
         self.model_catalog_state = ModelCatalogState::Loaded;
+        if let Some(proposed) = &self.model_picker.pending
+            && let Some(new) = self
+                .models
+                .iter()
+                .find(|m| m.id == proposed.id && m.provider == proposed.provider)
+        {
+            self.model_picker.pending = Some(new.clone());
+        }
         self.model_picker.reset_results();
         self.refresh_generation();
         cx.notify();

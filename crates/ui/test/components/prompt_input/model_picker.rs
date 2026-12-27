@@ -35,7 +35,7 @@ fn long_catalog_keeps_new_models_reachable_and_selectable(cx: &mut TestAppContex
     let before = visual.debug_bounds(latest).unwrap();
     assert!(before.top() >= surface.bottom());
     visual.simulate_event(ScrollEvent {
-        position: point(list.center().x, list.top() + px(100.)),
+        position: list.center(),
         delta: ScrollDelta::Pixels(point(px(0.), px(-1600.))),
         ..Default::default()
     });
@@ -44,6 +44,9 @@ fn long_catalog_keeps_new_models_reachable_and_selectable(cx: &mut TestAppContex
     assert!(after.top() < before.top());
     assert!(after.center().y >= surface.top() && after.center().y <= surface.bottom());
     visual.simulate_click(after.center(), Modifiers::default());
+    visual.run_until_parked();
+    let commit = visual.debug_bounds("model-confirm").unwrap();
+    visual.simulate_click(commit.center(), Modifiers::default());
     visual.run_until_parked();
     window
         .update(cx, |composer, _, _| {
@@ -105,10 +108,28 @@ fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppConte
     assert!(effort.right() < picker.right() && effort.bottom() < picker.bottom());
     visual.simulate_click(effort.center(), Modifiers::default());
     visual.run_until_parked();
+    let cancel = visual.debug_bounds("model-cancel").unwrap();
+    visual.simulate_click(cancel.center(), Modifiers::default());
+    visual.run_until_parked();
     window
         .update(cx, |composer, window, cx| {
+            assert_eq!(composer.effort, Some(EffortLevel::Low));
+            assert!(composer.model_picker.trigger.is_focused(window));
+            assert_eq!(composer.prompt_text(cx), "");
+        })
+        .unwrap();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    let effort = visual.debug_bounds("effort-max").unwrap();
+    visual.simulate_click(effort.center(), Modifiers::default());
+    visual.run_until_parked();
+    let commit = visual.debug_bounds("model-confirm").unwrap();
+    visual.simulate_click(commit.center(), Modifiers::default());
+    visual.run_until_parked();
+    window
+        .update(cx, |composer, window, _| {
             assert_eq!(composer.effort, Some(EffortLevel::Max));
-            assert!(composer.input.focus_handle(cx).is_focused(window));
+            assert!(composer.model_picker.trigger.is_focused(window));
         })
         .unwrap();
 }
@@ -167,6 +188,13 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     window
+        .update(&mut visual, |composer, _, _| {
+            assert_eq!(composer.model.as_ref().unwrap().id.0, "everyday-1");
+        })
+        .unwrap();
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    window
         .update(&mut visual, |composer, _, cx| {
             assert_eq!(composer.model.as_ref().unwrap().id.0, "lookup-20");
             assert_eq!(composer.effort, Some(EffortLevel::High));
@@ -174,6 +202,8 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
         })
         .unwrap();
 
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
     visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_input("unknown model");
     visual.simulate_keystrokes("enter");
@@ -199,7 +229,7 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
     visual.run_until_parked();
     assert!(visual.debug_bounds("model-openai-lookup-10").is_some());
     assert!(visual.debug_bounds("model-openai-lookup-20").is_none());
-    visual.simulate_keystrokes("enter");
+    visual.simulate_keystrokes("enter ctrl-enter");
     visual.run_until_parked();
     window
         .update(&mut visual, |composer, _, _| {
@@ -240,6 +270,8 @@ fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut
     visual.update(|window, cx| {
         window.press("tab", cx);
         window.press("enter", cx);
+        window.render_frame(cx);
+        window.press("ctrl-enter", cx);
     });
     visual.run_until_parked();
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
