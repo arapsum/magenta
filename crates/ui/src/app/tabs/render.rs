@@ -7,6 +7,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{App, Pixels, RenderOnce, assets::IconName as Glyph};
 
+const FULL_BAR_WIDTH: Pixels = px(720.);
+
 // A slot includes the gap after the tab.
 const TAB_MIN_WIDTH: Pixels = px(124.);
 const TAB_GAP: Pixels = px(4.);
@@ -190,7 +192,7 @@ impl MainView {
     // The sidebar toggle moves into the title bar only when explicitly collapsed.
     // Reserve GNOME buttons, plus/menu, and a drag target before fitting tabs.
     fn tab_strip_width(&self, width: Pixels, cx: &App) -> Pixels {
-        let compact = width < px(720.);
+        let compact = width < FULL_BAR_WIDTH;
         let mut reserved = if self.fold_tab_actions(width) {
             px(186.)
         } else if compact {
@@ -236,10 +238,11 @@ impl MainView {
             .when(labels && self.has_question_list(cx), |row| {
                 row.child(Self::question_trigger(cx.entity()))
             })
-            .when(!self.fold_tab_actions(width) && width < px(720.), |row| {
-                row.child(self.split_button(cx))
-            })
-            .when(width >= px(720.), |row| {
+            .when(
+                !self.fold_tab_actions(width) && width < FULL_BAR_WIDTH,
+                |row| row.child(self.split_button(cx)),
+            )
+            .when(width >= FULL_BAR_WIDTH, |row| {
                 row.child(crate::components::tabbable_button(
                     Button::new("titlebar-temporary")
                         .debug_selector(|| "titlebar-temporary".into())
@@ -340,6 +343,9 @@ impl MainView {
         } else {
             available
         };
+        // The branch can take space away as the window grows. Keep
+        // typography tied to the bar layout, not the remaining pixels.
+        let roomy = count == 1 && width >= FULL_BAR_WIDTH;
         let pinned = self.pinned_tab_count();
         let leading_pins = if self.tab.pinned {
             0
@@ -379,6 +385,7 @@ impl MainView {
                     .id("conversation-tabs")
                     .role(Role::TabList)
                     .aria_label("Open conversations")
+                    .text_size(px(if roomy { 17. } else { 14. }))
                     .min_w_0()
                     .max_w(available)
                     .items_center()
@@ -435,7 +442,6 @@ impl MainView {
             .pr(px(3.))
             .gap(px(5.))
             .cursor_pointer()
-            .text_size(px(if single { 17. } else { 14. }))
             .text_color(theme.tab_foreground)
             .when(selected, |tab| {
                 tab.text_color(theme.tab_active_foreground).font_semibold()

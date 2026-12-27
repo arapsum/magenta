@@ -130,6 +130,59 @@ fn pause(main: &mut MainView, id: MessageId, cx: &mut Context<'_, MainView>) {
     ));
     main.sync_run(id, cx);
 }
+
+const PROJECT_TAB_WIDTHS: [u16; 4] = [1339, 1340, 1377, 1378];
+
+#[gpui_kit::test]
+fn revealing_the_branch_preserves_project_tab_type(cx: &mut gpui_kit::TestAppContext) {
+    let (window, view) = setup_with_projects(cx, Arc::new(TestPorts::default()));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| {
+            main.set_project(Some(crate::app::tests::worktrees::project()), window, cx);
+            main.sidebar.update(
+                cx,
+                crate::components::sidebar::SidebarView::toggle_collapsed,
+            );
+        });
+    });
+    let sizes = PROJECT_TAB_WIDTHS.map(|width| {
+        visual.simulate_resize(size(px(f32::from(width)), px(640.)));
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("frame-project").is_some());
+        visual
+            .debug_bounds("conversation-tab-label-0")
+            .unwrap()
+            .size
+    });
+    assert!(sizes.windows(2).all(|pair| pair[0] == pair[1]), "{sizes:?}");
+}
+
+#[test]
+#[ignore = "Check a single project tab as the collapsed header reveals the branch"]
+fn export_direction_b_project_tab_previews() {
+    for width in PROJECT_TAB_WIDTHS {
+        let (mut cx, handle, view) = preview(AppearanceMode::Dark, (f32::from(width), 640.), false);
+        let ports = Arc::new(TestPorts::default());
+        *ports.checkout_branch.lock() = Some("fix/task-titles".into());
+        workbench::mount_files(
+            &mut cx,
+            handle,
+            &view,
+            ("hono-crud", workbench::HONO),
+            FILES,
+            ports,
+        );
+        view.update(&mut cx, |main, cx| {
+            main.sidebar.update(
+                cx,
+                crate::components::sidebar::SidebarView::toggle_collapsed,
+            );
+        });
+        save(&mut cx, handle, &format!("Project-tab-{width}"));
+    }
+}
+
 #[test]
 #[ignore = "Native source and paused request, no command execution"]
 fn export_direction_b_source_previews() {
