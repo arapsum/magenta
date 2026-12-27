@@ -29,6 +29,13 @@ pub const fn role(filter: &HistoryFilter) -> &'static str {
     }
 }
 
+pub fn has_code(content: &str) -> bool {
+    content.lines().any(|line| {
+        let trimmed = line.trim_start();
+        trimmed.starts_with("```") || trimmed.starts_with("~~~")
+    })
+}
+
 pub struct Matches {
     query: Option<FindQuery>,
     has_code: bool,
@@ -79,12 +86,7 @@ impl Matches {
                 return;
             }
         }
-        if self.has_code
-            && !message.content.lines().any(|line| {
-                let trimmed = line.trim_start();
-                trimmed.starts_with("```") || trimmed.starts_with("~~~")
-            })
-        {
+        if self.has_code && !has_code(&message.content) {
             return;
         }
         let Some(mut hit) = message.search_result(self.query.as_ref(), self.allow_title) else {

@@ -24,7 +24,11 @@ pub const RESTORE: &str = "DELETE FROM conversation_archives WHERE conversation_
 pub const FIND_MESSAGES: &str = "
     SELECT m.id, m.sequence, m.content
     FROM conversations c LEFT JOIN messages m ON m.conversation_id=c.id
-    WHERE c.id=?1 ORDER BY m.sequence
+        AND (?2='' OR m.role=?2)
+    AND m.created_at>=?3 AND m.created_at<?4
+    AND (?5=0 OR EXISTS (SELECT 1 FROM attachments i
+        WHERE i.message_id=m.id AND i.mime_type LIKE 'image/%'))
+WHERE c.id=?1 ORDER BY m.sequence
 ";
 
 pub const BRANCH_TARGET: &str = "

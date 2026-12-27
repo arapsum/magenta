@@ -226,6 +226,26 @@ pub trait ConversationStore: Send + Sync {
     ) -> StorageFuture<Vec<ConversationMatch>> {
         unsupported_history_operation()
     }
+    /// Find every eligible message in a conversation already selected by
+    /// folder and archive scope. Keep the same role, date and content criteria.
+    fn find_filtered_messages(
+        &self,
+        id: ConversationId,
+        query: String,
+        filter: HistoryFilter,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        if filter.role.is_none()
+            && filter.since.is_none()
+            && filter.before.is_none()
+            && !filter.has_code
+            && !filter.has_image
+        {
+            self.find_in_conversation(id, query)
+        } else {
+            unsupported_history_operation()
+        }
+    }
+
     /// Copy history through a terminal assistant message into a detached conversation.
     fn branch(&self, _id: ConversationId, _through: MessageId) -> StorageFuture<ConversationPage> {
         unsupported_history_operation()

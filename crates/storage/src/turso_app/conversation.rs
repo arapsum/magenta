@@ -124,7 +124,16 @@ impl ConversationStore for TursoAppStore {
         id: ConversationId,
         query: String,
     ) -> StorageFuture<Vec<ConversationMatch>> {
-        let find = self.run(async move |connection| history::find(&connection, id, &query).await);
+        self.find_filtered_messages(id, query, magenta_core::HistoryFilter::default())
+    }
+    fn find_filtered_messages(
+        &self,
+        id: ConversationId,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        let find =
+            self.run(async move |connection| history::find(&connection, id, &query, &filter).await);
         // Buffered rows can be ready immediately for the whole uncapped scan.
         Box::pin(smol::unblock(move || smol::block_on(find)))
     }

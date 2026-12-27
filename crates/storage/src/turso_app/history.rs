@@ -49,6 +49,7 @@ pub(super) async fn find(
     connection: &Connection,
     id: ConversationId,
     query: &str,
+    filter: &magenta_core::HistoryFilter,
 ) -> Result<Vec<ConversationMatch>> {
     let Some(query) = FindQuery::new(query) else {
         return Ok(Vec::new());
@@ -57,21 +58,33 @@ pub(super) async fn find(
         .prepare(history::FIND_MESSAGES)
         .await
         .map_err(db)?;
-    let mut rows = statement.query([as_i64(id.0)?]).await.map_err(db)?;
+    let mut rows = statement
+        .query(params![
+            as_i64(id.0)?,
+            crate::search::filtered::role(filter),
+            filter.since.map_or(i64::MIN, |t| t.0),
+            filter.before.map_or(i64::MAX, |t| t.0),
+            i64::from(filter.has_image)
+        ])
+        .await
+        .map_err(db)?;
     let mut result = Vec::new();
     let mut row = rows.next().await.map_err(db)?;
     if row.is_none() {
         return Err(history::missing_conversation());
     }
     while let Some(message) = row {
-        if let Some(id) = message.get::<Option<i64>>(0).map_err(db)?
-            && let Some(found) = query.matching(
-                MessageId(as_u64(id)?),
-                MessageSequence(message.get(1).map_err(db)?),
-                &message.get::<String>(2).map_err(db)?,
-            )
-        {
-            result.push(found);
+        if let Some(id) = message.get::<Option<i64>>(0).map_err(db)? {
+            let content = message.get::<String>(2).map_err(db)?;
+            if (!filter.has_code || crate::search::filtered::has_code(&content))
+                && let Some(found) = query.matching(
+                    MessageId(as_u64(id)?),
+                    MessageSequence(message.get(1).map_err(db)?),
+                    &content,
+                )
+            {
+                result.push(found);
+            }
         }
         row = rows.next().await.map_err(db)?;
     }

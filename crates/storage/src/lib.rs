@@ -236,7 +236,15 @@ impl ConversationStore for SqliteConversationStore {
         id: ConversationId,
         query: String,
     ) -> StorageFuture<Vec<ConversationMatch>> {
-        self.run(move |connection| history::sqlite::find(connection, id, &query))
+        self.find_filtered_messages(id, query, magenta_core::HistoryFilter::default())
+    }
+    fn find_filtered_messages(
+        &self,
+        id: ConversationId,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.run(move |connection| history::sqlite::find(connection, id, &query, &filter))
     }
 
     fn branch(&self, id: ConversationId, through: MessageId) -> StorageFuture<ConversationPage> {

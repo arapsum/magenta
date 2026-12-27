@@ -35,6 +35,7 @@ fn filtered_history_matches_one_message_before_limiting_on_both_stores() {
             reply.content = "No code in this reply".into();
             reply.status = MessageStatus::Complete;
             store.finalize(reply).await.unwrap();
+            check_matching_messages(store.as_ref(), id, answer, created).await;
             let other = store.begin_turn(begin_turn(vec![])).await.unwrap();
             let mut reply = other.assistant_message;
             reply.content = "Éclair without a fence".into();
@@ -97,6 +98,51 @@ fn filtered_history_matches_one_message_before_limiting_on_both_stores() {
             assert_eq!(store.archived_summaries().await.unwrap().len(), 1);
         }
     });
+}
+
+async fn check_matching_messages(
+    store: &dyn ConversationStore,
+    id: magenta_core::ConversationId,
+    answer: magenta_core::MessageId,
+    created: Timestamp,
+) {
+    let matching = store
+        .find_filtered_messages(
+            id,
+            "éclair".into(),
+            HistoryFilter {
+                role: Some(MessageRole::Assistant),
+                has_code: true,
+                ..HistoryFilter::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        matching
+            .iter()
+            .map(|hit| hit.message_id)
+            .collect::<Vec<_>>(),
+        [answer]
+    );
+    for filter in [
+        HistoryFilter {
+            before: Some(created),
+            ..HistoryFilter::default()
+        },
+        HistoryFilter {
+            role: Some(MessageRole::Assistant),
+            ..HistoryFilter::default()
+        },
+    ] {
+        assert_eq!(
+            store
+                .find_filtered_messages(id, "95%_confidence".into(), filter)
+                .await
+                .unwrap(),
+            []
+        );
+    }
 }
 
 async fn check_images_and_dates(

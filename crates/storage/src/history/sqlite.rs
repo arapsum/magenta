@@ -29,6 +29,7 @@ pub fn find(
     connection: &Connection,
     id: ConversationId,
     query: &str,
+    filter: &magenta_core::HistoryFilter,
 ) -> Result<Vec<ConversationMatch>> {
     let Some(query) = FindQuery::new(query) else {
         return Ok(Vec::new());
@@ -36,21 +37,32 @@ pub fn find(
     let mut statement = connection
         .prepare(super::FIND_MESSAGES)
         .map_err(database_error)?;
-    let mut rows = statement.query([id.0]).map_err(database_error)?;
+    let mut rows = statement
+        .query(rusqlite::params![
+            id.0,
+            crate::search::filtered::role(filter),
+            filter.since.map_or(i64::MIN, |t| t.0),
+            filter.before.map_or(i64::MAX, |t| t.0),
+            i64::from(filter.has_image)
+        ])
+        .map_err(database_error)?;
     let mut result = Vec::new();
     let mut row = rows.next().map_err(database_error)?;
     if row.is_none() {
         return Err(super::missing_conversation());
     }
     while let Some(message) = row {
-        if let Some(id) = message.get::<_, Option<u64>>(0).map_err(database_error)?
-            && let Some(found) = query.matching(
-                MessageId(id),
-                MessageSequence(message.get(1).map_err(database_error)?),
-                &message.get::<_, String>(2).map_err(database_error)?,
-            )
-        {
-            result.push(found);
+        if let Some(id) = message.get::<_, Option<u64>>(0).map_err(database_error)? {
+            let content = message.get::<_, String>(2).map_err(database_error)?;
+            if (!filter.has_code || crate::search::filtered::has_code(&content))
+                && let Some(found) = query.matching(
+                    MessageId(id),
+                    MessageSequence(message.get(1).map_err(database_error)?),
+                    &content,
+                )
+            {
+                result.push(found);
+            }
         }
         row = rows.next().map_err(database_error)?;
     }

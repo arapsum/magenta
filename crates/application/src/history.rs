@@ -75,6 +75,15 @@ impl ConversationHistory {
         self.store.find_in_conversation(id, query)
     }
 
+    pub fn find_filtered_messages(
+        &self,
+        id: ConversationId,
+        query: String,
+        filter: magenta_core::HistoryFilter,
+    ) -> StorageFuture<Vec<ConversationMatch>> {
+        self.store.find_filtered_messages(id, query, filter)
+    }
+
     pub fn branch(
         &self,
         id: ConversationId,
