@@ -13,12 +13,14 @@ fn monitor_columns(
     let column = || div().min_w_0().flex_1().truncate();
     h_flex()
         .w_full()
-        .gap(px(16.))
+        .gap(px(12.))
         .items_center()
         .child(column().max_w(px(174.)).child(project))
-        .child(column().child(conversation))
-        .child(column().child(activity))
-        .child(column().max_w(px(128.)).child(status))
+        // Reserve room for the provider mark and the action that needs
+        // attention before sharing the remaining width between columns.
+        .child(column().flex_basis(px(44.)).child(conversation))
+        .child(column().flex_basis(px(40.)).child(activity))
+        .child(column().min_w(px(112.)).max_w(px(128.)).child(status))
 }
 
 fn excerpt(text: &str) -> String {
