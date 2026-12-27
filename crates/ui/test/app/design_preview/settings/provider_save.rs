@@ -187,7 +187,18 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
         ("settings file", "settings-open-file"),
         ("diagnostic summary", "settings-copy-diagnostics"),
     ] {
-        visual.simulate_click(point(px(90.), px(23.)), Modifiers::default());
+        visual.update(|w, cx| {
+            for _ in 0..24 {
+                w.press("tab", cx);
+                if w.within("settings-sidebar")
+                    .try_find("input-state")
+                    .is_some_and(|i| i.focused() == Some(true))
+                {
+                    return;
+                }
+            }
+            panic!("keyboard entry into Settings search");
+        });
         visual.simulate_keystrokes(if cfg!(target_os = "macos") {
             "cmd-a"
         } else {
@@ -204,7 +215,12 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
             id == "settings-open-file",
         );
     }
-    assert!(cx.read_from_clipboard().and_then(|c| c.text()).is_some());
+    assert!(visual.debug_bounds("settings-notice").is_some());
+    assert!(
+        cx.read_from_clipboard()
+            .and_then(|c| c.text())
+            .is_some_and(|text| text.contains("Bubblewrap"))
+    );
     ports.fail_settings_save.store(false, Ordering::SeqCst);
     visual.update(|w, cx| activate(w, "settings-retry-save", cx));
     visual.run_until_parked();
@@ -294,6 +310,8 @@ fn setup_provider_selection_accepts_tab_and_enter(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let handle = open_appearance(cx, window, &view);
     let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.simulate_resize(size(px(640.), px(480.)));
+    visual.run_until_parked();
     show_providers(&mut visual);
     visual.update(|w, cx| activate(w, "settings-provider-anthropic", cx));
     visual.run_until_parked();

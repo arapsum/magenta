@@ -283,7 +283,13 @@ impl SettingsWindow {
                         cx.emit(SettingsWindowEvent::TypographyChanged);
                         cx.emit(SettingsWindowEvent::GenerationDefaultsChanged);
                     }
-                    Err(_) => view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {title:"Couldn’t reload settings",message:"Check file access and the TOML syntax. The current values are unchanged.",..SETTINGS_ERROR})),
+                    Err(_) => {
+                        view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {
+                            title: "Couldn’t reload settings",
+                            message: "Check file access and the TOML syntax. The current values are unchanged.",
+                            ..SETTINGS_ERROR
+                        }));
+                    }
                 }
                 cx.notify();
             });
@@ -307,7 +313,13 @@ impl SettingsWindow {
                         view.feedback =
                             Some(SettingsFeedback::Notice("Opened settings file.".to_owned()));
                     }
-                    Err(_) => view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {title:"Couldn’t open the settings file",message:"Magenta needs to save your preferences before opening this file.",..SETTINGS_ERROR})),
+                    Err(_) => {
+                        view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {
+                            title: "Couldn’t open the settings file",
+                            message: "Magenta needs to save your preferences before opening this file.",
+                            ..SETTINGS_ERROR
+                        }));
+                    }
                 }
                 cx.notify();
             });
@@ -333,7 +345,13 @@ impl SettingsWindow {
                         cx.emit(SettingsWindowEvent::TypographyChanged);
                         cx.emit(SettingsWindowEvent::GenerationDefaultsChanged);
                     }
-                    Err(_) => view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {title:"Couldn’t restore defaults",message:"Check that the settings folder is writable before trying again.",..SETTINGS_ERROR})),
+                    Err(_) => {
+                        view.feedback = Some(SettingsFeedback::Error(ErrorPresentation {
+                            title: "Couldn’t restore defaults",
+                            message: "Check the TOML syntax and make sure the settings folder is writable.",
+                            ..SETTINGS_ERROR
+                        }));
+                    }
                 }
                 cx.notify();
             });
@@ -591,6 +609,11 @@ impl SettingsFeedback {
                 "settings-unsaved"
             } else {
                 "settings-feedback"
+            })
+            .when(code.is_none(), |this| {
+                this.debug_selector(|| "settings-notice".into())
+                    .role(gpui_kit::Role::Status)
+                    .aria_label(message.clone())
             })
             .when_some(code, |this, code| {
                 this.debug_selector(move || {
