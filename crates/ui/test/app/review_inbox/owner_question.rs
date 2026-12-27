@@ -244,6 +244,8 @@ fn session_board_and_attention_shortcut_reach_a_closed_owner_question(cx: &mut T
     assert!(visual.debug_bounds("session-group-Attention").is_some());
     assert!(visual.debug_bounds("session-group-Idle").is_some());
     click(&mut visual, "session-row-0");
+    assert!(visual.debug_bounds("session-board").is_some());
+    click(&mut visual, "session-open");
     assert!(visual.debug_bounds("review-question-reply-input").is_some());
     assert!(run.provider.0.lock().is_empty());
     visual.simulate_keystrokes("escape f8");

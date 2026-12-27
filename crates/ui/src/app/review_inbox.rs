@@ -1,3 +1,4 @@
+mod page;
 mod question;
 
 use super::{
@@ -31,12 +32,64 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 pub(super) struct ReviewInbox {
     focus: FocusHandle,
     entry_focus: FocusHandle,
+    message_focus: HashMap<magenta_core::MessageId, FocusHandle>,
+    plan_focus: HashMap<std::path::PathBuf, HashMap<u64, FocusHandle>>,
+    plans: Vec<(std::path::PathBuf, magenta_core::project_tasks::ProjectTask)>,
+    loading_plans: Option<gpui_kit::Task<()>>,
+    plan_errors: usize,
     initial_target: Option<ReviewTarget>,
+    selected: Option<ReviewTarget>,
+    resolved: bool,
     return_focus: Option<FocusHandle>,
     question: Option<question::QuestionReply>,
 }
 
+impl ReviewInbox {
+    fn track_plan(&mut self, root: &std::path::Path, id: u64, cx: &gpui_kit::App) {
+        let by_id = if let Some(handles) = self.plan_focus.get_mut(root) {
+            handles
+        } else {
+            self.plan_focus.entry(root.to_owned()).or_default()
+        };
+        by_id.entry(id).or_insert_with(|| cx.focus_handle());
+    }
+
+    fn message_handle(&self, target: ReviewTarget) -> Option<&FocusHandle> {
+        if self.initial_target == Some(target) {
+            Some(&self.entry_focus)
+        } else {
+            self.message_focus.get(&target.message)
+        }
+    }
+}
+
 impl MainView {
+    // The dialog and two-pane page have different element trees. Retain
+    // keyboard identity by request even when a resize rebuilds the list.
+    pub(super) fn sync_inbox_focus(&mut self, cx: &gpui_kit::App) {
+        let Some(inbox) = self.review_inbox.as_mut() else {
+            return;
+        };
+        for &id in self.response_runs.runs.keys() {
+            inbox
+                .message_focus
+                .entry(id)
+                .or_insert_with(|| cx.focus_handle());
+        }
+        if let Some((root, tasks)) = self
+            .project_tasks
+            .as_ref()
+            .and_then(project_tasks::TaskPanel::inbox_tasks)
+        {
+            for task in tasks
+                .iter()
+                .filter(|task| task.stage() == magenta_core::project_tasks::Stage::NeedsDecision)
+            {
+                inbox.track_plan(root, task.id(), cx);
+            }
+        }
+    }
+
     pub(super) fn on_review_inbox_action(
         &mut self,
         action: ReviewInboxAction,
@@ -55,24 +108,35 @@ impl MainView {
         }
         let focus = cx.focus_handle();
         let entry_focus = cx.focus_handle().tab_stop(true);
-        let initial_target = self.initial_review_target();
+        let initial_target = self.initial_review_target(window);
         let return_focus = window.focused(cx);
         entry_focus.focus(window, cx);
         self.review_inbox = Some(ReviewInbox {
             focus,
             entry_focus,
+            message_focus: HashMap::new(),
+            plan_focus: HashMap::new(),
             initial_target,
+            plans: Vec::new(),
+            loading_plans: None,
+            plan_errors: 0,
+            selected: None,
+            resolved: false,
             return_focus,
             question: None,
         });
+        self.load_inbox_plans(window, cx);
         cx.notify();
     }
 
-    fn initial_review_target(&self) -> Option<ReviewTarget> {
+    fn initial_review_target(&self, window: &Window) -> Option<ReviewTarget> {
+        // The two-column inbox previews the first code review on entry.
+        let wide = window.viewport_size().width >= px(1150.);
         self.response_runs
             .inbox_items()
             .into_iter()
-            .find(|item| item.state != ReviewState::Waiting)
+            .filter(|item| item.state != ReviewState::Waiting)
+            .min_by_key(|item| wide && item.state != ReviewState::PendingEdits)
             .map(|item| item.target)
     }
 
@@ -156,16 +220,34 @@ impl MainView {
         cx.notify();
     }
 
-    pub(super) fn render_review_inbox(&self, cx: &Context<'_, Self>) -> Option<AnyElement> {
-        let inbox = self.review_inbox.as_ref()?;
-        let items = self.response_runs.inbox_items();
-        let focus_target = inbox.initial_target.filter(|target| {
+    fn first_inbox_target(inbox: &ReviewInbox, items: &[ReviewItem<'_>]) -> Option<ReviewTarget> {
+        inbox.initial_target.filter(|target| {
             items
                 .iter()
                 .any(|item| item.target == *target && item.state != ReviewState::Waiting)
-        });
+        })
+    }
+
+    fn has_review_content(&self, items: &[ReviewItem<'_>]) -> bool {
+        !items.is_empty()
+            || !self.recent_decisions.is_empty()
+            || self.pending_plans().next().is_some()
+    }
+
+    pub(super) fn render_review_inbox(
+        &self,
+        width: gpui_kit::Pixels,
+        cx: &Context<'_, Self>,
+    ) -> Option<AnyElement> {
+        let inbox = self.review_inbox.as_ref()?;
+        let mut items = self.response_runs.inbox_items();
+        let focus_target = Self::first_inbox_target(inbox, &items);
         let unavailable_projects = self.response_runs.unavailable_review_projects();
-        let reply_open = inbox.question.is_some();
+        if width >= px(1150.) && inbox.question.is_none() && self.has_review_content(&items) {
+            items.sort_by_key(|row| row.state != ReviewState::PendingEdits);
+            return Some(self.inbox_page(inbox, &items, cx));
+        }
+        let height = self.compact_inbox_height(inbox, &items, !unavailable_projects.is_empty());
         let body = div()
             .id("review-inbox-items")
             .flex_1()
@@ -177,15 +259,24 @@ impl MainView {
             .when_some(inbox.question.as_ref(), |this, reply| {
                 this.child(self.render_question_reply(reply, cx))
             })
-            .when(!reply_open, |this| {
+            .when(inbox.question.is_none(), |this| {
                 this.when(
-                    items.is_empty() && unavailable_projects.is_empty(),
+                    items.is_empty()
+                        && unavailable_projects.is_empty()
+                        && self.pending_plans().next().is_none()
+                        && inbox.loading_plans.is_none(),
                     |this| this.child(self.empty_review_inbox(cx)),
                 )
                 .when(!unavailable_projects.is_empty(), |this| {
                     this.child(self.unavailable_review_projects(cx))
                 })
-                .child(self.review_groups(&items, inbox, focus_target, cx))
+                .child(self.review_groups(&items, inbox, cx))
+                .children(self.recent_decisions.iter().map(|(title, status)| {
+                    div()
+                        .py(px(8.))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(format!("{title} · {status}"))
+                }))
             });
 
         Some(
@@ -222,21 +313,12 @@ impl MainView {
                                 .w_full()
                                 .max_w(px(580.))
                                 .h_full()
-                                .max_h(px(
-                                    if !reply_open
-                                        && items.is_empty()
-                                        && unavailable_projects.is_empty()
-                                    {
-                                        300.
-                                    } else {
-                                        448.
-                                    },
-                                ))
+                                .max_h(px(height))
                                 .min_h_0()
                                 .floating_panel(cx)
                                 .overflow_hidden()
                                 .child(Self::review_inbox_header(
-                                    (!reply_open && focus_target.is_none())
+                                    (inbox.question.is_none() && focus_target.is_none())
                                         .then_some(&inbox.entry_focus),
                                     cx,
                                 ))
@@ -247,11 +329,27 @@ impl MainView {
         )
     }
 
+    fn compact_inbox_height(
+        &self,
+        inbox: &ReviewInbox,
+        items: &[ReviewItem<'_>],
+        unavailable: bool,
+    ) -> f32 {
+        if inbox.question.is_some() || unavailable {
+            return 448.;
+        }
+        let plans = self.pending_plans().count();
+        match items.len() + plans {
+            0 if self.recent_decisions.is_empty() => 300.,
+            4.. => 480.,
+            _ => 448.,
+        }
+    }
+
     fn review_groups(
         &self,
         items: &[ReviewItem<'_>],
         inbox: &ReviewInbox,
-        focus_target: Option<ReviewTarget>,
         cx: &Context<'_, Self>,
     ) -> impl IntoElement {
         v_flex()
@@ -260,8 +358,13 @@ impl MainView {
                 let group = items
                     .iter()
                     .filter(|item| item.state.needs_attention() == attention);
-                let count = group.clone().count();
-                (count > 0).then(|| {
+                let count = group.clone().count()
+                    + if attention {
+                        self.pending_plans().count()
+                    } else {
+                        0
+                    };
+                (count > 0 || (attention && inbox.plan_errors > 0)).then(|| {
                     let label = if attention {
                         "Needs attention"
                     } else {
@@ -271,36 +374,45 @@ impl MainView {
                         .w_full()
                         .gap(px(4.))
                         .pb(px(6.))
-                        .child(
-                            h_flex()
-                                .items_center()
-                                .px(px(6.))
-                                .py(px(7.))
-                                .gap(px(7.))
-                                .id(("review-section", usize::from(attention)))
-                                .debug_selector(move || {
-                                    format!("review-section-{attention}-{count}")
-                                })
-                                .text_color(cx.theme().muted_foreground)
-                                .child(div().font_medium().text_size(px(12.)).child(label))
-                                .child(
-                                    div()
-                                        .text_size(px(11.))
-                                        .px(px(5.))
-                                        .rounded(px(4.))
-                                        .bg(cx.theme().foreground.opacity(0.08))
-                                        .child(count.to_string()),
-                                ),
-                        )
+                        .when(count > 0, |column| {
+                            column.child(
+                                h_flex()
+                                    .items_center()
+                                    .px(px(6.))
+                                    .py(px(7.))
+                                    .gap(px(7.))
+                                    .id(("review-section", usize::from(attention)))
+                                    .debug_selector(move || {
+                                        format!("review-section-{attention}-{count}")
+                                    })
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(div().font_medium().text_size(px(12.)).child(label))
+                                    .child(
+                                        div()
+                                            .text_size(px(11.))
+                                            .px(px(5.))
+                                            .rounded(px(4.))
+                                            .bg(cx.theme().foreground.opacity(0.08))
+                                            .child(count.to_string()),
+                                    ),
+                            )
+                        })
                         .children(group.map(|item| {
                             tabbable_button(
-                                self.review_inbox_row(item, cx),
+                                self.review_inbox_row(item, items, cx),
                                 item.state != ReviewState::Waiting,
                             )
                             .with_focus(
-                                (Some(item.target) == focus_target).then_some(&inbox.entry_focus),
+                                if item.state == ReviewState::Waiting {
+                                    None
+                                } else {
+                                    inbox.message_handle(item.target)
+                                },
                             )
                         }))
+                        .when(attention, |column| {
+                            column.children(self.plan_options(true, cx))
+                        })
                 })
             }))
     }
@@ -348,21 +460,23 @@ impl MainView {
             )
     }
 
-    fn review_inbox_row(&self, item: &ReviewItem<'_>, cx: &Context<'_, Self>) -> Button {
+    fn review_inbox_row(
+        &self,
+        item: &ReviewItem<'_>,
+        items: &[ReviewItem<'_>],
+        cx: &Context<'_, Self>,
+    ) -> Button {
         let target = item.target;
         let state = item.state;
         let label = item.label();
-        let project = item.project.map(|path| path.display().to_string());
+        let origin = item.origin(items, self.sidebar.read(cx).projects());
         let title = self
             .sidebar
             .read(cx)
             .title_for(target.conversation)
             .unwrap_or_else(|| item.title.to_owned());
         let title = crate::components::conversation::polished_conversation_title(&title);
-        let accessibility_label = project.as_ref().map_or_else(
-            || format!("{title} · {label}"),
-            |project| format!("{title} · {label} · {project}"),
-        );
+        let accessibility_label = format!("{title} · {origin} · {label}");
         let (icon, state_color) = match state {
             ReviewState::Approval => (Glyph::TriangleAlert, cx.theme().yellow),
             ReviewState::Question => (Glyph::MessageSquare, cx.theme().yellow),
@@ -375,17 +489,43 @@ impl MainView {
             _ => (Glyph::RefreshCw, cx.theme().blue),
         };
         let id = target.message.0;
-        Button::new(("review-inbox-message", id))
+        let button = Button::new(("review-inbox-message", id))
             .debug_selector(move || format!("review-inbox-message-{id}"))
             .accessibility_id(format!("review-inbox-message-{id}"))
             .accessibility_label(accessibility_label)
+            .tooltip(origin.clone())
+            .on_click(cx.listener(move |main, _, window, cx| {
+                main.open_review_target(target, window, cx);
+            }));
+        Self::compact_review_row(
+            button,
+            (icon, state_color),
+            title,
+            origin,
+            label,
+            state != ReviewState::Waiting,
+            cx,
+        )
+    }
+
+    fn compact_review_row(
+        button: Button,
+        (icon, state_color): (Glyph, gpui_kit::Hsla),
+        title: String,
+        origin: String,
+        label: String,
+        enabled: bool,
+        cx: &Context<'_, Self>,
+    ) -> Button {
+        button
             .ghost()
             .w_full()
-            .h(px(if project.is_some() { 78. } else { 64. }))
+            .flex_none()
+            .h(px(78.))
             .rounded(px(9.))
             .border_1()
             .border_color(cx.theme().border)
-            .disabled(state == ReviewState::Waiting)
+            .disabled(!enabled)
             .child(
                 h_flex()
                     .w_full()
@@ -410,16 +550,14 @@ impl MainView {
                             .items_start()
                             .gap(px(2.))
                             .child(div().w_full().truncate().font_medium().child(title))
-                            .when_some(project, |this, project| {
-                                this.child(
-                                    div()
-                                        .w_full()
-                                        .truncate()
-                                        .text_size(px(11.))
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(project),
-                                )
-                            })
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(origin),
+                            )
                             .child(
                                 div()
                                     .w_full()
@@ -429,13 +567,10 @@ impl MainView {
                                     .child(label),
                             ),
                     )
-                    .when(state != ReviewState::Waiting, |this| {
+                    .when(enabled, |this| {
                         this.child(Icon::new(IconName::ChevronRight).xsmall())
                     }),
             )
-            .on_click(cx.listener(move |main, _, window, cx| {
-                main.open_review_target(target, window, cx);
-            }))
     }
 
     fn empty_review_inbox(&self, cx: &Context<'_, Self>) -> impl IntoElement {

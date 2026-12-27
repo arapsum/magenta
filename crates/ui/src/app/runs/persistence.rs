@@ -194,6 +194,12 @@ impl MainView {
                 match result {
                     Ok(()) => {
                         run.workspace_review_status = None;
+                if action != WorkspaceReviewAction::Finish || saving_decision.is_some() {
+                    let discarded=action==WorkspaceReviewAction::Discard || saving_decision==Some(magenta_core::AgentSessionState::Discarded);
+                    let project=run.conversation.workspace_root.as_ref().map(|path|path.display().to_string()).unwrap_or_default();
+                    main.recent_decisions.push_front((run.conversation.title.clone(),format!("{} · {project}",if discarded{"Changes discarded"}else{"Changes applied"})));
+                    main.recent_decisions.truncate(50);
+                }
                         if !controller.has_pending_workspace_review() {
                             run.controller = None;
                         }
@@ -335,18 +341,6 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         let active = self.tab.id == Some(id);
-        // Make room for review controls beside the diff when both panels
-        // fit with the sidebar folded. Background edits must not move it.
-        if active
-            && self.tab.workbench.is_some()
-            && window.viewport_size().width >= Self::WORKBENCH_SPLIT_WIDTH
-            && self.compact_workbench(window, cx)
-        {
-            self.sidebar.update(
-                cx,
-                crate::components::sidebar::SidebarView::toggle_collapsed,
-            );
-        }
         if let Some(tab) = self.tab_for_conversation_mut(id)
             && let Some(workbench) = &tab.workbench
         {

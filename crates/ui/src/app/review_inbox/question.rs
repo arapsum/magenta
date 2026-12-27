@@ -66,7 +66,7 @@ impl MainView {
     }
 
     fn close_question_reply(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        let initial_target = self.initial_review_target();
+        let initial_target = self.initial_review_target(window);
         if let Some(inbox) = &mut self.review_inbox {
             inbox.question = None;
             inbox.initial_target = initial_target;

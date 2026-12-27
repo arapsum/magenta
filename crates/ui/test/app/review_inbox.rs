@@ -273,6 +273,33 @@ fn attention_shortcut_cycles_through_recovered_decisions_in_closed_tabs(cx: &mut
 }
 
 #[gpui_kit::test]
+fn recovered_inbox_reply_uses_its_saved_model(cx: &mut TestAppContext) {
+    let ports = Arc::new(TestPorts::default());
+    let workspace = Arc::new(SavedReviews::default());
+    persist_review(&ports, &workspace, 1, 13, 86, "/project/frontend", false);
+    {
+        let mut targets = ports.review_targets.lock();
+        let (conversation, assistant) = &mut targets[0];
+        conversation.generation.model = magenta_core::ModelId::new("current-model");
+        assistant.generation.model = magenta_core::ModelId::new("original-model");
+        assistant.generation.provider = magenta_core::ProviderId::new("original-provider");
+        drop(targets);
+    }
+    let agent =
+        RunWorkspaceAgent::new(Arc::new(NoProvider), ports.clone(), workspace.clone(), None)
+            .with_workspace_sessions(workspace.clone(), workspace.clone());
+    let (window, _view) =
+        setup_with_project_agent(cx, ports, size(px(1280.), px(760.)), Some(agent));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(OPEN_INBOX);
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("reply-model-original-model").is_some());
+    assert!(visual.debug_bounds("reply-model-current-model").is_none());
+    assert!(workspace.apply_calls.lock().is_empty());
+}
+
+#[gpui_kit::test]
 fn inbox_recovers_two_projects_and_retries_only_the_failed_decision_write(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     let workspace = Arc::new(SavedReviews::default());

@@ -437,9 +437,10 @@ impl MainView {
                 self.render_session_board(viewport, window, cx),
                 gpui_kit::ParentElement::child,
             )
-            .when_some(self.render_review_inbox(cx), |this, inbox| {
-                this.child(inbox)
-            });
+            .when_some(
+                self.render_review_inbox(viewport_width, cx),
+                gpui_kit::ParentElement::child,
+            );
         frame.child(dialogs)
     }
 }
@@ -449,6 +450,7 @@ impl Render for MainView {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         self.sync_agent_rows(cx);
+        self.sync_inbox_focus(cx);
         let compact_workbench = self.compact_workbench(window, cx);
         if self.tab.workbench_open
             && let Some(workbench) = &self.tab.workbench
