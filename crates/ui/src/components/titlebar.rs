@@ -1,4 +1,4 @@
-pub const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(46.);
+pub const TITLE_BAR_HEIGHT: gpui_kit::Pixels = gpui_kit::px(52.);
 
 #[cfg(not(target_os = "linux"))]
 use gpui_kit::component::h_flex;
@@ -74,14 +74,18 @@ mod linux {
                 if let Some(tools) = self.tools {
                     return h_flex()
                         .id("title-bar")
-                        .h(TITLE_BAR_HEIGHT)
+                        .h(if window.viewport_size().height < px(520.) {
+                            gpui_kit::px(44.)
+                        } else {
+                            TITLE_BAR_HEIGHT
+                        })
                         .w_full()
                         .flex_shrink_0()
                         .bg(cx.theme().title_bar)
                         .border_b_1()
                         .border_color(title_bar_border(window, cx))
                         .child(self.controls)
-                        .child(div().flex_1())
+                        .child(title_space())
                         .child(tools)
                         .into_any_element();
                 }
@@ -150,7 +154,11 @@ mod linux {
             .flex_row()
             .items_center()
             .w_full()
-            .h(TITLE_BAR_HEIGHT)
+            .h(if window.viewport_size().height < px(520.) {
+                gpui_kit::px(44.)
+            } else {
+                TITLE_BAR_HEIGHT
+            })
             .flex_shrink_0()
             .bg(cx.theme().title_bar)
             .border_b_1()
@@ -171,16 +179,23 @@ mod linux {
         }
     }
 
+    fn title_space() -> gpui_kit::Stateful<gpui_kit::Div> {
+        // Window management must not move the text insertion point.
+        div()
+            .id("title-bar-drag-region")
+            .debug_selector(|| "title-bar-drag-region".into())
+            .flex_1()
+            .h_full()
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+    }
+
     fn drag_region(
         state: &Entity<TitleBarState>,
         supports_window_menu: bool,
         window: &Window,
     ) -> AnyElement {
-        let mut drag_region = div()
-            .id("title-bar-drag-region")
-            .flex_1()
-            .min_w_0()
-            .h_full()
+        let mut drag_region = title_space()
+            .min_w(px(30.))
             .on_mouse_down(
                 MouseButton::Left,
                 window.listener_for(state, |state, _, _, _| {
@@ -251,8 +266,8 @@ mod linux {
             h_flex()
                 .id(id)
                 .items_center()
-                .gap(px(2.0))
-                .px(px(4.0))
+                .gap(px(13.0))
+                .px(px(12.0))
                 .flex_shrink_0()
                 .children(buttons)
                 .into_any_element()
@@ -297,7 +312,8 @@ mod linux {
             .flex_shrink_0()
             .items_center()
             .justify_center()
-            .rounded(px(6.0))
+            .rounded_full()
+            .bg(cx.theme().foreground.opacity(0.10))
             .cursor_pointer()
             .text_color(foreground)
             .hover(|style| {

@@ -14,6 +14,16 @@ impl SidebarView {
             .iter()
             .filter(|item| !item.pinned && !self.belongs_to_registered_project(item))
             .collect();
+        if !self.projects.is_empty() && recent.iter().any(|c| c.workspace_root.is_none()) {
+            content = content.child(
+                div()
+                    .px(px(9.))
+                    .mt(px(8.))
+                    .text_size(px(15.))
+                    .font_semibold()
+                    .child("No project"),
+            );
+        }
         for period in ConversationPeriod::ALL {
             let group = recent
                 .iter()

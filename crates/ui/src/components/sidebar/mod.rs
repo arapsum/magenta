@@ -5,6 +5,7 @@ mod account_menu;
 mod model;
 mod profile;
 mod projects;
+pub use projects::activity_icon;
 mod rendering;
 mod state;
 #[cfg(test)]
@@ -45,13 +46,13 @@ pub(super) use profile::{ProfileDetails, profile_details};
 
 use self::model::title_matches;
 
-pub const EXPANDED_WIDTH: gpui_kit::Pixels = px(248.);
-const ROW_HEIGHT: gpui_kit::Pixels = px(34.);
-const ROW_RADIUS: gpui_kit::Pixels = px(6.);
+pub const EXPANDED_WIDTH: gpui_kit::Pixels = px(296.);
+const ROW_HEIGHT: gpui_kit::Pixels = px(38.);
+const ROW_RADIUS: gpui_kit::Pixels = px(9.);
 const SECTION_LABEL_HEIGHT: gpui_kit::Pixels = px(28.);
 const INITIAL_RECENCY_LIMIT: usize = 6;
 const RECENCY_PAGE_SIZE: usize = 6;
-const ACCOUNT_MENU_WIDTH: gpui_kit::Pixels = px(248.);
+const ACCOUNT_MENU_WIDTH: gpui_kit::Pixels = px(296.);
 const ACCOUNT_MENU_GAP: gpui_kit::Pixels = px(6.);
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, gpui_kit::Action)]
@@ -179,12 +180,15 @@ impl SidebarView {
             .collect()
     }
 
-    pub(crate) fn title_for(&self, id: ConversationId) -> Option<String> {
+    pub(crate) fn saved_chat(&self, id: ConversationId) -> Option<&ConversationSummary> {
         self.conversations
             .iter()
             .chain(&self.archived)
-            .find(|conversation| conversation.id == id)
-            .map(|conversation| conversation.title.clone())
+            .find(|chat| chat.id == id)
+    }
+
+    pub(crate) fn title_for(&self, id: ConversationId) -> Option<String> {
+        self.saved_chat(id).map(|chat| chat.title.clone())
     }
 
     pub(crate) fn is_archived(&self, id: ConversationId) -> bool {
@@ -328,6 +332,10 @@ impl SidebarView {
     #[cfg(test)]
     pub(crate) fn active_project(&self) -> Option<PathBuf> {
         self.active_project.clone()
+    }
+
+    pub(crate) fn projects(&self) -> &[magenta_core::Project] {
+        &self.projects
     }
 
     pub(crate) fn project_for_root(&self, root: &Path) -> Option<magenta_core::Project> {
@@ -632,7 +640,7 @@ impl Render for SidebarView {
                 .border_r_1()
                 .border_color(cx.theme().sidebar_border)
                 .collapsible(SidebarCollapsible::None)
-                .header(Self::brand_header(view.clone(), cx))
+                .header(self.brand_header(&view, cx))
                 .child(SidebarContent {
                     view: view.clone(),
                     collapsed: false,

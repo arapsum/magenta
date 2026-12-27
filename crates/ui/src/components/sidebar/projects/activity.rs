@@ -97,14 +97,11 @@ impl SidebarView {
     }
 }
 
-pub(in crate::components::sidebar) fn activity_icon(
-    activity: ConversationActivity,
-    cx: &App,
-) -> AnyElement {
+pub fn activity_icon(activity: ConversationActivity, cx: &App) -> AnyElement {
     match activity {
         ConversationActivity::Running => Spinner::new()
             .xsmall()
-            .color(cx.theme().warning)
+            .color(cx.theme().cyan)
             .into_any_element(),
         ConversationActivity::AwaitingApproval => Icon::empty()
             .path("icons/agent-shield-check.svg")

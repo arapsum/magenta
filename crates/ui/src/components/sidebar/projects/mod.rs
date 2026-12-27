@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use gpui_kit::assets::IconName as Glyph;
 use magenta_core::{Project, ProjectColor, ProjectGroup, ProjectOrganizationChange};
 
-pub(super) use activity::activity_icon;
+pub use activity::activity_icon;
 pub(super) use state::{CancelProjectEdit, ProjectSidebarState};
 
 use activity::ProjectActivity;
@@ -76,21 +76,8 @@ impl SidebarView {
             section = section.child(self.project_editor(edit, view, cx));
         }
         if projects.is_empty() && groups.is_empty() {
-            return section
-                .when(can_add, |section| {
-                    section.child(
-                        div()
-                            .px(px(8.))
-                            .pb(px(4.))
-                            .text_size(px(12.))
-                            .line_height(px(16.))
-                            .text_color(cx.theme().muted_foreground)
-                            .child("Add a project to work with files."),
-                    )
-                })
-                .into_any_element();
+            return section.into_any_element();
         }
-
         section
             .child(self.project_lists(&projects, &activities, view, cx))
             .into_any_element()
