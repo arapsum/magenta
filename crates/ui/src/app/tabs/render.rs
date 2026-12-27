@@ -10,12 +10,6 @@ use gpui_kit::{App, Pixels, RenderOnce, assets::IconName as Glyph};
 // A slot includes the gap after the tab.
 const TAB_MIN_WIDTH: Pixels = px(124.);
 const TAB_GAP: Pixels = px(4.);
-const TITLEBAR_RESERVED: Pixels = px(249.);
-const SIDEBAR_TOGGLE: Pixels = px(36.);
-const TOOL_LABELS: Pixels = px(264.);
-const QUESTION_SHORTCUT: Pixels = px(34.);
-const TOOL_ICONS: Pixels = px(112.);
-
 pub(super) struct TabLabel {
     key: u64,
     pub(super) title: String,
@@ -104,13 +98,7 @@ impl TabLabel {
                 )
             })
             .when_some(self.activity, |tab, activity| {
-                let color = match activity {
-                    RunIndicator::Running => theme.magenta,
-                    RunIndicator::AwaitingApproval | RunIndicator::AwaitingReply => theme.warning,
-                    RunIndicator::Unsaved | RunIndicator::FailedReply => theme.danger,
-                    RunIndicator::NewReply => theme.success,
-                };
-                tab.child(div().size(px(7.)).flex_none().rounded_full().bg(color))
+                tab.child(crate::components::sidebar::activity_icon(activity, cx))
             })
     }
 
@@ -144,8 +132,8 @@ impl RenderOnce for TabMenu {
             })
             .read(cx)
             .clone();
-        let compact = window.viewport_size().width < MainView::SIDEBAR_MIN_WIDTH;
-        MainView::tab_menu(self.view, self.hidden, &focus, compact)
+        let width = MainView::content_size(window).width;
+        MainView::tab_menu(self.view, self.hidden, &focus, width)
     }
 }
 
@@ -157,7 +145,8 @@ impl MainView {
             pinned: tab.pinned,
             model: tab
                 .id
-                .and_then(|_| tab.conversation.read(cx).conversation_generation()),
+                .and_then(|_| tab.conversation.read(cx).conversation_generation())
+                .or_else(|| tab.composer.read(cx).selected_generation()),
             has_draft: tab.composer.read(cx).has_draft(cx),
             project: tab.composer.read(cx).mode() == magenta_core::ConversationMode::Agent,
             project_color: tab
@@ -199,32 +188,32 @@ impl MainView {
     }
 
     // The sidebar toggle moves into the title bar only when explicitly collapsed.
+    // Reserve GNOME buttons, plus/menu, and a drag target before fitting tabs.
     fn tab_strip_width(&self, width: Pixels, cx: &App) -> Pixels {
-        let reserved = if width >= Self::SIDEBAR_MIN_WIDTH && self.sidebar.read(cx).is_collapsed() {
-            TITLEBAR_RESERVED + SIDEBAR_TOGGLE
+        let compact = width < px(720.);
+        let mut reserved = if self.fold_tab_actions(width) {
+            px(186.)
+        } else if compact {
+            px(249.)
         } else {
-            TITLEBAR_RESERVED
+            px(398.)
         };
-        width - reserved
-    }
-
-    // Protect one readable slot per open tab and a strip for moving the window.
-    // Every shortcut is also available in the tabs menu at narrower widths.
-    fn shortcut_width(&self, width: Pixels, cx: &App) -> Pixels {
-        let spare = self
-            .open_tabs()
-            .fold(self.tab_strip_width(width, cx), |space, _| {
-                space - TAB_MIN_WIDTH
-            });
-        if spare >= TOOL_LABELS + QUESTION_SHORTCUT && self.has_question_list(cx) {
-            TOOL_LABELS + QUESTION_SHORTCUT
-        } else if spare >= TOOL_LABELS {
-            TOOL_LABELS
-        } else if spare >= TOOL_ICONS {
-            TOOL_ICONS
-        } else {
-            px(0.)
+        if width >= px(1060.) {
+            reserved += px(230.);
+            if !self.show_sidebar(width, cx)
+                && (self.tab.composer.read(cx).workspace_root().is_some()
+                    || self.finder_project(cx).is_some())
+            {
+                reserved += px(164.);
+                if width >= px(1340.) {
+                    reserved += px(186.);
+                }
+            }
         }
+        if width >= px(1240.) {
+            reserved += px(152.);
+        }
+        width - reserved
     }
 
     pub(in crate::app) fn titlebar_tools(
@@ -232,65 +221,101 @@ impl MainView {
         width: Pixels,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let budget = self.shortcut_width(width, cx);
-        let labels = budget >= TOOL_LABELS;
-        let (temporary_hint, notes_hint) = if cfg!(target_os = "macos") {
-            ("Temporary chat (⌘⇧M)", "Working notes (⌘⇧N)")
+        let labels = width >= px(1060.);
+        let temporary = if cfg!(target_os = "macos") {
+            "Temporary chat (⌘⇧M)"
         } else {
-            (
-                "Temporary chat (Ctrl+Shift+M)",
-                "Working notes (Ctrl+Shift+N)",
-            )
+            "Temporary chat (Ctrl+Shift+M)"
         };
-        let button = |id: &'static str, icon: Icon, label: &'static str| {
-            Button::new(id)
-                .debug_selector(move || id.into())
-                .ghost()
-                .small()
-                .h(px(30.))
-                .rounded(px(6.))
-                .icon(icon.size(px(15.)))
-                .accessibility_label(label)
-                .text_color(cx.theme().secondary_foreground)
-                .when(labels, |button| button.label(label).px(px(9.)))
-                .when(!labels, |button| button.w(px(30.)).p_0())
-        };
+        let view = cx.entity();
         h_flex()
             .flex_none()
-            .h_full()
             .items_center()
-            .gap(px(4.))
-            .pr(px(10.))
-            .when(budget > TOOL_LABELS, |row| {
+            .gap(px(6.))
+            .pr(px(9.))
+            .when(labels && self.has_question_list(cx), |row| {
                 row.child(Self::question_trigger(cx.entity()))
             })
-            .when(budget > px(0.), |row| {
-                row.child(
-                    button(
-                        "titlebar-temporary",
-                        Icon::new(gpui_kit::assets::IconName::MessageSquarePlus),
-                        "Temporary chat",
-                    )
-                    .when(labels, |button| {
-                        button.border_1().border_color(cx.theme().border)
-                    })
-                    .tooltip(temporary_hint)
-                    .on_click(cx.listener(|main, _, window, cx| main.open_temporary(window, cx))),
-                )
-                .child(
-                    button("titlebar-notes", Icon::new(IconName::FileText), "Notes")
-                        .tooltip(notes_hint)
-                        .on_click(
-                            cx.listener(|main, _, window, cx| main.open_notes(None, window, cx)),
-                        ),
-                )
-                .child(self.session_board_button(cx))
-                .child(div().mx(px(4.)).w(px(1.)).h(px(16.)).bg(cx.theme().border))
+            .when(!self.fold_tab_actions(width) && width < px(720.), |row| {
+                row.child(self.split_button(cx))
             })
-            .child(self.split_button(cx))
+            .when(width >= px(720.), |row| {
+                row.child(crate::components::tabbable_button(
+                    Button::new("titlebar-temporary")
+                        .debug_selector(|| "titlebar-temporary".into())
+                        .ghost()
+                        .small()
+                        .h(px(33.))
+                        .rounded(px(8.))
+                        .icon(Icon::new(Glyph::Ghost).size(px(17.)))
+                        .accessibility_label("Temporary chat")
+                        .tooltip(temporary)
+                        .when(labels, |b| {
+                            b.label("Temporary chat")
+                                .px(px(11.))
+                                .bg(cx.theme().button)
+                                .shadow(crate::components::visual::elevation(
+                                    crate::components::visual::Elevation::Control,
+                                    cx,
+                                ))
+                        })
+                        .on_click(cx.listener(|main, _, w, cx| main.open_temporary(w, cx))),
+                    true,
+                ))
+                .child(crate::components::tabbable_button(
+                    Button::new("titlebar-bookmarks")
+                        .debug_selector(|| "titlebar-bookmarks".into())
+                        .ghost()
+                        .size(px(32.))
+                        .p_0()
+                        .icon(Icon::new(Glyph::Bookmark).size(px(18.)))
+                        .accessibility_label("Message bookmarks")
+                        .tooltip("Message bookmarks")
+                        .on_click(cx.listener(|m, _, w, cx| {
+                            m.on_finder_action(&FinderAction::Bookmarks, w, cx);
+                        })),
+                    true,
+                ))
+                .child(
+                    Button::new("titlebar-more")
+                        .debug_selector(|| "titlebar-more".into())
+                        .ghost()
+                        .size(px(32.))
+                        .p_0()
+                        .icon(IconName::Ellipsis)
+                        .accessibility_label("More conversation actions")
+                        .tooltip("More conversation actions")
+                        .dropdown_menu(move |menu, window, cx| {
+                            let main = view.read(cx);
+                            menu.item(Self::notes_menu_item(&view, window))
+                                .item(main.split_menu_item(&view, window, cx))
+                                .item(Self::session_board_menu_item(&view, window))
+                        }),
+                )
+                .child(div().ml(px(7.)).w(px(1.)).h(px(20.)).bg(cx.theme().border))
+            })
             .into_any_element()
     }
 
+    pub(in crate::app) fn new_tab_button(cx: &Context<'_, Self>) -> Button {
+        Button::new("new-conversation-tab")
+            .debug_selector(|| "new-conversation-tab".into())
+            .ghost()
+            .xsmall()
+            .size(px(24.))
+            .p_0()
+            .icon(IconName::Plus)
+            .tooltip(if cfg!(target_os = "macos") {
+                "New tab (⌘T)"
+            } else {
+                "New tab (Ctrl+T)"
+            })
+            .accessibility_label("New conversation tab")
+            .accessibility_id("new-conversation-tab")
+            .on_click(cx.listener(|main, _, window, cx| {
+                main.on_tab_action(TabAction::New, window, cx);
+            }))
+    }
     pub(in crate::app) fn conversation_tabs(
         &self,
         width: Pixels,
@@ -298,8 +323,7 @@ impl MainView {
     ) -> AnyElement {
         // Leave space for the sidebar toggle, new tab and menu buttons,
         // window controls and a draggable section of the title bar.
-        let available =
-            (self.tab_strip_width(width, cx) - self.shortcut_width(width, cx)).max(px(68.));
+        let available = self.tab_strip_width(width, cx).max(px(68.));
         let count = self.tabs.inactive.len() + 1;
         let mut slots = 1;
         let mut remaining = available - TAB_MIN_WIDTH;
@@ -308,7 +332,7 @@ impl MainView {
             slots += 1;
         }
         // Account for the count on the menu before choosing the visible range.
-        let available = if slots < count {
+        let available = if slots < count && width >= px(360.) {
             if slots > 1 && remaining < px(26.) {
                 slots -= 1;
             }
@@ -335,7 +359,15 @@ impl MainView {
             .filter(|(index, _)| {
                 *index < leading_pins || (start..start + remaining_slots).contains(index)
             })
-            .map(|(i, tab)| self.render_tab(i, &self.tab_label(tab, cx), slots > 1, cx));
+            .map(|(i, tab)| {
+                self.render_tab(
+                    i,
+                    &self.tab_label(tab, cx),
+                    slots > 1,
+                    self.fold_tab_actions(width),
+                    cx,
+                )
+            });
 
         h_flex()
             .min_w_0()
@@ -354,25 +386,9 @@ impl MainView {
                     .h_full()
                     .children(labels),
             )
-            .child(
-                Button::new("new-conversation-tab")
-                    .debug_selector(|| "new-conversation-tab".into())
-                    .ghost()
-                    .xsmall()
-                    .size(px(24.))
-                    .p_0()
-                    .icon(IconName::Plus)
-                    .tooltip(if cfg!(target_os = "macos") {
-                        "New tab (⌘T)"
-                    } else {
-                        "New tab (Ctrl+T)"
-                    })
-                    .accessibility_label("New conversation tab")
-                    .accessibility_id("new-conversation-tab")
-                    .on_click(cx.listener(|main, _, window, cx| {
-                        main.on_tab_action(TabAction::New, window, cx);
-                    })),
-            )
+            .when(!self.fold_tab_actions(width), |v| {
+                v.child(Self::new_tab_button(cx))
+            })
             .child(TabMenu {
                 view: cx.entity(),
                 hidden: count - slots,
@@ -385,11 +401,13 @@ impl MainView {
         index: usize,
         label: &TabLabel,
         multiple: bool,
+        folded: bool,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let key = label.key;
         let selected = self.tabs.index == index;
         let theme = cx.theme();
+        let single = self.tabs.inactive.is_empty();
 
         let mut tooltip = label.accessible_title();
         if let Some(model) = &label.model {
@@ -402,13 +420,13 @@ impl MainView {
             .role(Role::Tab)
             .aria_selected(selected)
             .aria_label(tooltip.clone())
-            .max_w(px(224.))
+            .max_w(px(if single { 390. } else { 232. }))
             .min_w(if multiple {
                 TAB_MIN_WIDTH - TAB_GAP
             } else {
                 px(0.)
             })
-            .h(px(32.))
+            .h(px(35.))
             .items_center()
             .rounded(px(7.))
             .border_1()
@@ -417,10 +435,10 @@ impl MainView {
             .pr(px(3.))
             .gap(px(5.))
             .cursor_pointer()
-            .text_size(px(13.))
+            .text_size(px(if single { 17. } else { 14. }))
             .text_color(theme.tab_foreground)
             .when(selected, |tab| {
-                tab.text_color(theme.tab_active_foreground).font_medium()
+                tab.text_color(theme.tab_active_foreground).font_semibold()
             })
             .on_click(cx.listener(move |main, _, window, cx| {
                 main.start_navigation(Navigation::SelectTab(key), window, cx);
@@ -436,6 +454,7 @@ impl MainView {
             .child(
                 div()
                     .id(("conversation-tab-label", key))
+                    .debug_selector(move || format!("conversation-tab-label-{index}"))
                     .flex_initial()
                     .flex_grow(1.)
                     .min_w_0()
@@ -445,23 +464,25 @@ impl MainView {
                     .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
                     .child(label.title.clone()),
             )
-            .child(
-                Button::new(("close-conversation-tab", key))
-                    .debug_selector(move || format!("close-conversation-tab-{index}"))
-                    .ghost()
-                    .xsmall()
-                    .size(px(20.))
-                    .p_0()
-                    .icon(IconName::Close)
-                    .text_color(theme.muted_foreground)
-                    .tooltip("Close tab")
-                    .accessibility_label(format!("Close tab, {}", label.title))
-                    .accessibility_id(format!("close-conversation-tab-{index}"))
-                    .on_click(cx.listener(move |main, _, window, cx| {
-                        cx.stop_propagation();
-                        main.start_navigation(Navigation::CloseTab(key), window, cx);
-                    })),
-            );
+            .when(!folded, |row| {
+                row.child(
+                    Button::new(("close-conversation-tab", key))
+                        .debug_selector(move || format!("close-conversation-tab-{index}"))
+                        .ghost()
+                        .xsmall()
+                        .size(px(20.))
+                        .p_0()
+                        .icon(IconName::Close)
+                        .text_color(theme.muted_foreground)
+                        .tooltip("Close tab")
+                        .accessibility_label(format!("Close tab, {}", label.title))
+                        .accessibility_id(format!("close-conversation-tab-{index}"))
+                        .on_click(cx.listener(move |main, _, window, cx| {
+                            cx.stop_propagation();
+                            main.start_navigation(Navigation::CloseTab(key), window, cx);
+                        })),
+                )
+            });
         super::face::TabFace { key, selected, row }.into_any_element()
     }
 
@@ -534,25 +555,37 @@ impl MainView {
         menu
     }
 
+    fn bookmarks_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {
+        PopupMenuItem::new("Message bookmarks")
+            .icon(Icon::new(Glyph::Bookmark))
+            .on_click(window.listener_for(view, |_, _, w, cx| {
+                cx.defer_in(w, |m, w, cx| {
+                    m.on_finder_action(&FinderAction::Bookmarks, w, cx);
+                });
+            }))
+    }
+
     fn tab_menu(
         view: Entity<Self>,
         hidden: usize,
         focus: &FocusHandle,
-        compact: bool,
+        width: Pixels,
     ) -> AnyElement {
+        let compact = width < Self::SIDEBAR_MIN_WIDTH;
+        let show_count = hidden > 0 && width >= px(360.);
         let hint = super::face::menu_hint(hidden, compact);
         Button::new("conversation-tab-menu")
             .debug_selector(|| "conversation-tab-menu".into())
             .ghost()
             .xsmall()
             .h(px(24.))
-            .w(px(if hidden > 0 { 50. } else { 24. }))
+            .w(px(if show_count { 50. } else { 24. }))
             .p_0()
             .child(
                 h_flex()
                     .gap(px(3.))
                     .items_center()
-                    .when(hidden > 0, |row| {
+                    .when(show_count, |row| {
                         row.child(
                             div()
                                 .id("tab-overflow-count")
@@ -600,7 +633,7 @@ impl MainView {
                 for action in Self::tab_order_menu_items(main, &view, window) {
                     menu = menu.item(action);
                 }
-                menu = Self::compact_navigation(menu, &view, window);
+                menu = main.compact_navigation(menu, &view, window, cx);
                 let nothing_to_reopen = main.tabs.closed.is_empty();
                 let current = main.tab.conversation.read(cx).activity_view();
                 let target = view.clone();
@@ -633,53 +666,9 @@ impl MainView {
                 .item(Self::session_board_menu_item(&view, window))
                 .item(Self::notes_menu_item(&view, window))
                 .item(Self::temporary_menu_item(&view, window))
+                .item(Self::bookmarks_item(&view, window))
             })
             .into_any_element()
-    }
-
-    fn session_board_button(&self, cx: &Context<'_, Self>) -> Button {
-        let shortcut = if cfg!(target_os = "macos") {
-            "⌥⌘B"
-        } else {
-            "Ctrl+Alt+B"
-        };
-        let attention = self.has_attention();
-        let label = if attention {
-            "Session board, decisions pending"
-        } else {
-            "Session board"
-        };
-        Button::new("titlebar-session-board")
-            .debug_selector(|| "titlebar-session-board".into())
-            .ghost()
-            .small()
-            .size(px(30.))
-            .p_0()
-            .icon(Icon::new(Glyph::Layers))
-            .accessibility_label(label)
-            .tooltip(format!("{label} ({shortcut})"))
-            .when(attention, |button| button.text_color(cx.theme().warning))
-            .on_click(cx.listener(|main, _, window, cx| main.open_session_board(false, window, cx)))
-    }
-
-    fn compact_navigation(menu: PopupMenu, view: &Entity<Self>, window: &Window) -> PopupMenu {
-        if window.viewport_size().width >= Self::SIDEBAR_MIN_WIDTH {
-            return menu;
-        }
-        menu.item(
-            PopupMenuItem::new("Search chats")
-                .icon(Icon::new(Glyph::Search))
-                .on_click(window.listener_for(view, |_, _, window, cx| {
-                    cx.defer_in(window, Self::open_finder);
-                })),
-        )
-        .item(
-            PopupMenuItem::new("Account and settings")
-                .icon(Icon::new(Glyph::Settings))
-                .on_click(window.listener_for(view, |_, _, window, cx| {
-                    cx.defer_in(window, |main, window, cx| main.open_setup(window, cx));
-                })),
-        )
     }
 
     fn session_board_menu_item(view: &Entity<Self>, window: &Window) -> PopupMenuItem {

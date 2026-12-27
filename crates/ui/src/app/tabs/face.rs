@@ -1,7 +1,17 @@
+use super::{MainView, TabAction};
 use crate::components::{motion, visual};
 use gpui_kit::{
     App, Div, IntoElement, RenderOnce, Stateful, StatefulInteractiveElement as _, Styled as _,
     Window, component::ActiveTheme as _, prelude::FluentBuilder as _,
+};
+use gpui_kit::{
+    Entity,
+    assets::IconName as Glyph,
+    component::{
+        Icon,
+        menu::{PopupMenu, PopupMenuItem},
+    },
+    px,
 };
 
 /// Only the paint changes. Tab labels, hit targets and the drag strip
@@ -55,6 +65,69 @@ pub(super) fn menu_hint(hidden: usize, compact: bool) -> String {
         hint.push_str(" · Search chats and account settings");
     }
     hint
+}
+
+impl MainView {
+    pub(super) fn fold_tab_actions(&self, width: gpui_kit::Pixels) -> bool {
+        width < px(360.) || (width < px(410.) && !self.tabs.inactive.is_empty())
+    }
+    pub(super) fn split_menu_item(
+        &self,
+        view: &Entity<Self>,
+        window: &Window,
+        cx: &App,
+    ) -> PopupMenuItem {
+        PopupMenuItem::new(self.split_label())
+            .icon(Icon::new(Glyph::Columns2))
+            .action(Box::new(TabAction::Split))
+            .disabled(!self.can_split_tabs(cx))
+            .on_click(window.listener_for(view, |_, _, w, cx| {
+                cx.defer_in(w, |m, w, cx| {
+                    m.on_tab_action(TabAction::Split, w, cx);
+                });
+            }))
+    }
+
+    pub(super) fn compact_navigation(
+        &self,
+        menu: PopupMenu,
+        view: &Entity<Self>,
+        window: &Window,
+        cx: &App,
+    ) -> PopupMenu {
+        if Self::content_size(window).width >= Self::SIDEBAR_MIN_WIDTH {
+            return menu;
+        }
+        let mut menu = menu;
+        if self.fold_tab_actions(Self::content_size(window).width) {
+            let command = |label: &'static str, action| {
+                PopupMenuItem::new(label).on_click(window.listener_for(
+                    view,
+                    move |main, _, w, cx| {
+                        main.on_tab_action(action, w, cx);
+                    },
+                ))
+            };
+            menu = menu
+                .item(command("New tab", TabAction::New))
+                .item(self.split_menu_item(view, window, cx))
+                .item(command("Close tab", TabAction::Close));
+        }
+        menu.item(
+            PopupMenuItem::new("Search chats")
+                .icon(Icon::new(Glyph::Search))
+                .on_click(window.listener_for(view, |_, _, window, cx| {
+                    cx.defer_in(window, Self::open_finder);
+                })),
+        )
+        .item(
+            PopupMenuItem::new("Account and settings")
+                .icon(Icon::new(Glyph::Settings))
+                .on_click(window.listener_for(view, |_, _, window, cx| {
+                    cx.defer_in(window, |main, window, cx| main.open_setup(window, cx));
+                })),
+        )
+    }
 }
 
 #[test]

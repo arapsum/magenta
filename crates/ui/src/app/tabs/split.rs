@@ -127,14 +127,18 @@ impl MainView {
         }
     }
 
-    pub(super) fn split_button(&self, cx: &Context<'_, Self>) -> Button {
-        let on = self.tabs.split.is_some();
-        let available = self.can_split_tabs(cx);
-        let label = if on {
+    pub(in crate::app) const fn split_label(&self) -> &'static str {
+        if self.tabs.split.is_some() {
             "Exit split view"
         } else {
             "Split conversations"
-        };
+        }
+    }
+
+    pub(super) fn split_button(&self, cx: &Context<'_, Self>) -> Button {
+        let on = self.tabs.split.is_some();
+        let available = self.can_split_tabs(cx);
+        let label = self.split_label();
         let key = if cfg!(target_os = "macos") {
             "⌥⌘S"
         } else {
@@ -184,7 +188,14 @@ impl MainView {
         let stacked =
             split.stacked || size.width < MIN_PANE_WIDTH * 2. + px(2.) || self.dock_visible(cx);
         let content_height = size.height - WINDOW_CHROME_HEIGHT;
-        let headers_only = stacked && content_height < MIN_PANE_HEIGHT * 2. + px(2.);
+        // A new chat also needs its greeting and attachment controls. In
+        // a short stack keep both tab headers and give input the full pane.
+        let minimum = if self.tab.id.is_none() || other.id.is_none() {
+            px(310.)
+        } else {
+            MIN_PANE_HEIGHT
+        };
+        let headers_only = stacked && content_height < minimum * 2. + px(2.);
         let active_label = self.pane_heading(
             &self.tab,
             Some((split, stacked)),
