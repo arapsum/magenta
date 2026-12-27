@@ -302,7 +302,7 @@ impl MainView {
                     labels
                         .entry(root)
                         .or_insert_with(|| {
-                            let suffix = crate::app::runs::ReviewItem::project_suffix(
+                            let suffix = crate::components::sidebar::project_suffix(
                                 root,
                                 &roots.iter().copied(),
                             );

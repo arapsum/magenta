@@ -270,7 +270,24 @@ impl MainView {
         } else if row.closed {
             status.push_str(" · Closed tab");
         }
-        let detail = project.map_or_else(|| status.clone(), |label| format!("{label} · {status}"));
+        let detail = match project {
+            Some(label) if matches!(target, SessionTarget::Agent(_)) => {
+                // Agent titles already include the folder name. Keep a
+                // disambiguating parent path, after the decision status.
+                if row
+                    .project
+                    .as_deref()
+                    .and_then(std::path::Path::file_name)
+                    .is_some_and(|name| name == label)
+                {
+                    status.clone()
+                } else {
+                    format!("{status} · {label}")
+                }
+            }
+            Some(label) => format!("{label} · {status}"),
+            None => status.clone(),
+        };
         let title = format!("{} · {status}", row.name(project));
         tabbable_button(
             Button::new(target.row_id())

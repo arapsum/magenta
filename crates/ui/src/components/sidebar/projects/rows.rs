@@ -49,6 +49,29 @@ impl SidebarView {
             .into_any_element()
     }
 
+    fn row_name(&self, project: &Project) -> String {
+        let colliding = self.projects.iter().filter(|other| {
+            let name = self
+                .project_preferences(&other.root)
+                .and_then(|prefs| prefs.display_name.as_ref())
+                .unwrap_or(&other.name);
+            *name == project.name && other.root != project.root
+        });
+        if colliding.clone().next().is_none() {
+            return project.name.clone();
+        }
+        let suffix = project_suffix(&project.root, &colliding.map(|other| other.root.as_path()));
+        if project
+            .root
+            .file_name()
+            .is_some_and(|name| name == project.name.as_str())
+        {
+            suffix.display().to_string()
+        } else {
+            format!("{} · {}", project.name, suffix.display())
+        }
+    }
+
     fn project_row(
         &self,
         project: &Project,
@@ -66,13 +89,9 @@ impl SidebarView {
         )]
         let group_name: SharedString = format!("project-row-{:?}", project.root.as_os_str()).into();
         let debug_root = project.root.clone();
+        let name = self.row_name(project);
         let active_background = cx.theme().sidebar_accent;
         let hover_background = visual::row_hover(emphasized, cx);
-        let project_icon = if expanded && has_conversations {
-            IconName::FolderOpen
-        } else {
-            IconName::Folder
-        };
 
         h_flex()
             .debug_selector(move || format!("project-row-{}", debug_root.display()))
@@ -88,25 +107,20 @@ impl SidebarView {
             .hover(move |row| row.bg(hover_background))
             .child(Self::project_disclosure(
                 project,
+                &name,
                 expanded,
                 has_conversations,
                 view,
                 cx,
             ))
-            .child(self.project_button(
-                project,
-                project_icon,
-                has_conversations,
-                activity,
-                view,
-                cx,
-            ))
+            .child(self.project_button(project, name, has_conversations, activity, view, cx))
             .child(self.project_actions(project, active, activity, group_name, view, cx))
             .into_any_element()
     }
 
     fn project_disclosure(
         project: &Project,
+        name: &str,
         expanded: bool,
         has_conversations: bool,
         view: &Entity<Self>,
@@ -136,7 +150,7 @@ impl SidebarView {
                 IconName::ChevronRight
             })
             .text_color(cx.theme().muted_foreground)
-            .accessibility_label(format!("{tooltip} for {}", project.name))
+            .accessibility_label(format!("{tooltip} for {name}"))
             .tooltip(tooltip)
             .on_click(move |_, _, cx| {
                 view.update(cx, |sidebar, cx| {
@@ -149,6 +163,7 @@ impl SidebarView {
     fn project_labels(
         &self,
         project: &Project,
+        name: &str,
         has_conversations: bool,
         pinned: bool,
         activity: ProjectActivity,
@@ -161,7 +176,7 @@ impl SidebarView {
             "Expand chats in"
         };
         let mut tooltip = format!("{action} {}", project.root.display());
-        let mut accessible = format!("{action} {}", project.name);
+        let mut accessible = format!("{action} {name}");
         if pinned {
             accessible.push_str(" · Pinned");
         }
@@ -187,7 +202,7 @@ impl SidebarView {
     fn project_button(
         &self,
         project: &Project,
-        icon: IconName,
+        name: String,
         has_conversations: bool,
         activity: ProjectActivity,
         view: &Entity<Self>,
@@ -198,7 +213,7 @@ impl SidebarView {
         let pinned = self.project_is_pinned(&project.root);
         let view = view.clone();
         let (tooltip, accessible) =
-            self.project_labels(project, has_conversations, pinned, activity);
+            self.project_labels(project, &name, has_conversations, pinned, activity);
         let debug_root = project.root.clone();
         let marker_root = project.root.clone();
 
@@ -225,8 +240,12 @@ impl SidebarView {
                     .child(
                         (if pinned {
                             Icon::new(Glyph::Pin)
+                        } else if has_conversations
+                            && self.expanded_projects.contains(&project.root)
+                        {
+                            Icon::new(IconName::FolderOpen)
                         } else {
-                            Icon::new(icon)
+                            Icon::new(IconName::Folder)
                         })
                         .size(px(14.))
                         .text_color(if active || pinned {
@@ -258,7 +277,7 @@ impl SidebarView {
                             .line_height(px(18.))
                             .font_medium()
                             .when(active, gpui_kit::component::StyledExt::font_semibold)
-                            .child(project.name.clone()),
+                            .child(name),
                     )
                     .when_some(activity.render(cx), |row, activity| {
                         row.child(

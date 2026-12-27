@@ -4,8 +4,10 @@ use std::{
 };
 
 use gpui_kit::{
-    AppContext as _, Modifiers, TestAppContext, VisualTestContext, component::Root, px, size,
-    test::TestWindowExt as _,
+    AppContext as _, Modifiers, TestAppContext, VisualTestContext,
+    component::Root,
+    px, size,
+    test::{TestQueryExt as _, TestWindowExt as _},
 };
 use magenta_application::ProjectCatalog;
 use magenta_core::{
@@ -68,6 +70,47 @@ fn click_menu_item(visual: &mut VisualTestContext, label: &str) {
 fn click_site_action(visual: &mut VisualTestContext, label: &str) {
     click(visual, "project-more-/work/site");
     click_menu_item(visual, label);
+}
+
+#[gpui_kit::test]
+fn matching_project_names_keep_each_disclosure_on_its_own_folder(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (sidebar, visual) = cx.add_window_view(SidebarView::new);
+    visual.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| {
+            sidebar.set_projects(
+                vec![
+                    project("/work/first/api", "api"),
+                    project("/work/second/api", "api"),
+                    project("/work/web", "Docs"),
+                ],
+                cx,
+            );
+            sidebar.set_history(
+                vec![
+                    conversation("/work/first/api", 1),
+                    conversation("/work/second/api", 2),
+                ],
+                cx,
+            );
+        });
+        window.draw(cx).clear(cx);
+    });
+    let second = visual.update(|window, _| {
+        let first = window.find_by_label("Expand chats in first/api").bounds();
+        let second = window.find_by_label("Expand chats in second/api").bounds();
+        assert_ne!(first, second);
+        window.find_by_label("New chat in Docs");
+        second.center()
+    });
+    visual.simulate_click(second, Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("sidebar-conversation-1").is_none());
+    assert!(visual.debug_bounds("sidebar-conversation-2").is_some());
+    visual.update(|window, _| {
+        window.find_by_label("Expand chats in first/api");
+        window.find_by_label("Collapse chats in second/api");
+    });
 }
 
 #[gpui_kit::test]

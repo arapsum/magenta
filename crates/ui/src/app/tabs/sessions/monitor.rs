@@ -15,7 +15,12 @@ fn monitor_columns(
         .w_full()
         .gap(px(12.))
         .items_center()
-        .child(column().max_w(px(174.)).child(project))
+        .child(
+            column()
+                .max_w(px(174.))
+                .text_ellipsis_start()
+                .child(project),
+        )
         // Reserve room for the provider mark and the action that needs
         // attention before sharing the remaining width between columns.
         .child(column().flex_basis(px(44.)).child(conversation))
@@ -275,6 +280,9 @@ impl MainView {
                                 .min_w_0()
                                 .flex_1()
                                 .truncate()
+                                .when(matches!(target, SessionTarget::Agent(_)), |title| {
+                                    title.text_ellipsis_start()
+                                })
                                 .font_semibold()
                                 .child(row.title.clone()),
                         ),

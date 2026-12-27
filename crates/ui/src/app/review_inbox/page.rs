@@ -96,7 +96,7 @@ impl MainView {
             .iter()
             .enumerate()
             .map(|(index, (path, task))| {
-                let project = ReviewItem::project_suffix(path, &peers);
+                let project = crate::components::sidebar::project_suffix(path, &peers);
                 self.plan_option(index, path, project, task, compact, cx)
             })
             .collect::<Vec<_>>();
@@ -390,9 +390,10 @@ impl MainView {
             ReviewState::Approval => "Permission",
             _ => item.state.label(),
         };
+        let status = item.label();
         let b = Button::new(("review-inbox-message", id))
             .debug_selector(move || format!("review-inbox-message-{id}"))
-            .accessibility_label(format!("{title} · {origin} · {}", item.label()))
+            .accessibility_label(format!("{title} · {origin} · {status}"))
             .tooltip(item.with_operation(origin.clone()))
             .ghost()
             .w_full()
@@ -427,12 +428,14 @@ impl MainView {
                             .text_size(px(18.))
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_color(cx.theme().secondary_foreground)
-                            .child(item.label()),
-                    ),
+                    .when(status != kind, |body| {
+                        body.child(
+                            div()
+                                .truncate()
+                                .text_color(cx.theme().secondary_foreground)
+                                .child(status),
+                        )
+                    }),
             )
             .on_click(cx.listener(move |m, _, _, cx| {
                 if let Some(i) = &mut m.review_inbox {

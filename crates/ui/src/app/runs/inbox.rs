@@ -81,22 +81,6 @@ pub(in crate::app) struct ReviewItem<'a> {
 }
 
 impl ReviewItem<'_> {
-    /// Disclose the shortest unambiguous path, even when a sibling is idle.
-    pub(in crate::app) fn project_suffix<'p, 'q>(
-        root: &'p Path,
-        peers: &(impl Iterator<Item = &'q Path> + Clone),
-    ) -> &'p Path {
-        root.ancestors()
-            .skip(1)
-            .filter_map(|parent| root.strip_prefix(parent).ok())
-            .find(|suffix| {
-                !peers
-                    .clone()
-                    .any(|other| other != root && other.ends_with(suffix))
-            })
-            .unwrap_or(root)
-    }
-
     /// The saved response owns this identity even if another provider is active.
     pub(in crate::app) fn origin(
         &self,
@@ -109,7 +93,7 @@ impl ReviewItem<'_> {
             .chain(projects.iter().map(|p| p.root.as_path()));
         let project = self.project.map_or_else(
             || "No project".into(),
-            |root| Self::project_suffix(root, &peers).to_string_lossy(),
+            |root| crate::components::sidebar::project_suffix(root, &peers).to_string_lossy(),
         );
         format!("{project} · {}", self.provider)
     }
