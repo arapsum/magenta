@@ -220,7 +220,7 @@ impl AgentWorkbench {
                 .with_state(&self.explorer_split)
                 .child(
                     resizable_panel()
-                        .size(px(240.))
+                        .size(px(258.))
                         .size_range(px(180.)..px(360.))
                         .child(
                             v_flex()

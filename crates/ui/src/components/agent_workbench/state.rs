@@ -227,6 +227,7 @@ impl AgentWorkbench {
                 .as_ref()
                 .map(|editor| apply_diff(editor, &diff, window, cx)),
             editor: diff_editor,
+            projection: proposal::Projection::parse(&diff),
             raw: diff,
             call_id,
             kind,

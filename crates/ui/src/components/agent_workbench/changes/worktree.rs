@@ -70,6 +70,7 @@ impl AgentWorkbench {
         let diff = WorkbenchDiff {
             gutter: Some(gutter),
             editor: Some(diff_editor),
+            projection: None,
             raw: diff_text,
             call_id: String::new(),
             kind: WorkspaceChangeKind::Modify,

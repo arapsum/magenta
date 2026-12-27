@@ -30,6 +30,10 @@ pub(super) fn branch_label(status: &RepositoryStatus) -> &str {
 }
 
 impl AgentWorkbench {
+    pub(crate) fn current_branch(&self) -> Option<&str> {
+        self.repository_status.as_ref().map(branch_label)
+    }
+
     pub(crate) fn project_git(&self) -> Option<(PathBuf, Option<String>)> {
         let project = self.project.as_ref()?;
         let summary = self.repository_status.as_ref().map(|status| {

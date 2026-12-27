@@ -16,6 +16,8 @@ mod landmarks;
 mod locations;
 mod navigation;
 mod previews;
+pub mod proposal;
+mod source;
 mod state;
 #[cfg(test)]
 #[path = "../../../test/components/agent_workbench/mod.rs"]
@@ -210,6 +212,7 @@ enum WorkbenchViewMode {
 }
 
 struct WorkbenchDiff {
+    projection: Option<proposal::Projection>,
     gutter: Option<GutterDecorationCollection>,
     editor: Option<Entity<EditorState>>,
     raw: String,

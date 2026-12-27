@@ -85,7 +85,7 @@ impl AgentWorkbench {
             let view = view.clone();
             ListItem::new(index)
                 .w_full()
-                .h(px(29.))
+                .h(px(38.))
                 .p_0()
                 .pr(px(6.))
                 .rounded(px(5.))
@@ -138,8 +138,8 @@ impl AgentWorkbench {
             .w_full()
             .min_w_0()
             .overflow_hidden()
-            .h(px(27.))
-            .text_size(visual::LABEL_SIZE)
+            .h(px(36.))
+            .text_size(px(15.))
             .text_color(if current {
                 cx.theme().sidebar_accent_foreground
             } else {
@@ -276,7 +276,7 @@ impl AgentWorkbench {
                     .label(label)
                     .when(compact, |tab| tab.w(self.tab_width))
                     .aria_label(accessible_label)
-                    .text_size(visual::LABEL_SIZE)
+                    .text_size(px(15.))
                     .when(self.active_path.as_ref() == Some(&path), |tab| {
                         active_file_tab(tab, cx)
                     })

@@ -313,6 +313,17 @@ impl WorkbenchTab {
             self.editor.update(cx, |editor, cx| {
                 if editor.focus_handle(cx).is_focused(window) {
                     editor.set_cursor_position(position, window, cx);
+                    if position.line > 8 && window.viewport_size().height >= px(760.) {
+                        let row = editor
+                            .line_height()
+                            .unwrap_or_else(|| cx.theme().mono_font_size * 1.5);
+                        if let Ok(index) = u16::try_from(position.line - 8) {
+                            editor.set_scroll_offset(
+                                gpui_kit::point(px(0.), -(row * f32::from(index))),
+                                cx,
+                            );
+                        }
+                    }
                 }
             });
         }

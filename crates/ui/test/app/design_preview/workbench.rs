@@ -125,7 +125,7 @@ fn mount_project(
     )
 }
 
-fn mount_files(
+pub(super) fn mount_files(
     cx: &mut HeadlessAppContext,
     handle: WindowHandle<Root>,
     view: &Entity<MainView>,
@@ -347,6 +347,7 @@ pub(super) fn api_preview(
             item.updated_at = Timestamp(now - i64::try_from(index).unwrap() * 3_600_000);
             item.created_at = item.updated_at;
             if index == 0 {
+                item.mode = magenta_core::ConversationMode::Agent;
                 item.workspace_root = Some(PathBuf::from(HONO));
             }
             item
