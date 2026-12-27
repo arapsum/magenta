@@ -60,19 +60,19 @@ const fn suggestions(
         ],
         (ConversationMode::Chat, StarterSet::First) => [
             (
-                IconName::Lightbulb,
-                "Explore an idea",
-                "Help me explore an idea. Start by asking what I have in mind.",
-            ),
-            (
-                IconName::BookOpen,
-                "Learn something",
+                IconName::ArrowUpLeft,
+                "Explain a concept",
                 "Help me understand a concept. Ask me what I want to learn and what I already know.",
             ),
             (
-                IconName::ListTodo,
-                "Make a plan",
-                "Help me make a practical plan. Ask me about my goal and any constraints first.",
+                IconName::ArrowUpLeft,
+                "Review a snippet",
+                "Review the following code. Explain any problems and suggest a small fix.\n\n",
+            ),
+            (
+                IconName::ArrowUpLeft,
+                "Draft an email",
+                "Help me draft an email. Ask about the audience and what the message should accomplish.",
             ),
         ],
     }
@@ -84,74 +84,82 @@ pub(super) fn render(
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
     let prompts = suggestions(mode, composer.read(cx).starters);
-    let change_view = composer.clone();
-    let colors = [cx.theme().yellow, cx.theme().blue, cx.theme().magenta];
     let drafting = composer.read(cx).has_draft(cx);
-    h_flex()
+    let row = h_flex()
         .w_full()
-        .justify_center()
-        // Keep the composer steady when suggestions disappear on the first keystroke.
-        .when(drafting, gpui_kit::Styled::invisible)
+        .justify_between()
+        .min_h(px(78.))
         .flex_wrap()
         .items_center()
-        .gap(px(10.))
-        .children(
-            prompts
-                .into_iter()
-                .enumerate()
-                .map(|(index, (icon, title, prompt))| {
-                    let composer = composer.clone();
-                    Button::new(("starter", index))
-                        .ghost()
-                        .accessibility_label(title)
-                        .debug_selector(move || format!("prompt-starter-{index}"))
-                        .disabled(drafting)
-                        .tooltip(prompt)
-                        .h(px(34.))
-                        .px(px(11.))
-                        .rounded(px(7.))
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .text_color(cx.theme().secondary_foreground)
-                        .child(
-                            h_flex()
-                                .items_center()
-                                .gap(px(8.))
-                                .child(Icon::new(icon).size(px(16.)).text_color(colors[index]))
-                                .child(div().text_size(px(13.)).child(title)),
-                        )
-                        .on_click(move |_, window, cx| {
-                            composer.update(cx, |composer, cx| {
-                                if !composer.has_draft(cx) {
-                                    composer.prepare_continuation(prompt, window, cx);
-                                }
-                            });
-                        })
+        .gap(px(10.));
+    let contents = |icon, title: &'static str| {
+        h_flex()
+            .items_center()
+            .gap(px(8.))
+            .child(Icon::new(icon).size(px(16.)).text_color(cx.theme().magenta))
+            .child(div().text_size(px(16.)).child(title))
+    };
+    if drafting {
+        // Reserve the same wrapped rows, without leaving invisible
+        // controls in the accessibility tree or tab order.
+        return row
+            .invisible()
+            .children(
+                prompts.into_iter().map(|(icon, title, _)| {
+                    div().h(px(34.)).px(px(12.)).child(contents(icon, title))
                 }),
-        )
-        .child(
-            Button::new("cycle-starters")
-                .debug_selector(|| "cycle-starters".into())
-                .ghost()
-                .size(px(32.))
-                .p_0()
-                .rounded(px(7.))
-                .disabled(drafting)
-                .icon(IconName::RefreshCw)
-                .text_color(cx.theme().muted_foreground)
-                .accessibility_label("Show other suggestions")
-                .tooltip("Show other suggestions")
-                .on_click(move |_, _, cx| {
-                    change_view.update(cx, |composer, cx| {
-                        if !composer.has_draft(cx) {
-                            composer.starters = match composer.starters {
-                                StarterSet::First => StarterSet::Second,
-                                StarterSet::Second => StarterSet::First,
-                            };
-                            cx.notify();
-                        }
-                    });
-                }),
-        )
-        .into_any_element()
+            )
+            .child(div().size(px(32.)))
+            .into_any_element();
+    }
+    let change_view = composer.clone();
+    row.children(
+        prompts
+            .into_iter()
+            .enumerate()
+            .map(|(index, (icon, title, prompt))| {
+                let composer = composer.clone();
+                Button::new(("starter", index))
+                    .ghost()
+                    .accessibility_label(title)
+                    .debug_selector(move || format!("prompt-starter-{index}"))
+                    .tooltip(prompt)
+                    .h(px(34.))
+                    .px(px(11.))
+                    .rounded(px(7.))
+                    .text_color(cx.theme().secondary_foreground)
+                    .child(contents(icon, title))
+                    .on_click(move |_, window, cx| {
+                        composer.update(cx, |composer, cx| {
+                            if !composer.has_draft(cx) {
+                                composer.prepare_continuation(prompt, window, cx);
+                            }
+                        });
+                    })
+            }),
+    )
+    .child(
+        Button::new("cycle-starters")
+            .debug_selector(|| "cycle-starters".into())
+            .ghost()
+            .size(px(32.))
+            .p_0()
+            .rounded(px(7.))
+            .icon(IconName::RefreshCw)
+            .text_color(cx.theme().muted_foreground)
+            .accessibility_label("Show other suggestions")
+            .tooltip("Show other suggestions")
+            .on_click(move |_, _, cx| {
+                change_view.update(cx, |composer, cx| {
+                    if !composer.has_draft(cx) {
+                        composer.starters = match composer.starters {
+                            StarterSet::First => StarterSet::Second,
+                            StarterSet::Second => StarterSet::First,
+                        };
+                        cx.notify();
+                    }
+                });
+            }),
+    )
+    .into_any_element()
 }

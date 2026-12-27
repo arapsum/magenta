@@ -9,7 +9,7 @@ impl MainView {
     ) -> Option<AnyElement> {
         let viewport = window.viewport_size();
         if viewport.height < px(700.)
-            || self.panel_width(viewport.width, cx) < px(680.)
+            || self.panel_width(viewport.width, cx) < px(602.)
             || self.other_pane_key().is_some()
             || self.tab.workbench_open
         {

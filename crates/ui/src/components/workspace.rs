@@ -20,6 +20,42 @@ use crate::components::prompt_input::PromptComposer;
 
 mod starters;
 
+fn chat_start(
+    mode: &ConversationMode,
+    composer: &Entity<PromptComposer>,
+    cx: &Context<'_, MainView>,
+) -> AnyElement {
+    v_flex()
+        .id("new-chat-start-content")
+        .debug_selector(|| "new-chat-start-content".into())
+        .w_full()
+        .max_w(px(836.))
+        .items_center()
+        .child(
+            div()
+                .text_color(cx.theme().magenta)
+                .child(super::visual::brand_mark(61.)),
+        )
+        .child(
+            div()
+                .mt(px(26.))
+                .mb(px(36.))
+                .text_center()
+                .text_size(px(41.))
+                .font_bold()
+                .line_height(px(52.))
+                .font_family(crate::settings::display_font(cx))
+                .child("What are you working on?"),
+        )
+        .child(composer.clone())
+        .child(
+            div()
+                .mt(px(26.))
+                .child(starters::render(mode, composer, cx)),
+        )
+        .into_any_element()
+}
+
 fn render_landing_content(
     mode: &ConversationMode,
     composer: &Entity<PromptComposer>,
@@ -30,6 +66,9 @@ fn render_landing_content(
 ) -> AnyElement {
     let has_setup = setup.is_some();
 
+    if !has_setup && *mode == ConversationMode::Chat && !compact_setup {
+        return chat_start(mode, composer, cx);
+    }
     v_flex()
         .id("new-chat-start-content")
         .debug_selector(|| "new-chat-start-content".into())
@@ -37,8 +76,8 @@ fn render_landing_content(
         .max_w(px(660.))
         .gap(px(match (has_setup, compact_setup) {
             (true, true) => 10.,
-            (true, false) => 16.,
-            (false, _) => 26.,
+            (true, false) | (false, true) => 16.,
+            (false, false) => 26.,
         }))
         .child(
             v_flex()
@@ -110,7 +149,7 @@ fn landing_hint(mode: &ConversationMode, cx: &gpui_kit::App) -> &'static str {
         ChatBackend::OpenAi if *mode == ConversationMode::Agent => {
             "Explore your project and review proposed changes before applying them."
         }
-        ChatBackend::OpenAi => "Ask a question, share an image or attach a project.",
+        ChatBackend::OpenAi => "Only what you share in this chat is in context.",
     }
 }
 
@@ -395,6 +434,7 @@ fn render_setup_item(
 fn render_landing_shell(
     content: AnyElement,
     setup: bool,
+    compact: bool,
     recent: Option<AnyElement>,
     cx: &Context<'_, MainView>,
 ) -> AnyElement {
@@ -402,7 +442,7 @@ fn render_landing_shell(
         .flex_1()
         .min_h_0()
         .min_w_0()
-        .bg(cx.theme().tokens.background.background)
+        .bg(crate::components::visual::canvas(cx))
         .text_color(cx.theme().foreground)
         .child(
             div()
@@ -415,7 +455,7 @@ fn render_landing_shell(
                         .w_full()
                         .min_h_full()
                         .items_center()
-                        .justify_center()
+                        .when(!compact || setup, gpui_kit::Styled::justify_center)
                         .px(px(32.))
                         .pt(px(if setup { 12. } else { 24. }))
                         .pb(px(if setup {
@@ -423,14 +463,14 @@ fn render_landing_shell(
                         } else if recent.is_some() {
                             32.
                         } else {
-                            116.
+                            38.
                         }))
                         .child(
                             v_flex()
                                 .w_full()
                                 .flex_grow(1.)
                                 .items_center()
-                                .justify_center()
+                                .when(!compact || setup, gpui_kit::Styled::justify_center)
                                 .child(content),
                         )
                         .children(recent),
@@ -452,7 +492,7 @@ pub fn render(
     let has_setup = setup.is_some();
     let content = render_landing_content(&mode, composer, name, setup, compact_setup, cx);
 
-    render_landing_shell(content, has_setup, recent, cx)
+    render_landing_shell(content, has_setup, compact_setup, recent, cx)
 }
 
 #[cfg(test)]
