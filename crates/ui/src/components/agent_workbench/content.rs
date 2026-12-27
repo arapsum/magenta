@@ -3,7 +3,7 @@ use gpui_kit::base::ElementExt as _;
 
 impl AgentWorkbench {
     fn render_active_content(tab: &WorkbenchTab, view: Entity<Self>, cx: &App) -> AnyElement {
-        match &tab.state {
+        match tab.display_state() {
             TabLoadState::Loading => Self::render_loading_lines(cx, 9),
             TabLoadState::Failed(error) => {
                 let retry_view = view.clone();
@@ -199,6 +199,7 @@ impl AgentWorkbench {
     }
 
     fn render_content_layout(
+        &self,
         tree: AnyElement,
         editor: AnyElement,
         narrow: bool,
@@ -216,6 +217,7 @@ impl AgentWorkbench {
                 .into_any_element()
         } else if show_explorer {
             h_resizable("agent-workbench")
+                .with_state(&self.explorer_split)
                 .child(
                     resizable_panel()
                         .size(px(240.))
@@ -260,7 +262,7 @@ impl Render for AgentWorkbench {
         let tree = self.render_explorer(view.clone(), window, cx);
         let editor = self.render_editor_pane(view, window, cx);
         let header = self.render_header(project_name, show_explorer, narrow, cx);
-        let content = Self::render_content_layout(tree, editor, narrow, show_explorer, cx);
+        let content = self.render_content_layout(tree, editor, narrow, show_explorer, cx);
         let width = self.panel_width;
         let layout_view = cx.entity();
         v_flex()
@@ -285,12 +287,14 @@ impl Render for AgentWorkbench {
                     workbench.confirm_file(window, cx);
                 }),
             )
-            .on_action(cx.listener(|workbench, _: &SelectNextWorkbenchTab, _, cx| {
-                workbench.cycle_tab(1, cx);
-            }))
             .on_action(
-                cx.listener(|workbench, _: &SelectPreviousWorkbenchTab, _, cx| {
-                    workbench.cycle_tab(-1, cx);
+                cx.listener(|workbench, _: &SelectNextWorkbenchTab, window, cx| {
+                    workbench.cycle_tab(1, window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|workbench, _: &SelectPreviousWorkbenchTab, window, cx| {
+                    workbench.cycle_tab(-1, window, cx);
                 }),
             )
             .on_action(

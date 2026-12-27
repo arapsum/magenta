@@ -155,7 +155,12 @@ impl AgentWorkbench {
         }
     }
 
-    pub(super) fn cycle_tab(&mut self, offset: isize, cx: &mut Context<'_, Self>) {
+    pub(super) fn cycle_tab(
+        &mut self,
+        offset: isize,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         if self.tabs.len() < 2 {
             return;
         }
@@ -168,6 +173,7 @@ impl AgentWorkbench {
         let index = (isize::try_from(current).expect("tab index fits in isize") + offset)
             .rem_euclid(len) as usize;
         self.activate_tab(self.tabs[index].path.clone(), cx);
+        self.focus_active_file(window, cx);
     }
 
     pub(super) fn toggle_explorer(&mut self, cx: &mut Context<'_, Self>) {
@@ -203,6 +209,15 @@ impl AgentWorkbench {
         }
         if tab.mode != mode {
             tab.mode = mode;
+            if mode == WorkbenchViewMode::File
+                && tab.load_generation == 0
+                && tab
+                    .diff
+                    .as_ref()
+                    .is_some_and(|diff| diff.repository_area.is_some())
+            {
+                self.reload_tab(path.to_owned(), window, cx);
+            }
             self.focus_active_file(window, cx);
             cx.notify();
         }

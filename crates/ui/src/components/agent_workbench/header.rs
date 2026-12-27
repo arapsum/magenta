@@ -136,11 +136,13 @@ impl AgentWorkbench {
                         .xsmall()
                         .compact()
                         .min_w_0()
-                        .max_w(px(if self.panel_width == PaneWidth::Wide {
-                            202.
-                        } else {
-                            100.
-                        }))
+                        .max_w(px(
+                            if matches!(self.panel_width, PaneWidth::Wide | PaneWidth::Regular) {
+                                202.
+                            } else {
+                                100.
+                            },
+                        ))
                         .text_color(cx.theme().muted_foreground)
                         .accessibility_label(format!("Open changes on {name}"))
                         .tooltip(format!("{name} · Open changes"))

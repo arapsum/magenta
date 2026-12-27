@@ -70,6 +70,7 @@ impl AgentWorkbench {
             tabs: Vec::new(),
             tab_scroll: gpui_kit::ScrollHandle::new(),
             tab_width: tree::MAX_TAB_WIDTH,
+            explorer_split: cx.new(|_| ResizableState::default()),
             closed_files: Vec::new(),
             locations: FileLocations::default(),
             bookmarks: None,
@@ -316,6 +317,11 @@ impl AgentWorkbench {
         }
     }
 
+    pub(crate) fn needs_poll_change(&self, visible: bool) -> bool {
+        self.repository_poll_task.is_some()
+            != (visible && self.project.is_some() && self.section == WorkbenchSection::Changes)
+    }
+
     pub(crate) fn suspend(&mut self) {
         self.repository_poll_task.take();
         self.git_review.stop_preview_load();
@@ -552,16 +558,18 @@ impl AgentWorkbench {
         }
         if self.tab_index(&path).is_some() {
             self.activate_tab(path, cx);
-            return;
+        } else {
+            let editor = Self::new_editor(window, cx, "text");
+            self.tabs.push(WorkbenchTab::loading(path.clone(), editor));
+            self.activate_tab(path.clone(), cx);
+            self.reload_tab(path, window, cx);
         }
-
-        let editor = Self::new_editor(window, cx, "text");
-        self.tabs.push(WorkbenchTab::loading(path.clone(), editor));
-        self.activate_tab(path.clone(), cx);
-        self.reload_tab(path, window, cx);
+        if !self.explorer_open {
+            self.focus_active_file(window, cx);
+        }
     }
 
-    fn reload_tab(&mut self, path: String, window: &Window, cx: &Context<'_, Self>) {
+    pub(super) fn reload_tab(&mut self, path: String, window: &Window, cx: &Context<'_, Self>) {
         let Some(project) = self.project.clone() else {
             return;
         };

@@ -445,6 +445,7 @@ impl Render for MainView {
                 workbench.set_split_available(!compact_workbench, cx);
             });
         }
+        self.sync_visible_changes(compact_workbench, window, cx);
         let content = self.conversation_content(compact_workbench, window, cx);
         self.render_frame(content, window, cx)
     }

@@ -97,12 +97,13 @@ fn export_hono_journey_previews() {
             .unwrap();
         save(&mut cx, handle, name);
     }
-    let origin = cx
+    let (origin, breadcrumb) = cx
         .update_window(handle.into(), |_, window, cx| {
+            let breadcrumb = window.find("workbench-path-src").bounds();
             composer.update(cx, |composer, cx| composer.focus(window, cx));
             let origin = window.focused(cx).unwrap();
             view.update(cx, |main, cx| main.open_project_tasks(window, cx));
-            origin
+            (origin, breadcrumb)
         })
         .unwrap();
     save(&mut cx, handle, "dark-hono-empty");
@@ -127,6 +128,7 @@ fn export_hono_journey_previews() {
     save(&mut cx, handle, "dark-hono-return");
     cx.update_window(handle.into(), |_, window, cx| {
         assert!(origin.is_focused(window));
+        assert_eq!(window.find("workbench-path-src").bounds(), breadcrumb);
         assert_eq!(composer.read(cx).draft_title(cx), draft);
         assert!(view.read(cx).project_tasks.is_none());
     })

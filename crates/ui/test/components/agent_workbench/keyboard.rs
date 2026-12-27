@@ -82,8 +82,20 @@ fn tab_and_arrow_keys_reach_and_open_a_workbench_file(cx: &mut TestAppContext) {
             Some("second.txt"),
         );
     });
+    visual.simulate_resize(size(px(360.), px(700.)));
+    visual.run_until_parked();
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
+    visual.update(|window, cx| {
+        use gpui_kit::Focusable as _;
+        assert!(
+            workbench.read(cx).tabs[0]
+                .editor
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
+    });
     workbench.read_with(cx, |workbench, app| {
         assert_eq!(workbench.active_path.as_deref(), Some("second.txt"));
         assert_eq!(
@@ -91,4 +103,30 @@ fn tab_and_arrow_keys_reach_and_open_a_workbench_file(cx: &mut TestAppContext) {
             "Keyboard-selected file"
         );
     });
+}
+
+#[gpui_kit::test]
+fn consecutive_tab_shortcuts_move_keyboard_focus_to_each_editor(cx: &mut TestAppContext) {
+    use gpui_kit::{Focusable as _, VisualTestContext};
+    let handle = setup(cx, Arc::new(TestProjects::default()));
+    handle
+        .update(cx, |bench, w, cx| {
+            bench.show_change(change("a.rs", "first"), w, cx);
+            bench.show_change(change("b.rs", "second"), w, cx);
+            bench.focus_active_file(w, cx);
+        })
+        .unwrap();
+    let mut visual = VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    for i in [0, 1] {
+        visual.simulate_keystrokes("ctrl-tab");
+        visual.run_until_parked();
+        handle
+            .update(cx, |bench, w, cx| {
+                let tab = &bench.tabs[i];
+                assert_eq!(bench.active_path.as_ref(), Some(&tab.path));
+                assert!(tab.editor.read(cx).focus_handle(cx).is_focused(w));
+            })
+            .unwrap();
+    }
 }

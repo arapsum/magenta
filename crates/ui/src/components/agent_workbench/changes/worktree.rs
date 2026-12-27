@@ -90,7 +90,6 @@ impl AgentWorkbench {
         let tab = &mut self.tabs[index];
         tab.diff = Some(diff);
         tab.mode = WorkbenchViewMode::Diff;
-        tab.state = TabLoadState::Ready;
         self.activate_tab(path.clone(), cx);
         self.position_active_diff(&path, window, cx);
         if window.viewport_size().width < COMPACT_WIDTH {

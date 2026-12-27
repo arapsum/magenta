@@ -2,7 +2,7 @@ use super::*;
 
 impl AgentWorkbench {
     fn render_context_status(tab: &WorkbenchTab, narrow: bool, cx: &App) -> Option<AnyElement> {
-        if let Some(status) = tab.state.label() {
+        if let Some(status) = tab.display_state().label() {
             return Some(
                 div()
                     .flex_none()

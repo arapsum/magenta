@@ -62,6 +62,32 @@ impl MainView {
             .selected_code(Some(window), cx)
     }
 
+    pub(super) fn sync_visible_changes(
+        &self,
+        narrow: bool,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(bench) = self.tab.workbench.as_ref() else {
+            return;
+        };
+        let visible = self.configuration.is_none()
+            && self.active_tool(cx).is_some_and(|tool| {
+                matches!(tool, Tool::Code(_))
+                    && !(self.thread_find.conversation.is_some()
+                        && self.solo_tool(tool, narrow, cx))
+            });
+        if bench.read(cx).needs_poll_change(visible) {
+            bench.update(cx, |bench, cx| {
+                if visible {
+                    bench.prepare_to_show(window, cx);
+                } else {
+                    bench.suspend();
+                }
+            });
+        }
+    }
+
     fn active_tool(&self, cx: &App) -> Option<Tool> {
         if self.coding_agents.visible() && !self.agent_project_available(cx) {
             return self

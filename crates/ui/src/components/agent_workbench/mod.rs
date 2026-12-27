@@ -39,7 +39,7 @@ use gpui_kit::component::{
         TabSize,
     },
     list::ListItem,
-    resizable::{h_resizable, resizable_panel},
+    resizable::{ResizableState, h_resizable, resizable_panel},
     scroll::ScrollableElement as _,
     tab::{Tab, TabBar},
     tree::{TreeEvent, TreeItem, TreeState, tree},
@@ -281,6 +281,17 @@ struct WorkbenchTab {
 }
 
 impl WorkbenchTab {
+    // A repository patch is independent of reading the source file.
+    fn display_state(&self) -> &TabLoadState {
+        if self.mode == WorkbenchViewMode::Diff
+            && self.diff.as_ref().is_some_and(WorkbenchDiff::has_content)
+        {
+            &TabLoadState::Ready
+        } else {
+            &self.state
+        }
+    }
+
     const fn loading(path: String, editor: Entity<EditorState>) -> Self {
         Self {
             path,
@@ -317,6 +328,7 @@ pub struct AgentWorkbench {
     tabs: Vec<WorkbenchTab>,
     tab_scroll: gpui_kit::ScrollHandle,
     tab_width: gpui_kit::Pixels,
+    explorer_split: Entity<ResizableState>,
     closed_files: Vec<(String, Position)>,
     locations: FileLocations,
     bookmarks: Option<landmarks::FileBookmarks>,

@@ -12,6 +12,7 @@ use magenta_core::{
 #[derive(Default)]
 struct ChangesRepository {
     delayed_diff: Mutex<Option<oneshot::Receiver<RepositoryBranchDiff>>>,
+    delay_worktree: Mutex<Option<oneshot::Receiver<()>>>,
     external_filter: bool,
     working_version: Mutex<usize>,
     moved_hunks: Mutex<Vec<(RepositoryDiff, usize)>>,
@@ -62,7 +63,11 @@ impl RepositoryAccess for ChangesRepository {
         area: RepositoryDiffArea,
     ) -> RepositoryFuture<RepositoryDiff> {
         let version = *self.working_version.lock().unwrap();
+        let wait = self.delay_worktree.lock().unwrap().take();
         Box::pin(async move {
+            if let Some(wait) = wait {
+                let _ = wait.await;
+            }
             Ok(RepositoryDiff {
                 hunk_staging: path == "src/shared.rs",
                 path,
@@ -171,8 +176,16 @@ fn changes_panel(
     width: f32,
     repository: Arc<ChangesRepository>,
 ) -> (WindowHandle<Root>, Entity<AgentWorkbench>) {
+    changes_with_files(cx, width, repository, Arc::new(TestProjects::default()))
+}
+
+fn changes_with_files(
+    cx: &mut TestAppContext,
+    width: f32,
+    repository: Arc<ChangesRepository>,
+    projects: Arc<TestProjects>,
+) -> (WindowHandle<Root>, Entity<AgentWorkbench>) {
     cx.update(gpui_kit::init);
-    let projects = Arc::new(TestProjects::default());
     let workbench = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot = workbench.clone();
     let window = cx.open_window(size(px(width), px(640.)), move |window, cx| {
@@ -446,4 +459,88 @@ fn compact_handoff_previews_and_copies_committed_markdown(cx: &mut TestAppContex
     assert!(source.contains("src\\/shared\\.rs"));
     click(&mut visual, "close-pr-handoff");
     assert!(visual.debug_bounds("branch-change-src/shared.rs").is_some());
+}
+
+#[gpui_kit::test]
+fn file_mode_loads_source_once_and_keeps_the_patch_after_a_read_failure(cx: &mut TestAppContext) {
+    for missing in [false, true] {
+        let projects = Arc::new(TestProjects::default());
+        projects
+            .documents
+            .lock()
+            .unwrap()
+            .push(Box::pin(async move {
+                if missing {
+                    return Err(magenta_core::WorkspaceError::new(std::io::Error::from(
+                        std::io::ErrorKind::NotFound,
+                    )));
+                }
+                Ok(WorkspaceDocument {
+                    path: "src/shared.rs".into(),
+                    content: "current source".into(),
+                    language: "rust".into(),
+                })
+            }));
+        let (window, bench) = changes_with_files(
+            cx,
+            960.,
+            Arc::new(ChangesRepository::default()),
+            projects.clone(),
+        );
+        let mut visual = VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        click(&mut visual, "view-change-Unstaged-src/shared.rs");
+        for mode in [
+            WorkbenchViewMode::File,
+            WorkbenchViewMode::Diff,
+            WorkbenchViewMode::File,
+        ] {
+            visual.update(|w, cx| bench.update(cx, |bench, cx| bench.set_view_mode(mode, w, cx)));
+            visual.run_until_parked();
+            bench.read_with(cx, |bench, cx| {
+                let tab = &bench.tabs[0];
+                assert_eq!(tab.mode, mode);
+                if mode == WorkbenchViewMode::Diff {
+                    assert_eq!(*tab.display_state(), TabLoadState::Ready);
+                    assert!(tab.diff.as_ref().unwrap().raw.contains("+version 0"));
+                } else if missing {
+                    assert!(matches!(tab.state, TabLoadState::Failed(_)));
+                } else {
+                    assert_eq!(tab.editor.read(cx).value().as_ref(), "current source");
+                }
+            });
+        }
+        assert!(projects.documents.lock().unwrap().is_empty());
+    }
+}
+
+#[gpui_kit::test]
+fn suspending_changes_drops_the_pending_preview_and_poll(cx: &mut TestAppContext) {
+    let repository = Arc::new(ChangesRepository::default());
+    let (release, wait) = oneshot::channel();
+    *repository.delay_worktree.lock().unwrap() = Some(wait);
+    let (window, bench) = changes_panel(cx, 360., repository.clone());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    click(&mut visual, "view-change-Unstaged-src/shared.rs");
+    assert!(repository.delay_worktree.lock().unwrap().is_none());
+    let notes = cx.update(|cx| cx.focus_handle());
+    visual.update(|w, cx| {
+        bench.update(cx, |bench, _| {
+            assert!(bench.needs_poll_change(false));
+            bench.suspend();
+            assert!(!bench.needs_poll_change(false));
+        });
+        notes.focus(w, cx);
+    });
+    let _ = release.send(());
+    visual.run_until_parked();
+    visual.update(|w, cx| {
+        assert!(notes.is_focused(w));
+        bench.update(cx, |bench, cx| {
+            assert!(bench.tabs.is_empty());
+            bench.prepare_to_show(w, cx);
+            assert!(!bench.needs_poll_change(true));
+        });
+    });
 }
