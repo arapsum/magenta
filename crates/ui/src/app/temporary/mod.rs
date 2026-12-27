@@ -43,6 +43,7 @@ pub(super) struct TemporaryChat {
 }
 
 struct Turn {
+    origin: GenerationConfig,
     question: String,
     segments: Vec<RenderedUserSegment>,
     answer: Answer,
@@ -50,6 +51,23 @@ struct Turn {
 }
 
 impl TemporaryChat {
+    pub(super) fn confirm_window_close(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<'_, MainView>,
+    ) -> bool {
+        if self.turns.is_empty() && self.input.read(cx).value().is_empty() {
+            return false;
+        }
+        self.confirming = true;
+        cx.defer_in(window, |main, window, cx| {
+            if let Some(chat) = main.temporary.as_ref().filter(|chat| chat.confirming) {
+                chat.focus.focus(window, cx);
+            }
+        });
+        cx.notify();
+        true
+    }
     fn running(&self) -> bool {
         self.turns
             .last()
@@ -118,10 +136,15 @@ impl MainView {
         }
         self.close_thread_find(false, window, cx);
         let return_focus = window.focused(cx);
+        let generation = self.available_generation(cx);
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(2)
-                .placeholder("Message the selected model…")
+                .placeholder(if generation.is_some() {
+                    "Message the selected model…"
+                } else {
+                    "Draft only. Connect a model before sending."
+                })
         });
         let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -135,7 +158,7 @@ impl MainView {
             input,
             _subscription: subscription,
             scroll: ScrollHandle::new(),
-            generation: self.available_generation(cx),
+            generation,
             turns: Vec::new(),
             confirming: false,
             side: None,
@@ -162,9 +185,11 @@ impl MainView {
         else {
             return;
         };
+        let origin = generation.clone();
         let answer = Answer::new(generation.model.0.clone(), Self::read_temporary(stream, cx));
         if let Some(chat) = &mut self.temporary {
             chat.turns.push(Turn {
+                origin,
                 segments: RenderedUserSegment::parse(&question, cx),
                 question,
                 answer,

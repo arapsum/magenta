@@ -348,3 +348,35 @@ fn long_quotes_expand_in_place_and_collapse_again(cx: &mut TestAppContext) {
         preview.size
     );
 }
+
+#[gpui_kit::test]
+fn native_close_asks_before_discarding_a_temporary_draft(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (window, view) = setup(cx, ports.clone());
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes(OPEN);
+    visual.run_until_parked();
+    visual.simulate_input("line one");
+    visual.simulate_keystrokes("enter");
+    visual.simulate_input("line two");
+    visual.run_until_parked();
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    window
+        .update(cx, |_, w, cx| {
+            view.update(cx, |m, cx| {
+                assert!(!m.request_close(w, cx));
+            });
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("temporary-discard").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("temporary-input").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    click(&mut visual, "temporary-discard");
+    assert!(visual.debug_bounds("temporary-chat").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

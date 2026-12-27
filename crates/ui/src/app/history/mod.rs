@@ -564,8 +564,14 @@ impl MainView {
         {
             return false;
         }
+        if self
+            .temporary
+            .as_mut()
+            .is_some_and(|chat| chat.confirm_window_close(window, cx))
+        {
+            return false;
+        }
         self.close_agent_sessions(window, cx);
-        self.temporary.take();
         let active_runs = self
             .response_runs
             .runs
@@ -588,13 +594,29 @@ impl MainView {
             self.close_requested = CloseState::Requested;
             return false;
         }
+        self.temporary.take();
         true
     }
 
     pub(super) fn prepare_shutdown(
         &mut self,
-        _cx: &mut Context<'_, Self>,
+        cx: &mut Context<'_, Self>,
     ) -> impl std::future::Future<Output = ()> + use<> {
+        let setup_save = self.setup_save_task.take();
+        let settings_view = self.settings_view.clone();
+        // A provider completion may enqueue an appearance write. Keep the
+        // settings entity alive and drain each successor before quitting.
+        let drain = cx.spawn(async move |_, cx| {
+            if let Some(write) = setup_save {
+                write.await;
+            }
+            if let Some(view) = settings_view {
+                while let Some(write) = view.update(cx, |settings, _| settings.take_pending_save())
+                {
+                    write.await;
+                }
+            }
+        });
         // A pending preparation must not create a new run after shutdown has begun.
         self.operation_task.take();
         self.temporary.take();
@@ -623,6 +645,7 @@ impl MainView {
                     );
                 }
             }
+            drain.await;
             agents.await;
         }
     }
