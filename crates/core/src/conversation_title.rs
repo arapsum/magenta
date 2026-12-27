@@ -24,7 +24,16 @@ pub fn fallback_from_prompt(prompt: &str, empty_title: &str) -> String {
 /// Strip presentation markup and limit the provider's suggested name.
 #[must_use]
 pub fn normalize_generated(value: &str) -> Option<String> {
-    let mut title = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    // A provider may return a whole Markdown answer instead of a title.
+    // Stop before the first fenced block, without changing manual names.
+    let mut title = value
+        .lines()
+        .take_while(|line| {
+            !line.trim_start().starts_with("```") && !line.trim_start().starts_with("~~~")
+        })
+        .flat_map(str::split_whitespace)
+        .collect::<Vec<_>>()
+        .join(" ");
 
     if title.len() >= 2 {
         let quoted = (title.starts_with('"') && title.ends_with('"'))
@@ -139,6 +148,12 @@ mod tests {
             Some("Provider-Aware Conversation Titles".to_owned())
         );
         assert!(normalize_generated("   ").is_none());
+        assert_eq!(
+            normalize_generated("Here is the example.\n\n```rust line=3\nfn main() {}\n```")
+                .as_deref(),
+            Some("Here is the example")
+        );
+        assert!(normalize_generated("  ~~~js\nalert(1)\n~~~").is_none());
 
         let title = normalize_generated(&"x".repeat(80)).unwrap();
         assert!(title.chars().count() <= GENERATED_MAX_CHARS);
