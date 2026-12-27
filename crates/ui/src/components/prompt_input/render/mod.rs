@@ -32,13 +32,7 @@ impl PromptComposer {
     const fn icon_only(&self) -> bool {
         matches!(self.model_label, super::state::ModelLabel::Icon)
     }
-    fn fit_width(
-        &mut self,
-        narrow: bool,
-        tight: bool,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
+    const fn fit_width(&mut self, narrow: bool, tight: bool) {
         use super::state::ModelLabel;
         self.narrow_layout = narrow;
         if tight != self.icon_only() {
@@ -47,17 +41,23 @@ impl PromptComposer {
             } else {
                 ModelLabel::Full
             };
-            self.input.update(cx, |input, cx| {
-                input.set_placeholder(
-                    if tight {
-                        "Ask anything…"
-                    } else {
-                        "Ask a question or paste a snippet…"
-                    },
-                    window,
-                    cx,
-                );
-            });
+        }
+    }
+
+    fn sync_placeholder(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        // Kit also exports the placeholder to assistive technology. Do not
+        // describe an existing draft as an empty field when focus returns.
+        let input = self.input.read(cx);
+        let hint = if input.text().len() > 0 {
+            ""
+        } else if self.icon_only() {
+            "Ask anything…"
+        } else {
+            "Ask a question or paste a snippet…"
+        };
+        if input.presentation().placeholder().as_str() != hint {
+            self.input
+                .update(cx, |input, cx| input.set_placeholder(hint, window, cx));
         }
     }
 }
@@ -65,6 +65,7 @@ impl PromptComposer {
 impl Render for PromptComposer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let _ = &self.subscriptions;
+        self.sync_placeholder(window, cx);
 
         let index = self.quote_card.as_ref().map_or(0, |card| card.index);
         self.show_quote(index, cx);
@@ -136,7 +137,7 @@ impl Render for PromptComposer {
                         let tight = bounds.size.width < px(345.);
                         if narrow != narrow_layout || tight != compact_model {
                             layout_view.update(cx, |composer, cx| {
-                                composer.fit_width(narrow, tight, window, cx);
+                                composer.fit_width(narrow, tight);
                                 cx.notify();
                             });
                             // A native resize can be the last event. Notifications

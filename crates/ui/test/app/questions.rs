@@ -390,3 +390,64 @@ fn heading_jump_menu_uses_parsed_markdown_labels(cx: &mut TestAppContext) {
         assert!(w.try_find_by_label("Faux").is_none());
     });
 }
+
+#[gpui_kit::test]
+fn question_shortcut_starts_at_the_scrolled_turn_before_any_jump(cx: &mut TestAppContext) {
+    for (key, expected) in [
+        ("alt-pageup", "current-question-2"),
+        ("alt-pagedown", "current-question-4"),
+    ] {
+        let mut thread = turns(1);
+        thread.page.messages.clear();
+        let content = "Question\n".repeat(10);
+        for id in 1..=8 {
+            let prompt = stored_message(&thread, id, MessageRole::User, &content);
+            thread.page.messages.push(prompt);
+        }
+        let (window, view) = load_page(cx, Arc::new(TestPorts::default()), thread);
+        let mut visual = VisualTestContext::from_window(window.into(), cx);
+        visual.simulate_resize(size(px(452.), px(620.)));
+        visual.run_until_parked();
+        visual.update(|_, cx| {
+            let conversation = view.read(cx).tab.conversation.clone();
+            conversation.update(cx, |thread, cx| thread.scroll_to_message(MessageId(3), cx));
+        });
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("current-question-3").is_none());
+        visual.simulate_keystrokes(key);
+        visual.run_until_parked();
+        assert!(visual.debug_bounds(expected).is_some(), "{key}");
+    }
+}
+
+#[gpui_kit::test]
+fn question_shortcut_reaches_the_first_prompt_after_a_leading_reply(cx: &mut TestAppContext) {
+    let mut thread = turns(1);
+    thread.page.messages = vec![
+        stored_message(
+            &thread,
+            1,
+            MessageRole::Assistant,
+            &"Previous answer.\n\n".repeat(40),
+        ),
+        stored_message(&thread, 2, MessageRole::User, "First prompt"),
+        stored_message(&thread, 3, MessageRole::Assistant, "Answer"),
+        stored_message(&thread, 4, MessageRole::User, "Second prompt"),
+    ];
+    let (window, view) = load_page(cx, Arc::new(TestPorts::default()), thread);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(452.), px(620.)));
+    visual.simulate_input("Keep me");
+    visual.run_until_parked();
+    visual.update(|_, cx| {
+        let conversation = view.read(cx).tab.conversation.clone();
+        conversation.update(cx, |thread, cx| thread.scroll_to_message(MessageId(1), cx));
+    });
+    visual.run_until_parked();
+    visual.simulate_keystrokes("alt-pagedown");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("current-question-2").is_some());
+    view.read_with(&visual, |main, app| {
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "Keep me");
+    });
+}

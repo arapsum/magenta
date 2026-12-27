@@ -21,12 +21,13 @@ impl ConversationView {
     pub(crate) fn step_question(&mut self, forward: bool, cx: &mut Context<'_, Self>) -> bool {
         // After a manual scroll the highlighted row may have left the
         // viewport. Use the same origin as the sticky prompt indicator.
-        let cursor = self.question_cursor.and_then(|_| {
-            let current = self.page_questions().nth(self.visible_prompt())?.0.id;
-            self.messages
-                .iter()
-                .position(|entry| entry.message.id == current)
-        });
+        let cursor = if self.question_cursor.is_some() || self.is_scrolled_up() {
+            // With a leading reply, step forward to the first question or
+            // backward onto the earlier page.
+            Some(self.visible_question_row().unwrap_or(0))
+        } else {
+            None
+        };
         let mut candidates = self
             .messages
             .iter()

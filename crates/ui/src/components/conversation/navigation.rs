@@ -66,12 +66,13 @@ impl ConversationView {
             .is_some_and(|bounds| bounds.intersects(&self.list_state.viewport_bounds()))
     }
 
-    pub(super) fn visible_prompt(&self) -> usize {
+    // A history page can start in the middle of an assistant reply. Keep
+    // that position distinct from the first prompt for directional jumps.
+    pub(super) fn visible_question_row(&self) -> Option<usize> {
         if let Some(id) = self.question_cursor
             && self.prompt_in_view(id)
-            && let Some(i) = self.page_questions().position(|(m, _)| m.id == id)
         {
-            return i;
+            return self.messages.iter().position(|item| item.message.id == id);
         }
         let end = if self.is_scrolled_up() {
             self.list_state
@@ -84,9 +85,15 @@ impl ConversationView {
         self.messages
             .iter()
             .take(end)
+            .rposition(|item| item.message.role == MessageRole::User)
+    }
+
+    fn visible_prompt(&self) -> usize {
+        self.messages
+            .iter()
+            .take(self.visible_question_row().unwrap_or(0))
             .filter(|r| r.message.role == MessageRole::User)
             .count()
-            .saturating_sub(1)
     }
 
     /// A scroll burst only needs one outstanding wake-up. No clock runs at rest.
@@ -328,7 +335,8 @@ impl ConversationView {
         let bounds = self.list_state.viewport_bounds();
         let middle = mark_top(index) + scroll.offset().y + px(12.);
         let min = bounds.top() - scroll.bounds().top() + px(32.);
-        let max = bounds.bottom() - scroll.bounds().top() - px(32.);
+        // The last marks may extend into the margin beside Jump to latest.
+        let max = bounds.bottom().max(scroll.bounds().bottom()) - scroll.bounds().top() - px(32.);
         let hint = div()
             .flex_none()
             .id("prompt-hint")
@@ -381,6 +389,7 @@ fn prompt_mark(
         .debug_selector(move || format!("prompt-mark-{}", id.0))
         .role(Role::Button)
         .aria_label(label)
+        .aria_selected(current)
         .w_full()
         .h(px(24.))
         .flex_none()
