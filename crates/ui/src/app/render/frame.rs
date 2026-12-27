@@ -373,6 +373,7 @@ impl MainView {
                 |bar, name| {
                     bar.child(Icon::new(Glyph::GitBranch).size(px(16.))).child(
                         div()
+                            .debug_selector(|| "frame-branch".into())
                             .max_w(px(156.))
                             .truncate()
                             .font_family(cx.theme().mono_font_family.clone())

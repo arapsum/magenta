@@ -150,6 +150,7 @@ fn revealing_the_branch_preserves_project_tab_type(cx: &mut gpui_kit::TestAppCon
         visual.simulate_resize(size(px(f32::from(width)), px(640.)));
         visual.run_until_parked();
         assert!(visual.debug_bounds("frame-project").is_some());
+        assert_eq!(visual.debug_bounds("frame-branch").is_some(), width >= 1340);
         visual
             .debug_bounds("conversation-tab-label-0")
             .unwrap()

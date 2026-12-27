@@ -12,6 +12,10 @@ const FULL_BAR_WIDTH: Pixels = px(720.);
 // A slot includes the gap after the tab.
 const TAB_MIN_WIDTH: Pixels = px(124.);
 const TAB_GAP: Pixels = px(4.);
+const TAB_MENU_WIDTH: Pixels = px(24.);
+// Let the count share the chevron's padding so a second draft still
+// leaves room for the issue number in a compact title.
+const TAB_COUNT_WIDTH: Pixels = px(14.);
 pub(super) struct TabLabel {
     key: u64,
     pub(super) title: String,
@@ -336,10 +340,10 @@ impl MainView {
         }
         // Account for the count on the menu before choosing the visible range.
         let available = if slots < count && width >= px(360.) {
-            if slots > 1 && remaining < px(26.) {
+            if slots > 1 && remaining < TAB_COUNT_WIDTH {
                 slots -= 1;
             }
-            (available - px(26.)).max(px(68.))
+            (available - TAB_COUNT_WIDTH).max(px(68.))
         } else {
             available
         };
@@ -585,11 +589,11 @@ impl MainView {
             .ghost()
             .xsmall()
             .h(px(24.))
-            .w(px(if show_count { 50. } else { 24. }))
+            .w(TAB_MENU_WIDTH + if show_count { TAB_COUNT_WIDTH } else { px(0.) })
             .p_0()
             .child(
                 h_flex()
-                    .gap(px(3.))
+                    .gap(px(if hidden > 9 { 1. } else { 3. }))
                     .items_center()
                     .when(show_count, |row| {
                         row.child(

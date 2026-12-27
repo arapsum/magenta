@@ -417,6 +417,29 @@ fn compact_tab_uses_the_space_available_when_the_sidebar_toggle_is_absent(cx: &m
 }
 
 #[gpui_kit::test]
+fn two_compact_drafts_share_the_menu_padding_with_the_hidden_count(cx: &mut TestAppContext) {
+    let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(452.), px(620.)));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    visual.simulate_input("First draft");
+    visual.run_until_parked();
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    visual.simulate_input("Second draft");
+    visual.run_until_parked();
+    for marker in ["tab-draft-1", "tab-draft-0"] {
+        let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+        let count = visual.debug_bounds("tab-overflow-1").unwrap();
+        assert!(menu.left() <= count.left() && count.right() < menu.right());
+        assert!(menu.size.width <= px(38.), "{menu:?}");
+        assert!(visual.debug_bounds(marker).is_some());
+        visual.simulate_keystrokes("ctrl-tab");
+        visual.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
 fn narrow_windows_keep_the_selected_tab_and_overflow_controls_reachable(cx: &mut TestAppContext) {
     let (window, view) = setup_at(cx, Arc::new(TestPorts::default()), size(px(420.), px(620.)));
     cx.run_until_parked();
