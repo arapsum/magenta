@@ -5,7 +5,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     App, FocusHandle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Window, div, linear_color_stop, linear_gradient, px, rgb,
+    Styled as _, Window, div, linear_color_stop, linear_gradient, px,
 };
 
 #[derive(IntoElement)]
@@ -97,27 +97,26 @@ fn raised_action(
 }
 
 pub fn brand_mark(size: f32) -> gpui_kit::AnyElement {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
+    Icon::empty()
+        .path("icons/slashes.svg")
         .size(px(size))
-        .rounded(px(size * 0.27))
-        .bg(linear_gradient(
-            135.,
-            linear_color_stop(rgb(0x88_34_ed), 0.),
-            linear_color_stop(rgb(0xf3_40_87), 0.82),
-        ))
-        .text_color(rgb(0xff_ff_ff))
-        .child(
-            Icon::empty()
-                .path("icons/magenta.svg")
-                .size(px(size * 0.78)),
-        )
         .into_any_element()
 }
 
+pub fn inset(cx: &App) -> Vec<gpui_kit::BoxShadow> {
+    if !cx.theme().shadow {
+        return Vec::new();
+    }
+    let shade = if cx.theme().is_dark() { 0.56 } else { 0.16 };
+    vec![box_shadow(0., 2., 4., 0., Hsla::black().opacity(shade)).inset()]
+}
+
+pub fn decision(cx: &App) -> gpui_kit::Div {
+    v_flex()
+        .rounded(px(16.))
+        .bg(cx.theme().popover)
+        .shadow(elevation(Elevation::Composer, cx))
+}
 pub fn composer_surface(focus: f32, cx: &App) -> gpui_kit::Div {
     let theme = cx.theme();
     let paper = surface(SurfaceLevel::Composer, cx);
@@ -156,10 +155,10 @@ pub fn send_button(button: Button, enabled: bool, cx: &App) -> Button {
             .text_color(cx.theme().muted_foreground)
     };
     button
-        .size(px(32.))
+        .size(px(38.))
         .p_0()
         .rounded(CONTROL_RADIUS)
-        .icon(Icon::new(gpui_kit::assets::IconName::Send))
+        .icon(Icon::new(gpui_kit::assets::IconName::ArrowUp))
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -171,6 +170,21 @@ pub enum SurfaceLevel {
     Raised,
     Composer,
     Floating,
+}
+
+/// A cool, low-contrast wash. Both endpoints are derived from the active
+/// theme so the material also follows custom palettes and high-contrast ink.
+pub fn canvas(cx: &App) -> gpui_kit::Background {
+    let theme = cx.theme();
+    let base = theme.background;
+    let dark = theme.is_dark();
+    let lavender = base.blend(theme.magenta.opacity(if dark { 0.018 } else { 0.035 }));
+    let ice = base.blend(theme.cyan.opacity(if dark { 0.03 } else { 0.066 }));
+    linear_gradient(
+        153.,
+        linear_color_stop(lavender, 0.),
+        linear_color_stop(ice, 1.),
+    )
 }
 
 pub fn surface(level: SurfaceLevel, cx: &App) -> Hsla {
@@ -190,8 +204,65 @@ pub fn surface(level: SurfaceLevel, cx: &App) -> Hsla {
     }
 }
 
+/// Linux readers announce the group when keyboard focus enters its controls.
+/// Give the group the same saved origin as the visible model heading.
+pub fn reply(
+    id: impl Into<gpui_kit::ElementId>,
+    origin: &str,
+    cx: &App,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    use gpui_kit::StatefulInteractiveElement as _;
+    dialogue(id, false, cx).aria_label(format!("Reply from {origin}"))
+}
+
+/// Shared dialogue treatment. Auto margins fit short turns to their content
+/// without measuring strings or assuming a particular font or pane width.
+pub fn dialogue(
+    id: impl Into<gpui_kit::ElementId>,
+    user: bool,
+    cx: &App,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    use gpui_kit::StatefulInteractiveElement as _;
+    let theme = cx.theme();
+    let base = if theme.is_dark() {
+        theme.secondary
+    } else {
+        Hsla::white()
+    };
+    let fill = if user {
+        base.blend(
+            theme
+                .magenta
+                .opacity(if theme.is_dark() { 0.22 } else { 0.085 }),
+        )
+    } else {
+        base
+    };
+    let bubble = v_flex()
+        .min_w_0()
+        .flex_none()
+        .rounded(px(15.))
+        .px(px(16.))
+        .py(px(13.))
+        .gap(px(10.))
+        .id(id)
+        .role(gpui_kit::Role::Group)
+        .aria_label(if user { "You" } else { "Magenta" })
+        .text_color(theme.foreground)
+        .border_1()
+        .border_color(fill.blend(theme.foreground.opacity(0.07)))
+        .bg(fill)
+        .shadow(elevation(Elevation::Bubble, cx));
+    if user {
+        bubble.ml_auto().max_w(gpui_kit::relative(0.78))
+    } else {
+        bubble.mr_auto().max_w_full()
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Elevation {
+    Bubble,
     Control,
     Composer,
     Floating,
@@ -211,13 +282,18 @@ pub fn elevation(level: Elevation, cx: &App) -> Vec<gpui_kit::BoxShadow> {
         1.,
         0.,
         0.,
-        Hsla::white().opacity(if dark { 0.07 } else { 0.65 }),
+        Hsla::white().opacity(if dark { 0.19 } else { 0.65 }),
     )
     .inset();
-    let contact = box_shadow(0., 2., 4., -1., ink.opacity(if dark { 0.28 } else { 0.09 }));
+    let contact = box_shadow(0., 2., 4., -1., ink.opacity(if dark { 0.56 } else { 0.17 }));
     let ambient = |y, blur, spread, opacity| box_shadow(0., y, blur, spread, ink.opacity(opacity));
     match level {
         Elevation::Control => vec![edge, contact],
+        Elevation::Bubble => vec![
+            edge,
+            ambient(3., 8., -2., if dark { 0.28 } else { 0.10 }),
+            ambient(1., 2., 0., if dark { 0.15 } else { 0.045 }),
+        ],
         Elevation::Composer => vec![
             edge,
             ambient(7., 19., -6., if dark { 0.34 } else { 0.09 }),
@@ -239,11 +315,11 @@ pub const CONTROL_GAP: gpui_kit::Pixels = px(6.);
 
 /// Reading type follows the configured interface font and size.
 pub fn body_size(cx: &App) -> gpui_kit::Pixels {
-    cx.theme().font_size + px(1.)
+    crate::settings::reading_metrics(cx).0
 }
 
 pub fn body_leading(cx: &App) -> gpui_kit::Pixels {
-    (body_size(cx) * 1.56).round()
+    (body_size(cx) * crate::settings::reading_metrics(cx).1).round()
 }
 
 pub fn heading_size(level: u8, base: gpui_kit::Pixels) -> gpui_kit::Pixels {
@@ -370,4 +446,24 @@ pub fn empty_state(
                 .text_color(cx.theme().muted_foreground)
                 .child(detail),
         )
+}
+
+/// Allow a focused reading area to page without moving the draft caret.
+pub fn page_scroll(event: &gpui_kit::KeyDownEvent, scroll: &gpui_kit::ScrollHandle, cx: &mut App) {
+    if event.keystroke.modifiers.modified() {
+        return;
+    }
+    let mut offset = scroll.offset();
+    let page = (scroll.bounds().size.height - px(24.)).max(px(24.));
+    let bottom = -scroll.max_offset().y;
+    offset.y = match event.keystroke.key.as_str() {
+        "pageup" => offset.y + page,
+        "pagedown" => offset.y - page,
+        "home" => px(0.),
+        "end" => bottom,
+        _ => return,
+    }
+    .clamp(bottom, px(0.));
+    scroll.set_offset(offset);
+    cx.stop_propagation();
 }

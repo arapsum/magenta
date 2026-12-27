@@ -65,6 +65,7 @@ impl AssetSource for MagentaAssets {
             return Ok(Some(icon));
         }
         let asset = match path {
+            "icons/slashes.svg" => Some(include_bytes!("../assets/icons/slashes.svg").as_slice()),
             "icons/magenta.svg" => Some(include_bytes!("../assets/icons/magenta.svg").as_slice()),
             "icons/conversation-pin.svg" => {
                 Some(include_bytes!("../assets/icons/conversation-pin.svg").as_slice())
@@ -142,6 +143,7 @@ impl AssetSource for MagentaAssets {
                     .map(|&(name, _)| SharedString::from(name)),
             );
             assets.extend([
+                "icons/slashes.svg".into(),
                 "icons/magenta.svg".into(),
                 "icons/conversation-pin.svg".into(),
                 "icons/conversation-rename.svg".into(),

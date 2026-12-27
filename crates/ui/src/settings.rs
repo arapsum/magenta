@@ -40,19 +40,37 @@ pub fn init(cx: &mut App) {
         display_font: preferred_installed_font(
             cx,
             &[
-                "Source Serif 4",
-                "Georgia",
-                "Liberation Serif",
-                "Noto Serif",
-                "DejaVu Serif",
+                "Geist",
+                "Inter",
+                "Adwaita Sans",
+                "Noto Sans",
+                "Liberation Sans",
+                "DejaVu Sans",
             ],
             ".SystemUIFont",
         ),
     });
 }
 
+pub fn preview_display_font(
+    typography: &magenta_core::TypographySettings,
+    cx: &App,
+) -> SharedString {
+    if typography.message_font != FontChoice::SystemUi {
+        return resolve_font(&typography.message_font, cx);
+    }
+    if typography.ui_font == FontChoice::SystemUi
+        && let Some(settings) = cx.try_global::<SettingsGlobal>()
+    {
+        return settings.display_font.clone();
+    }
+    resolve_font(&typography.ui_font, cx)
+}
+
 pub fn display_font(cx: &App) -> SharedString {
-    let settings = cx.global::<SettingsGlobal>();
+    let Some(settings) = cx.try_global::<SettingsGlobal>() else {
+        return Theme::global(cx).font_family.clone();
+    };
     if matches!(settings.values.typography.ui_font, FontChoice::SystemUi) {
         settings.display_font.clone()
     } else {
@@ -151,7 +169,15 @@ fn apply_appearance(settings: &AppSettings, cx: &mut App) {
 
     let ui_font = resolve_font(&settings.typography.ui_font, cx);
     let monospace_font = resolve_font(&settings.typography.monospace_font, cx);
+    let color = accent(settings.typography.accent, Theme::global(cx).is_dark());
     let active = Theme::global_mut(cx);
+    if settings.typography.accent != 0 {
+        active.magenta = color;
+        active.primary = color;
+        active.button_primary = color;
+        // The toolkit composites the outer ring at half opacity. The
+        // tested high-contrast ring must remain independent of the swatch.
+    }
     active.font_family = ui_font;
     active.font_size = px(f32::from(settings.typography.ui_size));
     active.mono_font_family = monospace_font;
@@ -159,7 +185,7 @@ fn apply_appearance(settings: &AppSettings, cx: &mut App) {
     Theme::sync_base(cx);
 }
 
-fn resolve_font(choice: &FontChoice, cx: &App) -> SharedString {
+pub fn resolve_font(choice: &FontChoice, cx: &App) -> SharedString {
     match choice {
         FontChoice::SystemUi => preferred_installed_font(
             cx,
@@ -177,8 +203,8 @@ fn resolve_font(choice: &FontChoice, cx: &App) -> SharedString {
         FontChoice::SystemMonospace => preferred_installed_font(
             cx,
             &[
-                "Google Sans Code",
                 "JetBrains Mono",
+                "Google Sans Code",
                 "SF Mono",
                 "Cascadia Mono",
                 "IBM Plex Mono",
@@ -212,6 +238,40 @@ impl From<gpui_kit::WindowAppearance> for BuiltInTheme {
         } else {
             Self::Light
         }
+    }
+}
+
+pub fn accent(index: u8, dark: bool) -> gpui_kit::Hsla {
+    let pair = [
+        (0x00ff_78b7, 0x00bf_116a),
+        (0x00c8_a0ff, 0x0071_38ad),
+        (0x0092_baff, 0x0027_5ea6),
+        (0x0078_dbca, 0x0008_695f),
+        (0x00ff_b589, 0x0094_460f),
+        (0x00bf_c6d7, 0x0051_5d72),
+    ];
+    let (night, day) = pair.get(usize::from(index)).copied().unwrap_or(pair[0]);
+    gpui_kit::rgb(if dark { night } else { day }).into()
+}
+pub fn reading_metrics(cx: &App) -> (gpui_kit::Pixels, f32) {
+    let Some(global) = cx.try_global::<SettingsGlobal>() else {
+        return (Theme::global(cx).font_size + px(2.), 1.5);
+    };
+    let t = &global.values.typography;
+    (
+        px(f32::from(t.message_size)),
+        f32::from(t.leading_percent) / 100.,
+    )
+}
+pub fn reading_font(cx: &App) -> SharedString {
+    let Some(global) = cx.try_global::<SettingsGlobal>() else {
+        return display_font(cx);
+    };
+    let choice = &global.values.typography.message_font;
+    if let FontChoice::Family(name) = choice {
+        name.clone().into()
+    } else {
+        display_font(cx)
     }
 }
 

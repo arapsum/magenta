@@ -37,6 +37,35 @@ fn brand_path(name: &str) -> Option<&'static str> {
     .find_map(|(prefix, path)| name.starts_with(prefix).then_some(path))
 }
 
+/// Use only the model saved on this particular turn. Reusing the label
+/// of a similarly named model from another account can misattribute it.
+pub fn model_label(
+    generation: &GenerationConfig,
+    catalog: &[magenta_core::ModelDescriptor],
+) -> String {
+    catalog
+        .iter()
+        .find(|m| m.provider == generation.provider && m.id.eq(&generation.model))
+        .filter(|m| !m.display_name.trim().is_empty())
+        .map_or_else(
+            || display_model_name(&generation.model.0),
+            |m| m.display_name.clone(),
+        )
+}
+
+pub fn display_model_name(model: &str) -> String {
+    model.get(..3).map_or_else(
+        || model.to_owned(),
+        |prefix| {
+            if prefix.eq_ignore_ascii_case("gpt") {
+                format!("GPT{}", &model[3..])
+            } else {
+                model.to_owned()
+            }
+        },
+    )
+}
+
 #[cfg(test)]
 #[path = "../../test/components/provider_icon.rs"]
 mod tests;
