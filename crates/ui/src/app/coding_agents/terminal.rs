@@ -199,7 +199,7 @@ impl Session {
                     .min_h_0()
                     .child(terminal),
             )
-            .child(self.terminal_controls(dims.0.get(), dims.1.get(), cx))
+            .child(self.terminal_controls(dims.0.get(), dims.1.get(), focused, cx))
             .into_any_element()
     }
 
@@ -222,14 +222,25 @@ impl Session {
             .into_any_element()
     }
 
-    fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
+    fn terminal_controls(
+        &self,
+        rows: u16,
+        cols: u16,
+        focused: bool,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
         let has_draft = !self.input.read(cx).value().is_empty();
+        let mode = if focused {
+            "Direct input"
+        } else {
+            "Click terminal to type"
+        };
         let hint = if self.state == State::Exited {
             "Process ended".to_owned()
         } else if cols < 68 {
-            "Ctrl+Tab controls\nShift+Esc hide".to_owned()
+            format!("{mode}\nCtrl+Tab controls · Shift+Esc hide")
         } else {
-            format!("{cols} × {rows}  ·  Ctrl+Tab for controls  ·  Shift+Esc to hide")
+            format!("{mode}  ·  {cols} × {rows}  ·  Ctrl+Tab for controls  ·  Shift+Esc to hide")
         };
         h_flex()
             .flex_none()
@@ -244,6 +255,13 @@ impl Session {
                     .text_color(cx.theme().muted_foreground)
                     .min_w_0()
                     .id("agent-terminal-keys")
+                    .debug_selector(move || {
+                        if focused {
+                            "agent-direct-input".into()
+                        } else {
+                            "agent-indirect-input".into()
+                        }
+                    })
                     .role(Role::Note)
                     .aria_label(hint.clone())
                     .child(hint),

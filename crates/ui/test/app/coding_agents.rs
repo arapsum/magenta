@@ -188,9 +188,11 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
         })
     });
     let terminal = visual.update(|window, cx| window.focused(cx).unwrap());
+    assert!(visual.debug_bounds("agent-direct-input").is_some());
     visual.simulate_keystrokes("ctrl-tab");
     visual.run_until_parked();
     visual.update(|window, _| assert!(!terminal.is_focused(window)));
+    assert!(visual.debug_bounds("agent-indirect-input").is_some());
     press_enter(&mut visual);
     visual.run_until_parked();
     assert_eq!(

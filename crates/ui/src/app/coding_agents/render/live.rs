@@ -8,11 +8,15 @@ impl Session {
         window: &Window,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
+        let mode_switch = self.terminal.is_some()
+            && self.review.is_none()
+            && self.state != State::Exited
+            && !self.confirm_end;
         let mut body = v_flex()
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .child(self.heading(cx));
+            .child(self.heading(mode_switch && !compact, cx));
         if let Some(message) = self.notice {
             body = body.child(
                 hint(message, cx)
@@ -30,8 +34,8 @@ impl Session {
                 .into_any_element();
         }
         if self.terminal.is_some() {
-            if self.state != State::Exited && !self.confirm_end {
-                body = body.child(self.view_switch(cx));
+            if mode_switch && compact {
+                body = body.child(self.view_switch(true, cx));
             }
             body = body.child(if self.chat_view() {
                 self.terminal_chat(cx)
@@ -123,7 +127,7 @@ impl Session {
             .into_any_element()
     }
 
-    fn heading(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    fn heading(&self, switch: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let name = &self.launch.profile().name;
         let technology = self.launch.profile().transport.label();
         let folder = self.launch.folder().display().to_string();
@@ -154,6 +158,7 @@ impl Session {
                             .text_ellipsis_start(),
                     ),
             )
+            .when(switch, |row| row.child(self.view_switch(false, cx)))
             .child(
                 hint(self.status(), cx)
                     .id("agent-status")

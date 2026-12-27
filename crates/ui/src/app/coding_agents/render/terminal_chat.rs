@@ -10,14 +10,15 @@ const SHORTCUT: &str = if cfg!(target_os = "macos") {
 };
 
 impl Session {
-    pub(super) fn view_switch(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(super) fn view_switch(&self, separate: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let bar = h_flex()
             .flex_none()
             .gap(px(4.))
             .px(px(12.))
             .py(px(3.))
-            .border_b_1()
-            .border_color(cx.theme().border);
+            .when(separate, |row| {
+                row.border_b_1().border_color(cx.theme().border)
+            });
         let mut switch = h_flex()
             .gap(px(2.))
             .p(px(2.))
@@ -49,7 +50,7 @@ impl Session {
             switch = switch.child(tabbable_button(tab, !selected));
         }
         bar.child(switch)
-            .child(div().flex_1())
+            .when(separate, |bar| bar.child(div().flex_1()))
             .child(hint(SHORTCUT, cx))
             .into_any_element()
     }

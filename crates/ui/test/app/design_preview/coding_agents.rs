@@ -9,7 +9,7 @@ fn export_coding_agent_previews() {
         (AppearanceMode::Dark, "dark"),
         (AppearanceMode::Light, "light"),
     ] {
-        for (size, label) in [((360., 700.), "compact"), ((1280., 840.), "wide")] {
+        for (size, label) in [((360., 700.), "compact"), ((1600., 900.), "wide")] {
             let name = format!("{theme}-{label}");
             let (mut cx, handle, view) = preview(appearance.clone(), size, false);
             cx.update(|cx| crate::settings::update(|s| s.reduce_motion = true, cx));

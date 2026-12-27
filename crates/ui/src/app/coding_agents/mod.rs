@@ -105,11 +105,8 @@ pub(super) struct Row<'a> {
 
 impl Row<'_> {
     pub fn suffix(&self) -> String {
-        if let Some(id) = self.disambiguator {
-            format!(" #{id}")
-        } else {
-            String::new()
-        }
+        self.disambiguator
+            .map_or_else(String::new, |id| format!(" #{id}"))
     }
 }
 
