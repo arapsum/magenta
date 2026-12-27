@@ -7,8 +7,11 @@ use gpui_kit::{
     StyledText, div, px, relative,
 };
 
-pub(super) fn item() -> SettingItem {
-    SettingItem::render(|_, _, cx| typography_samples(cx)).keywords([
+pub(super) fn item(view: gpui_kit::Entity<super::SettingsWindow>) -> SettingItem {
+    SettingItem::render(move |_, _, cx| {
+        typography_samples(&view.read(cx).preview_settings(cx).typography, cx)
+    })
+    .keywords([
         "Typography",
         "UI font size",
         "Monospace font size",
@@ -17,14 +20,14 @@ pub(super) fn item() -> SettingItem {
     ])
 }
 
-fn typography_samples(cx: &App) -> Div {
+fn typography_samples(t: &magenta_core::TypographySettings, cx: &App) -> Div {
     let theme = cx.theme();
     let ui_sample = v_flex()
         .id("settings-ui-font-sample")
         .debug_selector(|| "settings-ui-font-sample".into())
         .gap(px(3.))
-        .font_family(theme.font_family.clone())
-        .text_size(theme.font_size)
+        .font_family(crate::settings::resolve_font(&t.ui_font, cx))
+        .text_size(px(f32::from(t.ui_size)))
         .line_height(relative(1.35))
         .child(div().font_semibold().child("New chat"))
         .child(
@@ -38,11 +41,16 @@ fn typography_samples(cx: &App) -> Div {
         .items_stretch()
         .flex_wrap()
         .gap(px(10.))
-        .child(sample_card("Interface", theme.font_size, ui_sample, cx))
+        .child(sample_card(
+            "Interface",
+            px(f32::from(t.ui_size)),
+            ui_sample,
+            cx,
+        ))
         .child(sample_card(
             "Code",
-            theme.mono_font_size,
-            code_sample(cx),
+            px(f32::from(t.monospace_size)),
+            code_sample(t, cx),
             cx,
         ))
 }
@@ -72,10 +80,10 @@ fn sample_card(label: &'static str, size: Pixels, sample: impl IntoElement, cx: 
         .child(sample)
 }
 
-fn code_sample(cx: &App) -> impl IntoElement + use<> {
+fn code_sample(t: &magenta_core::TypographySettings, cx: &App) -> impl IntoElement + use<> {
     const EXAMPLE: &str = "let port = 8080;\nserve(port);";
     let theme = cx.theme();
-    let line_height = (theme.mono_font_size * 1.4).round();
+    let line_height = (px(f32::from(t.monospace_size)) * 1.4).round();
     let syntax = &theme.highlight_theme.style.syntax;
     let highlights = [
         ("let", "keyword"),
@@ -94,8 +102,8 @@ fn code_sample(cx: &App) -> impl IntoElement + use<> {
         .h(line_height * 2.)
         .overflow_x_scrollbar()
         .whitespace_nowrap()
-        .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
+        .font_family(crate::settings::resolve_font(&t.monospace_font, cx))
+        .text_size(px(f32::from(t.monospace_size)))
         .line_height(line_height)
         .child(StyledText::new(EXAMPLE).with_highlights(highlights))
 }

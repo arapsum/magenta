@@ -3,16 +3,16 @@ use gpui_kit::{App, Entity, SharedString};
 use magenta_core::{AppSettings, FontChoice};
 
 use super::{SettingsWindow, theme_picker, typography_preview};
-use crate::settings;
 
 pub(super) fn theme_group(view: &Entity<SettingsWindow>) -> SettingGroup {
     let motion_view = view.clone();
+    let state = view.clone();
     SettingGroup::new().title("Theme").items([
         theme_picker::item(view),
         SettingItem::new(
             "Reduce motion",
             SettingField::switch(
-                |cx: &App| settings::current(cx).reduce_motion,
+                move |cx: &App| state.read(cx).preview_settings(cx).reduce_motion,
                 move |reduce, cx: &mut App| {
                     motion_view.update(cx, |view, cx| {
                         view.update_settings(|settings| settings.reduce_motion = reduce, cx);
@@ -31,7 +31,7 @@ pub(super) fn typography_group(
 ) -> SettingGroup {
     SettingGroup::new()
         .title("Typography")
-        .item(typography_preview::item())
+        .item(typography_preview::item(view.clone()))
         .items(
             [
                 ui_font_item(
@@ -55,6 +55,7 @@ fn ui_font_item(
 ) -> SettingItem {
     let view = view.clone();
     font_item(
+        view.clone(),
         "UI font",
         "The font used throughout Magenta's interface.",
         options,
@@ -76,6 +77,7 @@ fn ui_font_item(
 fn ui_size_item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
     size_item(
+        view.clone(),
         "UI font size",
         "The interface text size in pixels.",
         |settings| settings.typography.ui_size,
@@ -93,6 +95,7 @@ fn monospace_font_item(
 ) -> SettingItem {
     let view = view.clone();
     font_item(
+        view.clone(),
         "Monospace font",
         "Used by inline code, code blocks, and technical labels.",
         options,
@@ -116,6 +119,7 @@ fn monospace_font_item(
 fn monospace_size_item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
     size_item(
+        view.clone(),
         "Monospace font size",
         "The code and technical-label size in pixels.",
         |settings| settings.typography.monospace_size,
@@ -137,6 +141,7 @@ pub(super) fn mathematics_group(view: &Entity<SettingsWindow>) -> SettingGroup {
 
 fn math_font_item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
+    let state = view.clone();
     SettingItem::new(
         "Mathematical font",
         SettingField::dropdown(
@@ -146,8 +151,10 @@ fn math_font_item(view: &Entity<SettingsWindow>) -> SettingItem {
                 ("sans-serif".into(), "KaTeX Sans-serif".into()),
                 ("typewriter".into(), "KaTeX Typewriter".into()),
             ],
-            |cx: &App| {
-                settings::current(cx)
+            move |cx: &App| {
+                state
+                    .read(cx)
+                    .preview_settings(cx)
                     .typography
                     .math_font
                     .as_config_value()
@@ -173,6 +180,7 @@ fn math_font_item(view: &Entity<SettingsWindow>) -> SettingItem {
 fn inline_math_size_item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
     size_item(
+        view.clone(),
         "Inline mathematics size",
         "The size used for formulas inside text.",
         |settings| settings.typography.inline_math_size,
@@ -187,6 +195,7 @@ fn inline_math_size_item(view: &Entity<SettingsWindow>) -> SettingItem {
 fn display_math_size_item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
     size_item(
+        view.clone(),
         "Display mathematics size",
         "The size used for standalone formulas.",
         |settings| settings.typography.display_math_size,
@@ -216,6 +225,7 @@ fn with_system_font(
 }
 
 fn font_item<Get, Set>(
+    state: Entity<SettingsWindow>,
     title: &'static str,
     description: &'static str,
     options: Vec<(SharedString, SharedString)>,
@@ -230,7 +240,11 @@ where
         title,
         SettingField::scrollable_dropdown(
             options,
-            move |cx: &App| get(&settings::current(cx)).as_config_value().into(),
+            move |cx: &App| {
+                get(&state.read(cx).preview_settings(cx))
+                    .as_config_value()
+                    .into()
+            },
             set,
         ),
     )
@@ -238,6 +252,7 @@ where
 }
 
 fn size_item<Get, Set>(
+    state: Entity<SettingsWindow>,
     title: &'static str,
     description: &'static str,
     get: Get,
@@ -255,7 +270,7 @@ where
                 max: 72.,
                 step: 1.,
             },
-            move |cx: &App| f64::from(get(&settings::current(cx))),
+            move |cx: &App| f64::from(get(&state.read(cx).preview_settings(cx))),
             move |value: f64, cx: &mut App| set(pixel_size(value), cx),
         ),
     )

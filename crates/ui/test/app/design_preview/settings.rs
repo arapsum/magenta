@@ -25,6 +25,14 @@ fn export_appearance_previews() {
     }
 }
 
+fn apply_appearance(visual: &mut VisualTestContext) {
+    let bounds = visual
+        .debug_bounds("studio-save")
+        .expect("a pending change has a save action");
+    visual.simulate_click(bounds.center(), Modifiers::default());
+    visual.run_until_parked();
+}
+
 fn open_appearance(
     cx: &mut impl AppContext,
     main_window: WindowHandle<Root>,
@@ -240,6 +248,12 @@ fn setup_holds_appearance_writes_until_the_preference_settles(cx: &mut TestAppCo
             visual.simulate_keystrokes("home");
             visual.run_until_parked();
         }
+        if fail {
+            apply_appearance(&mut visual);
+        } else {
+            // Returning to the original theme leaves no pending write.
+            assert!(visual.debug_bounds("studio-save").is_none());
+        }
         resume.send(fail).unwrap();
         cx.run_until_parked();
         let current = cx.update(|cx| crate::settings::current(cx));
@@ -254,7 +268,10 @@ fn setup_holds_appearance_writes_until_the_preference_settles(cx: &mut TestAppCo
         );
         assert_eq!(current, *ports.settings.lock());
         if fail {
-            visual.simulate_keystrokes("end");
+            let dark = visual.debug_bounds("settings-theme-dark").unwrap();
+            visual.simulate_click(dark.center(), Modifiers::default());
+            visual.run_until_parked();
+            apply_appearance(&mut visual);
             visual.run_until_parked();
             assert_eq!(ports.settings.lock().appearance, AppearanceMode::Dark);
         }
@@ -289,6 +306,7 @@ fn setup_reopening_settings_keeps_a_deferred_theme_on_failure(cx: &mut TestAppCo
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
     visual.run_until_parked();
+    apply_appearance(&mut visual);
     assert_eq!(
         cx.update(|cx| crate::settings::current(cx).appearance),
         AppearanceMode::Light
@@ -403,6 +421,7 @@ fn setup_waits_for_an_earlier_settings_write(cx: &mut TestAppContext) {
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
     visual.run_until_parked();
+    apply_appearance(&mut visual);
     assert!(store.first_save.lock().is_none());
 
     cx.update_window(window.into(), |_, window, cx| {
@@ -550,20 +569,61 @@ fn appearance_cards_select_and_reset_with_pointer_and_keyboard(cx: &mut TestAppC
 
     visual.simulate_click(system.center(), Modifiers::default());
     visual.run_until_parked();
-    assert_eq!(ports.settings.lock().appearance, AppearanceMode::System);
+    assert_eq!(
+        view.read_with(cx, |main, cx| main
+            .settings_view
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .preview_settings(cx)
+            .appearance),
+        AppearanceMode::System
+    );
     visual.simulate_keystrokes("right");
     visual.run_until_parked();
-    assert_eq!(ports.settings.lock().appearance, AppearanceMode::Light);
+    assert_eq!(
+        view.read_with(cx, |main, cx| main
+            .settings_view
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .preview_settings(cx)
+            .appearance),
+        AppearanceMode::Light
+    );
     visual.simulate_keystrokes("left left");
     visual.run_until_parked();
-    assert_eq!(ports.settings.lock().appearance, AppearanceMode::Dark);
+    assert_eq!(
+        view.read_with(cx, |main, cx| main
+            .settings_view
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .preview_settings(cx)
+            .appearance),
+        AppearanceMode::Dark
+    );
     visual.simulate_keystrokes("home");
     visual.run_until_parked();
-    assert_eq!(ports.settings.lock().appearance, AppearanceMode::System);
+    assert_eq!(
+        view.read_with(cx, |main, cx| main
+            .settings_view
+            .as_ref()
+            .unwrap()
+            .read(cx)
+            .preview_settings(cx)
+            .appearance),
+        AppearanceMode::System
+    );
 
+    assert_eq!(ports.settings.lock().appearance, AppearanceMode::Dark);
+    apply_appearance(&mut visual);
+    assert_eq!(ports.settings.lock().appearance, AppearanceMode::System);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.click("reset", cx);
+        window.render_frame(cx);
+        window.click("studio-save", cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -598,15 +658,18 @@ fn appearance_font_sizes_update_each_sample_while_settings_is_open(cx: &mut Test
     let code_before = sample_height(&mut visual, code_sample);
 
     change_font_size(&mut visual, "UI font size", "18");
-    assert_eq!(ports.settings.lock().typography.ui_size, 18);
+    assert_eq!(ports.settings.lock().typography.ui_size, 16);
     let ui_after = sample_height(&mut visual, ui_sample);
     assert!(ui_after > ui_before);
     assert_eq!(sample_height(&mut visual, code_sample), code_before);
 
     change_font_size(&mut visual, "Monospace font size", "20");
-    assert_eq!(ports.settings.lock().typography.monospace_size, 20);
+    assert_eq!(ports.settings.lock().typography.monospace_size, 18);
     assert!(sample_height(&mut visual, code_sample) > code_before);
     assert_eq!(sample_height(&mut visual, ui_sample), ui_after);
+    apply_appearance(&mut visual);
+    assert_eq!(ports.settings.lock().typography.ui_size, 18);
+    assert_eq!(ports.settings.lock().typography.monospace_size, 20);
 }
 
 fn change_font_size(visual: &mut VisualTestContext, label: &str, size: &str) {

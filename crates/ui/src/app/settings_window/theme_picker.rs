@@ -10,7 +10,7 @@ use gpui_kit::{
 use magenta_core::AppearanceMode;
 
 use super::SettingsWindow;
-use crate::{components::visual, settings, theme::BuiltInTheme};
+use crate::{components::visual, theme::BuiltInTheme};
 
 const CHOICES: [AppearanceMode; 3] = [
     AppearanceMode::System,
@@ -21,6 +21,7 @@ const CHOICES: [AppearanceMode; 3] = [
 pub(super) fn item(view: &Entity<SettingsWindow>) -> SettingItem {
     let view = view.clone();
     let reset_view = view.clone();
+    let check = view.clone();
     SettingItem::render(move |_, window, cx| theme_cards(&view, window, cx))
         .keywords([
             "Theme",
@@ -32,13 +33,13 @@ pub(super) fn item(view: &Entity<SettingsWindow>) -> SettingItem {
             "Dark",
         ])
         .on_reset(
-            |cx| settings::current(cx).appearance != AppearanceMode::default(),
+            move |cx| check.read(cx).preview_settings(cx).appearance != AppearanceMode::default(),
             move |_, cx| select(&reset_view, AppearanceMode::default(), cx),
         )
 }
 
 fn theme_cards(view: &Entity<SettingsWindow>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-    let selection = settings::current(cx).appearance;
+    let selection = view.read(cx).preview_settings(cx).appearance;
     let handles = window
         .use_keyed_state("appearance-mode-focus", cx, |_, cx| {
             CHOICES.each_ref().map(|_| cx.focus_handle())
@@ -80,7 +81,7 @@ fn theme_cards(view: &Entity<SettingsWindow>, window: &mut Window, cx: &mut App)
 }
 
 fn select(view: &Entity<SettingsWindow>, mode: AppearanceMode, cx: &mut App) {
-    if mode != settings::current(cx).appearance {
+    if mode != view.read(cx).preview_settings(cx).appearance {
         view.update(cx, |view, cx| {
             view.update_settings(|settings| settings.appearance = mode, cx);
         });

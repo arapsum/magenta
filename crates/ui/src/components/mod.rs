@@ -1,6 +1,7 @@
 pub mod agent_workbench;
 mod code_fence;
 pub mod conversation;
+pub mod evidence;
 mod inline_code;
 mod language_art;
 mod markdown;
@@ -16,6 +17,6 @@ pub mod visual;
 pub mod workspace;
 
 pub use premium_markdown::MessageMarkdown;
-pub use provider_icon::{model_icon, provider_icon};
+pub use provider_icon::{model_icon, model_label, provider_icon};
 pub use user_message::RenderedUserSegment;
 pub use visual::tabbable_button;

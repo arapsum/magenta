@@ -39,6 +39,7 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Page {
+    Appearance,
     Agents,
     Providers,
     Prompts,
@@ -54,12 +55,13 @@ pub(super) struct Configuration {
     focus: FocusHandle,
     page: Page,
     search: Entity<InputState>,
+    settings_search: Entity<InputState>,
     scroll: gpui_kit::ScrollHandle,
     profiles: Vec<(Profile, Option<PathBuf>)>,
     selected: usize,
     detail: bool,
     back: ReturnTo,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 fn hint(text: impl Into<SharedString>, cx: &App) -> gpui_kit::Div {
@@ -88,7 +90,10 @@ impl MainView {
         self.close_thread_find(false, window, cx);
         let settings = self.ensure_settings_view(window, cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search agents"));
+        let settings_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Find a setting"));
         let subscriptions = [
+            cx.subscribe(&settings_search, |_, _, _: &InputEvent, cx| cx.notify()),
             cx.observe(&settings, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |main, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change)
@@ -105,6 +110,7 @@ impl MainView {
             focus: cx.focus_handle(),
             page: Page::Agents,
             search,
+            settings_search,
             scroll: gpui_kit::ScrollHandle::new(),
             profiles,
             selected: 0,
@@ -166,19 +172,18 @@ impl MainView {
         c.page = page;
         match page {
             Page::Agents => c.show_list(window, cx),
-            Page::Providers => c.focus.focus(window, cx),
+            Page::Providers | Page::Appearance => c.focus.focus(window, cx),
             Page::Prompts => self.open_prompt_library(None, window, cx),
         }
         cx.notify();
     }
 
-    pub(super) fn configuration_view(
-        &self,
-        width: Pixels,
+    fn settings_nav_start(
+        c: &Configuration,
+        side: bool,
+        compact: bool,
         cx: &Context<'_, Self>,
-    ) -> Option<AnyElement> {
-        let c = self.configuration.as_ref()?;
-        let compact = width < SPLIT_WIDTH;
+    ) -> gpui_kit::Div {
         let back = Button::new("config-back")
             .debug_selector(|| "config-back".into())
             .small()
@@ -188,7 +193,7 @@ impl MainView {
             .tooltip("Back to workspace")
             .when(!compact, |b| b.label("Back"))
             .on_click(cx.listener(|main, _, w, cx| main.configuration_back(w, cx)));
-        let mut bar = h_flex()
+        h_flex()
             .items_center()
             .flex_none()
             .border_b_1()
@@ -196,11 +201,54 @@ impl MainView {
             .px(px(if compact { 5. } else { 14. }))
             .h(px(46.))
             .gap(px(4.))
-            .child(tabbable_button(back, true))
-            .when(!compact, |bar| {
+            .when(side, |v| {
+                v.flex_col()
+                    .items_stretch()
+                    .w(px(272.))
+                    .h_full()
+                    .p(px(22.))
+                    .gap(px(10.))
+                    .bg(cx.theme().sidebar)
+                    .border_r_1()
+                    .child(
+                        gpui_kit::component::input::Input::new(&c.settings_search)
+                            .aria_label("Find a setting")
+                            .prefix(Icon::new(IconName::Search))
+                            .cleanable(true)
+                            .h(px(44.)),
+                    )
+                    .child(
+                        div()
+                            .py(px(12.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child("WORKSPACE"),
+                    )
+            })
+            .when(!side, |v| v.child(tabbable_button(back, true)))
+            .when(!compact && !side, |bar| {
                 bar.child(div().mx(px(7.)).w(px(1.)).h(px(16.)).bg(cx.theme().border))
-            });
+            })
+    }
+
+    fn configuration_navigation(
+        c: &Configuration,
+        compact: bool,
+        side: bool,
+        cx: &Context<'_, Self>,
+    ) -> gpui_kit::Div {
+        let query = if side {
+            c.settings_search.read(cx).value().trim().to_lowercase()
+        } else {
+            String::new()
+        };
+        let mut bar = Self::settings_nav_start(c, side, compact, cx);
         for (page, id, label, icon) in [
+            (
+                Page::Appearance,
+                "config-appearance",
+                "Appearance",
+                Glyph::SlidersHorizontal,
+            ),
             (Page::Agents, "config-agents", "Agents", Glyph::Bot),
             (
                 Page::Providers,
@@ -210,6 +258,23 @@ impl MainView {
             ),
             (Page::Prompts, "config-prompts", "Prompts", Glyph::BookOpen),
         ] {
+            if side
+                && !label.to_ascii_lowercase().contains(&query)
+                && !(page == Page::Appearance
+                    && [
+                        "typography",
+                        "fonts",
+                        "theme",
+                        "accent",
+                        "motion",
+                        "line spacing",
+                        "code size",
+                    ]
+                    .iter()
+                    .any(|term| term.contains(&query)))
+            {
+                continue;
+            }
             let active = c.page == page;
             let tab = Button::new(id)
                 .debug_selector(move || id.into())
@@ -217,9 +282,17 @@ impl MainView {
                 .ghost()
                 .selected(active)
                 .accessibility_label(label)
-                .label(label)
-                .when(!compact, |b| b.icon(Icon::new(icon).size(px(14.))))
+                .when(!compact, |b| b.label(label))
+                .when(compact, |b| b.tooltip(label))
+                .when(true, |b| b.icon(Icon::new(icon).size(px(14.))))
                 .when(active, |b| b.bg(cx.theme().tab_active))
+                .when(side, |b| {
+                    b.w_full()
+                        .h(px(44.))
+                        .text_size(px(16.))
+                        .justify_start()
+                        .when(active, |b| b.bg(cx.theme().sidebar_accent))
+                })
                 .when(!active, |b| {
                     b.on_click(
                         cx.listener(move |main, _, w, cx| main.configuration_page(page, w, cx)),
@@ -227,7 +300,33 @@ impl MainView {
                 });
             bar = bar.child(tabbable_button(tab, !active));
         }
+        if side {
+            bar = bar.child(div().flex_1()).child(tabbable_button(
+                Button::new("config-back")
+                    .debug_selector(|| "config-back".into())
+                    .ghost()
+                    .label("Close settings   Esc")
+                    .on_click(cx.listener(|m, _, w, cx| m.configuration_back(w, cx))),
+                true,
+            ));
+        }
+        bar
+    }
+    pub(super) fn configuration_view(
+        &self,
+        width: Pixels,
+        cx: &Context<'_, Self>,
+    ) -> Option<AnyElement> {
+        let c = self.configuration.as_ref()?;
+        let side = c.page == Page::Appearance && width >= px(1360.);
+        let compact = width < SPLIT_WIDTH;
+        let bar = Self::configuration_navigation(c, compact, side, cx);
         let content = match c.page {
+            Page::Appearance => settings_window::SettingsWindow::studio(
+                self.settings_view.as_ref()?,
+                if side { width - px(272.) } else { width },
+                cx,
+            ),
             Page::Agents => self.configuration_agents(c, compact, cx),
             Page::Providers => self.configuration_providers(compact, cx),
             Page::Prompts => self.library.as_ref()?.view.clone().into_any_element(),
@@ -256,7 +355,8 @@ impl MainView {
                 .min_h_0()
                 .min_w_0()
                 .text_size(px(13.))
-                .child(bar.when(!compact, |b| {
+                .when(side, gpui_kit::Styled::flex_row)
+                .child(bar.when(!compact && !side, |b| {
                     b.child(div().flex_1()).child(hint("Configuration", cx))
                 }))
                 .child(

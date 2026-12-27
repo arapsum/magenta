@@ -63,6 +63,7 @@ fn setup_provider_commit_survives_a_later_failed_appearance_edit(cx: &mut TestAp
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
     visual.run_until_parked();
+    apply_appearance(&mut visual);
     assert_eq!(
         cx.update(|cx| crate::settings::current(cx).appearance),
         AppearanceMode::Light
@@ -151,6 +152,7 @@ fn setup_a_successful_setup_snapshot_clears_only_saved_preferences(cx: &mut Test
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
     visual.run_until_parked();
+    apply_appearance(&mut visual);
     assert!(visual.debug_bounds("settings-retry-save").is_some());
     select_anthropic(&mut visual);
     assert!(visual.debug_bounds("settings-provider-error").is_some());
@@ -183,6 +185,7 @@ fn setup_unsaved_preferences_survive_an_unrelated_file_error_and_copying_diagnos
     let light = visual.debug_bounds("settings-theme-light").unwrap();
     visual.simulate_click(light.center(), Modifiers::default());
     visual.run_until_parked();
+    apply_appearance(&mut visual);
     for (query, id) in [
         ("settings file", "settings-open-file"),
         ("diagnostic summary", "settings-copy-diagnostics"),

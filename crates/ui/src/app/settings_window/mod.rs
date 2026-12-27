@@ -4,6 +4,7 @@ mod configuration;
 mod models;
 mod providers;
 mod setup;
+mod studio;
 mod theme_picker;
 mod typography_preview;
 
@@ -65,6 +66,7 @@ pub struct SettingsWindow {
     model_catalog_loaded: bool,
     setup: SetupReadiness,
     destination: SettingsDestination,
+    appearance_draft: Option<studio::Draft>,
     save_task: Option<Task<()>>,
     pending_provider: Option<magenta_core::ChatBackend>,
     rejected_provider: Option<magenta_core::ChatBackend>,
@@ -128,6 +130,7 @@ impl SettingsWindow {
             model_catalog_loaded,
             setup,
             destination,
+            appearance_draft: None,
             save_task: None,
             pending_provider: None,
             rejected_provider: None,
@@ -200,9 +203,13 @@ impl SettingsWindow {
         update: impl FnOnce(&mut AppSettings),
         cx: &mut Context<'_, Self>,
     ) {
-        let saved = settings::update(update, cx);
-        self.persist(saved, cx);
-        cx.emit(SettingsWindowEvent::TypographyChanged);
+        let draft = self
+            .appearance_draft
+            .get_or_insert_with(|| studio::Draft::new(settings::current(cx)));
+        update(&mut draft.value);
+        if draft.value == draft.original {
+            self.appearance_draft = None;
+        }
         cx.notify();
     }
 
@@ -511,6 +518,14 @@ impl Render for SettingsWindow {
                         .pages(pages),
                 ),
             )
+            .when(self.appearance_draft.is_some(), |v| {
+                v.child(Self::studio_footer(
+                    &cx.entity(),
+                    self,
+                    window.viewport_size().width,
+                    cx,
+                ))
+            })
             .when_some(self.provider_error(), |this, message| {
                 this.child(
                     div()

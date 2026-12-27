@@ -16,7 +16,7 @@ pub mod theme;
 gpui_kit::assets::icon_assets!(
     pub UiIcons,
     [
-        AppWindow, Archive, ArchiveRestore, ArrowDownUp, ArrowLeft, ArrowLeftRight, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, ChartColumn, Clock, Columns2, Command,
+        User, Diff, ArrowUp, ArrowUpRight, ArrowUpLeft, FileDiff, Ghost, MessageSquareText, SlidersHorizontal, SquarePen, ShieldAlert, AppWindow, Archive, ArchiveRestore, ArrowDownUp, ArrowLeft, ArrowLeftRight, BookMarked, Bookmark, BookmarkPlus, Braces, CalendarDays, ChartColumn, Clock, Columns2, Command,
         ChevronLeft, ChevronRight, ChevronsDownUp, Circle, CircleAlert, CircleDot, CopyPlus, Download, Expand, FileDown, FileText, Files, FlaskConical, Focus, FolderMinus, FolderPlus, Folders,
         GitBranch, GitCommitHorizontal, GitCompare, GitFork, Image, Inbox, Kanban, Layers, List, Locate, Lock,
         Lightbulb, ListChecks, ListFilter, ListTodo, MessageCircle, MessageCircleQuestionMark, MessageSquare,
