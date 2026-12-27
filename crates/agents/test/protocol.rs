@@ -28,7 +28,7 @@ fn codex_waits_for_the_turn_id_before_applying_an_early_completion() {
         .unwrap();
     assert!(matches!(p.phase, Phase::Idle));
     assert!(matches!(p.events.last(), Some(Event::Done("Complete"))));
-    assert!(p.early_completions.is_empty());
+    assert_eq!(p.early_completions, [] as [(String, &str); 0]);
 }
 
 #[test]
