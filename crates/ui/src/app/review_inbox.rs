@@ -8,7 +8,7 @@ use super::{
 };
 use crate::components::tabbable_button;
 use crate::components::visual::FloatingSurface as _;
-use gpui_kit::{assets::IconName as Glyph, component::Disableable as _};
+use gpui_kit::{assets::IconName as Glyph, base::TestSupportExt as _, component::Disableable as _};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
@@ -32,6 +32,7 @@ pub(super) fn bind_keys(cx: &mut Context<'_, MainView>) {
 pub(super) struct ReviewInbox {
     focus: FocusHandle,
     entry_focus: FocusHandle,
+    detail_focus: FocusHandle,
     message_focus: HashMap<magenta_core::MessageId, FocusHandle>,
     plan_focus: HashMap<std::path::PathBuf, HashMap<u64, FocusHandle>>,
     plans: Vec<(std::path::PathBuf, magenta_core::project_tasks::ProjectTask)>,
@@ -66,10 +67,28 @@ impl ReviewInbox {
 impl MainView {
     // The dialog and two-pane page have different element trees. Retain
     // keyboard identity by request even when a resize rebuilds the list.
-    pub(super) fn sync_inbox_focus(&mut self, cx: &gpui_kit::App) {
+    pub(super) fn sync_inbox_focus(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let Some(inbox) = self.review_inbox.as_mut() else {
             return;
         };
+        // An expired detail must never hand its Enter key to the next
+        // request. Return to the dialog until the user chooses another.
+        if inbox.detail_focus.is_focused(window)
+            && (window.viewport_size().width < px(1150.)
+                || inbox.resolved
+                || !inbox
+                    .selected
+                    .or(inbox.initial_target)
+                    .is_some_and(|target| {
+                        self.response_runs
+                            .run_for_message(target.message)
+                            .is_some_and(|run| {
+                                run.review_target() == target && run.inbox_state().is_some()
+                            })
+                    }))
+        {
+            inbox.focus.focus(window, cx);
+        }
         for &id in self.response_runs.runs.keys() {
             inbox
                 .message_focus
@@ -114,6 +133,7 @@ impl MainView {
         self.review_inbox = Some(ReviewInbox {
             focus,
             entry_focus,
+            detail_focus: cx.focus_handle(),
             message_focus: HashMap::new(),
             plan_focus: HashMap::new(),
             initial_target,
@@ -382,6 +402,8 @@ impl MainView {
                                     .py(px(7.))
                                     .gap(px(7.))
                                     .id(("review-section", usize::from(attention)))
+                                    .role(Role::Heading)
+                                    .aria_label(format!("{label} · {count}"))
                                     .debug_selector(move || {
                                         format!("review-section-{attention}-{count}")
                                     })
@@ -394,7 +416,8 @@ impl MainView {
                                             .rounded(px(4.))
                                             .bg(cx.theme().foreground.opacity(0.08))
                                             .child(count.to_string()),
-                                    ),
+                                    )
+                                    .test_support(),
                             )
                         })
                         .children(group.map(|item| {

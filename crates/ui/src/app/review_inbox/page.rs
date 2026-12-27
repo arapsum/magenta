@@ -183,10 +183,14 @@ impl MainView {
                     div()
                         .flex_1()
                         .p(px(60.))
-                        .child("Open a task to inspect its current plan and reviewer feedback.")
+                        .child(if items.is_empty() {
+                            "Open a task to inspect its current plan and reviewer feedback."
+                        } else {
+                            "Select a request to see its details."
+                        })
                         .into_any_element()
                 },
-                |r| self.inbox_detail(r, items, cx),
+                |r| self.inbox_detail(inbox, r, items, cx),
             )
         };
 
@@ -203,9 +207,7 @@ impl MainView {
             + self.pending_plans().count();
         let selected = items
             .iter()
-            .find(|r| inbox.selected.or(inbox.initial_target) == Some(r.target))
-            .or_else(|| items.iter().find(|r| r.state == ReviewState::PendingEdits))
-            .or_else(|| items.first());
+            .find(|r| inbox.selected.or(inbox.initial_target) == Some(r.target));
         let toggle = |key: &'static str, label: String, resolved: bool| {
             tabbable_button(
                 Button::new(key)
@@ -520,6 +522,7 @@ impl MainView {
     }
     fn inbox_detail(
         &self,
+        inbox: &ReviewInbox,
         item: &ReviewItem<'_>,
         items: &[ReviewItem<'_>],
         cx: &Context<'_, Self>,
@@ -606,7 +609,11 @@ impl MainView {
                         .gap(px(18.))
                         .items_center()
                         .child(div().flex_1().child(item.label()))
-                        .child(tabbable_button(open, enabled).raised(true)),
+                        .child(
+                            tabbable_button(open, enabled)
+                                .with_focus(Some(&inbox.detail_focus))
+                                .raised(true),
+                        ),
                 ),
             )
             .into_any_element()

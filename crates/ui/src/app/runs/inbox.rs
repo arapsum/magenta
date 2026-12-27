@@ -142,7 +142,7 @@ impl ResponseRun {
         }
     }
 
-    fn inbox_state(&self) -> Option<ReviewState> {
+    pub(in crate::app) fn inbox_state(&self) -> Option<ReviewState> {
         if self.is_awaiting_approval() {
             return Some(ReviewState::Approval);
         }

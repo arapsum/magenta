@@ -450,7 +450,7 @@ impl Render for MainView {
         crate::settings::sync_motion_preference(cx);
         let _ = (&self.subscriptions, &self.tab_subscriptions);
         self.sync_agent_rows(cx);
-        self.sync_inbox_focus(cx);
+        self.sync_inbox_focus(window, cx);
         let compact_workbench = self.compact_workbench(window, cx);
         if self.tab.workbench_open
             && let Some(workbench) = &self.tab.workbench
