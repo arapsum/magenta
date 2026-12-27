@@ -141,6 +141,13 @@ fn export_long_permission_previews() {
             })
             .unwrap();
             save(&mut cx, handle, "short-command-deny");
+            cx.update_window(handle.into(), |_, window, cx| {
+                for key in ["shift-tab", "shift-tab", "shift-tab", "end"] {
+                    window.press(key, cx);
+                }
+            })
+            .unwrap();
+            save(&mut cx, handle, "short-command-page-end");
         }
     }
 }

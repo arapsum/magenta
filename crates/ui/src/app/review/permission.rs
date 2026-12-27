@@ -1,5 +1,8 @@
 use super::*;
-use gpui_kit::{RenderOnce, ScrollHandle};
+use gpui_kit::{
+    RenderOnce, ScrollHandle,
+    component::scroll::{Scrollbar, ScrollbarMode},
+};
 
 /// Keep context, the decision and the draft independently reachable on
 /// short displays. Reveal a section only on entry so paging through the
@@ -103,7 +106,9 @@ impl RenderOnce for PermissionReader {
         let scope_height =
             (MainView::content_size(window).height - px(424.)).clamp(px(68.), px(145.));
         self.body
-            .when(self.name == "command-scope", |v| v.max_h(scope_height))
+            .when(self.name == "command-scope", |v| {
+                v.max_h(scope_height).pr(px(10.))
+            })
             .id(self.id)
             .debug_selector(move || self.name.into())
             .role(gpui_kit::Role::Group)
@@ -115,7 +120,16 @@ impl RenderOnce for PermissionReader {
             .focus_visible(move |v| v.border_color(ring))
             .track_scroll(&scroll)
             .overflow_y_scroll()
-            .vertical_scrollbar(&scroll)
+            // The surrounding dock scrolls separately. Keep a thumb on the
+            // request itself while there is more scope to inspect. Use the
+            // scroll handle's viewport, which includes the focus border.
+            .child(
+                div().absolute().inset_0().child(
+                    Scrollbar::vertical(&scroll)
+                        .id("permission-scrollbar")
+                        .mode(ScrollbarMode::Always),
+                ),
+            )
             .on_key_down(move |event, window, cx| {
                 let before = scroll.offset();
                 visual::page_scroll(event, &scroll, cx);
