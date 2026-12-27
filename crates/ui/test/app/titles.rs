@@ -194,13 +194,14 @@ fn subsequent_stream_snapshots_preserve_a_finished_title(cx: &mut TestAppContext
     let ports = connected();
     let answer = queue(&ports);
     let title = queue(&ports);
-    let (visual, view) = start(cx, &ports);
-    complete(&title, "Early Tree Evolution");
+    let (mut visual, view) = start(cx, &ports);
+    complete(&title, "## Early Tree Evolution ##  \nDetails");
     visual.run_until_parked();
     complete(&answer, "The Devonian period.");
     visual.run_until_parked();
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
     assert_title(cx, &view, "Early Tree Evolution");
+    check_title_destinations(&mut visual, "Early Tree Evolution");
 }
 
 fn reopen_stopped(cx: &mut TestAppContext, ports: &Arc<TestPorts>) -> TestWindow {
@@ -275,7 +276,7 @@ fn manual_rename_while_streaming_cancels_the_title_and_prevents_a_retry(cx: &mut
     let (mut visual, view) = start(cx, &ports);
     visual.update(|window, cx| {
         view.update(cx, |main, cx| {
-            main.rename_conversation(ID, "My research".into(), window, cx);
+            main.rename_conversation(ID, "Repair #128...".into(), window, cx);
         });
     });
     visual.run_until_parked();
@@ -283,5 +284,33 @@ fn manual_rename_while_streaming_cancels_the_title_and_prevents_a_retry(cx: &mut
     complete(&answer, "The Devonian period.");
     visual.run_until_parked();
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
-    assert_title(cx, &view, "My research");
+    assert_title(cx, &view, "Repair #128...");
+    check_title_destinations(&mut visual, "Repair #128...");
+}
+
+fn check_title_destinations(visual: &mut VisualTestContext, title: &str) {
+    use gpui_kit::test::TestQueryExt as _;
+    let modifier = if cfg!(target_os = "macos") {
+        "cmd"
+    } else {
+        "ctrl"
+    };
+    for (key, prefix) in [
+        ("shift-a", format!("{title}, Tab ")),
+        ("alt-b", format!("No project · {title}")),
+    ] {
+        visual.simulate_keystrokes(&format!("{modifier}-{key}"));
+        visual.run_until_parked();
+        visual.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(
+                w.elements()
+                    .iter()
+                    .any(|r| r.label().is_some_and(|label| label.starts_with(&prefix))),
+                "{prefix}"
+            );
+        });
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+    }
 }

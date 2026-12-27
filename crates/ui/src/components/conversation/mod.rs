@@ -83,11 +83,12 @@ pub fn polished_conversation_title(title: &str) -> String {
     let Some(prefix) = title.strip_suffix("...") else {
         return title.to_owned();
     };
-    let complete_prefix = prefix
-        .trim_end()
-        .rsplit_once(char::is_whitespace)
-        .map_or(prefix, |(complete, _)| complete);
-    let concise_prefix = complete_prefix
+    // Legacy prompt titles retained at least 43 characters before the
+    // dots. A short name like "Repair #128..." is already complete.
+    if prefix.chars().count() < 43 || prefix.split_whitespace().nth(5).is_none() {
+        return title.to_owned();
+    }
+    let concise_prefix = prefix
         .split_whitespace()
         .take(5)
         .collect::<Vec<_>>()
