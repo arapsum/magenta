@@ -1,4 +1,130 @@
 use super::*;
+use gpui_kit::{RenderOnce, ScrollHandle};
+
+/// Keep context, the decision and the draft independently reachable on
+/// short displays. Reveal a section only on entry so paging through the
+/// command never drags the outer viewport back to the top.
+#[derive(IntoElement)]
+pub(super) struct ShortPermissionPane {
+    pub(super) id: MessageId,
+    pub(super) context: gpui_kit::Div,
+    pub(super) decision: AnyElement,
+    pub(super) composer: AnyElement,
+}
+
+impl RenderOnce for ShortPermissionPane {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(("short-permission", self.id.0), cx, |window, cx| {
+            let scroll = ScrollHandle::new();
+            let first = scroll.clone();
+            // GPUI needs the first layout before it can reveal a child.
+            window.defer(cx, move |w, _| {
+                first.scroll_to_item(1);
+                w.refresh();
+            });
+            let sections: [_; 3] = std::array::from_fn(|index| {
+                let focus = cx.focus_handle().tab_stop(false);
+                let target = scroll.clone();
+                let subscription = window.on_focus_in(&focus, cx, move |window, _| {
+                    target.scroll_to_item(index);
+                    window.refresh();
+                });
+                (focus, subscription)
+            });
+            (scroll, sections)
+        });
+        let (scroll, sections) = state.read(cx);
+        let context = self.context.into_any_element();
+        v_flex()
+            .id("short-permission-pane")
+            .size_full()
+            .min_h_0()
+            .px(px(14.))
+            .gap(px(12.))
+            .text_size(visual::body_size(cx))
+            .line_height(visual::body_leading(cx))
+            .font_family(crate::settings::reading_font(cx))
+            .track_scroll(scroll)
+            .overflow_y_scroll()
+            .children(
+                [context, self.decision, self.composer]
+                    .into_iter()
+                    .zip(sections)
+                    .enumerate()
+                    .map(|(index, (part, (focus, _)))| {
+                        div()
+                            .id(("section", index))
+                            .track_focus(focus)
+                            .w_full()
+                            .flex_none()
+                            .py(px(4.))
+                            .child(part)
+                    }),
+            )
+            .vertical_scrollbar(scroll)
+    }
+}
+
+/// Each request owns its reading position. The compact summary and full
+/// permission page must scroll independently when shown side by side.
+#[derive(IntoElement)]
+struct PermissionReader {
+    id: gpui_kit::ElementId,
+    name: &'static str,
+    label: &'static str,
+    body: gpui_kit::Div,
+}
+
+impl PermissionReader {
+    fn new(
+        run: &ResponseRun,
+        request: &AgentApprovalRequest,
+        name: &'static str,
+        label: &'static str,
+        body: gpui_kit::Div,
+    ) -> Self {
+        let message = gpui_kit::ElementId::from((name, run.assistant_id().0));
+        Self {
+            id: (message, request.request_id.clone()).into(),
+            name,
+            label,
+            body,
+        }
+    }
+}
+
+impl RenderOnce for PermissionReader {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = window
+            .use_keyed_state(self.id.clone(), cx, |_, _| ScrollHandle::new())
+            .read(cx)
+            .clone();
+        let ring = cx.theme().ring;
+        let scope_height =
+            (MainView::content_size(window).height - px(424.)).clamp(px(68.), px(145.));
+        self.body
+            .when(self.name == "command-scope", |v| v.max_h(scope_height))
+            .id(self.id)
+            .debug_selector(move || self.name.into())
+            .role(gpui_kit::Role::Group)
+            .aria_label(self.label)
+            .focusable()
+            .tab_stop(true)
+            .border_1()
+            .border_color(cx.theme().transparent)
+            .focus_visible(move |v| v.border_color(ring))
+            .track_scroll(&scroll)
+            .overflow_y_scroll()
+            .vertical_scrollbar(&scroll)
+            .on_key_down(move |event, window, cx| {
+                let before = scroll.offset();
+                visual::page_scroll(event, &scroll, cx);
+                if scroll.offset() != before {
+                    window.refresh();
+                }
+            })
+    }
+}
 
 impl MainView {
     pub(super) fn permission_beside_source(
@@ -104,13 +230,13 @@ impl MainView {
                     .child("/")
                     .child("Permission request"),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(detail),
-            )
+            .child(PermissionReader::new(
+                run,
+                request,
+                "permission-page",
+                "Permission request details",
+                div().flex_1().min_h_0().child(detail),
+            ))
             .into_any_element();
         Some((main, jump, Self::permission_decision(run, request, cx)))
     }
@@ -167,7 +293,7 @@ impl MainView {
                 .child(row("File access","No file restriction reported.".to_owned()))
                 .child(row("Network","No network restriction reported.".to_owned()))
                 .child(row("Duration",format!("Once, up to {} seconds. Future commands need approval.",command.timeout_seconds))))
-            .child(div().mx(px(22.)).mt(px(20.)).text_size(px(16.)).text_color(theme.muted_foreground)
+            .child(div().debug_selector(|| "permission-warning".into()).mx(px(22.)).mt(px(20.)).text_size(px(16.)).text_color(theme.muted_foreground)
                 .child(format!("{} This runs project code and imported modules. Inspect the command before allowing it.",request.reason)));
         detail.into_any_element()
     }
@@ -259,12 +385,13 @@ impl MainView {
                     } else {
                         root.join(&command.cwd)
                     };
-                    v_flex()
+                    let content = v_flex()
                         .gap(px(6.))
-                        .max_h(px(145.))
-                        .overflow_y_scrollbar()
+                        .w_full()
+                        .flex_none()
                         .child(
                             div()
+                                .debug_selector(|| "requested-command".into())
                                 .font_family(theme.mono_font_family.clone())
                                 .text_size(px(15.))
                                 .rounded(px(9.))
@@ -276,6 +403,7 @@ impl MainView {
                         )
                         .child(
                             div()
+                                .debug_selector(|| "requested-directory".into())
                                 .text_size(px(14.))
                                 .text_color(theme.muted_foreground)
                                 .child(format!(
@@ -283,7 +411,14 @@ impl MainView {
                                     cwd.display(),
                                     command.timeout_seconds
                                 )),
-                        )
+                        );
+                    PermissionReader::new(
+                        run,
+                        request,
+                        "command-scope",
+                        "Requested command and working directory",
+                        div().child(content),
+                    )
                 })
             }
             AgentApprovalSubject::Workspace { .. } => None,

@@ -294,8 +294,7 @@ impl MainView {
             Request::Permission(request) if !focused => {
                 let panel = self.tab.workbench.as_ref()?;
                 let card = Self::permission_decision(run, request, cx);
-                let chat =
-                    self.review_dock(run, None, Some(card), window.viewport_size().height, cx);
+                let chat = self.review_dock(run, None, card, Self::content_size(window).height, cx);
                 let files = v_flex()
                     .size_full()
                     .min_w_0()
@@ -318,7 +317,7 @@ impl MainView {
                 .child(div().px(px(16.)).pb(px(18.)).pt(px(10.)).child(card));
             return Some(self.beside_chat(chat, tools.into_any_element(), width, left, cx));
         }
-        let right = self.review_dock(run, jump, Some(card), window.viewport_size().height, cx);
+        let right = self.review_dock(run, jump, card, Self::content_size(window).height, cx);
         Some(
             div()
                 .size_full()
@@ -357,12 +356,11 @@ impl MainView {
         &self,
         run: &ResponseRun,
         jump: Option<AnyElement>,
-        decision: Option<AnyElement>,
+        decision: AnyElement,
         height: Pixels,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let question = run.user.as_ref().map(|m| m.message.content.clone());
-        let narrow = height < px(615.) || (run.pending_approval.is_some() && height < px(760.));
         let content = v_flex()
             .w_full()
             .gap(px(12.))
@@ -383,6 +381,26 @@ impl MainView {
                     ),
             );
 
+        let dock = v_flex()
+            .id("decision-dock")
+            .debug_selector(|| "decision-dock".into())
+            .size_full()
+            .min_h_0()
+            .min_w_0()
+            .bg(visual::canvas(cx))
+            .border_l_1()
+            .border_color(cx.theme().border);
+        if run.pending_approval.is_some() && height < px(760.) {
+            return dock
+                .child(permission::ShortPermissionPane {
+                    id: run.assistant_id(),
+                    context: content,
+                    decision,
+                    composer: self.tab.composer.clone().into_any_element(),
+                })
+                .into_any_element();
+        }
+
         let body = v_flex()
             .w_full()
             .min_h_0()
@@ -401,32 +419,19 @@ impl MainView {
                     .overflow_y_scrollbar()
                     .child(content),
             )
-            .children(decision)
+            .child(decision)
             .child(self.tab.composer.clone());
-        v_flex()
-            .id("decision-dock")
-            .debug_selector(|| "decision-dock".into())
-            .size_full()
-            .min_h_0()
-            .min_w_0()
-            .bg(visual::canvas(cx))
-            .border_l_1()
-            .border_color(cx.theme().border)
-            .child(if narrow {
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(body.min_h(px(if run.pending_approval.is_some() {
-                        760.
-                    } else {
-                        650.
-                    })))
-                    .into_any_element()
-            } else {
-                body.into_any_element()
-            })
-            .into_any_element()
+        dock.child(if height < px(615.) {
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .child(body.min_h(px(650.)))
+                .into_any_element()
+        } else {
+            body.into_any_element()
+        })
+        .into_any_element()
     }
 
     fn apply_summary(paths: &[String], failure: bool) -> String {

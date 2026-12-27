@@ -1,6 +1,7 @@
 use super::*;
 mod identity;
 mod inbox;
+mod permission;
 use gpui_kit::component::input::Position;
 use gpui_kit::{Context, Window};
 use magenta_core::{AgentApprovalRequest, AgentApprovalSubject, WorkspaceCommand};
