@@ -39,6 +39,9 @@ impl MainView {
         let attention = self.has_attention();
         let total = format!("{count} session{}", if count == 1 { "" } else { "s" });
         let heading = h_flex()
+            .id("session-board-heading")
+            .role(Role::Heading)
+            .aria_label(format!("Session board · {total}"))
             .flex_grow(1.)
             .items_center()
             .gap(px(16.))
@@ -55,8 +58,6 @@ impl MainView {
                     .id("session-count")
                     .debug_selector(|| "session-count".into())
                     .text_color(cx.theme().muted_foreground)
-                    .role(Role::Label)
-                    .aria_label(total.clone())
                     .child(total),
             );
         let actions = h_flex()
