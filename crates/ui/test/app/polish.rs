@@ -80,6 +80,8 @@ fn changing_suggestions_only_fills_a_draft_after_picking_one(cx: &mut TestAppCon
             .contains("audience")
     }));
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert!(visual.debug_bounds("cycle-starters").is_none());
+    assert!(visual.debug_bounds("prompt-starter-0").is_none());
     assert!(visual.debug_bounds("recent-chats").is_none());
     assert_eq!(
         editor.origin,
@@ -167,6 +169,8 @@ fn folding_repeated_code_is_local_and_copy_keeps_all_lines(cx: &mut TestAppConte
     thread.page.messages.push(answer);
     let (window, _) = reuse_prompt::load_page(cx, Arc::new(TestPorts::default()), thread);
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1280.), px(1220.)));
+    visual.run_until_parked();
     assert_eq!(block.len(), 29);
     let second = "code-body-29";
     assert!(visual.debug_bounds("code-body-0").is_some());

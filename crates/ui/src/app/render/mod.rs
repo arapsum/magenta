@@ -31,10 +31,6 @@ impl MainView {
             .min_w_0()
             .gap(px(6.))
             .px(px(8.))
-            .when(
-                width >= Self::SIDEBAR_MIN_WIDTH && self.sidebar.read(cx).is_collapsed(),
-                |this| this.child(SidebarView::toggle_button(self.sidebar.clone(), true)),
-            )
             .child(self.conversation_tabs(width, cx))
             .into_any_element()
     }
@@ -46,7 +42,7 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         if let Some(page) =
-            self.configuration_view(self.panel_width(window.viewport_size().width, cx), cx)
+            self.configuration_view(self.panel_width(Self::content_size(window).width, cx), cx)
         {
             return page;
         }
@@ -54,7 +50,7 @@ impl MainView {
             if !self.agent_center_visible(window, cx) {
                 return self.with_dock(div().into_any_element(), narrow, window, cx);
             }
-            let mut size = window.viewport_size();
+            let mut size = Self::content_size(window);
             size.width = self.panel_width(size.width, cx);
             if !narrow && self.dock_visible(cx) {
                 size.width -= self.dock_width(window, cx);
@@ -64,7 +60,25 @@ impl MainView {
             }
         }
         let conversation = if self.tab.id.is_some() {
-            self.tab.conversation.clone().into_any_element()
+            let chat = self.tab.conversation.clone();
+            if !narrow
+                && !self.dock.expanded
+                && let Some(panel) = self.visible_task_board()
+                && let Some(link) = panel.chat_link(
+                    self.tab.key(),
+                    self.tab.composer.read(cx).workspace_root().as_deref(),
+                    cx,
+                )
+            {
+                v_flex()
+                    .size_full()
+                    .min_h_0()
+                    .child(link)
+                    .child(div().flex_1().min_h_0().child(chat))
+                    .into_any_element()
+            } else {
+                chat.into_any_element()
+            }
         } else {
             let setup = (!crate::settings::setup_acknowledged(cx))
                 .then(|| (self.setup_readiness(cx), self.setup_checks_expanded));
@@ -73,7 +87,11 @@ impl MainView {
                 .connected()
                 .filter(|account| account.provider.0 == "openai")
                 .and_then(|account| account.name.as_deref());
-            let recent = if setup.is_none() {
+            let recent = if setup.is_none()
+                && (self.panel_width(Self::content_size(window).width, cx) < px(894.)
+                    || !self.show_sidebar(Self::content_size(window).width, cx)
+                    || self.tab.composer.read(cx).workspace_root().is_some())
+            {
                 self.recent_chats(window, cx)
             } else {
                 None
@@ -82,7 +100,9 @@ impl MainView {
                 &self.tab.composer,
                 name,
                 setup,
-                window.viewport_size().height < px(800.),
+                Self::content_size(window).height < px(800.)
+                    || self.panel_width(Self::content_size(window).width, cx) < px(894.)
+                    || self.dock_visible(cx),
                 recent,
                 cx,
             )
@@ -102,13 +122,11 @@ impl MainView {
         div()
             .flex()
             .flex_col()
+            .h_full()
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .child(titlebar::render(
-                self.titlebar_controls(width, cx),
-                self.titlebar_tools(width, cx),
-            ))
+            .debug_selector(|| "workspace-content".into())
             .when_some(self.agent_bar(window, cx), gpui_kit::ParentElement::child)
             .when_some(self.background_task_bar(cx), gpui_kit::ParentElement::child)
             .child(
@@ -189,7 +207,7 @@ impl MainView {
                                     )
                                     .child(content)
                                     .into_any_element(),
-                                gpui_kit::size(width, window.viewport_size().height),
+                                gpui_kit::size(width, Self::content_size(window).height),
                                 cx,
                             ),
                         ),
@@ -241,7 +259,20 @@ impl MainView {
     }
 
     pub(super) fn show_sidebar(&self, width: gpui_kit::Pixels, cx: &gpui_kit::App) -> bool {
-        width >= Self::SIDEBAR_MIN_WIDTH && !self.sidebar.read(cx).is_collapsed()
+        width >= Self::SIDEBAR_MIN_WIDTH
+            && !self.sidebar.read(cx).is_collapsed()
+            && (!self.dock_visible(cx)
+                || (width >= px(1300.)
+                    && !self.focused_review(cx)
+                    && (!self.dock.expanded
+                        || (self.visible_task_board().is_some() && width >= px(1556.)))
+                    && !self
+                        .tab
+                        .workbench
+                        .as_ref()
+                        .is_some_and(|v| self.tab.workbench_open && v.read(cx).expanded_view())))
+            && self.configuration.is_none()
+            && !self.navigation_page(width)
     }
 
     pub(super) fn panel_width(
@@ -249,15 +280,22 @@ impl MainView {
         width: gpui_kit::Pixels,
         cx: &gpui_kit::App,
     ) -> gpui_kit::Pixels {
-        if self.show_sidebar(width, cx) {
-            width - crate::components::sidebar::EXPANDED_WIDTH
+        let sidebar = if self.show_sidebar(width, cx) {
+            crate::components::sidebar::EXPANDED_WIDTH
         } else {
-            width
-        }
+            px(0.)
+        };
+        width
+            - if sidebar > px(0.) {
+                sidebar
+            } else {
+                Self::rail_width(width)
+            }
     }
 
     pub(super) fn compact_workbench(&self, window: &Window, cx: &gpui_kit::App) -> bool {
-        self.panel_width(window.viewport_size().width, cx) < Self::WORKBENCH_SPLIT_WIDTH
+        Self::content_size(window).width < Self::WORKBENCH_SPLIT_WIDTH
+            || self.panel_width(Self::content_size(window).width, cx) < px(840.)
     }
 
     pub(super) fn reveal_chat(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> bool {
@@ -345,20 +383,15 @@ impl MainView {
             }))
     }
 
-    fn render_frame(
+    fn dialog_shade(
         &self,
-        content: AnyElement,
+        viewport_width: gpui_kit::Pixels,
+        open: bool,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
-    ) -> impl IntoElement {
-        let viewport = window.viewport_size();
-        let viewport_width = viewport.width;
-        let show_sidebar = self.show_sidebar(viewport_width, cx);
-        let panel_width = self.panel_width(viewport_width, cx);
-        let open = self.has_dialog() || self.finder_open.is_open();
-        // A wide temporary chat leaves more context visible at its side.
+    ) -> (f32, f32) {
         let strength = if self.temporary.is_some() && viewport_width >= px(1040.) {
-            0.65
+            1.13
         } else {
             1.
         };
@@ -369,15 +402,72 @@ impl MainView {
             window,
             cx,
         );
+
+        (strength, shade)
+    }
+
+    fn workspace_row(
+        &self,
+        content: AnyElement,
+        window: &Window,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
+        let viewport_width = Self::content_size(window).width;
+        let show_sidebar = self.show_sidebar(viewport_width, cx);
+        let panel_width = self.panel_width(viewport_width, cx);
+        h_flex()
+            .items_stretch()
+            .flex_1()
+            .w_full()
+            .min_h_0()
+            .when(
+                !show_sidebar && Self::rail_width(viewport_width) > px(0.),
+                |row| row.child(self.rail(window, cx)),
+            )
+            .when(show_sidebar, |row| {
+                row.child(
+                    v_flex()
+                        .h_full()
+                        .flex_none()
+                        .w(crate::components::sidebar::EXPANDED_WIDTH)
+                        .child(
+                            div()
+                                .flex_1()
+                                .w_full()
+                                .min_h_0()
+                                .child(self.sidebar.clone()),
+                        )
+                        .child(self.rail(window, cx)),
+                )
+            })
+            .child(self.main_panel(content, panel_width, window, cx))
+    }
+
+    fn render_frame(
+        &self,
+        content: AnyElement,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> impl IntoElement {
+        let viewport = Self::content_size(window);
+        let viewport_width = viewport.width;
+
+        let page = self.navigation_page(viewport_width);
+        let open = self.has_dialog() || self.finder_open.is_open();
+        // A wide temporary chat leaves more context visible at its side.
+        let (strength, shade) = self.dialog_shade(viewport_width, open, window, cx);
         let frame = self
             .frame_actions(cx)
             .relative()
             .flex()
-            .flex_row()
+            .flex_col()
             .size_full()
             .bg(surface(SurfaceLevel::Base, cx))
-            .when(show_sidebar, |this| this.child(self.sidebar.clone()))
-            .child(self.main_panel(content, panel_width, window, cx))
+            .child(titlebar::render(
+                self.identity(viewport_width, cx),
+                self.frame_tools(viewport_width, cx),
+            ))
+            .child(self.workspace_row(content, window, cx))
             .when(self.loading_conversation.is_some(), |this| {
                 this.child(Self::loading_banner(cx))
             })
@@ -386,11 +476,17 @@ impl MainView {
                     && self.operation == history::Operation::Idle,
                 |this| this.child(Self::unsaved_response_banner(cx)),
             )
-            .when(shade > 0., |frame| {
+            .when(shade > 0. && !page, |frame| {
                 frame.child(
                     div()
                         .absolute()
                         .inset_0()
+                        .when(
+                            self.temporary.is_some()
+                                && viewport_width >= px(1040.)
+                                && viewport.height >= px(740.),
+                            |v| v.top(titlebar::TITLE_BAR_HEIGHT),
+                        )
                         .bg(cx.theme().overlay.opacity(shade)),
                 )
             });
@@ -412,12 +508,14 @@ impl MainView {
             .when_some(self.export.as_ref(), |this, dialog| {
                 this.child(dialog.render(viewport.height, cx))
             })
-            .when_some(self.render_project_commits(viewport, cx), |this, panel| {
-                this.child(panel)
-            })
-            .when_some(self.render_worktrees(viewport, cx), |this, panel| {
-                this.child(panel)
-            })
+            .when_some(
+                self.render_project_commits(viewport, cx),
+                gpui_kit::ParentElement::child,
+            )
+            .when_some(
+                self.render_worktrees(viewport, cx),
+                gpui_kit::ParentElement::child,
+            )
             .when_some(
                 self.library
                     .as_ref()

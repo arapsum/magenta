@@ -187,3 +187,91 @@ fn split_waits_for_content_before_creating_a_second_pane(cx: &mut TestAppContext
         assert_eq!(main.open_tabs().count(), 2);
     });
 }
+
+#[gpui_kit::test]
+fn short_stacked_new_chat_keeps_the_whole_composer_on_screen(cx: &mut TestAppContext) {
+    let ports = super::temporary::connected();
+    let (window, view) = setup_at(cx, ports, size(px(1280.), px(800.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|w, cx| view.update(cx, |m, cx| m.focus_conversation_input(w, cx)));
+    visual.simulate_input("First draft");
+    visual.simulate_keystrokes(SPLIT);
+    visual.run_until_parked();
+    let mut left = "First draft".to_owned();
+    let mut right = String::new();
+    for (width, height) in [
+        (680., 610.),
+        (380., 660.),
+        (320., 600.),
+        (304., 440.),
+        (680., 610.),
+    ] {
+        visual.simulate_resize(size(px(width), px(height)));
+        visual.run_until_parked();
+        let composer = visual.debug_bounds("prompt-composer-surface").unwrap();
+        let header = visual.debug_bounds("split-active").unwrap();
+        assert!(
+            composer.top() >= header.bottom() && composer.bottom() < px(height),
+            "{width}x{height} {composer:?}"
+        );
+        for (draft, letter) in [(&mut left, "a"), (&mut right, "b")] {
+            visual.simulate_keystrokes("f6");
+            visual.run_until_parked();
+            visual.simulate_input(letter);
+            visual.run_until_parked();
+            draft.push_str(letter);
+            view.read_with(cx, |m, cx| {
+                assert_eq!(m.tab.composer.read(cx).prompt_text(cx), draft.as_str());
+            });
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn compact_split_toggle_tracks_availability_and_keyboard_exit(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(344.), px(640.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|w, cx| view.update(cx, |m, cx| m.focus_conversation_input(w, cx)));
+    assert!(!view.read_with(cx, MainView::can_split_tabs));
+    visual.simulate_input("Left");
+    visual.run_until_parked();
+    view.read_with(cx, |m, cx| {
+        assert!(m.can_split_tabs(cx));
+        assert_eq!(m.split_label(), "Split conversations");
+    });
+    for (width, keys, label) in [
+        (344., "down down down down enter", "Exit split view"),
+        (
+            360.,
+            "down down down down down down enter",
+            "Split conversations",
+        ),
+    ] {
+        visual.simulate_resize(size(px(width), px(640.)));
+        visual.run_until_parked();
+        click(&mut visual, "conversation-tab-menu");
+        visual.simulate_keystrokes(keys);
+        visual.run_until_parked();
+        assert_eq!(view.read_with(cx, |m, _| m.split_label()), label);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[gpui_kit::test]
+fn clicking_the_native_drag_region_keeps_the_insertion_point(cx: &mut TestAppContext) {
+    let (window, view) = setup_at(cx, super::temporary::connected(), size(px(1280.), px(800.)));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.update(|w, cx| view.update(cx, |m, cx| m.focus_conversation_input(w, cx)));
+    visual.simulate_input("ac");
+    visual.simulate_keystrokes("left");
+    visual.run_until_parked();
+    click(&mut visual, "title-bar-drag-region");
+    visual.simulate_input("b");
+    visual.run_until_parked();
+    view.read_with(cx, |m, cx| {
+        assert_eq!(m.tab.composer.read(cx).prompt_text(cx), "abc");
+    });
+}

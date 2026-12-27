@@ -62,7 +62,7 @@ fn draft(view: &Entity<MainView>, cx: &TestAppContext) -> String {
 #[gpui_kit::test]
 fn a_saved_template_reopens_and_inserts_only_after_all_fields_are_filled(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_input("Before ");
     visual.simulate_keystrokes(OPEN);
     click(&mut visual, "library-new");
@@ -114,7 +114,7 @@ fn a_late_history_load_keeps_search_focused_and_the_new_conversation_untouched(
         .prompts
         .lock()
         .extend([template("Alpha", "First"), template("Beta", "Second")]);
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.update(|window, cx| {
         view.update(cx, |main, cx| {
             main.navigate(Some(ConversationId(9)), window, cx);
@@ -147,7 +147,7 @@ fn a_late_history_load_keeps_search_focused_and_the_new_conversation_untouched(
 fn a_preview_becomes_insertable_when_the_original_draft_is_ready(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     ports.prompts.lock().push(template("Greeting", "World"));
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_input("Hello ");
     let set_operation = |visual: &mut VisualTestContext, operation| {
         visual.update(|_, cx| {
@@ -179,7 +179,7 @@ fn a_draft_can_be_saved_edited_duplicated_and_deleted_without_changing_the_origi
     cx: &mut TestAppContext,
 ) {
     let ports = Arc::new(TestPorts::default());
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_input("My draft");
     visual.simulate_keystrokes(OPEN);
     click(&mut visual, "library-draft");
@@ -221,7 +221,7 @@ fn a_draft_can_be_saved_edited_duplicated_and_deleted_without_changing_the_origi
 fn storage_failures_allow_retry_and_a_stale_window_keeps_its_edits(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     ports.fail_prompt_load.store(true, Ordering::SeqCst);
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_keystrokes(OPEN);
     visual.run_until_parked();
     assert!(visual.debug_bounds("library-error").is_some());
@@ -284,7 +284,7 @@ fn compact_library_supports_keyboard_navigation_and_an_independent_unsent_tab(
 fn preview_replaces_the_active_selection_with_one_undoable_edit(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     ports.prompts.lock().push(template("Greeting", "Hello"));
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_input("Replace");
     visual.simulate_keystrokes(SELECT_ALL);
     visual.simulate_keystrokes(OPEN);
@@ -306,7 +306,7 @@ fn renaming_keeps_the_saved_result_selected_and_cancel_restores_preview_values(
         template("Alpha", "Other"),
         template("Beta", "Hello {{name}}"),
     ]);
-    let (mut visual, view) = fixture(cx, &ports, 980.);
+    let (mut visual, view) = fixture(cx, &ports, 1100.);
     visual.simulate_keystrokes(OPEN);
     visual.run_until_parked();
     visual.simulate_input("Beta");

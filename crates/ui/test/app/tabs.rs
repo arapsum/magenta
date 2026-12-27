@@ -315,15 +315,29 @@ fn pointer_controls_open_switch_and_close_without_selecting_a_background_tab(
 }
 
 #[gpui_kit::test]
-fn sidebar_toggle_follows_the_tabs_when_the_sidebar_is_hidden(cx: &mut TestAppContext) {
+fn single_titlebar_returns_the_full_content_height_in_both_sidebar_states(cx: &mut TestAppContext) {
     let (window, view) = setup(cx, Arc::new(TestPorts::default()));
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     for collapsed in [true, false] {
         let toggle = visual.debug_bounds("titlebar-sidebar-toggle").unwrap();
-        let tab = visual.debug_bounds("conversation-tab-0").unwrap();
-        assert!(toggle.right() <= tab.left());
-        assert!((toggle.center().y - tab.center().y).abs() <= px(1.));
+        let bar = crate::components::titlebar::TITLE_BAR_HEIGHT;
+        let content = visual.debug_bounds("workspace-content").unwrap();
+        assert_eq!(content.top(), bar);
+        assert!(visual.debug_bounds("conversation-toolbar").is_none());
+        for id in [
+            "conversation-tab-0",
+            "new-conversation-tab",
+            "conversation-tab-menu",
+            "titlebar-bookmarks",
+            "titlebar-more",
+        ] {
+            let item = visual.debug_bounds(id).unwrap();
+            assert!(
+                item.top() >= px(0.) && item.bottom() <= bar,
+                "{id} {item:?}"
+            );
+        }
         visual.simulate_click(toggle.center(), gpui_kit::Modifiers::default());
         visual.run_until_parked();
         view.read_with(cx, |main, cx| {
@@ -346,10 +360,10 @@ fn wide_titlebar_shortcuts_share_the_same_dialog_and_dismissal_paths(cx: &mut Te
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
-    let split = visual.debug_bounds("toggle-split").unwrap();
+    let split = visual.debug_bounds("titlebar-more").unwrap();
     for (button, panel) in [
         ("titlebar-temporary", "temporary-chat"),
-        ("titlebar-notes", "working-notes"),
+        ("titlebar-bookmarks", "finder-dialog"),
     ] {
         let trigger = visual.debug_bounds(button).unwrap();
         assert!(menu.right() < trigger.left() && trigger.right() < split.left());
@@ -671,5 +685,27 @@ fn compact_menu_opens_search_and_setup_from_the_keyboard(cx: &mut TestAppContext
             assert_eq!(main.finder_open.is_open(), search);
             assert_eq!(main.settings_window.is_some(), !search);
         });
+    }
+}
+
+#[gpui_kit::test]
+fn cramped_multiple_tabs_leave_a_readable_selected_label(cx: &mut TestAppContext) {
+    let (window, _) = setup_at(cx, Arc::new(TestPorts::default()), size(px(304.), px(480.)));
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_input("Unsent");
+    visual.simulate_keystrokes(NEW);
+    visual.run_until_parked();
+    for width in [304., 320., 380., 304.] {
+        visual.simulate_resize(size(px(width), px(480.)));
+        visual.run_until_parked();
+        let title = visual.debug_bounds("conversation-tab-label-1").unwrap();
+        let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
+        assert!(
+            title.size.width >= px(44.) && title.right() <= menu.left(),
+            "{title:?} {menu:?}"
+        );
+        assert!(visual.debug_bounds("close-conversation-tab-1").is_none());
+        assert!(visual.debug_bounds("new-conversation-tab").is_none());
     }
 }
