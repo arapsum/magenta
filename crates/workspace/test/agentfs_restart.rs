@@ -56,6 +56,22 @@ fn patch(path: &str, before: &str, after: &str) -> WorkspaceOperation {
     }
 }
 
+async fn stage_multiple_edits(workspace: &AgentFsWorkspace, root: &Path) {
+    stage(workspace, root, new_file("src/new/deep/note.txt")).await;
+    stage(
+        workspace,
+        root,
+        patch("src/edited.txt", "original", "first"),
+    )
+    .await;
+    stage(
+        workspace,
+        root,
+        patch("src/edited.txt", "first", "approved"),
+    )
+    .await;
+}
+
 #[test]
 fn restored_paths_include_new_parents_but_skip_existing_ones() {
     smol::block_on(async {
@@ -68,19 +84,12 @@ fn restored_paths_include_new_parents_but_skip_existing_ones() {
             .start_session(root.clone(), "review".into())
             .await
             .unwrap();
-        stage(&workspace, root, new_file("src/new/deep/note.txt")).await;
-        stage(
-            &workspace,
-            root,
-            patch("src/edited.txt", "original", "first"),
-        )
-        .await;
-        stage(
-            &workspace,
-            root,
-            patch("src/edited.txt", "first", "approved"),
-        )
-        .await;
+        stage_multiple_edits(&workspace, root).await;
+        let live = workspace
+            .review_session_paths(root.clone(), "review".into())
+            .await
+            .unwrap()
+            .unwrap();
         drop(workspace);
 
         let workspace = project.workspace();
@@ -90,6 +99,7 @@ fn restored_paths_include_new_parents_but_skip_existing_ones() {
             "src/new/deep",
             "src/new/deep/note.txt",
         ];
+        assert_eq!(live, expected);
         assert_eq!(
             workspace
                 .restore_session(root.clone(), "review".into())

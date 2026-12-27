@@ -143,6 +143,15 @@ pub trait WorkspaceSessionAccess: WorkspaceAccess {
             )))
         })
     }
+    /// Seal a finished session for inspection. An adapter without a verified
+    /// list can still use the standard whole-proposal decision workflow.
+    fn review_session_paths(
+        &self,
+        _root: PathBuf,
+        _session_id: String,
+    ) -> WorkspaceFuture<Option<Vec<String>>> {
+        Box::pin(async { Ok(None) })
+    }
     fn session_has_changes(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<bool>;
     fn apply_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<Vec<String>>;
     fn discard_session(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<()>;

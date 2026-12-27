@@ -206,6 +206,17 @@ impl WorkspaceSessionAccess for AgentFsWorkspace {
         }))
     }
 
+    fn review_session_paths(
+        &self,
+        root: PathBuf,
+        session_id: String,
+    ) -> WorkspaceFuture<Option<Vec<String>>> {
+        // Reuse recovery validation, including project identity, approved
+        // delta and the transition to a read-only session.
+        let verified = self.restore_session(root, session_id);
+        Box::pin(async move { verified.await.map(Some) })
+    }
+
     fn session_has_changes(&self, root: PathBuf, session_id: String) -> WorkspaceFuture<bool> {
         let this = self.clone();
         Box::pin(smol::unblock(move || {

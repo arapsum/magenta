@@ -268,9 +268,18 @@ impl AgentReviewHandle {
                 changed
             }
             Phase::Open => {
-                self.workspace
+                let changed = self
+                    .workspace
                     .session_has_changes(self.root.clone(), self.session_id.clone())
-                    .await?
+                    .await?;
+                if changed {
+                    state.paths = self
+                        .workspace
+                        .review_session_paths(self.root.clone(), self.session_id.clone())
+                        .await?
+                        .map(Into::into);
+                }
+                changed
             }
         };
         if !has_changes {
