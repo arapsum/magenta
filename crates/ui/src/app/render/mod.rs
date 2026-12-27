@@ -421,9 +421,10 @@ impl MainView {
             .when_some(self.activity.as_ref(), |this, activity| {
                 this.child(activity.view.clone())
             })
-            .when_some(self.render_session_board(viewport, cx), |this, board| {
-                this.child(board)
-            })
+            .when_some(
+                self.render_session_board(viewport, window, cx),
+                gpui_kit::ParentElement::child,
+            )
             .when_some(self.render_review_inbox(cx), |this, inbox| {
                 this.child(inbox)
             });

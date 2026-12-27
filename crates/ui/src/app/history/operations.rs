@@ -33,6 +33,9 @@ impl MainView {
         let id = conversation.id;
         let show_run = self.tab.id == Some(id) || self.tab.id.is_none();
         if show_run {
+            if self.tab.id.is_none() {
+                self.bind_preparing_session(id);
+            }
             self.tab.id = Some(id);
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.set_active(Some(id), cx));

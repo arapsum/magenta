@@ -5,9 +5,9 @@ use super::*;
 use crate::components::{tabbable_button, visual::FloatingSurface as _};
 
 impl SessionGroup {
-    const ALL: [Self; 4] = [Self::Attention, Self::InProgress, Self::Unread, Self::Idle];
+    pub(super) const ALL: [Self; 4] = [Self::Attention, Self::InProgress, Self::Unread, Self::Idle];
 
-    const fn title(self) -> &'static str {
+    pub(super) const fn title(self) -> &'static str {
         match self {
             Self::Attention => "Needs attention",
             Self::InProgress => "In progress",
@@ -21,9 +21,23 @@ impl MainView {
     pub(in crate::app) fn render_session_board(
         &self,
         viewport: Size<Pixels>,
-        cx: &Context<'_, Self>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
     ) -> Option<AnyElement> {
         let board = self.tabs.sessions.as_ref()?;
+        // A reply can finish without a click. Keep focus inside the board
+        // when its Stop button disappears. Other controls retain focus.
+        if board.stop_focus.is_focused(window)
+            && !board
+                .following
+                .and_then(SessionTarget::conversation)
+                .is_some_and(|id| self.response_runs.has_active_for(Some(id)))
+        {
+            board.entry_focus.focus(window, cx);
+        }
+        if viewport.width >= px(1160.) && board.draft.is_none() {
+            return Some(self.monitor(board, cx));
+        }
         let title = if board.draft.is_some() {
             "Multi-chat drafts"
         } else {
@@ -81,7 +95,6 @@ impl MainView {
             ));
         Some(
             div()
-                .id("session-board-overlay")
                 .absolute()
                 .inset_0()
                 .flex()
@@ -95,7 +108,7 @@ impl MainView {
         )
     }
 
-    fn session_agents_button(cx: &Context<'_, Self>) -> AnyElement {
+    pub(super) fn session_agents_button(cx: &Context<'_, Self>) -> AnyElement {
         tabbable_button(
             Button::new("session-agents")
                 .debug_selector(|| "session-agents".into())
@@ -112,48 +125,53 @@ impl MainView {
         .into_any_element()
     }
 
-    fn session_list(&self, board: &SessionBoard, cx: &Context<'_, Self>) -> impl IntoElement {
-        let rows = self.session_rows(cx);
+    fn session_list_actions(&self, cx: &Context<'_, Self>) -> impl IntoElement {
         let has_attention = self.has_attention();
         let can_edit = self.can_edit_history();
+        h_flex()
+            .flex_none()
+            .flex_wrap()
+            .gap(px(6.))
+            .px(px(12.))
+            .py(px(8.))
+            .child(tabbable_button(
+                Button::new("session-jump-attention")
+                    .debug_selector(|| "session-jump-attention".into())
+                    .outline()
+                    .small()
+                    .label("Jump to attention")
+                    .tooltip("Open the next pending decision (F8)")
+                    .disabled(!has_attention)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.jump_from_session_board(window, cx);
+                    })),
+                has_attention,
+            ))
+            .child(Self::session_agents_button(cx))
+            .child(tabbable_button(
+                Button::new("session-prepare-drafts")
+                    .debug_selector(|| "session-prepare-drafts".into())
+                    .outline()
+                    .small()
+                    .label("Prepare drafts…")
+                    .disabled(!can_edit)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        main.begin_multi_chat_drafts(window, cx);
+                    })),
+                can_edit,
+            ))
+    }
+    fn session_list(&self, board: &SessionBoard, cx: &Context<'_, Self>) -> impl IntoElement {
+        let rows = self.session_rows(cx);
+        let projects = self.session_project_labels(&rows, cx);
+        let followed = board
+            .following
+            .and_then(|t| rows.iter().position(|r| r.target.row_id() == t.row_id()));
         v_flex()
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(
-                h_flex()
-                    .flex_none()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .child(tabbable_button(
-                        Button::new("session-jump-attention")
-                            .debug_selector(|| "session-jump-attention".into())
-                            .outline()
-                            .small()
-                            .label("Jump to attention")
-                            .tooltip("Open the next pending decision (F8)")
-                            .disabled(!has_attention)
-                            .on_click(cx.listener(|main, _, window, cx| {
-                                main.jump_from_session_board(window, cx);
-                            })),
-                        has_attention,
-                    ))
-                    .child(Self::session_agents_button(cx))
-                    .child(tabbable_button(
-                        Button::new("session-prepare-drafts")
-                            .debug_selector(|| "session-prepare-drafts".into())
-                            .outline()
-                            .small()
-                            .label("Prepare drafts…")
-                            .disabled(!can_edit)
-                            .on_click(cx.listener(|main, _, window, cx| {
-                                main.begin_multi_chat_drafts(window, cx);
-                            })),
-                        can_edit,
-                    )),
-            )
+            .child(self.session_list_actions(cx))
             .when_some(board.notice.as_ref(), |panel, notice| {
                 panel.child(
                     div()
@@ -190,6 +208,8 @@ impl MainView {
                                 .child(
                                     div()
                                         .id(("session-section", group as usize))
+                                        .role(Role::Heading)
+                                        .aria_label(format!("{} · {count}", group.title()))
                                         .debug_selector(move || format!("session-group-{group:?}"))
                                         .px(px(6.))
                                         .py(px(4.))
@@ -198,15 +218,46 @@ impl MainView {
                                         .text_color(cx.theme().muted_foreground)
                                         .child(format!("{} · {count}", group.title())),
                                 )
-                                .children(
-                                    subset.map(|(index, row)| Self::session_row(row, index, cx)),
-                                )
+                                .children(subset.map(|(index, row)| {
+                                    Self::session_row(
+                                        row,
+                                        index,
+                                        projects[index].as_deref(),
+                                        board.row_focus.get(&row.target.row_id()),
+                                        followed == Some(index),
+                                        cx,
+                                    )
+                                }))
                         })
                     })),
             )
+            .when_some(followed, |panel, index| {
+                let row = &rows[index];
+                let name = row.name(projects[index].as_deref());
+                panel.child(
+                    h_flex()
+                        .id("session-reader")
+                        .role(Role::Group)
+                        .aria_label(format!("Following {name} · {}", row.status))
+                        .w_full()
+                        .p(px(10.))
+                        .flex_none()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                        .child(self.session_controls(board, row, &name, false, cx)),
+                )
+            })
     }
 
-    fn session_row(row: &SessionRow, index: usize, cx: &Context<'_, Self>) -> impl IntoElement {
+    fn session_row(
+        row: &SessionRow,
+        index: usize,
+        project: Option<&str>,
+        focus: Option<&FocusHandle>,
+        followed: bool,
+        cx: &Context<'_, Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme();
         let target = row.target;
         let mut status = row.status.to_owned();
@@ -219,22 +270,24 @@ impl MainView {
         } else if row.closed {
             status.push_str(" · Closed tab");
         }
-        let detail = row.project.as_ref().map_or_else(
-            || status.clone(),
-            |path| format!("{status} · {}", path.display()),
-        );
+        let detail = project.map_or_else(|| status.clone(), |label| format!("{label} · {status}"));
+        let title = format!("{} · {status}", row.name(project));
         tabbable_button(
             Button::new(target.row_id())
                 .debug_selector(move || format!("session-row-{index}"))
                 .ghost()
                 .flex_none()
-                .h(px(46.))
+                .min_h(px(46.))
+                .h((theme.font_size * 2.6 + px(5.)).max(px(46.)))
                 .w_full()
-                .selected(row.active)
-                .accessibility_label(format!("{}, {detail}", row.title))
-                .tooltip(format!("{} · {detail}", row.title))
-                .on_click(cx.listener(move |main, _, window, cx| {
-                    main.open_session_target(target, window, cx);
+                .selected(followed)
+                .accessibility_label(title.clone())
+                .tooltip(title)
+                .on_click(cx.listener(move |main, _, _, cx| {
+                    if let Some(board) = &mut main.tabs.sessions {
+                        board.following = Some(target);
+                        cx.notify();
+                    }
                 }))
                 .child(
                     v_flex()
@@ -249,25 +302,24 @@ impl MainView {
                                 .when(matches!(target, SessionTarget::Agent(_)), |title| {
                                     title.text_ellipsis_start()
                                 })
-                                .text_size(px(13.))
+                                .text_size((theme.font_size - px(3.)).max(px(13.)))
                                 .font_medium()
                                 .child(row.title.clone()),
                         )
                         .child(
-                            div()
+                            row.status_line(detail, cx)
                                 .w_full()
-                                .truncate()
                                 .text_color(if row.group == SessionGroup::Attention {
                                     theme.warning
                                 } else {
                                     theme.muted_foreground
                                 })
-                                .text_size(px(11.))
-                                .child(detail),
+                                .text_size((theme.font_size - px(4.)).max(px(12.))),
                         ),
                 ),
             true,
         )
+        .with_focus(focus)
     }
 
     fn render_multi_chat_drafts(

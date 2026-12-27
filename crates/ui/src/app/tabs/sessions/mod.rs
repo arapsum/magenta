@@ -1,4 +1,5 @@
 mod drafts;
+mod monitor;
 mod render;
 
 use std::collections::HashSet;
@@ -13,7 +14,12 @@ use crate::app::runs::{ReviewState, ReviewTarget};
 pub(super) struct SessionBoard {
     focus: FocusHandle,
     entry_focus: FocusHandle,
+    stop_focus: FocusHandle,
+    open_focus: FocusHandle,
+    // A row can move between groups and between two different element trees.
+    row_focus: std::collections::HashMap<(&'static str, u64), FocusHandle>,
     return_focus: Option<FocusHandle>,
+    following: Option<SessionTarget>,
     draft: Option<drafts::MultiChatDraft>,
     notice: Option<String>,
 }
@@ -30,6 +36,15 @@ pub(super) enum SessionTarget {
 }
 
 impl SessionTarget {
+    const fn conversation(self) -> Option<ConversationId> {
+        match self {
+            Self::Tab { conversation, .. } => conversation,
+            Self::Conversation(id) => Some(id),
+            Self::Review(t) => Some(t.conversation),
+            Self::Agent(_) => None,
+        }
+    }
+
     const fn row_id(self) -> (&'static str, u64) {
         match self {
             Self::Tab {
@@ -72,6 +87,31 @@ struct SessionRow {
     closed: bool,
 }
 
+impl SessionRow {
+    const fn open_label(&self) -> &'static str {
+        if matches!(self.target, SessionTarget::Agent(_)) {
+            "Open agent"
+        } else {
+            "Open conversation"
+        }
+    }
+
+    fn name(&self, project: Option<&str>) -> String {
+        format!("{} · {}", project.unwrap_or("No project"), self.title)
+    }
+
+    fn status_line(&self, status: impl IntoElement, cx: &App) -> gpui_kit::Div {
+        use crate::components::sidebar::{ConversationActivity, activity_icon};
+        h_flex()
+            .items_center()
+            .gap(px(6.))
+            .when(self.group == SessionGroup::InProgress, |line| {
+                line.child(activity_icon(ConversationActivity::Running, cx))
+            })
+            .child(div().min_w_0().truncate().child(status))
+    }
+}
+
 impl MainView {
     pub(in crate::app) const fn session_board_is_open(&self) -> bool {
         self.tabs.sessions.is_some()
@@ -101,10 +141,24 @@ impl MainView {
         let entry_focus = cx.focus_handle().tab_stop(true);
         let return_focus = window.focused(cx);
         entry_focus.focus(window, cx);
+        let rows = self.session_rows(cx);
+        let following = rows
+            .iter()
+            .find(|r| r.status == runs::ReviewState::Running.label())
+            .or_else(|| rows.iter().find(|r| r.group == SessionGroup::InProgress))
+            .or_else(|| rows.first())
+            .map(|r| r.target);
         self.tabs.sessions = Some(SessionBoard {
             focus: cx.focus_handle(),
             entry_focus,
+            stop_focus: cx.focus_handle(),
+            open_focus: cx.focus_handle(),
+            row_focus: rows
+                .iter()
+                .map(|r| (r.target.row_id(), cx.focus_handle()))
+                .collect(),
             return_focus,
+            following,
             draft: None,
             notice: None,
         });
@@ -114,7 +168,28 @@ impl MainView {
         cx.notify();
     }
 
-    pub(super) fn close_session_board(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(in crate::app) fn bind_preparing_session(&mut self, id: ConversationId) {
+        let Some(board) = &mut self.tabs.sessions else {
+            return;
+        };
+        let old = SessionTarget::tab(&self.tab).row_id();
+        let saved = SessionTarget::Tab {
+            key: self.tab.key(),
+            conversation: Some(id),
+        };
+        if board.following.is_some_and(|target| target.row_id() == old) {
+            board.following = Some(saved);
+        }
+        if let Some(focus) = board.row_focus.remove(&old) {
+            board.row_focus.insert(saved.row_id(), focus);
+        }
+    }
+
+    pub(in crate::app) fn close_session_board(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         if let Some(board) = self.tabs.sessions.take() {
             board
                 .return_focus
@@ -199,6 +274,44 @@ impl MainView {
             }
             SessionTarget::Conversation(id) => self.navigate(Some(id), window, cx),
         }
+    }
+
+    // Resolve each distinct folder once per render, including saved chats with
+    // no open tab. The row, reader and action labels all use the same suffix.
+    fn session_project_labels(
+        &self,
+        rows: &[SessionRow],
+        cx: &App,
+    ) -> Vec<Option<gpui_kit::SharedString>> {
+        let sidebar = self.sidebar.read(cx);
+        let paths = rows.iter().map(|row| {
+            row.project.as_deref().or_else(|| {
+                let chat = sidebar.saved_chat(row.target.conversation()?)?;
+                chat.workspace_root.as_deref()
+            })
+        });
+        let roots = paths
+            .clone()
+            .flatten()
+            .chain(sidebar.projects().iter().map(|p| p.root.as_path()))
+            .collect::<HashSet<_>>();
+        let mut labels = std::collections::HashMap::new();
+        paths
+            .map(|path| {
+                path.map(|root| {
+                    labels
+                        .entry(root)
+                        .or_insert_with(|| {
+                            let suffix = crate::app::runs::ReviewItem::project_suffix(
+                                root,
+                                &roots.iter().copied(),
+                            );
+                            gpui_kit::SharedString::from(suffix.display().to_string())
+                        })
+                        .clone()
+                })
+            })
+            .collect()
     }
 
     fn session_rows(&self, cx: &App) -> Vec<SessionRow> {

@@ -63,12 +63,59 @@ pub(in crate::app) struct ReviewItem<'a> {
     pub(in crate::app) state: ReviewState,
     pub(in crate::app) title: &'a str,
     pub(in crate::app) project: Option<&'a Path>,
+    provider: &'a str,
     also_unsaved: bool,
     question: Option<&'a AgentOwnerQuestion>,
     created_at: Timestamp,
 }
 
 impl ReviewItem<'_> {
+    /// Disclose the shortest unambiguous path, even when a sibling is idle.
+    pub(in crate::app) fn project_suffix<'p, 'q>(
+        root: &'p Path,
+        peers: &(impl Iterator<Item = &'q Path> + Clone),
+    ) -> &'p Path {
+        root.ancestors()
+            .skip(1)
+            .filter_map(|parent| root.strip_prefix(parent).ok())
+            .find(|suffix| {
+                !peers
+                    .clone()
+                    .any(|other| other != root && other.ends_with(suffix))
+            })
+            .unwrap_or(root)
+    }
+
+    /// The saved response owns this identity even if another provider is active.
+    pub(in crate::app) fn origin(
+        &self,
+        items: &[Self],
+        projects: &[magenta_core::Project],
+    ) -> String {
+        let peers = items
+            .iter()
+            .filter_map(|item| item.project)
+            .chain(projects.iter().map(|p| p.root.as_path()));
+        let project = self.project.map_or_else(
+            || "No project".into(),
+            |root| Self::project_suffix(root, &peers).to_string_lossy(),
+        );
+        format!("{project} · {}", self.provider)
+    }
+
+    pub(in crate::app) fn activity_label(
+        &self,
+        items: &[Self],
+        projects: &[magenta_core::Project],
+    ) -> String {
+        format!(
+            "{} · {} · {}",
+            self.state.label(),
+            self.origin(items, projects),
+            self.title
+        )
+    }
+
     pub(in crate::app) fn label(&self) -> String {
         let state = self.state.label();
         self.question
@@ -156,6 +203,7 @@ impl ResponseRunCoordinator {
                 target: run.review_target(),
                 state,
                 title: &run.conversation.title,
+                provider: &run.assistant.generation.provider.0,
                 project: run.conversation.workspace_root.as_deref(),
                 also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
                 question: run.owner_question(),
@@ -174,6 +222,7 @@ impl ResponseRunCoordinator {
                 },
                 state: ReviewState::Waiting,
                 title: &queued.conversation.title,
+                provider: &queued.assistant.generation.provider.0,
                 project: queued.conversation.workspace_root.as_deref(),
                 also_unsaved: false,
                 question: None,

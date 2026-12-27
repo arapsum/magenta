@@ -204,6 +204,8 @@ fn session_board_keeps_a_closed_tab_visible_as_its_background_reply_finishes(
         .lock()
         .push_back(Box::pin(async { Ok(page(9)) }));
     reuse_prompt::click(&mut visual, "session-row-0");
+    assert!(visual.debug_bounds("session-board").is_some());
+    reuse_prompt::click(&mut visual, "session-open");
     assert_eq!(
         view.read_with(cx, |main, _| main.tab.id),
         Some(ConversationId(9))
@@ -213,4 +215,65 @@ fn session_board_keeps_a_closed_tab_visible_as_its_background_reply_finishes(
         view.read_with(cx, |main, _| main.response_runs.latest_unread()),
         None
     );
+}
+
+#[gpui_kit::test]
+fn preparing_session_row_becomes_the_saved_conversation(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let ports = super::super::temporary::connected();
+    let (window, view) = setup_at(cx, ports.clone(), size(px(1160.), px(800.)));
+    cx.run_until_parked();
+    seed_reply(&ports, 9);
+    let turn = ports.prepared_turn.lock().take().unwrap();
+    let (release, receive) = futures_channel::oneshot::channel();
+    *ports.delayed_turn.lock() = Some(Box::pin(async move {
+        receive.await.unwrap();
+        Ok(turn)
+    }));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("First question");
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(ports.delayed_turn.lock().is_none());
+    let key = view.read_with(&visual, |m, _| m.tab.key());
+    visual.dispatch_action(TabAction::SessionBoard);
+    visual.run_until_parked();
+    visual.update(|w, cx| {
+        w.activate_window();
+        w.render_frame(cx);
+        for _ in 0..14 {
+            w.press("tab", cx);
+            if w.find(("session-tab", key)).focused() == Some(true) {
+                return;
+            }
+        }
+        panic!("No focusable preparing row");
+    });
+    release.send(()).unwrap();
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(&visual, |m, _| m.tab.id),
+        Some(ConversationId(9))
+    );
+    for width in [1160., 452., 1160.] {
+        visual.simulate_resize(size(px(width), px(800.)));
+        visual.run_until_parked();
+        visual.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(
+                w.find(("session-conversation", 9_u64)).focused(),
+                Some(true)
+            );
+            assert!(
+                w.find("session-stop")
+                    .label()
+                    .is_some_and(|s| s.contains("Stop"))
+            );
+            assert!(
+                w.find("session-open")
+                    .label()
+                    .is_some_and(|s| s.contains("Open"))
+            );
+        });
+    }
 }
