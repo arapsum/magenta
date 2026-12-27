@@ -83,6 +83,7 @@ impl SidebarView {
             reason = "escaped path bytes distinguish non-UTF-8 project rows"
         )]
         let group_name: SharedString = format!("project-row-{:?}", project.root.as_os_str()).into();
+        let menu = self.project_actions(project, &name, activity, group_name.clone(), view, cx);
         let debug_root = project.root.clone();
         let active_background = cx.theme().sidebar_accent;
         let hover_background = visual::row_hover(emphasized, cx);
@@ -90,7 +91,7 @@ impl SidebarView {
         h_flex()
             .debug_selector(move || format!("project-row-{}", debug_root.display()))
             .relative()
-            .group(group_name.clone())
+            .group(group_name)
             .w_full()
             .h(ROW_HEIGHT)
             .items_center()
@@ -108,7 +109,7 @@ impl SidebarView {
                 cx,
             ))
             .child(self.project_button(project, name, has_conversations, activity, view, cx))
-            .child(self.project_actions(project, active, activity, group_name, view, cx))
+            .child(menu)
             .into_any_element()
     }
 

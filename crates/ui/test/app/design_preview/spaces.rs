@@ -198,5 +198,24 @@ fn export_project_spaces_previews() {
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-focused-projects"));
+        cx.update_window(handle.into(), |_, window, cx| {
+            use gpui_kit::test::TestQueryExt as _;
+
+            window.press("tab", cx);
+            for _ in 0..64 {
+                if window
+                    .find_by_label("Project actions for Web · studio/web")
+                    .focused()
+                    == Some(true)
+                {
+                    return;
+                }
+                window.focus_next(cx);
+                window.render_frame(cx);
+            }
+            panic!("keyboard focus on the inactive Web project actions");
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-project-actions-focus"));
     }
 }

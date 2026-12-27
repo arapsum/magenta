@@ -46,12 +46,13 @@ impl SidebarView {
     pub(super) fn project_actions(
         &self,
         project: &Project,
-        active: bool,
+        name: &str,
         activity: ProjectActivity,
         row_name: SharedString,
         view: &Entity<Self>,
         cx: &App,
     ) -> AnyElement {
+        let active = self.active_project.as_ref() == Some(&project.root);
         let project = project.clone();
         let view = view.clone();
         let debug_root = project.root.clone();
@@ -61,10 +62,6 @@ impl SidebarView {
         div()
             .flex_none()
             .size(px(27.))
-            .when(!active, |row| {
-                row.invisible()
-                    .group_hover(row_name, gpui_kit::Styled::visible)
-            })
             .child(
                 Button::new("project-actions")
                     .debug_selector(move || format!("project-more-{}", debug_root.display()))
@@ -75,7 +72,13 @@ impl SidebarView {
                     .icon(IconName::Ellipsis)
                     .text_color(color)
                     .tooltip("Project actions")
-                    .accessibility_label("Project actions")
+                    .accessibility_label(format!("Project actions for {name}"))
+                    .when(!active, |button| {
+                        button
+                            .opacity(0.)
+                            .group_hover(row_name, |style| style.opacity(1.))
+                            .focus_visible(|style| style.opacity(1.))
+                    })
                     .dropdown_menu(move |menu, window, cx| {
                         let mut menu = menu
                             .min_w(px(191.))

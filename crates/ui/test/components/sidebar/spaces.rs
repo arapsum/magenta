@@ -146,6 +146,42 @@ fn choose_color(visual: &mut VisualTestContext, label: &str) {
 }
 
 #[gpui_kit::test]
+fn keyboard_opens_each_matching_project_menu(cx: &mut TestAppContext) {
+    let fixture = Arc::new(OrganizationFixture::default());
+    let (_sidebar, mut visual) = setup(
+        cx,
+        &fixture,
+        vec![
+            project("/work/first/api", "api"),
+            project("/work/second/api", "api"),
+        ],
+        vec![],
+    );
+    visual.update(|w, cx| {
+        w.activate_window();
+        w.focus_next(cx);
+    });
+    visual.run_until_parked();
+    for name in ["first/api", "second/api"] {
+        let label = format!("Project actions for {name}");
+        let reached = (0..32).any(|_| {
+            visual.simulate_keystrokes("tab");
+            visual.run_until_parked();
+            visual.update(|w, _| w.find_by_label(&label).focused() == Some(true))
+        });
+        assert!(reached, "missing keyboard stop for {name}");
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        visual.update(|w, _| {
+            w.within("popup-menu").find_by_label("New chat in project");
+        });
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(visual.update(|w, _| w.try_find("popup-menu").is_none()));
+    }
+}
+
+#[gpui_kit::test]
 fn restoring_one_of_two_hidden_projects_identifies_its_folder(cx: &mut TestAppContext) {
     let fixture = Arc::new(OrganizationFixture::default());
     let projects = ["/work/first/api", "/work/second/api"].map(|root| {
