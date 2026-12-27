@@ -3,13 +3,32 @@
 //! the tool's own unsaved-work checks.
 use super::*;
 use crate::components::tabbable_button;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel};
 use gpui_kit::{App, Pixels, assets::IconName as Glyph, base::ElementExt as _};
 
-#[derive(Default)]
 pub(super) struct Dock {
+    context_split: Entity<ResizableState>,
+    pub(super) review: review::Reading,
     pub(super) expanded: bool,
     width: Option<Pixels>,
+    context_width: Option<Pixels>,
+    auxiliary_width: Option<Pixels>,
+}
+
+impl Dock {
+    pub(super) fn new(cx: &mut App) -> Self {
+        Self {
+            // Keep both measured panel sizes when a different tool replaces
+            // the editor. Recreating the split from the rounded inner width
+            // alone loses the divider offset on every return.
+            context_split: cx.new(|_| ResizableState::default()),
+            review: review::Reading::default(),
+            expanded: false,
+            width: None,
+            context_width: None,
+            auxiliary_width: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,10 +54,21 @@ impl MainView {
             && self.configuration.is_none()
             && (self.thread_find.conversation.is_some()
                 || !self.active_tool(cx).is_some_and(|tool| {
-                    self.solo_tool(tool, self.compact_workbench(window, cx), cx)
+                    self.wide_plan(tool, window)
+                        || self.solo_tool(tool, self.compact_workbench(window, cx), cx)
                 }))
     }
 
+    fn wide_plan(&self, tool: Tool, window: &Window) -> bool {
+        tool == Tool::Kanban
+            && self.dock.expanded
+            && !self.coding_agents.visible()
+            && Self::content_size(window).width >= px(1430.)
+            && Self::content_size(window).height >= px(790.)
+            && self
+                .visible_task_board()
+                .is_some_and(project_tasks::TaskPanel::wide_board)
+    }
     fn solo_tool(&self, tool: Tool, narrow: bool, cx: &App) -> bool {
         let expanded = match tool {
             Tool::Code(_) => self
@@ -118,12 +148,26 @@ impl MainView {
         if !self.can_open_dialog(cx) {
             return;
         }
+        if tool == Tool::Code(WorkbenchSection::Files) {
+            self.leave_review_summary(cx);
+        }
+        if tool == Tool::Code(WorkbenchSection::Changes) {
+            self.dock.review.raw = None;
+        }
         match tool {
             Tool::Code(section) => self.open_workspace_section(section, window, cx),
             Tool::Notes => self.open_notes(None, window, cx),
             Tool::Kanban => self.open_kanban(window, cx),
         }
         cx.notify();
+    }
+
+    pub(super) fn file_tabs(&self, width: Pixels, cx: &Context<'_, Self>) -> AnyElement {
+        self.dock_bar(Tool::Code(WorkbenchSection::Files), width, true, cx)
+    }
+
+    pub(super) fn change_tabs(&self, width: Pixels, cx: &Context<'_, Self>) -> AnyElement {
+        self.dock_bar(Tool::Code(WorkbenchSection::Changes), width, true, cx)
     }
 
     fn dock_bar(
@@ -140,7 +184,7 @@ impl MainView {
             .debug_selector(|| "project-panel-tabs".into())
             .flex_none()
             .items_center()
-            .h(px(40.))
+            .h(px(44.))
             .px(px(6.))
             .gap(px(2.))
             .bg(cx.theme().title_bar)
@@ -181,7 +225,14 @@ impl MainView {
                     )
                 })
                 .label(label)
-                .when(selected, |b| b.bg(cx.theme().tab_active))
+                .when(selected, |b| {
+                    b.bg(cx.theme().tab_active).font_semibold().shadow(
+                        crate::components::visual::elevation(
+                            crate::components::visual::Elevation::Control,
+                            cx,
+                        ),
+                    )
+                })
                 .when(!selected, |b| {
                     b.on_click(
                         cx.listener(move |main, _, window, cx| main.choose_tool(tool, window, cx)),
@@ -208,8 +259,11 @@ impl MainView {
                         }))
                         .tooltip(label)
                         .accessibility_label(label)
-                        .on_click(cx.listener(|main, _, _, cx| {
+                        .on_click(cx.listener(|main, _, w, cx| {
                             main.dock.expanded = !main.dock.expanded;
+                            if let Some(panel) = main.visible_task_board() {
+                                panel.focus_page(w, cx);
+                            }
                             cx.notify();
                         })),
                     true,
@@ -219,17 +273,40 @@ impl MainView {
     }
 
     pub(super) fn dock_width(&self, window: &Window, cx: &App) -> Pixels {
-        let width = self.panel_width(window.viewport_size().width, cx);
-        if width < Self::WORKBENCH_SPLIT_WIDTH || self.dock.expanded {
+        let width = self.panel_width(Self::content_size(window).width, cx);
+        if self.compact_workbench(window, cx) || self.dock.expanded {
             width
+        } else if matches!(self.active_tool(cx), Some(Tool::Notes | Tool::Kanban)) {
+            self.dock
+                .auxiliary_width
+                .unwrap_or(width * 0.585)
+                .clamp(px(480.), width - px(360.))
+        } else if !self.focused_review(cx) {
+            self.dock
+                .context_width
+                .unwrap_or(width * 0.585)
+                .clamp(px(480.), width - px(360.))
         } else {
             self.dock
                 .width
-                .unwrap_or(width * 0.50)
+                .unwrap_or(width - px(452.))
                 .clamp(px(480.), width - px(360.))
         }
     }
 
+    fn source_links(&self, cx: &App) -> Option<AnyElement> {
+        if self.coding_agents.visible() {
+            return None;
+        }
+        let panel = self.tab.workbench.as_ref()?;
+        let root = self.tab.composer.read(cx).workspace_root()?;
+        panel.read(cx).answer_links(
+            panel,
+            self.tab.conversation.read(cx).latest_answer()?,
+            &root,
+            cx,
+        )
+    }
     pub(super) fn with_dock(
         &self,
         center: AnyElement,
@@ -237,14 +314,22 @@ impl MainView {
         window: &Window,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
+        if !narrow && let Some(panes) = self.review_panes(window, cx) {
+            return panes;
+        }
         let Some(tool) = self.active_tool(cx) else {
             return center;
         };
-        let solo = self.solo_tool(tool, narrow, cx);
+        let wide_plan = self.wide_plan(tool, window);
+        let solo = wide_plan || self.solo_tool(tool, narrow, cx);
         if solo && self.thread_find.conversation.is_some() {
             return center;
         }
-        let width = self.dock_width(window, cx);
+        let width = if wide_plan {
+            self.panel_width(Self::content_size(window).width, cx)
+        } else {
+            self.dock_width(window, cx)
+        };
         let body = match tool {
             Tool::Code(_) => self
                 .tab
@@ -259,7 +344,6 @@ impl MainView {
                 .visible_task_board()
                 .map(|panel| panel.render(width, Self::content_size(window).height, cx)),
         };
-        let view = cx.entity();
         let dock = v_flex()
             .id("project-panel")
             .debug_selector(|| "project-panel".into())
@@ -267,17 +351,9 @@ impl MainView {
             .min_w_0()
             .min_h_0()
             .overflow_hidden()
-            .when(!solo, |dock| {
-                dock.on_prepaint(move |bounds, _, cx| {
-                    if view.read(cx).dock.width != Some(bounds.size.width) {
-                        view.update(cx, |m, cx| {
-                            m.dock.width = Some(bounds.size.width);
-                            cx.notify();
-                        });
-                    }
-                })
+            .when(!wide_plan, |v| {
+                v.child(self.dock_bar(tool, width, !narrow, cx))
             })
-            .child(self.dock_bar(tool, width, !narrow, cx))
             .child(
                 div()
                     .flex_1()
@@ -289,18 +365,127 @@ impl MainView {
         if solo {
             return dock.into_any_element();
         }
-        h_resizable("conversation-workbench")
+        let available = self.panel_width(Self::content_size(window).width, cx);
+        if !matches!(tool, Tool::Code(_)) {
+            let view = cx.entity();
+            let aux = dock.on_prepaint(move |b, _, cx| {
+                if view.read(cx).dock.auxiliary_width != Some(b.size.width) {
+                    view.update(cx, |m, cx| {
+                        m.dock.auxiliary_width = Some(b.size.width);
+                        cx.notify();
+                    });
+                }
+            });
+            return h_resizable("project-utilities")
+                .child(
+                    resizable_panel()
+                        .size(available - width)
+                        .size_range(px(360.)..px(960.))
+                        .child(center),
+                )
+                .child(
+                    resizable_panel()
+                        .size(width)
+                        .size_range(px(480.)..Pixels::MAX)
+                        .child(aux),
+                )
+                .into_any_element();
+        }
+        let chat = v_flex()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .children(self.return_to_request(cx))
+            .children(self.source_links(cx))
+            .child(div().flex_1().min_h_0().w_full().child(center));
+        self.beside_chat(
+            chat.into_any_element(),
+            dock.into_any_element(),
+            available,
+            width,
+            cx,
+        )
+    }
+
+    pub(super) fn beside_chat(
+        &self,
+        chat: AnyElement,
+        tools: AnyElement,
+        available: Pixels,
+        width: Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
+        let view = cx.entity();
+        let tools = div()
+            .size_full()
+            .min_w_0()
+            .overflow_hidden()
+            .border_l_1()
+            .border_color(cx.theme().border)
+            .on_prepaint(move |bounds, _, cx| {
+                if view.read(cx).dock.context_width != Some(bounds.size.width) {
+                    view.update(cx, |m, cx| {
+                        m.dock.context_width = Some(bounds.size.width);
+                        cx.notify();
+                    });
+                }
+            })
+            .child(tools);
+        h_resizable("contextual-tools")
+            .with_state(&self.dock.context_split)
             .child(
                 resizable_panel()
-                    .size(px(560.))
+                    .size(available - width)
                     .size_range(px(360.)..px(960.))
-                    .child(center),
+                    .child(chat),
             )
             .child(
                 resizable_panel()
-                    .size(px(600.))
+                    .size(width)
                     .size_range(px(480.)..Pixels::MAX)
-                    .child(dock),
+                    .child(tools),
+            )
+            .into_any_element()
+    }
+
+    pub(super) fn split_tools(
+        &self,
+        left: AnyElement,
+        right: AnyElement,
+        available: Pixels,
+        cx: &Context<'_, Self>,
+    ) -> AnyElement {
+        let width = self
+            .dock
+            .width
+            .unwrap_or(available - px(452.))
+            .clamp(px(480.), available - px(360.));
+        let view = cx.entity();
+        let primary = div()
+            .size_full()
+            .min_w_0()
+            .overflow_hidden()
+            .on_prepaint(move |bounds, _, cx| {
+                if view.read(cx).dock.width != Some(bounds.size.width) {
+                    view.update(cx, |m, cx| {
+                        m.dock.width = Some(bounds.size.width);
+                        cx.notify();
+                    });
+                }
+            })
+            .child(left);
+        h_resizable("conversation-workbench")
+            .child(
+                resizable_panel()
+                    .size(width)
+                    .size_range(px(480.)..Pixels::MAX)
+                    .child(primary),
+            )
+            .child(
+                resizable_panel()
+                    .size(available - width)
+                    .size_range(px(360.)..px(960.))
+                    .child(right),
             )
             .into_any_element()
     }

@@ -17,10 +17,80 @@ use crate::{
 };
 
 impl MainView {
+    pub(in crate::app) fn ensure_final_proposal(
+        &mut self,
+        window: &Window,
+        cx: &Context<'_, Self>,
+    ) {
+        if !self.tab.workbench_open
+            || self.response_runs.preview_task.is_some()
+            || self.configuration.is_some()
+            || self.coding_agents.visible()
+        {
+            return;
+        }
+        let Some(run) = self
+            .tab
+            .id
+            .and_then(|tid| self.response_runs.run_for_conversation(tid))
+        else {
+            return;
+        };
+        let id = run.assistant_id();
+        if run.is_active()
+            || run.is_unsaved()
+            || self.dock.review.raw == Some(id)
+            || self.response_runs.control_tasks.contains_key(&id)
+        {
+            return;
+        }
+        let Some(controller) = run
+            .controller
+            .as_ref()
+            .filter(|ctrl| ctrl.is_workspace_review_for(id))
+        else {
+            return;
+        };
+        let Some(bench) = self.tab.workbench.as_ref().map(|w| w.read(cx)) else {
+            return;
+        };
+        let Some(path) = bench.pending_preview(id) else {
+            return;
+        };
+        if self
+            .dock
+            .review
+            .requested
+            .as_ref()
+            .is_some_and(|(msg, p)| *msg == id && p == path)
+            || bench.project_git().map(|v| v.0) != self.tab.composer.read(cx).workspace_root()
+            || run.conversation.workspace_root != self.tab.composer.read(cx).workspace_root()
+            || !controller
+                .recovered_workspace_paths()
+                .is_some_and(|paths| paths.iter().any(|p| p == path))
+        {
+            return;
+        }
+        let path = path.to_owned();
+        self.dock.review.requested = Some((id, path.clone()));
+        self.load_proposal(id, path, true, window, cx);
+    }
+
     pub(in crate::app) fn preview_workspace_change(
         &mut self,
         id: MessageId,
         path: String,
+        window: &Window,
+        cx: &Context<'_, Self>,
+    ) {
+        self.load_proposal(id, path, false, window, cx);
+    }
+
+    fn load_proposal(
+        &mut self,
+        id: MessageId,
+        path: String,
+        background: bool,
         window: &Window,
         cx: &Context<'_, Self>,
     ) {
@@ -36,7 +106,7 @@ impl MainView {
         }
         let generation = self.load_generation;
         self.response_runs.preview_task = Some(cx.spawn_in(window, async move |view, window| {
-            let result = controller.preview_workspace_change(path).await;
+            let result = controller.preview_workspace_change(path.clone()).await;
             _ = view.update_in(window, |main, window, cx| {
                 main.response_runs.preview_task = None;
                 if main.load_generation != generation
@@ -46,10 +116,25 @@ impl MainView {
                 {
                     return;
                 }
+                if background
+                    && (!main.tab.workbench_open
+                        || main
+                            .tab
+                            .workbench
+                            .as_ref()
+                            .and_then(|w| w.read(cx).pending_preview(id))
+                            != Some(path.as_str()))
+                {
+                    main.dock.review.requested = None;
+                    return;
+                }
                 match result {
-                    Ok(Some(change)) => {
+                    Ok(Some(change)) if change.path == path => {
                         let opening = !main.tab.workbench_open;
                         main.show_workspace_change(conversation, change, window, cx);
+                        if let Some(workbench) = &main.tab.workbench {
+                            workbench.update(cx, |b, _| b.own_preview(id, &path));
+                        }
                         if opening {
                             main.reveal_review_actions(id, window, cx);
                         }
@@ -63,7 +148,7 @@ impl MainView {
                             cx,
                         );
                     }
-                    Err(_) => {
+                    Ok(Some(_)) | Err(_) => {
                         window.push_notification(
                             Notification::new()
                                 .title("Couldn’t preview this edit")

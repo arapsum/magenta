@@ -36,6 +36,8 @@ impl AgentProvider for ReviewProvider {
 struct ReviewWorkspace {
     before_start: Mutex<Option<oneshot::Receiver<Result<(), WorkspaceError>>>>,
     staged_changes: bool,
+    proposed_path: Option<String>,
+    proposal: Option<AgentWorkspaceChange>,
     recovering: bool,
     unreadable: AtomicBool,
     fail_decision: AtomicBool,
@@ -96,6 +98,9 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
         path: String,
     ) -> WorkspaceFuture<Option<AgentWorkspaceChange>> {
         self.previews.lock().push(path.clone());
+        if let Some(change) = self.proposal.clone() {
+            return Box::pin(async move { Ok(Some(change)) });
+        }
         Box::pin(async move {
             Ok(Some(AgentWorkspaceChange {
                 call_id: String::new(),
@@ -107,6 +112,11 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
                 error: None,
             }))
         })
+    }
+
+    fn review_session_paths(&self, _: PathBuf, _: String) -> WorkspaceFuture<Option<Vec<String>>> {
+        let path = self.proposed_path.clone();
+        Box::pin(async move { Ok(path.map(|file| vec![file])) })
     }
 
     fn session_has_changes(&self, _: PathBuf, _: String) -> WorkspaceFuture<bool> {
@@ -126,12 +136,16 @@ impl WorkspaceSessionAccess for ReviewWorkspace {
 
     fn apply_session(&self, _: PathBuf, _: String) -> WorkspaceFuture<Vec<String>> {
         self.decisions.lock().push(WorkspaceReviewAction::Apply);
+        let file = self
+            .proposed_path
+            .clone()
+            .unwrap_or_else(|| "src/main.rs".into());
         let result = self.next_apply.lock().take();
         Box::pin(async move {
             if let Some(result) = result {
                 result.await.unwrap()?;
             }
-            Ok(vec!["src/main.rs".to_owned()])
+            Ok(vec![file])
         })
     }
 
@@ -184,18 +198,28 @@ impl AgentSessionStore for ReviewWorkspace {
     }
 }
 
-fn start_review(
-    cx: &mut TestAppContext,
+pub(super) fn pending_proposal(
+    root: PathBuf,
+    proposal: Option<AgentWorkspaceChange>,
+) -> magenta_application::PendingAgentGeneration {
+    pending_review(
+        Arc::new(TestPorts::default()),
+        Arc::new(ReviewWorkspace {
+            staged_changes: true,
+            proposal,
+            proposed_path: Some("src/search.rs".into()),
+            ..Default::default()
+        }),
+        root,
+    )
+}
+
+fn pending_review(
+    ports: Arc<TestPorts>,
     workspace: Arc<ReviewWorkspace>,
-) -> (TestWindow, Arc<TestPorts>) {
-    let ports = Arc::new(TestPorts::default());
-    ports
-        .settings
-        .lock()
-        .onboarding
-        .set_setup_acknowledged(true);
+    workspace_root: PathBuf,
+) -> magenta_application::PendingAgentGeneration {
     let mut conversation = page(THREAD.0).conversation;
-    let workspace_root = std::env::temp_dir();
     conversation.workspace_root = Some(workspace_root.clone());
     conversation.mode = ConversationMode::Agent;
     let message = |id, role, content: &str, status| Message {
@@ -231,14 +255,9 @@ fn start_review(
         assistant_sequence: MessageSequence(2),
         context_report: ContextBudgetReport::default(),
     });
-    let agent = RunWorkspaceAgent::new(
-        Arc::new(ReviewProvider),
-        ports.clone(),
-        workspace.clone(),
-        None,
-    )
-    .with_workspace_sessions(workspace.clone(), workspace);
-    let pending = agent
+    let agent = RunWorkspaceAgent::new(Arc::new(ReviewProvider), ports, workspace.clone(), None)
+        .with_workspace_sessions(workspace.clone(), workspace);
+    agent
         .execute(
             SendMessageInput {
                 target: SendTarget::Existing(THREAD),
@@ -251,7 +270,20 @@ fn start_review(
         )
         .now_or_never()
         .unwrap()
-        .unwrap();
+        .unwrap()
+}
+
+fn start_review(
+    cx: &mut TestAppContext,
+    workspace: Arc<ReviewWorkspace>,
+) -> (TestWindow, Arc<TestPorts>) {
+    let ports = Arc::new(TestPorts::default());
+    ports
+        .settings
+        .lock()
+        .onboarding
+        .set_setup_acknowledged(true);
+    let pending = pending_review(ports.clone(), workspace, std::env::temp_dir());
     let (window, view) = setup(cx, ports.clone());
     cx.run_until_parked();
     window
@@ -592,14 +624,21 @@ fn preview_a_recovered_edit_then_retry_only_the_decision_write(cx: &mut TestAppC
     assert_eq!(*workspace.previews.lock(), ["src/main.rs"]);
     view.read_with(cx, |main, cx| {
         assert!(main.tab.workbench_open);
-        assert!(main.sidebar.read(cx).is_collapsed());
+        assert!(!main.sidebar.read(cx).is_collapsed());
+        assert!(main.show_sidebar(px(1600.), cx));
+        assert!(!main.show_sidebar(px(1280.), cx));
         assert_eq!(main.tab.workbench.as_ref().unwrap().read(cx).tab_count(), 1);
     });
     let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let apply = visual.debug_bounds("workspace-review-primary").unwrap();
     let composer = visual.debug_bounds("prompt-input-content").unwrap();
-    assert!(apply.bottom() < composer.top());
+    assert!(
+        (apply.bottom() < composer.top() || apply.left() > composer.right())
+            && apply.size.height >= px(26.)
+            && apply.left() >= px(0.),
+        "decision {apply:?} composer {composer:?}"
+    );
     visual.simulate_click(apply.center(), gpui_kit::Modifiers::default());
     visual.run_until_parked();
     assert_eq!(*workspace.decisions.lock(), [WorkspaceReviewAction::Apply]);

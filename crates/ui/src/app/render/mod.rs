@@ -461,6 +461,14 @@ impl Render for MainView {
             });
         }
         self.sync_visible_changes(compact_workbench, window, cx);
+        if !compact_workbench {
+            self.ensure_final_proposal(window, cx);
+        }
+        self.sync_contextual_review(compact_workbench, cx);
+        let reading = !compact_workbench && self.focused_review(cx);
+        self.tab
+            .composer
+            .update(cx, |c, cx| c.set_review_dock(reading, cx));
         let content = self.conversation_content(compact_workbench, window, cx);
         self.render_frame(content, window, cx)
     }

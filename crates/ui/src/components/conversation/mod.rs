@@ -187,6 +187,7 @@ pub enum ConversationViewEvent {
     OpenAgentQuestion(MessageId),
     ResolveWorkspaceReview(MessageId, WorkspaceReviewAction),
     PreviewWorkspaceChange(MessageId, String),
+    RevealChange(MessageId, String, usize),
     SetBookmark(magenta_core::ConversationId, MessageId, bool),
     AskOnSide(String),
     QuoteReply(String),

@@ -315,7 +315,7 @@ fn switching_conversations_keeps_the_workbench_with_its_own_tab(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn collapsed_sidebar_workbench_fills_a_wide_window(cx: &mut TestAppContext) {
+fn contextual_workbench_fills_the_right_edge_of_a_wide_window(cx: &mut TestAppContext) {
     let ports = Arc::new(TestPorts::default());
     let (window, view) = setup_with_projects_at(cx, ports, size(px(2000.), px(800.)));
     cx.run_until_parked();
@@ -356,11 +356,10 @@ fn collapsed_sidebar_workbench_fills_a_wide_window(cx: &mut TestAppContext) {
     let workbench = visual
         .debug_bounds("agent-workbench")
         .expect("the code workbench should be rendered");
-    let right_gutter = px(2000.) - (workbench.origin.x + workbench.size.width);
-    assert!(
-        right_gutter <= px(16.),
-        "unexpected right gutter: {right_gutter:?}"
-    );
+    let composer = visual.debug_bounds("prompt-composer-surface").unwrap();
+    assert!(composer.right() <= workbench.left());
+    assert!(workbench.size.width > px(960.));
+    assert!((workbench.right() - px(2000.)).abs() <= px(1.));
 }
 
 #[gpui_kit::test]
@@ -620,7 +619,7 @@ fn navigation_restores_the_draft_project_and_deletion_clears_it(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn workbench_layout_reserves_space_for_the_visible_sidebar(cx: &mut TestAppContext) {
+fn contextual_files_keep_chat_on_the_left_with_either_sidebar_preference(cx: &mut TestAppContext) {
     let (window, view) = setup_with_projects_at(
         cx,
         Arc::new(TestPorts::default()),
@@ -631,7 +630,7 @@ fn workbench_layout_reserves_space_for_the_visible_sidebar(cx: &mut TestAppConte
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {
                 main.tab.workbench_open = true;
-                assert!(main.compact_workbench(window, cx));
+                assert!(!main.compact_workbench(window, cx));
                 cx.notify();
             });
         })
@@ -640,7 +639,13 @@ fn workbench_layout_reserves_space_for_the_visible_sidebar(cx: &mut TestAppConte
     visual.run_until_parked();
     let files = visual.debug_bounds("agent-workbench").unwrap();
     assert!(files.right() <= px(1050.));
-    assert!(visual.debug_bounds("prompt-composer-surface").is_none());
+    assert!(
+        visual
+            .debug_bounds("prompt-composer-surface")
+            .unwrap()
+            .right()
+            <= files.left()
+    );
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |main, cx| {

@@ -102,7 +102,48 @@ impl ConversationView {
                                 .tooltip("Copy code")
                         }),
                 )
-            });
+            })
+            .when_some(
+                self.context_change
+                    .as_ref()
+                    .filter(|(id, ..)| *id == message.id),
+                |v, (_, path, line)| {
+                    let target = path.clone();
+                    let line = *line;
+                    let chat = view.downgrade();
+                    let label = line.map_or_else(|| path.clone(), |n| format!("{path}:{n}"));
+                    v.child(visual::tabbable_button(
+                        Button::new(("review-source", message_id.0))
+                            .ghost()
+                            .self_start()
+                            .debug_selector(|| "review-source".into())
+                            .icon(Icon::new(gpui_kit::assets::IconName::FileText))
+                            .label(label)
+                            .text_color(cx.theme().magenta)
+                            .on_click(move |_, _, cx| {
+                                _ = chat.update(cx, |_, cx| {
+                                    let event = line.map_or_else(
+                                        || {
+                                            ConversationViewEvent::PreviewWorkspaceChange(
+                                                message_id,
+                                                target.clone(),
+                                            )
+                                        },
+                                        |n| {
+                                            ConversationViewEvent::RevealChange(
+                                                message_id,
+                                                target.clone(),
+                                                n,
+                                            )
+                                        },
+                                    );
+                                    cx.emit(event);
+                                });
+                            }),
+                        true,
+                    ))
+                },
+            );
         v_flex()
             .w_full()
             .gap(px(6.))

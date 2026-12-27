@@ -17,6 +17,7 @@ mod project_tasks;
 mod projects;
 mod prompts;
 mod render;
+mod review;
 mod review_inbox;
 mod rooms;
 mod runs;
@@ -370,7 +371,7 @@ impl MainView {
             task_store: services.task_store,
             coding_agents: coding_agents::Desk::default(),
             configuration: None,
-            dock: dock::Dock::default(),
+            dock: dock::Dock::new(cx),
             project_tasks: None,
             board_projects: std::collections::HashSet::new(),
             task_queue_windows: Vec::new(),
@@ -680,15 +681,14 @@ impl MainView {
                 ConversationViewEvent::ResolveWorkspaceReview(message_id, action) => {
                     main.resolve_workspace_review(*message_id, *action, window, cx);
                 }
+                ConversationViewEvent::RevealChange(id, path, line) => {
+                    main.reveal_change(*id, path, *line, window, cx);
+                }
                 ConversationViewEvent::PreviewWorkspaceChange(message_id, path) => {
                     main.preview_workspace_change(*message_id, path.clone(), window, cx);
                 }
-                ConversationViewEvent::AskOnSide(text) => {
-                    main.ask_on_side(text, window, cx);
-                }
-                ConversationViewEvent::QuoteReply(text) => {
-                    main.quote_reply(text, window, cx);
-                }
+                ConversationViewEvent::AskOnSide(text) => main.ask_on_side(text, window, cx),
+                ConversationViewEvent::QuoteReply(text) => main.quote_reply(text, window, cx),
                 ConversationViewEvent::CompareModels(text) => {
                     main.open_comparison(text.clone(), window, cx);
                 }
