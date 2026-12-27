@@ -7,6 +7,18 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
     project_tasks::bind_keys(cx);
     coding_agents::bind_keys(cx);
     configuration::bind_keys(cx);
+    bind_search(cx);
+    export::bind_keys(cx);
+    prompts::bind_keys(cx);
+    notes::bind_keys(cx);
+    activity::bind_keys(cx);
+    review_inbox::bind_keys(cx);
+    compare::bind_keys(cx);
+    temporary::bind_keys(cx);
+    thread_find::bind_keys(cx);
+}
+
+fn bind_search(cx: &mut Context<'_, MainView>) {
     let code_query = Some("ProjectCodeQuery > Input");
     cx.bind_keys([
         KeyBinding::new(OPEN_FINDER_KEY, OpenConversationFinder, None),
@@ -59,6 +71,16 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             Some("ConversationFinder"),
         ),
         KeyBinding::new(
+            "alt-down",
+            finder::FinderAction::NextMatch,
+            Some("ConversationFinder"),
+        ),
+        KeyBinding::new(
+            "alt-up",
+            finder::FinderAction::PreviousMatch,
+            Some("ConversationFinder"),
+        ),
+        KeyBinding::new(
             "up",
             finder::FinderAction::Previous,
             Some("ConversationFinder"),
@@ -88,12 +110,4 @@ pub(super) fn bind(cx: &mut Context<'_, MainView>) {
             Some("DeleteConversationDialog"),
         ),
     ]);
-    export::bind_keys(cx);
-    prompts::bind_keys(cx);
-    notes::bind_keys(cx);
-    activity::bind_keys(cx);
-    review_inbox::bind_keys(cx);
-    compare::bind_keys(cx);
-    temporary::bind_keys(cx);
-    thread_find::bind_keys(cx);
 }

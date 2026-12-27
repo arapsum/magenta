@@ -2,6 +2,8 @@ mod code;
 mod files;
 mod filters;
 mod idle;
+mod matches;
+pub(super) use matches::Matches;
 mod open_tabs;
 mod palette;
 mod projects;
@@ -28,6 +30,8 @@ pub(super) enum FinderScope {
 #[derive(Clone, Debug, PartialEq, Eq, gpui_kit::Action)]
 #[action(namespace = magenta, no_json)]
 pub enum FinderAction {
+    NextMatch,
+    PreviousMatch,
     Close,
     Next,
     Previous,
@@ -55,6 +59,7 @@ impl MainView {
         let generation = self.finder_search_generation;
         self.finder_search_task.take();
         let query = self.finder_input.read(cx).value().trim().to_owned();
+        self.finder_matches = Matches::default();
         self.finder_results.clear();
         self.finder_scroll.scroll_to_item(0);
         let scope = self.finder_scope;
@@ -87,6 +92,17 @@ impl MainView {
             return;
         }
 
+        self.search_history(scope, query, generation, window, cx);
+    }
+
+    fn search_history(
+        &mut self,
+        scope: FinderScope,
+        query: String,
+        generation: u64,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let (query, mut filter) = if scope == FinderScope::Chats {
             match filters::parse(&query) {
                 Ok(parsed) => parsed,
@@ -108,11 +124,35 @@ impl MainView {
                 .background_executor()
                 .timer(Duration::from_millis(if cfg!(test) { 0 } else { 120 }))
                 .await;
+            let scan = scope == FinderScope::Chats && !query.is_empty();
             let results = if scope == FinderScope::Bookmarks {
-                history.bookmarks(query, BOOKMARK_LIMIT + 1).await
+                history.bookmarks(query.clone(), BOOKMARK_LIMIT + 1).await
             } else {
-                history.search_filtered(query, filter, 30).await
+                history
+                    .search_filtered(query.clone(), filter.clone(), 30)
+                    .await
             };
+            let mut matches = Matches::default();
+            if scan && let Ok(rows) = &results {
+                matches.incomplete = rows.len() >= 30;
+                for row in rows.iter().filter(|row| row.message_id.is_some()) {
+                    if let Ok(mut hits) = history
+                        .find_filtered_messages(row.conversation_id, query.clone(), filter.clone())
+                        .await
+                        && !hits.is_empty()
+                    {
+                        if let Some(index) = hits
+                            .iter()
+                            .position(|m| Some(m.message_id) == row.message_id)
+                        {
+                            hits.rotate_left(index);
+                        }
+                        matches.rows.insert(row.conversation_id, hits);
+                    } else {
+                        matches.incomplete = true;
+                    }
+                }
+            }
             _ = view.update_in(window, |main, _, cx| {
                 if main.finder_search_generation != generation {
                     return;
@@ -121,6 +161,7 @@ impl MainView {
                 match results {
                     Ok(results) => {
                         main.finder_results = results;
+                        main.finder_matches = matches;
                         main.finder_search_status = FinderSearchStatus::Ready;
                     }
                     Err(error) => {
@@ -208,6 +249,7 @@ impl MainView {
         if count == 0 {
             return;
         }
+        self.finder_matches.index = 0;
         self.finder_selected = (self.finder_selected.cast_signed() + offset)
             .rem_euclid(count.cast_signed())
             .cast_unsigned();
@@ -270,7 +312,7 @@ impl MainView {
         }
         let matches = self.finder_rows(&query, cx);
         if let Some(row) = matches.get(self.finder_selected) {
-            self.select_finder_result(row.result.clone(), window, cx);
+            self.select_finder_result(self.finder_matches.target(row.result.clone()), window, cx);
         } else if self.offers_new_chat(cx) {
             self.new_chat_from_finder(window, cx);
         }
@@ -308,6 +350,8 @@ impl MainView {
         match action {
             FinderAction::Close if self.finder_saved.open => self.toggle_saved_searches(window, cx),
             FinderAction::Close => self.close_finder(window, cx),
+            FinderAction::NextMatch => self.step_match(true, cx),
+            FinderAction::PreviousMatch => self.step_match(false, cx),
             FinderAction::Next => self.move_finder_selection(1, cx),
             FinderAction::Previous => self.move_finder_selection(-1, cx),
             FinderAction::OpenBeside if self.finder_scope == FinderScope::Projects => {
@@ -340,6 +384,9 @@ impl MainView {
     }
 
     pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.finder_open.is_open() {
+            self.close_navigation_page(window, cx);
+        }
         if self.has_dialog()
             || self.close_requested.is_requested()
             || self.sidebar.read(cx).rename_is_open()
@@ -363,6 +410,7 @@ impl MainView {
         self.finder_scope = FinderScope::Chats;
         self.finder_scroll.scroll_to_item(0);
         self.finder_selected = 0;
+        self.finder_matches = Matches::default();
         self.finder_results.clear();
         self.finder_search_status = FinderSearchStatus::Idle;
         self.finder_input.update(cx, |input, cx| {
@@ -391,6 +439,7 @@ impl MainView {
         self.finder_selected = 0;
         self.finder_search_generation = self.finder_search_generation.wrapping_add(1);
         self.finder_search_task.take();
+        self.finder_matches = Matches::default();
         self.finder_results.clear();
         self.finder_search_status = FinderSearchStatus::Idle;
         self.finder_input.update(cx, |input, cx| {
@@ -398,7 +447,7 @@ impl MainView {
         });
         if let Some(return_focus) = self.finder_return_focus.take() {
             return_focus.focus(window, cx);
-        } else if self.show_sidebar(window.viewport_size().width, cx) {
+        } else if self.show_sidebar(Self::content_size(window).width, cx) {
             self.sidebar
                 .update(cx, |sidebar, cx| sidebar.focus_finder_launcher(window, cx));
         } else {
@@ -579,12 +628,21 @@ impl MainView {
                 let matches = self.finder_rows(&query, cx);
                 let count = matches.len();
                 (
-                    self.finder_results(&query, matches, view.clone(), cx),
+                    if self.finder_scope == FinderScope::Chats
+                        && width >= px(1050.)
+                        && count > 0
+                        && !query.is_empty()
+                    {
+                        self.search_page(width - Self::rail_width(width), matches, cx)
+                    } else {
+                        self.finder_results(&query, matches, view.clone(), cx)
+                    },
                     count,
                 )
             }
         };
         let popover = self.finder_popover(results, count, beside, width, cx);
+        let wide = width >= px(1050.) && self.finder_scope == FinderScope::Chats;
 
         div()
             .id("conversation-finder-overlay")
@@ -604,9 +662,10 @@ impl MainView {
                     .flex()
                     .items_start()
                     .justify_center()
-                    .pt(px(54.))
-                    .pb(px(12.))
-                    .px(px(10.))
+                    .when(wide, |v| {
+                        v.pt(titlebar::TITLE_BAR_HEIGHT).pl(Self::rail_width(width))
+                    })
+                    .when(!wide, |v| v.pt(px(54.)).pb(px(12.)).px(px(10.)))
                     .child(popover),
             )
             .into_any_element()

@@ -294,6 +294,15 @@ impl MainView {
             .h(px(452.))
             .max_h_full()
             .floating_panel(cx)
+            .when(
+                width >= px(1050.) && self.finder_scope == FinderScope::Chats,
+                |v| {
+                    v.max_w_full()
+                        .h_full()
+                        .rounded_none()
+                        .bg(cx.theme().background)
+                },
+            )
             .overflow_hidden()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.finder_header(width, cx))

@@ -1,3 +1,4 @@
+mod frame;
 mod recent;
 
 use crate::components::{
@@ -8,8 +9,19 @@ use crate::components::{
 use super::*;
 
 impl MainView {
-    pub(super) const SIDEBAR_MIN_WIDTH: gpui_kit::Pixels = px(696.);
+    pub(super) const SIDEBAR_MIN_WIDTH: gpui_kit::Pixels = px(760.);
     pub(super) const WORKBENCH_SPLIT_WIDTH: gpui_kit::Pixels = px(920.);
+
+    // The viewport includes the client-owned shadow on floating Linux
+    // windows. The title bar, split and dock all lay out inside that frame.
+    pub(super) fn content_size(window: &Window) -> gpui_kit::Size<gpui_kit::Pixels> {
+        let insets = gpui_kit::component::window_paddings(window);
+        let size = window.viewport_size();
+        gpui_kit::size(
+            size.width - insets.left - insets.right,
+            size.height - insets.top - insets.bottom,
+        )
+    }
 
     fn titlebar_controls(&self, width: gpui_kit::Pixels, cx: &Context<'_, Self>) -> AnyElement {
         h_flex()

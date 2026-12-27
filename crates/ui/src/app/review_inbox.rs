@@ -76,7 +76,11 @@ impl MainView {
             .map(|item| item.target)
     }
 
-    fn close_review_inbox(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(in crate::app) fn close_review_inbox(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         if let Some(inbox) = self.review_inbox.take() {
             inbox
                 .return_focus

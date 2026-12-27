@@ -9,6 +9,11 @@ impl MainView {
         cx: &Context<'_, Self>,
     ) -> AnyElement {
         let FinderRow { result, updated } = row;
+        let result = if selected {
+            self.finder_matches.target(result)
+        } else {
+            result
+        };
         let (prefix, id) = match (self.finder_scope, result.message_id) {
             (FinderScope::Bookmarks, Some(message)) => ("finder-bookmark", message.0),
             _ => ("finder-conversation", result.conversation_id.0),
