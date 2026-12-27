@@ -298,8 +298,9 @@ impl PromptComposer {
                                 .is_none_or(|e| v.supported_efforts.contains(e)))
                 })
             });
+        let selected = self.picker_selection_name();
         let action = if !tall {
-            "Confirm".to_owned()
+            selected.map_or_else(|| "Confirm".to_owned(), |name| format!("Use {name}"))
         } else if picker.automatic {
             "Use Automatic".into()
         } else if let Some(e) = &picker.effort {
@@ -335,7 +336,13 @@ impl PromptComposer {
                         .debug_selector(|| "model-confirm".into())
                         .primary()
                         .disabled(!valid)
-                        .label(action)
+                        .accessibility_label(selected.map_or_else(
+                            || action.clone(),
+                            |name| format!("Confirm {name} for the next reply"),
+                        ))
+                        .tooltip(action.clone())
+                        .min_w_0()
+                        .child(div().min_w_0().truncate().child(action))
                         .h(px(if tall { 46. } else { 34. }))
                         .on_click(move |_, w, cx| {
                             if target.update(cx, Self::confirm_choice).unwrap_or(false) {
@@ -349,6 +356,18 @@ impl PromptComposer {
             )
             .into_any_element()
     }
+    fn picker_selection_name(&self) -> Option<&str> {
+        if self.model_picker.automatic {
+            Some("Automatic")
+        } else {
+            self.model_picker
+                .pending
+                .as_ref()
+                .or(self.model.as_ref())
+                .map(|m| m.display_name.as_str())
+        }
+    }
+
     fn model_picker_list(
         &self,
         view: &Entity<Self>,
@@ -363,6 +382,7 @@ impl PromptComposer {
         // Name the highlighted result separately from the confirmed selection.
         let count = options.len();
         let empty = options.is_empty();
+        let selected = self.picker_selection_name();
         let label: SharedString = match active.filter(|_| focused) {
             Some(index) => {
                 let name = match options[index] {
@@ -370,8 +390,9 @@ impl PromptComposer {
                     ModelOption::Catalog(m) | ModelOption::Unavailable(m) => &m.display_name,
                 };
                 format!(
-                    "Search models by name or ID, {name}, {} of {count}",
-                    index + 1
+                    "Search models by name or ID. Highlighted {name}, {} of {count}. Enter selects it. {}",
+                    index + 1,
+                    selected.map_or_else(String::new, |target| format!("Current choice is {target}."))
                 )
                 .into()
             }
@@ -397,7 +418,10 @@ impl PromptComposer {
             .when(empty, |list| {
                 list.child(picker_empty(
                     "No matching models",
-                    "Try a different name or model ID.",
+                    selected.map_or_else(
+                        || SharedString::from("Try a different name or model ID."),
+                        |name| format!("{name} remains selected.").into(),
+                    ),
                     cx,
                 ))
             })
@@ -646,7 +670,11 @@ fn effort_button(
         })
 }
 
-fn picker_empty(title: &'static str, detail: &'static str, cx: &App) -> impl IntoElement {
+fn picker_empty(
+    title: &'static str,
+    detail: impl Into<SharedString>,
+    cx: &App,
+) -> impl IntoElement {
     v_flex()
         .id("prompt-model-picker-empty")
         .debug_selector(|| "prompt-model-picker-empty".into())
@@ -660,6 +688,6 @@ fn picker_empty(title: &'static str, detail: &'static str, cx: &App) -> impl Int
             div()
                 .text_size(px(12.))
                 .text_color(cx.theme().muted_foreground)
-                .child(detail),
+                .child(detail.into()),
         )
 }

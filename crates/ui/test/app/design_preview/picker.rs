@@ -65,5 +65,12 @@ fn export_picker_previews() {
                 .unwrap();
         }
         save(&mut cx, handle, &format!("{name}-model-picker"));
+        if name == "compact" {
+            for (key, label) in [("down", "highlight"), ("enter", "selection")] {
+                cx.update_window(handle.into(), |_, w, cx| w.press(key, cx))
+                    .unwrap();
+                save(&mut cx, handle, &format!("compact-model-{label}"));
+            }
+        }
     }
 }

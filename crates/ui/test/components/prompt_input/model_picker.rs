@@ -122,6 +122,75 @@ fn compact_search_shows_both_matches_and_cancel_keeps_the_current_model(cx: &mut
 }
 
 #[gpui_kit::test]
+fn model_confirmation_names_the_staged_choice_even_after_search_changes(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(374.), px(480.)), PromptComposer::new);
+    window
+        .update(cx, |composer, window, cx| {
+            let first = model("terra", EffortLevel::Low);
+            composer.set_models(
+                vec![first.clone(), model("terra-mini", EffortLevel::High)],
+                cx,
+            );
+            composer.select_model(first, cx);
+            composer.insert_prompt("Keep this draft", window, cx);
+            composer.focus_model_selector(window, cx);
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    for (stage, filter_out, expected) in [
+        (false, false, "terra"),
+        (true, true, "terra"),
+        (true, false, "terra-mini"),
+    ] {
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        visual.simulate_input("terra");
+        visual.simulate_keystrokes("down");
+        visual.run_until_parked();
+        visual.update(|w, _| {
+            assert_eq!(
+                w.find("model-confirm").label(),
+                Some("Confirm terra for the next reply")
+            );
+        });
+        if stage {
+            visual.simulate_keystrokes("enter");
+            visual.run_until_parked();
+            visual.update(|w, _| {
+                assert_eq!(
+                    w.find("model-confirm").label(),
+                    Some("Confirm terra-mini for the next reply")
+                );
+            });
+        }
+        if filter_out {
+            // A new search discards an ineligible preview. Confirm names
+            // the retained selection even when no result matches.
+            visual.simulate_keystrokes(SELECT_ALL);
+            visual.simulate_input("nebula");
+            visual.run_until_parked();
+            assert!(visual.debug_bounds("prompt-model-picker-empty").is_some());
+            visual.update(|w, _| {
+                assert_eq!(
+                    w.find("model-confirm").label(),
+                    Some("Confirm terra for the next reply")
+                );
+            });
+        }
+        visual.simulate_keystrokes("ctrl-enter");
+        visual.run_until_parked();
+        window
+            .update(&mut visual, |composer, _, cx| {
+                assert_eq!(composer.model.as_ref().unwrap().id.0, expected);
+                assert_eq!(composer.prompt_text(cx), "Keep this draft");
+            })
+            .unwrap();
+    }
+}
+
+#[gpui_kit::test]
 fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(374.), px(480.)), PromptComposer::new);
