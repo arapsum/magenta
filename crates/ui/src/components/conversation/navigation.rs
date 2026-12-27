@@ -20,7 +20,7 @@ impl PromptRail {
     pub(super) fn new(window: &mut Window, cx: &mut Context<'_, ConversationView>) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
         cx.on_focus(&focus, window, |view, _, cx| {
-            let index = view.visible_prompt();
+            let index = view.visible_prompt().unwrap_or(0);
             let target = view.page_questions().nth(index).map(|(m, _)| m.id);
             view.prompts.cursor = target;
             view.prompts.scroll.scroll_to_item(index);
@@ -88,12 +88,16 @@ impl ConversationView {
             .rposition(|item| item.message.role == MessageRole::User)
     }
 
-    fn visible_prompt(&self) -> usize {
-        self.messages
-            .iter()
-            .take(self.visible_question_row().unwrap_or(0))
-            .filter(|r| r.message.role == MessageRole::User)
-            .count()
+    fn visible_prompt(&self) -> Option<usize> {
+        // The first mark is a keyboard destination, but it isn't selected
+        // while the reader is still above the first question on this page.
+        let row = self.visible_question_row()?;
+        Some(
+            self.messages[..row]
+                .iter()
+                .filter(|r| r.message.role == MessageRole::User)
+                .count(),
+        )
     }
 
     /// A scroll burst only needs one outstanding wake-up. No clock runs at rest.
@@ -103,7 +107,9 @@ impl ConversationView {
         }
         self.prompts.last_scroll = Some(cx.background_executor().now());
         if !self.prompts.inside && self.prompts.cursor.is_none() {
-            self.prompts.scroll.scroll_to_item(self.visible_prompt());
+            self.prompts
+                .scroll
+                .scroll_to_item(self.visible_prompt().unwrap_or(0));
         }
         if self.prompts.fade.is_some() {
             return;
@@ -160,7 +166,8 @@ impl ConversationView {
         let index = self
             .page_questions()
             .position(|(m, _)| Some(m.id) == self.prompts.cursor)
-            .unwrap_or_else(|| self.visible_prompt());
+            .or_else(|| self.visible_prompt())
+            .unwrap_or(0);
         let key = event.keystroke.key.as_str();
         let next = match key {
             "up" => index.saturating_sub(1),
@@ -230,7 +237,11 @@ impl ConversationView {
             state
                 .cursor
                 .filter(|id| self.match_author(*id) == Some(MessageRole::User))
-                .or_else(|| self.page_questions().nth(active).map(|(m, _)| m.id))
+                .or_else(|| {
+                    self.page_questions()
+                        .nth(active.unwrap_or(0))
+                        .map(|(m, _)| m.id)
+                })
         } else {
             None
         };
@@ -288,7 +299,7 @@ impl ConversationView {
                 rail = rail.child(prompt_mark(
                     id,
                     name,
-                    index == active,
+                    Some(index) == active,
                     highlighted,
                     cursor == Some(id),
                     cx,

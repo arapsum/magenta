@@ -422,6 +422,7 @@ fn question_shortcut_starts_at_the_scrolled_turn_before_any_jump(cx: &mut TestAp
 
 #[gpui_kit::test]
 fn question_shortcut_reaches_the_first_prompt_after_a_leading_reply(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
     let mut thread = turns(1);
     thread.page.messages = vec![
         stored_message(
@@ -444,9 +445,19 @@ fn question_shortcut_reaches_the_first_prompt_after_a_leading_reply(cx: &mut Tes
         conversation.update(cx, |thread, cx| thread.scroll_to_message(MessageId(1), cx));
     });
     visual.run_until_parked();
+    let assert_marks = |visual: &mut VisualTestContext, selected| {
+        visual.update(|w, cx| {
+            w.hover("prompt-rail", cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(("prompt-mark", 2_u64)).selected(), Some(selected));
+            assert_eq!(w.find(("prompt-mark", 4_u64)).selected(), Some(false));
+        });
+    };
+    assert_marks(&mut visual, false);
     visual.simulate_keystrokes("alt-pagedown");
     visual.run_until_parked();
     assert!(visual.debug_bounds("current-question-2").is_some());
+    assert_marks(&mut visual, true);
     view.read_with(&visual, |main, app| {
         assert_eq!(main.tab.composer.read(app).prompt_text(app), "Keep me");
     });
