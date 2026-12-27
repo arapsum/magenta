@@ -393,7 +393,7 @@ impl MainView {
         let b = Button::new(("review-inbox-message", id))
             .debug_selector(move || format!("review-inbox-message-{id}"))
             .accessibility_label(format!("{title} · {origin} · {}", item.label()))
-            .tooltip(item.with_workspace(origin.clone()))
+            .tooltip(item.with_operation(origin.clone()))
             .ghost()
             .w_full()
             .flex_none()
@@ -594,7 +594,7 @@ impl MainView {
             .label(action)
             .accessibility_label(format!(
                 "{action} · {}",
-                item.with_workspace(item.origin(items, self.sidebar.read(cx).projects()))
+                item.with_operation(item.origin(items, self.sidebar.read(cx).projects()))
             ))
             .on_click(cx.listener(move |m, _, w, cx| m.open_review_target(target, w, cx)));
         v_flex()

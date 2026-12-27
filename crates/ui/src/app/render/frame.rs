@@ -400,10 +400,17 @@ impl MainView {
                     runs::ReviewState::PendingEdits => format!("{count} in review"),
                     state => state.label().to_owned(),
                 };
+                let mut title = item.activity_label(&activity, self.sidebar.read(cx).projects());
+                if matches!(
+                    item.state,
+                    runs::ReviewState::Running | runs::ReviewState::PendingEdits
+                ) {
+                    title = format!("{count} · {title}");
+                }
                 Some((
                     status,
                     item.target,
-                    item.activity_label(&activity, self.sidebar.read(cx).projects()),
+                    title,
                     item.state == runs::ReviewState::Running,
                 ))
             })
@@ -425,7 +432,8 @@ impl MainView {
                             .role(gpui_kit::Role::Status)
                             .aria_label(title)
                             .text_color(color)
-                            .max_w(px(128.))
+                            .text_size(px(13.))
+                            .max_w(px(152.))
                             .truncate()
                             .child(status),
                     );

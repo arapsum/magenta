@@ -58,6 +58,12 @@ impl ReviewState {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ReviewOperation<'a> {
+    File(&'a str, &'a str),
+    Command(&'a str),
+}
+
 pub(in crate::app) struct ReviewItem<'a> {
     pub(in crate::app) target: ReviewTarget,
     pub(in crate::app) state: ReviewState,
@@ -66,7 +72,7 @@ pub(in crate::app) struct ReviewItem<'a> {
     provider: &'a str,
     also_unsaved: bool,
     question: Option<&'a AgentOwnerQuestion>,
-    workspace: Option<(&'a str, &'a str)>,
+    operation: Option<ReviewOperation<'a>>,
     created_at: Timestamp,
 }
 
@@ -111,22 +117,24 @@ impl ReviewItem<'_> {
     ) -> String {
         format!(
             "{} · {} · {}",
-            self.with_workspace(self.state.label().to_owned()),
+            self.with_operation(self.state.label().to_owned()),
             self.origin(items, projects),
             self.title
         )
     }
 
-    pub(in crate::app) fn with_workspace(&self, label: String) -> String {
-        if let Some((tool, path)) = self.workspace {
-            format!("{tool} · {path} · {label}")
-        } else {
-            label
+    pub(in crate::app) fn with_operation(&self, label: String) -> String {
+        match self.operation {
+            Some(ReviewOperation::File(tool, path)) => format!("{tool} · {path} · {label}"),
+            Some(ReviewOperation::Command(program)) => {
+                format!("{program} · #{} · {label}", self.target.message.0)
+            }
+            None => label,
         }
     }
 
     pub(in crate::app) fn label(&self) -> String {
-        self.with_workspace(self.status_label())
+        self.with_operation(self.status_label())
     }
 
     pub(in crate::app) fn status_label(&self) -> String {
@@ -209,6 +217,34 @@ impl ResponseRunCoordinator {
             .map(|(conversation, _)| *conversation)
     }
 
+    fn review_operation<'a>(&'a self, run: &'a ResponseRun) -> Option<ReviewOperation<'a>> {
+        let (_, request) = run.pending_approval.as_ref()?;
+        match &request.subject {
+            magenta_core::AgentApprovalSubject::Workspace { path, .. } => {
+                Some(ReviewOperation::File(&request.tool_name, path))
+            }
+            magenta_core::AgentApprovalSubject::Command(cmd) => {
+                // When another permission competes for the same project, use a
+                // stable request number. Command arguments stay in the review.
+                self.runs
+                    .values()
+                    .any(|other| {
+                        other.assistant_id() != run.assistant_id()
+                            && other.pending_approval.is_some()
+                            && other.conversation.workspace_root == run.conversation.workspace_root
+                    })
+                    .then(|| {
+                        ReviewOperation::Command(
+                            Path::new(&cmd.program)
+                                .file_name()
+                                .and_then(std::ffi::OsStr::to_str)
+                                .unwrap_or("Command"),
+                        )
+                    })
+            }
+        }
+    }
+
     pub(in crate::app) fn inbox_items(&self) -> Vec<ReviewItem<'_>> {
         let active = self.runs.values().filter_map(|run| {
             let state = run.inbox_state()?;
@@ -220,14 +256,7 @@ impl ResponseRunCoordinator {
                 project: run.conversation.workspace_root.as_deref(),
                 also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
                 question: run.owner_question(),
-                workspace: run.pending_approval.as_ref().and_then(|(_, request)| {
-                    match &request.subject {
-                        magenta_core::AgentApprovalSubject::Workspace { path, .. } => {
-                            Some((request.tool_name.as_str(), path.as_str()))
-                        }
-                        magenta_core::AgentApprovalSubject::Command(_) => None,
-                    }
-                }),
+                operation: self.review_operation(run),
                 created_at: run.assistant.created_at,
             })
         });
@@ -247,7 +276,7 @@ impl ResponseRunCoordinator {
                 project: queued.conversation.workspace_root.as_deref(),
                 also_unsaved: false,
                 question: None,
-                workspace: None,
+                operation: None,
                 created_at: queued.assistant.created_at,
             });
         let mut items = active.chain(waiting).collect::<Vec<_>>();

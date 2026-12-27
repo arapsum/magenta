@@ -73,6 +73,19 @@ impl MainView {
         };
         // Never transfer Enter from a disappeared row or detail to a
         // different request. Keep Escape and Tab inside the inbox.
+        let available = |target: ReviewTarget| {
+            self.response_runs
+                .run_for_message(target.message)
+                .is_some_and(|run| run.review_target() == target && run.inbox_state().is_some())
+        };
+        // Release the entry handle before Close inherits it. A deliberate
+        // Tab back to Close must still work on the next frame.
+        let lost_entry = inbox
+            .initial_target
+            .is_some_and(|target| !available(target));
+        if lost_entry {
+            inbox.initial_target = None;
+        }
         let expired_row = inbox.message_focus.iter().any(|(&id, handle)| {
             handle.is_focused(window)
                 && self
@@ -81,19 +94,14 @@ impl MainView {
                     .is_none_or(|run| run.inbox_state().is_none())
         });
         if expired_row
+            || (lost_entry && !inbox.resolved && inbox.entry_focus.is_focused(window))
             || (inbox.detail_focus.is_focused(window)
                 && (Self::content_size(window).width < px(1150.)
                     || inbox.resolved
                     || !inbox
                         .selected
                         .or(inbox.initial_target)
-                        .is_some_and(|target| {
-                            self.response_runs
-                                .run_for_message(target.message)
-                                .is_some_and(|run| {
-                                    run.review_target() == target && run.inbox_state().is_some()
-                                })
-                        })))
+                        .is_some_and(available)))
         {
             inbox.focus.focus(window, cx);
         }

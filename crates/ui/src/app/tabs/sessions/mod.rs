@@ -346,7 +346,7 @@ impl MainView {
                 continue;
             }
             rows.push(SessionRow {
-                title: self.session_title(id, item.title, cx),
+                title: item.with_operation(self.session_title(id, item.title, cx)),
                 project: item.project.map(std::path::Path::to_owned),
                 target: if item.state == ReviewState::Waiting {
                     SessionTarget::Conversation(id)
