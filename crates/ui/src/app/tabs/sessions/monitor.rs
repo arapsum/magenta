@@ -5,7 +5,7 @@ use gpui_kit::component::Disableable as _;
 
 // Labels and cells share the same shrinking columns beside the fixed reader.
 fn monitor_columns(
-    project: impl IntoElement,
+    project: gpui_kit::SharedString,
     conversation: impl IntoElement,
     activity: impl IntoElement,
     status: impl IntoElement,
@@ -18,7 +18,11 @@ fn monitor_columns(
         .child(
             column()
                 .max_w(px(174.))
-                .text_ellipsis_start()
+                // A multi-component label starts with the part that distinguishes
+                // otherwise identical folders. Single folder names often differ at the end.
+                .when(!project.contains(std::path::MAIN_SEPARATOR), |cell| {
+                    cell.text_ellipsis_start()
+                })
                 .child(project),
         )
         // Reserve room for the provider mark and the action that needs
@@ -203,9 +207,14 @@ impl MainView {
                     .child(header)
                     .when_some(board.notice.clone(), gpui_kit::ParentElement::child)
                     .child(
-                        monitor_columns("Project", "Conversation", "Latest activity", "Status")
-                            .px(px(22.))
-                            .text_color(cx.theme().muted_foreground),
+                        monitor_columns(
+                            "Project".into(),
+                            "Conversation",
+                            "Latest activity",
+                            "Status",
+                        )
+                        .px(px(22.))
+                        .text_color(cx.theme().muted_foreground),
                     )
                     .child(list),
             )

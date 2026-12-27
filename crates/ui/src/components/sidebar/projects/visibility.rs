@@ -34,13 +34,14 @@ impl SidebarView {
                 shown.push(project);
             }
         }
+        let peers = matching_folders(projects);
         let mut lists = v_flex().w_full().gap(px(3.));
         if focused.is_some() {
             lists = lists
                 .children(
                     shown
                         .iter()
-                        .map(|project| self.project_tree(project, activities, view, cx)),
+                        .map(|project| self.project_tree(project, &peers, activities, view, cx)),
                 )
                 .when(shown.is_empty(), |list| {
                     list.child(
@@ -57,10 +58,11 @@ impl SidebarView {
                 shown
                     .iter()
                     .filter(|project| self.project_is_pinned(&project.root))
-                    .map(|project| self.project_tree(project, activities, view, cx)),
+                    .map(|project| self.project_tree(project, &peers, activities, view, cx)),
             );
             for group in &self.project_sidebar.organization.groups {
-                lists = lists.child(self.project_group_tree(group, &shown, activities, view, cx));
+                lists = lists
+                    .child(self.project_group_tree(group, &shown, &peers, activities, view, cx));
             }
             lists = lists.children(
                 shown
@@ -69,7 +71,7 @@ impl SidebarView {
                         !self.project_is_pinned(&project.root)
                             && self.project_group(&project.root).is_none()
                     })
-                    .map(|project| self.project_tree(project, activities, view, cx)),
+                    .map(|project| self.project_tree(project, &peers, activities, view, cx)),
             );
         }
         lists
@@ -91,11 +93,9 @@ impl SidebarView {
                                     "Active hidden projects"
                                 }),
                         )
-                        .children(
-                            active_elsewhere
-                                .iter()
-                                .map(|project| self.project_tree(project, activities, view, cx)),
-                        ),
+                        .children(active_elsewhere.iter().map(|project| {
+                            self.project_tree(project, &peers, activities, view, cx)
+                        })),
                 )
             })
             .when(focused.is_none() && !hidden.is_empty(), |lists| {

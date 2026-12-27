@@ -72,6 +72,24 @@ fn click_site_action(visual: &mut VisualTestContext, label: &str) {
     click_menu_item(visual, label);
 }
 
+#[test]
+fn only_matching_project_names_need_suffixes() {
+    for count in [100, 500] {
+        let mut projects: Vec<_> = (0..count)
+            .map(|n| project(&format!("/work/{n}"), &format!("Folder {n}")))
+            .collect();
+        assert!(super::super::projects::matching_folders(&projects).is_empty());
+        projects.extend([
+            project("/work/first/api", "Service"),
+            project("/work/second/api", "Service"),
+            project("/work/third/api", "Service"),
+        ]);
+        let peers = super::super::projects::matching_folders(&projects);
+        assert_eq!(peers.len(), 1);
+        assert_eq!(peers["Service"].len(), 3);
+    }
+}
+
 #[gpui_kit::test]
 fn matching_project_names_keep_each_disclosure_on_its_own_folder(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);

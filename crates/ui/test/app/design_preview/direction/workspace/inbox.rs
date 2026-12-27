@@ -34,6 +34,43 @@ fn populate_projects(
     m.open_review_inbox(w, cx);
 }
 
+#[test]
+#[ignore = "Long matching project folders in the session monitor"]
+fn export_matching_project_previews() {
+    for (width, mode, name) in [
+        (1160., AppearanceMode::Light, "Sessions-paths-edge"),
+        (1200., AppearanceMode::Dark, "Sessions-paths-laptop"),
+        (1600., AppearanceMode::Light, "Sessions-paths-wide"),
+    ] {
+        let (mut cx, h, view) = preview(mode, (width, 800.), false);
+        let root = tempfile::tempdir().unwrap();
+        cx.update_window(h.into(), |_, w, cx| {
+            view.update(cx, |main, cx| {
+                populate_projects(
+                    main,
+                    root.path(),
+                    [
+                        (301, "first/magenta-service-integration-east"),
+                        (302, "second/magenta-service-integration-east"),
+                    ],
+                    w,
+                    cx,
+                );
+            });
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(h.into(), |_, w, cx| {
+            w.press("escape", cx);
+            view.update(cx, |main, cx| {
+                main.on_tab_action(crate::app::tabs::TabAction::SessionBoard, w, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, h, name);
+    }
+}
+
 pub(super) fn capture() {
     use AppearanceMode::{Dark, Light};
     for (width, mode, inbox, sessions) in [

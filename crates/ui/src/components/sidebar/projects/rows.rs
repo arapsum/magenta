@@ -7,6 +7,7 @@ impl SidebarView {
     pub(super) fn project_tree(
         &self,
         project: &Project,
+        peers: &HashMap<&str, Vec<&Path>>,
         activities: &HashMap<&Path, ProjectActivity>,
         view: &Entity<Self>,
         cx: &App,
@@ -24,7 +25,7 @@ impl SidebarView {
             .as_ref()
             .filter(|edit| matches!(&edit.target, ProjectEditTarget::DisplayName(root) if *root == project.root))
             .map_or_else(
-                || self.project_row(project, activity, !conversations.is_empty(), view, cx),
+                || self.project_row(project, Self::row_name(project, peers), activity, !conversations.is_empty(), view, cx),
                 |edit| div().pl(px(22.)).child(self.project_editor(edit, view, cx)).into_any_element(),
             );
         v_flex()
@@ -49,18 +50,11 @@ impl SidebarView {
             .into_any_element()
     }
 
-    fn row_name(&self, project: &Project) -> String {
-        let colliding = self.projects.iter().filter(|other| {
-            let name = self
-                .project_preferences(&other.root)
-                .and_then(|prefs| prefs.display_name.as_ref())
-                .unwrap_or(&other.name);
-            *name == project.name && other.root != project.root
-        });
-        if colliding.clone().next().is_none() {
+    fn row_name(project: &Project, peers: &HashMap<&str, Vec<&Path>>) -> String {
+        let Some(roots) = peers.get(project.name.as_str()) else {
             return project.name.clone();
-        }
-        let suffix = project_suffix(&project.root, &colliding.map(|other| other.root.as_path()));
+        };
+        let suffix = project_suffix(&project.root, &roots.iter().copied());
         if project
             .root
             .file_name()
@@ -75,6 +69,7 @@ impl SidebarView {
     fn project_row(
         &self,
         project: &Project,
+        name: String,
         activity: ProjectActivity,
         has_conversations: bool,
         view: &Entity<Self>,
@@ -89,7 +84,6 @@ impl SidebarView {
         )]
         let group_name: SharedString = format!("project-row-{:?}", project.root.as_os_str()).into();
         let debug_root = project.root.clone();
-        let name = self.row_name(project);
         let active_background = cx.theme().sidebar_accent;
         let hover_background = visual::row_hover(emphasized, cx);
 

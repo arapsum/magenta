@@ -18,6 +18,21 @@ use state::ProjectEditTarget;
 
 use super::*;
 
+/// Index the already resolved display names once. Unique names need no
+/// suffix or per-project vector, even in a large expanded tree.
+pub(super) fn matching_folders(projects: &[Project]) -> HashMap<&str, Vec<&Path>> {
+    let mut seen = HashMap::with_capacity(projects.len());
+    let mut peers = HashMap::new();
+    for project in projects {
+        let name = project.name.as_str();
+        let root = project.root.as_path();
+        if let Some(first) = seen.insert(name, root) {
+            peers.entry(name).or_insert_with(|| vec![first]).push(root);
+        }
+    }
+    peers
+}
+
 impl SidebarView {
     pub(super) fn render_projects(&self, view: &Entity<Self>, cx: &App) -> AnyElement {
         let can_add = crate::settings::active_backend(cx).supports_projects();
@@ -200,6 +215,7 @@ impl SidebarView {
         &self,
         group: &ProjectGroup,
         projects: &[&Project],
+        peers: &HashMap<&str, Vec<&Path>>,
         activities: &HashMap<&Path, ProjectActivity>,
         view: &Entity<Self>,
         cx: &App,
@@ -238,11 +254,9 @@ impl SidebarView {
                         .pl(px(6.))
                         .border_l_1()
                         .border_color(cx.theme().sidebar_border.opacity(0.72))
-                        .children(
-                            members
-                                .into_iter()
-                                .map(|project| self.project_tree(project, activities, view, cx)),
-                        ),
+                        .children(members.into_iter().map(|project| {
+                            self.project_tree(project, peers, activities, view, cx)
+                        })),
                 )
             })
             .into_any_element()
