@@ -1,25 +1,127 @@
 # Magenta desktop design
 
-A chat can start with a question, grow into a project and open beside code.
-The same three places should stay recognizable throughout that sequence.
+## Workspace layout
 
-- **Left edge** — Search, start a chat, review work and return to a project.
-  The account and sidebar toggle stay visible as history scrolls.
-- **Top edge** — Switch conversations on the left. Open a temporary chat,
-  jump to a question, check notes or split the workspace on the right.
-  On a crowded title bar, the question list moves into the tabs menu.
-  Notes and temporary chat shrink to icons before moving into that menu.
-  Below 696 px the tab menu also offers **Search chats** and **Account
-  and settings**. Widening the window restores the previous sidebar state.
-- **Reading column** — Type above the tools. The model, effort and send
-  action keep their positions when typing begins. A starter fills a draft
-  for review. Attaching a folder reveals its name, files and changes.
+One 52 px native title bar spans the workspace at desktop sizes. The
+Magenta mark, sidebar toggle, provider tabs, activity and temporary chat
+live there. Keep a drag region between the tabs and the window actions.
+The platform owns the button layout and decoration mode. Fullscreen and
+server-decorated windows keep application actions without duplicate buttons.
+
+With the project tree open, the 296 px navigation column also holds the
+less frequent routes in its footer. A disclosure changes which chats are
+visible. Only an explicit project choice changes the draft destination.
+When the tree gives way to the 54 px rail, a compact project picker and
+the known branch can use space in the bar. In a single pane the tab list
+keeps navigation and window actions accessible. Check the transitions at
+720, 920 and 1300 px in both directions. Measure the space inside the
+client frame. A floating Linux window can lose 20 px on each side to
+its shadow. In the narrowest windows keep the active tab, its menu and
+the drag region. Move New tab, Split conversations and Close tab into
+the menu first. A short stack keeps both pane headers and the focused
+composer. F6 switches sides without transferring draft ownership.
+The compact menu uses the same Split conversations or Exit split view
+command as the wide header. Dragging the title bar keeps the insertion
+point in the focused field.
+
+Use the three-column board mark for project tasks and the layers mark
+for sessions. Combine a background run’s status, project, provider and
+conversation title in its tooltip and accessible name. Use the provider
+saved on the reply, even if the selected account has since changed.
+When two folders share a name, keep the shortest distinguishing suffix
+in activity, the inbox and task-plan rows. Focus and preview the same
+request on entry. Leave 4 px inside the scrolling list for the ring.
+When the inbox changes layout at 1150 px, keep focus on the same
+message or project and task. Include pending plans in the attention
+count and give them the same navigation cue as permission requests.
+For recovered work, the saved reply supplies the model label and
+icon in the inbox, session monitor and expanded review.
+
+### Reading, review and action ownership
+
+- A new conversation has an 836 px composer at full size. Follow-ups and
+  messages share a 753 px measure. Fit the question to its contents on
+  the right and group reply metadata, Markdown and code on the left.
+  Centre the column inside its chat pane, including beside project tools.
+  Show the originating model when known. Keep Markdown headings available
+  through **More reply actions → Jump to heading**. A fixed strip of short
+  marks in the outer gutter reveals one target per loaded prompt on scroll,
+  pointer hover or keyboard focus. Preview with Up and Down, jump with
+  Enter, leave with Escape. Keyboard focus owns the preview while tabbed
+  into the strip. A click changes the target. Jumping dismisses a pending
+  Find result and keeps the draft. Alt+PageUp and Alt+PageDown continue
+  across history pages. An ordinary fence needs no line annotation.
+  Attach an explicit annotation to the corresponding line and name it
+  for assistive technologies. A scrollable block announces the note on
+  focus. Start the connector beyond the last column and omit the line
+  while its endpoint is outside the viewport. Keep the scroll track
+  anchored to the viewport. Reserve the keyboard focus edge so moving
+  through code with Tab leaves the following paragraph in place.
+  Check the scrollbar thumb against each surface at 3 to 1 or higher.
+- Files, Changes, Kanban and Notes share one contextual tool strip on the
+  right. At 1600 × 900 the default workspace leaves about 540 px for
+  conversation and 764 px for source. Expanding a proposed change moves
+  code to the left and keeps a 452 px chat on the right. Back to chat
+  returns to the contextual view. The two dividers remember separate
+  widths. A single pane takes over below the split threshold.
+- Kanban opens beside the existing draft. Expand explicitly to inspect
+  all four stages. The selected task, its saved revision and the running
+  reviewer may have different owners. Keep the running task number
+  separate from the decision. Review plan, the full plan and the card
+  read the same saved state. The shortcut in chat checks the tab, folder,
+  selected task and revision again when activated. A task number in
+  model prose alone cannot establish that relationship. Approval never
+  starts a build.
+- The workspace proposal belongs to a specific response and project. Show
+  the file count for the full verified proposal. The highlighted hunk is
+  one part of that scope. Keep the original patch available for copying
+  and navigation. Applying updates working files. A retry after the write
+  records the decision without applying it a second time.
+- Keep command approval independent of workspace review. Show only the
+  access details reported by the runtime. The desktop keeps built-in
+  command execution disabled. Render a paused command in tests through the
+  isolated approval request fixture.
+- Show test counts only for a matching, trusted report on the proposal.
+  Free text and arbitrary command JSON cannot establish a pass. Without
+  evidence leave the test state unavailable. Use actual queue counts.
+  An unrun plan example describes expected responses. A pending
+  review remains attached to its original task version while the user
+  inspects another revision.
+- In the model picker, choose a model and effort, then confirm with the
+  button or Ctrl+Enter. Escape and Cancel preserve the draft and active
+  choice. Measure the composer and controls before opening the picker.
+  Keep the text caret clear when the panel fits above it.
+  In Temporary chat, Enter adds a line and Ctrl+Enter sends.
+  The ghost and retention disclosure remain separate from saved history.
+- In Working notes, keep the revision and its source together. Edit and
+  Preview read one draft. Only saved content is eligible for quoting.
+  A long quote can scroll inside the composer with Page Up and Page Down.
+- A terminal-backed agent can switch views with Alt+G on Linux. The
+  input indicator follows actual focus. Ctrl+Tab leaves terminal input
+  for controls. Wide views keep the switch beside connection status, and
+  compact ones keep it on a separate line. Both use the same process.
+- Appearance stages local changes and previews them together. Save changes
+  merges edited fields into the current preferences. Revert abandons the
+  local edits. Provider changes and setup acknowledgements have separate
+  save lifetimes. Old typography settings keep their explicit values.
+
+### Materials
+
+Keep prose against a quiet canvas. Use cool blue navigation and light
+paper in the light theme, with deeper graphite and slate in dark mode.
+Use a muted rose tint for user turns. Keep code on an opaque background.
+Separate navigation and the conversation dock with a luminance step and
+a single edge. The raised reading composer, inset review composer and
+prominent decision panel serve different roles. Use short contact shadows
+under raised controls and a softer shadow under dialogs. Highlight selected
+rows with a small accent marker and a tint. Keep the keyboard ring visible
+independently. Evidence connections use live bounds during prepaint and
+paint without adding another hit target.
 
 ## References and decisions
 
-The paired light and dark workspace references informed the serif greeting,
-thin dividers and floating conversation. The following studies helped decide
-which ideas fit a desktop app that also reads and edits files.
+The studies below informed the choices of typography, separation
+between panes and the position of actions in the desktop workspace.
 
 | Reference | Decision for Magenta |
 | --- | --- |
@@ -48,15 +150,15 @@ parent matters more than its position in a global scale.
 
 | Role | Dark | Light | Where to use it |
 | --- | --- | --- | --- |
-| Base | `#101014` | `#FBFBFD` | Reading column and start screen |
-| Editor | `#121216` | `#FFFFFF` | File contents and fenced code |
-| Recessed | `#131318` | `#E6E6EE` | Segmented tracks and embedded input wells |
-| Title bar | `#15151A` | `#F5F5F9` | Window controls and status strips |
-| Navigation | `#19191F` | `#F1F1F6` | Sidebar and project explorer |
-| Raised | `#1D1D24` | `#F2F2F7` | Toolbars, panel headers and code headers |
-| Composer | `#23232B` | `#FFFFFF` | Draft and project tools |
-| Floating | `#27272F` | `#FFFFFF` | Dialogs, search and menus |
-| Active tab | `#303038` | `#FFFFFF` | Current chat and selected project file |
+| Base | `#101218` | `#F6F7FF` | Reading column and start screen |
+| Editor | `#121419` | `#FDFEFF` | File contents and fenced code |
+| Recessed | `#16191F` | `#F8FAFF` | Segmented tracks and embedded input wells |
+| Title bar | `#161820` | `#F1F3FF` | Window controls and status strips |
+| Navigation | `#1C1F28` | `#EAF0FF` | Sidebar and project explorer |
+| Raised | `#23262F` | `#F2F4F9` | Toolbars, panel headers and code headers |
+| Composer | `#282B35` | `#FFFFFF` | Draft and project tools |
+| Floating | `#2B2E38` | `#FFFFFF` | Dialogs, search and menus |
+| Active tab | `#343844` | `#FFFFFF` | Current chat and selected project file |
 
 Light comes from above. Controls have a one-pixel upper edge and a short
 contact shadow. The composer adds a soft downward shadow and a small tonal
@@ -67,14 +169,18 @@ the surrounding tones, borders and shadows carry more of the distinction.
 Use 7 px corners on compact controls, 10 px on menus, 12 px on the
 composer and 14 px on dialogs. Inset the colored header and footer corners
 by the one-pixel frame. GPUI clips child backgrounds to a rectangle.
-In Project Tasks the list shares the navigation surface, the decision
-stays at the bottom and the brief sits in a recessed field. A single
-backdrop dims the workspace by about 50% in dark mode and 22% in light
-mode. A wide temporary chat uses 65% of that dimming.
+The project panel owns the Files, Changes, Kanban and Notes tabs.
+Only a standalone explorer needs a second Files and Changes switch.
+Keep file tabs on the editor’s own strip. In Project Tasks the list
+shares the navigation surface, the decision stays at the bottom and
+the brief sits in a recessed field. Keep task details inside the panel
+so the draft stays visible where space permits. Use a single backdrop
+for modal work, about 50% in dark mode and 22% in light mode.
+A wide temporary chat uses 65% of that dimming.
 
 ### Type, selection and feedback
 
-- Keep the serif welcome and user-selected interface and monospace families.
+- Prefer Geist for the greeting, Inter for controls and JetBrains Mono for code. Respect user choices and installed fallbacks.
   Assistant text uses the interface size plus one pixel and a rounded
   line height of 1.56 times that size. User text keeps the interface size
   with 1.53 leading. Code uses the configured monospace size and 1.55
@@ -147,6 +253,39 @@ mode. A wide temporary chat uses 65% of that dimming.
   still. The progress timer can still update. Idle controls request no
   further animation frames.
 
+### Settings and local sessions
+
+- Use the same active provider label in Settings and Configuration.
+  Mark a new choice as saved for restart only after the write succeeds.
+  If a provider change fails, name the choice and ask for explicit
+  reselection. Keep the action for unsaved local preferences separate.
+  A successful setup save can also commit those preferences. Keep
+  **Retry save** available while someone copies diagnostics or sees
+  a separate file error. Include the settings file and its commands
+  in search.
+- Keep **Chat** and **Terminal** on one recessed track above the running
+  terminal. The selected segment uses the active tab color, darker text
+  in light mode and the short control shadow. Switching with Alt+G or
+  Option+G preserves the process and its draft. Native agent sessions
+  keep their transcript and composer.
+- Show the executable, arguments, folder and trust guidance before a
+  launch. Keep a prepared first message editable and wait for Send.
+  If a connection ends with unsent text, focus **Copy draft**.
+  Closing the session must offer a choice to keep or discard that
+  draft. Preserve an existing launch draft until the user explicitly
+  replaces it during a handoff.
+- In a short window, scroll the decision details independently of
+  the answer, validation and actions. Page Up and Page Down overlap
+  by a line. Ignore callbacks from another session or an earlier
+  question. Check the proposed action against the current turn before
+  presenting an approval that refers to an item by ID.
+- A covered session can still receive an approval or unread reply.
+  Keep the status available from the workspace and return to the
+  decision with F8. For similar project names preserve the end of
+  the folder label, with the full path in the accessible name.
+  When two sessions share a profile name and folder label, include
+  the session number in both the visible and accessible labels.
+
 ## Ten desktop improvements
 
 These ten changes are implemented. The ranking reflects how often people
@@ -189,6 +328,29 @@ changes with sample data in the desktop app.
 | 12 | Clarify transcript export | Explain Markdown and JSON at the point of selection. Keep the destination, sensitive content warning and actions clear in small windows. |
 
 ## Native previews
+
+The native fixtures exercise production GPUI views and isolated ports.
+Use a separate directory for each run. The workspace suites cover
+3200 × 1800 captures, contextual tools, multiple tabs, board variants,
+prompt navigation and two 452 px chat windows. The search fixture compiles and
+runs the proposed Rust function over twelve isolated paths. The paused
+command fixture executes no command. Use the note and coding agent
+exports for the editor and terminal journeys. The larger suite includes
+startup, recovery, alternate sizes and crowded layouts.
+
+The workspace captures include the same proposal in light and dark mode.
+The terminal preview uses a local echo peer. Its output shows what the
+PTY received. Ctrl+Tab moves focus from terminal input to its controls.
+
+```sh
+export MAGENTA_PREVIEW_DIR="$(mktemp -d)"
+cargo test --locked -p magenta-ui export_direction_b -- --ignored --nocapture --test-threads=1
+```
+
+Compare the raw PNGs at their native resolution. Preview tests exercise
+isolated actions and state. Check window controls, scaling and keyboard
+focus separately in a disposable Linux desktop session.
+
 
 These screenshots use in-memory examples and the same GPUI views as the
 desktop build. The [preview instructions](../crates/ui/README.md#interface-previews)
@@ -276,6 +438,15 @@ for repeatable checks with synthetic data.
   its heading across failure, retry and confirmation. Recheck the
   folder picker when a reply starts, finishes or changes tabs. Only
   offer project controls when the active provider supports them.
+- In the [delayed save fixtures](../crates/ui/test/app/design_preview/settings/provider_save.rs),
+  fail a local write after a successful provider change. Retry saves
+  the latest preferences. Fail both writes in each order and check
+  that retrying a local edit keeps the original provider active.
+- Run the [offline agent fixtures](../crates/ui/test/app/design_preview/coding_agents.rs)
+  in both themes. At 344 × 456 check a long question with an invalid
+  answer. Page the details with the answer field focused. Keep Reply
+  and Decline in view. End a fixture with an unsent draft, then reach
+  Copy draft with the keyboard and check the clipboard contents.
 
 The native tests check text and primary-action contrast of at least
 4.5 to 1 and ring contrast of at least 3 to 1 against the sampled solid

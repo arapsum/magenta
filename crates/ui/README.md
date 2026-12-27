@@ -59,6 +59,7 @@ default `Assets` and the desktop assets when embedding `MainView` elsewhere.
 | Project navigation | [Switcher](src/app/finder/projects.rs), [project selection](src/app/projects/mod.rs) and [sidebar](src/components/sidebar/projects/mod.rs) for folder preferences, drafts and scoped history |
 | Git | [Checkout dialog](src/app/worktrees/mod.rs), [branch review](src/components/agent_workbench/changes/branches.rs) and [file filters](src/components/agent_workbench/changes/filters.rs) |
 | Sidebar and landing | [components/sidebar](src/components/sidebar/mod.rs), [workspace.rs](src/components/workspace.rs): navigation, projects, account controls, start screen |
+| Prompt navigation | [Conversation markers](src/components/conversation/navigation.rs) use one Tab stop and existing message IDs. They stay at the trailing edge of the pane. [Heading jumps](src/components/conversation/outline.rs) belong to the reply menu. |
 | Composer | [components/prompt_input](src/components/prompt_input/mod.rs): one draft per conversation, optional project, images, commands, model and effort, [error toasts](src/app/feedback.rs) |
 | Conversation | [components/conversation](src/components/conversation/mod.rs): paged rendering, streaming, unified Thinking timeline, approvals and failures |
 | Project contents | [File search](src/app/finder/code.rs), [commit inspection](src/app/commits/mod.rs) and [named file bookmarks](src/components/agent_workbench/landmarks/mod.rs) |
@@ -308,3 +309,16 @@ Layout, focus, contrast, system fonts and real windows also need the manual
 checks in the
 [development guide](../../docs/development.md). Error changes must follow the
 [error-handling guide](../../docs/error-handling.md).
+
+## Desktop workspace previews
+
+The native [scene fixtures](test/app/design_preview/direction.rs) run in
+the main GPUI window with isolated ports. Use a fresh directory and run
+`cargo test --locked -p magenta-ui export_direction_b -- --ignored --nocapture --test-threads=1`
+from the repository root with `MAGENTA_PREVIEW_DIR` set. See the
+[desktop guide](../../docs/desktop-design.md) for view ownership, shortcut
+behavior and comparison sizes. The workspace fixtures use the production
+project tree, conversation, code viewer, review and board. Inspect both
+the contextual view and the explicit expanded view. Use
+`export_note_previews` and `export_coding_agent_previews` to check the
+other contextual tools with isolated data.

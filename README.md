@@ -69,9 +69,10 @@ message, the editor grows above them. In a narrow pane the folder icon
 attaches a project and the **+** menu includes the prompt library.
 
 Open the model picker below the draft and search by name or model ID.
-Use ↑ and ↓ to highlight a result. Press Enter to choose it or Escape to
-go back. The selected model shows its context window, maximum output and
-description when available. Pick a supported effort level below the details.
+Use ↑ and ↓ to highlight a result. Press Enter to preview the choice.
+Check the context window, maximum output and description when available,
+then pick a supported effort. Confirm with **Ctrl+Enter** or the button
+at the bottom. **Escape** cancels the change and leaves the draft intact.
 
 On larger windows, the start screen shows up to three recent chats below
 an empty draft. Attach a project to see chats from that folder. With no
@@ -276,6 +277,14 @@ Escape returns to the previous control. Actions that send text or write
 files still require a separate choice in the screen they open.
 
 ### Find and archive
+
+Scroll the chat or move the pointer to the middle of its right edge.
+One short line appears for each prompt on the current page. Hover a
+line to preview the question, then click to jump. From the keyboard,
+Tab to the prompt list and use **↑** and **↓** to preview or **Home**
+and **End** to reach either end. Press **Enter** to jump or **Escape**
+to leave. For a section inside a reply, open **More reply actions →
+Jump to heading**.
 
 When a page has multiple questions, open **Questions on this page** in
 the tab menu to jump to one by its opening words. Wide title bars also
@@ -813,8 +822,11 @@ Protected paths, binary changes and passages over 8 KiB are unavailable.
 ### Review inbox
 
 Choose **Review inbox** in the sidebar or press **Ctrl+Shift+I**
-(**Cmd+Shift+I** on macOS). Open an item to see its original message,
-including a recovered review in a closed chat. **Needs attention** groups
+(**Cmd+Shift+I** on macOS). A wide inbox lets you preview a request
+beside the list. Use **Tab** and **Enter** to change the preview, then
+open the original message when ready. A compact inbox opens it directly.
+Project labels include enough of the path to distinguish folders with
+the same name. Recovered reviews can reopen a closed chat. **Needs attention** groups
 owner questions, permission requests, failed saves and staged edits. **In progress** shows
 running responses. Resolve each request in the conversation. Opening an
 item grants no permissions.
@@ -1014,7 +1026,7 @@ then give way to tabs. Both commands stay in the tab menu.
 [Temporary chat in dark](assets/magenta-temporary.png) or [light](assets/magenta-temporary-light.png) ·
 [Activity timeline](assets/magenta-activity.png)
 
-![Magenta conversation beside the code workbench](assets/magenta-code-workbench.png)
+![A pending change beside its conversation and draft](assets/magenta-code-workbench.png)
 
 These interface previews use in-memory example conversations and account data.
 See the [twelve latest improvements](docs/desktop-design.md#twelve-more-desktop-improvements),
