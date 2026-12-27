@@ -35,36 +35,77 @@ impl ConversationView {
         let details_button = self
             .reply_details_button(rendered, view)
             .filter(|_| !self.reading_pane);
-        v_flex()
-            .w_full()
-            .gap(px(12.))
+        let generation = self.origins.get(&message.id);
+        let origin = generation.map_or_else(
+            || "Assistant".to_owned(),
+            |g| reply_origin(g, self.composer.read(cx).catalog()),
+        );
+        let bubble = visual::reply(("answer-body", message.id.0), &origin, cx)
+            .debug_selector(|| "assistant-bubble".into())
+            .when(
+                streaming || message.content.len() > 100 || message.content.contains('\n'),
+                gpui_kit::Styled::w_full,
+            )
             .child(
                 h_flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(crate::components::visual::brand_mark(19.))
+                    .child(
+                        generation
+                            .map_or_else(|| Icon::new(IconName::Bot), crate::components::model_icon)
+                            .size(px(18.)),
+                    )
                     .child(
                         div()
-                            .text_size(visual::LABEL_SIZE)
+                            .id(("reply-origin", message.id.0))
+                            .debug_selector(|| "reply-origin".into())
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(15.))
                             .font_semibold()
-                            .text_color(cx.theme().foreground)
-                            .child("Magenta"),
-                    )
-                    .when_some(self.origins.get(&message.id), |row, generation| {
-                        let label = reply_origin(generation);
-                        row.child(div().w(px(1.)).h(px(12.)).bg(cx.theme().input))
-                            .child(
-                                div()
-                                    .id(("reply-origin", message.id.0))
-                                    .debug_selector(|| "reply-origin".into())
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(px(12.))
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(label),
-                            )
-                    }),
+                            .child(origin),
+                    ),
             )
+            .when(!message.content.is_empty(), |this| {
+                this.child(
+                    TextView::new(markdown)
+                        .image_source(|_| crate::components::markdown::IMAGE_PLACEHOLDER.into())
+                        .selectable(true)
+                        .selection_format(gpui_kit::component::text::SelectionFormat::Source)
+                        .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
+                        .plugin(rendered.outline.clone())
+                        .plugin(PremiumStepHeadingPlugin)
+                        .plugin(MarkdownInlineCodePlugin)
+                        .plugin(PremiumOrderedListPlugin::new(self.math_cache.clone()))
+                        .plugin(PremiumCodeBlockPlugin::new(view, message_id))
+                        .style(style)
+                        .blockquote_style(visual::quote_style(cx))
+                        .w_full()
+                        .font_family(crate::settings::reading_font(cx))
+                        .text_size(visual::body_size(cx))
+                        .line_height(visual::body_leading(cx))
+                        .map(|text| {
+                            if message.status == MessageStatus::Complete {
+                                text.table_actions(move |table, window, cx| {
+                                    super::charts::table_chart(table, message_id, window, cx)
+                                })
+                            } else {
+                                text
+                            }
+                        })
+                        .code_block_actions(move |code_block, _window, _cx| {
+                            let code_id = code_block
+                                .span
+                                .map_or(code_id, |span| code_id.wrapping_add(span.start as u64));
+                            Clipboard::new(("copy-code", code_id))
+                                .value(code_block.code())
+                                .tooltip("Copy code")
+                        }),
+                )
+            });
+        v_flex()
+            .w_full()
+            .gap(px(6.))
             .when_some(
                 Self::render_context_notice(rendered),
                 gpui_kit::ParentElement::child,
@@ -81,9 +122,12 @@ impl ConversationView {
                     self.render_agent_question(message.id, cx, view),
                     gpui_kit::ParentElement::child,
                 )
-                .when_some(
-                    self.render_workspace_review(message.id, cx, view),
-                    gpui_kit::ParentElement::child,
+                .when(
+                    !self
+                        .context_change
+                        .as_ref()
+                        .is_some_and(|(id, ..)| *id == message.id),
+                    |v| v.children(self.render_workspace_review(message.id, cx, view)),
                 )
                 .when_some(
                     message
@@ -119,59 +163,40 @@ impl ConversationView {
                     )
                 },
             )
-            .when(!message.content.is_empty(), |this| {
-                this.child(
-                    TextView::new(markdown)
-                        .image_source(|_| crate::components::markdown::IMAGE_PLACEHOLDER.into())
-                        .selectable(true)
-                        .selection_format(gpui_kit::component::text::SelectionFormat::Source)
-                        .plugin(MarkdownMathPlugin::new(self.math_cache.clone()))
-                        .plugin(PremiumStepHeadingPlugin)
-                        .plugin(MarkdownInlineCodePlugin)
-                        .plugin(PremiumOrderedListPlugin::new(self.math_cache.clone()))
-                        .plugin(PremiumCodeBlockPlugin::new(view, message_id))
-                        .style(style)
-                        .blockquote_style(visual::quote_style(cx))
-                        .w_full()
-                        .text_size(visual::body_size(cx))
-                        .line_height(visual::body_leading(cx))
-                        .map(|text| {
-                            if message.status == MessageStatus::Complete {
-                                text.table_actions(move |table, window, cx| {
-                                    super::charts::table_chart(table, message_id, window, cx)
-                                })
-                            } else {
-                                text
-                            }
-                        })
-                        .code_block_actions(move |code_block, _window, _cx| {
-                            let code_id = code_block
-                                .span
-                                .map_or(code_id, |span| code_id.wrapping_add(span.start as u64));
-                            Clipboard::new(("copy-code", code_id))
-                                .value(code_block.code())
-                                .tooltip("Copy code")
-                        }),
-                )
+            .when(!message.content.is_empty() || streaming, |column| {
+                column.child(bubble)
             })
             .when(show_message_actions || details_button.is_some(), |this| {
                 this.child(
                     h_flex()
-                        .h(px(26.))
+                        .h(px(25.))
                         .items_center()
-                        .text_color(cx.theme().muted_foreground)
-                        .gap(visual::CONTROL_GAP)
                         .when(show_message_actions, |row| {
-                            row.child(copy)
-                                .when(
-                                    message.status == MessageStatus::Complete
-                                        && !message.content.trim().is_empty(),
-                                    |row| row.child(self.passage_actions(message_id, view, cx)),
-                                )
-                                .children(self.bookmark_action(rendered, view))
-                                .child(Self::reply_menu(rendered, view))
+                            row.child(Self::reply_menu(rendered, view))
                         })
-                        .children(details_button),
+                        .child(super::TurnTools {
+                            message: message_id.0,
+                            controls: h_flex()
+                                .h(px(26.))
+                                .items_center()
+                                .text_color(cx.theme().muted_foreground)
+                                .gap(visual::CONTROL_GAP)
+                                .when(show_message_actions, |row| {
+                                    row.child(copy)
+                                        .when(
+                                            message.status == MessageStatus::Complete
+                                                && !message.content.trim().is_empty(),
+                                            |row| {
+                                                row.child(
+                                                    self.passage_actions(message_id, view, cx),
+                                                )
+                                            },
+                                        )
+                                        .children(self.bookmark_action(rendered, view))
+                                })
+                                .children(details_button)
+                                .into_any_element(),
+                        }),
                 )
             })
             .when(
@@ -506,26 +531,16 @@ fn relative_message_timestamp(timestamp: magenta_core::Timestamp) -> String {
     }
 }
 
-fn reply_origin(generation: &GenerationConfig) -> String {
-    let name = display_model_name(&generation.model.0);
+fn reply_origin(
+    generation: &GenerationConfig,
+    catalog: &[magenta_core::ModelDescriptor],
+) -> String {
+    let name = crate::components::model_label(generation, catalog);
     if generation.effort == magenta_core::EffortLevel::None {
         name
     } else {
         format!("{name} · {}", generation.effort.label())
     }
-}
-
-fn display_model_name(model: &str) -> String {
-    model.get(..3).map_or_else(
-        || model.to_owned(),
-        |prefix| {
-            if prefix.eq_ignore_ascii_case("gpt") {
-                format!("GPT{}", &model[3..])
-            } else {
-                model.to_owned()
-            }
-        },
-    )
 }
 
 #[cfg(test)]

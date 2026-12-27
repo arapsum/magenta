@@ -1,6 +1,7 @@
 use chrono::Duration;
 
-use super::{display_model_name, relative_message_timestamp};
+use super::relative_message_timestamp;
+use crate::components::provider_icon::display_model_name;
 
 #[test]
 fn gpt_model_names_use_the_product_casing() {
@@ -25,7 +26,7 @@ fn model_label_omits_disabled_effort_and_preserves_custom_names() {
         ModelId::new("🌸:7b"),
         EffortLevel::None,
     );
-    assert_eq!(super::reply_origin(&generation), "🌸:7b");
+    assert_eq!(super::reply_origin(&generation, &[]), "🌸:7b");
     generation.effort = EffortLevel::High;
-    assert_eq!(super::reply_origin(&generation), "🌸:7b · High");
+    assert_eq!(super::reply_origin(&generation, &[]), "🌸:7b · High");
 }

@@ -75,7 +75,7 @@ impl ConversationView {
                 .into_any_element();
         }
         button
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, window, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, window, cx| {
                 if let Some(sequence) = sequence {
                     menu = menu.item(
                         PopupMenuItem::new("Create note")
@@ -92,6 +92,7 @@ impl ConversationView {
                     );
                 }
                 if complete {
+                    menu = outline::Outline::add_headings(menu, &view, id, window, cx);
                     menu = menu.item(
                         PopupMenuItem::new("Branch in new chat")
                             .icon(Icon::new(Glyph::GitBranch))

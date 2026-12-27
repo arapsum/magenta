@@ -1,7 +1,8 @@
 use super::*;
+use crate::components::conversation::prompt_preview;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::{Anchor, App};
-use magenta_core::{Message, MessageId};
+use magenta_core::MessageId;
 
 impl MainView {
     pub(super) fn has_question_list(&self, cx: &App) -> bool {
@@ -48,7 +49,7 @@ impl MainView {
             main.tab.conversation.read(cx).page_questions().enumerate()
         {
             let id = question.id;
-            let title = format!("{}    {}", index + 1, preview(question));
+            let title = format!("{}    {}", index + 1, prompt_preview(question));
             menu = menu.item(PopupMenuItem::new(title).checked(selected).on_click(
                 window.listener_for(view, move |_, _, window, cx| {
                     cx.defer_in(window, move |main, window, cx| {
@@ -67,55 +68,54 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.tab.key() != key
-            || self.tab.workbench_open
+        if self.tab.key() == key && !self.tab.workbench_open && self.can_edit_history() {
+            let source = self.tab.conversation.clone();
+            if self.jump_to_prompt(&source, id, window, cx) {
+                self.focus_conversation_input(window, cx);
+            }
+        }
+    }
+
+    // An inactive split can scroll independently of the active tab's Find.
+    pub(in crate::app) fn finish_find_for_jump(
+        &mut self,
+        source: &Entity<ConversationView>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if source == &self.tab.conversation {
+            self.close_thread_find(true, window, cx);
+        }
+    }
+
+    // Moving inside a loaded page is safe during streaming and with a
+    // project dock open. A delayed Find result must not replace that page.
+    pub(in crate::app) fn jump_to_prompt(
+        &mut self,
+        source: &Entity<ConversationView>,
+        id: MessageId,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        if source != &self.tab.conversation
             || self.page_task.is_some()
-            || !self.can_edit_history()
+            || self.loading_conversation.is_some()
             || !self.can_open_dialog(cx)
-            || !self
-                .tab
-                .conversation
+            || !source
                 .read(cx)
                 .page_questions()
                 .any(|(message, _)| message.id == id)
         {
-            return;
+            return false;
         }
-        self.close_thread_find(false, window, cx);
-        self.tab
-            .conversation
-            .update(cx, |view, cx| view.highlight_question(id, cx));
-        self.focus_conversation_input(window, cx);
+        let restore = self
+            .thread_find
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window);
+        self.close_thread_find(restore, window, cx);
+        source.update(cx, |view, cx| view.highlight_question(id, cx));
+        true
     }
-}
-
-fn preview(question: &Message) -> String {
-    let mut title = question
-        .command_id
-        .as_ref()
-        .map_or_else(String::new, |command| format!("/{}", command.as_str()));
-    let mut remaining = 42_usize.saturating_sub(title.chars().count());
-    for word in question.content.split_whitespace() {
-        if !title.is_empty() {
-            title.push(' ');
-            remaining = remaining.saturating_sub(1);
-        }
-        for ch in word.chars() {
-            if remaining == 0 {
-                title.push('…');
-                return title;
-            }
-            title.push(ch);
-            remaining -= 1;
-        }
-    }
-    if title.is_empty() {
-        return if question.attachments.is_empty() {
-            "Untitled question"
-        } else {
-            "Image attachment"
-        }
-        .into();
-    }
-    title
 }

@@ -31,6 +31,7 @@ impl ConversationView {
         cx: &mut Context<'_, Self>,
     ) {
         self.reset_local_generation();
+        self.prompts.reset();
         self.question_cursor = None;
         self.open_reply_details = None;
         self.folded_code.clear();
@@ -376,7 +377,7 @@ impl ConversationView {
 
     pub(crate) fn new(
         composer: Entity<PromptComposer>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> Self {
         struct PreviewKeysBound;
@@ -395,18 +396,24 @@ impl ConversationView {
         list_state.set_scroll_handler(move |_, _, cx| {
             let weak_view = weak_view.clone();
             cx.defer(move |cx| {
-                let _ = weak_view.update(cx, |_, cx| cx.notify());
+                let _ = weak_view.update(cx, |view, cx| {
+                    view.reveal_prompts(cx);
+                    cx.notify();
+                });
             });
         });
 
         Self {
             reading_pane: false,
+            context_change: None,
             hovered_passage: None,
             composer,
             conversation: None,
             messages: Vec::new(),
             list_state,
             annotation: AnnotationPlacement::Inline,
+            prompts: navigation::PromptRail::new(window, cx),
+            model_menu: ModelMenu::Closed,
             generation: 0,
             streaming_message: None,
             generation_task: None,
@@ -618,6 +625,7 @@ impl ConversationView {
             }
         };
         RenderedMessage {
+            outline: super::outline::Outline::default(),
             message,
             math_keys: Vec::new(),
             created_at: magenta_core::Timestamp(chrono::Local::now().timestamp_millis()),

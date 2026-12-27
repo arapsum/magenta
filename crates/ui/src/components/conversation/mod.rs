@@ -1,5 +1,8 @@
 mod agent;
 mod generation;
+mod navigation;
+mod outline;
+pub use navigation::prompt_preview;
 mod rendering;
 mod state;
 #[cfg(test)]
@@ -193,6 +196,8 @@ pub enum ConversationViewEvent {
     Branch(magenta_core::ConversationId, MessageId),
     EditBranch(magenta_core::ConversationId, MessageId),
     CreateNote(magenta_core::NoteSource),
+    JumpToPrompt(MessageId),
+    JumpWithinPage,
     LoadEarlier,
     LoadNewer,
     ReturnToLatest,
@@ -318,6 +323,7 @@ enum TraceDisclosureOverride {
 }
 
 struct RenderedMessage {
+    outline: outline::Outline,
     message: Message,
     math_keys: Vec<FormulaKey>,
     created_at: magenta_core::Timestamp,
@@ -334,14 +340,28 @@ struct AttachmentPreview {
     name: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ModelMenu {
+    Closed,
+    Open,
+}
+impl ModelMenu {
+    pub(crate) const fn is_open(self) -> bool {
+        matches!(self, Self::Open)
+    }
+}
+
 pub struct ConversationView {
     reading_pane: bool,
+    pub(crate) context_change: Option<(MessageId, String, Option<usize>)>,
     hovered_passage: Option<(MessageId, String)>,
     composer: Entity<PromptComposer>,
     conversation: Option<Conversation>,
     messages: Vec<RenderedMessage>,
     list_state: ListState,
     pub(super) annotation: AnnotationPlacement,
+    prompts: navigation::PromptRail,
+    pub(crate) model_menu: ModelMenu,
     generation: u64,
     streaming_message: Option<MessageId>,
     generation_task: Option<Task<()>>,
@@ -501,18 +521,17 @@ impl ConversationView {
             v_flex()
                 .flex_none()
                 .w_full()
-                .bg(cx.theme().tokens.background.background.opacity(0.98))
                 .items_center()
-                .gap(px(10.))
+                .gap(FOOTER_GAP)
                 .px(px(20.))
                 .pt(px(12.))
-                .pb(px(20.))
+                .pb(px(26.))
                 .when(self.is_scrolled_up(), |this| {
                     this.child(
                         Button::new("jump-to-latest-message")
                             .ghost()
                             .small()
-                            .size(px(34.))
+                            .size(JUMP_SIZE)
                             .rounded_full()
                             .border_1()
                             .border_color(cx.theme().border.opacity(0.72))
@@ -522,12 +541,15 @@ impl ConversationView {
                             ))
                             .icon(IconName::ArrowDown)
                             .tooltip("Jump to latest")
+                            .accessibility_label("Jump to latest")
+                            .debug_selector(|| "jump-to-latest-message".into())
                             .accessibility_id("jump-to-latest-message")
                             .on_click(move |_, _, cx| {
                                 view.update(cx, |conversation, cx| {
                                     conversation.question_cursor = None;
                                     conversation.list_state.set_follow_mode(FollowMode::Tail);
                                     conversation.list_state.scroll_to_end();
+                                    cx.emit(ConversationViewEvent::JumpWithinPage);
                                     cx.notify();
                                 });
                             }),
@@ -546,7 +568,7 @@ impl ConversationView {
 }
 
 impl Render for ConversationView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         use gpui_kit::base::ElementExt as _;
         let layout = cx.entity();
         let previous = self.annotation;
@@ -572,7 +594,10 @@ impl Render for ConversationView {
                 }
             })
             .min_w_0()
-            .bg(cx.theme().tokens.background.background)
+            .bg(crate::components::visual::canvas(cx))
+            .when(self.prompts.has_preview(), |column| {
+                column.capture_key_down(cx.listener(Self::dismiss_prompt_hint))
+            })
             .text_color(cx.theme().foreground)
             .when(self.has_older && !self.reading_pane, |this| {
                 this.child(
@@ -592,16 +617,24 @@ impl Render for ConversationView {
                 )
             })
             .child(
-                list(list_state, move |index, window, cx| {
-                    view.read(cx).render_message(index, window, cx, &view)
-                })
-                .relative()
-                .with_sizing_behavior(ListSizingBehavior::Auto)
-                .flex_grow_1()
-                .min_h_0()
-                .w_full()
-                .pt(px(16.))
-                .pb(px(10.)),
+                v_flex()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(
+                        list(list_state, move |index, window, cx| {
+                            view.read(cx).render_message(index, window, cx, &view)
+                        })
+                        .relative()
+                        .with_sizing_behavior(ListSizingBehavior::Auto)
+                        .flex_grow_1()
+                        .min_h_0()
+                        .w_full()
+                        .pt(px(16.))
+                        .pb(px(10.)),
+                    )
+                    .children(self.prompt_rail(window, cx)),
             )
             .when(!self.reading_pane, |this| {
                 this.child(self.render_thread_footer(cx))

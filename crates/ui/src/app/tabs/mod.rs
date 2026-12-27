@@ -219,14 +219,17 @@ impl MainView {
     }
 
     fn resume_tab(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.tab
-            .conversation
-            .update(cx, |view, cx| view.set_reading_pane(false, cx));
+        self.tab.conversation.update(cx, |view, cx| {
+            view.set_reading_pane(false, cx);
+            view.model_menu = crate::components::conversation::ModelMenu::Closed;
+            cx.notify();
+        });
         if let Some(id) = self.tab.id {
             self.acknowledge_reply(id, cx);
         }
         self.tab_subscriptions = Self::subscribe_to_tab(&self.tab, window, cx);
         let root = self.tab.composer.update(cx, |composer, cx| {
+            composer.reset_model_menu();
             if self.model_catalog_state.is_loaded() {
                 composer.set_models(self.models.clone(), cx);
             } else {

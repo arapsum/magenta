@@ -14,6 +14,30 @@ use gpui_kit::component::Selectable as _;
 
 use super::*;
 
+/// Keep each turn's hit targets and keyboard order stable as its tools appear.
+#[derive(gpui_kit::IntoElement)]
+struct TurnTools {
+    message: u64,
+    controls: AnyElement,
+}
+
+impl gpui_kit::RenderOnce for TurnTools {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let focus = window
+            .use_keyed_state(("turn-tools", self.message), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        let revealed = window.last_input_was_touch() || focus.contains_focused(window, cx);
+        div()
+            .track_focus(&focus)
+            .when(!revealed, |row| {
+                row.opacity(0.)
+                    .group_hover("dialogue-turn", |s| s.opacity(1.))
+            })
+            .child(self.controls)
+    }
+}
+
 impl ConversationView {
     pub(super) fn render_message(
         &self,
@@ -30,7 +54,7 @@ impl ConversationView {
             MessageRole::User => self.render_user_message(message, view, cx),
             MessageRole::Assistant => self.render_assistant_message(message, cx, view),
         };
-        let day_label = self.message_day_label(index);
+        let day_label = self.message_day_label(index).filter(|_| index > 0);
         let find_hit = self.find_hit == Some(message.message.id);
         let id = message.message.id.0;
         let question = !self.reading_pane && self.question_cursor == Some(message.message.id);
@@ -39,7 +63,9 @@ impl ConversationView {
             .id(("message", message.message.id.0))
             .w_full()
             .px(px(24.))
-            .py(px(12.))
+            // The fixed action row already separates turns. Keep each
+            // row the same height when a new message arrives.
+            .py(px(5.))
             .when(find_hit || question, |this| {
                 this.debug_selector(move || {
                     if find_hit {
@@ -68,8 +94,10 @@ impl ConversationView {
             })
             .child(
                 v_flex()
+                    .group("dialogue-turn")
                     .w_full()
                     .max_w(MESSAGE_MAX_WIDTH)
+                    .relative()
                     .mx_auto()
                     .gap(px(18.))
                     .when_some(day_label, |this, label| {
@@ -114,11 +142,6 @@ impl ConversationView {
             .user_segments
             .iter()
             .map(|segment| segment.render(cx));
-        let quoted = message
-            .user_segments
-            .iter()
-            .any(RenderedUserSegment::is_quote);
-
         let attachments = self.render_user_attachments(&message.message, view, cx);
         let command_badge = message.message.command_id.as_ref().map(|command| {
             h_flex()
@@ -141,30 +164,23 @@ impl ConversationView {
             .when_some(attachments, gpui_kit::ParentElement::child)
             .when(has_message_bubble, |this| {
                 this.child(
-                    div()
-                        .when(quoted, gpui_kit::Styled::w_full)
-                        .max_w(USER_MESSAGE_MAX_WIDTH)
-                        .px(px(16.))
-                        .py(px(11.))
-                        .rounded(px(11.))
-                        .bg(cx
-                            .theme()
-                            .secondary
-                            .blend(cx.theme().magenta.opacity(0.035)))
-                        .shadow(crate::components::visual::elevation(
-                            crate::components::visual::Elevation::Control,
-                            cx,
-                        ))
-                        .text_size(cx.theme().font_size)
-                        .line_height((cx.theme().font_size * 1.53).round())
-                        .text_color(cx.theme().foreground)
-                        .child(
-                            v_flex()
-                                .w_full()
-                                .gap(px(7.))
-                                .when_some(command_badge, gpui_kit::ParentElement::child)
-                                .when(has_text, |this| this.children(segments)),
-                        ),
+                    crate::components::visual::dialogue(
+                        ("question-body", message.message.id.0),
+                        true,
+                        cx,
+                    )
+                    .debug_selector(|| "user-bubble".into())
+                    .when(
+                        message
+                            .user_segments
+                            .iter()
+                            .any(RenderedUserSegment::is_quote),
+                        gpui_kit::Styled::w_full,
+                    )
+                    .text_size(crate::components::visual::body_size(cx))
+                    .line_height(crate::components::visual::body_leading(cx))
+                    .when_some(command_badge, gpui_kit::ParentElement::child)
+                    .when(has_text, |this| this.children(segments)),
                 )
             })
             .when(!self.reading_pane, |row| {
@@ -216,7 +232,7 @@ impl ConversationView {
         let copy = Clipboard::new(("copy-message", message_id))
             .value(content.clone())
             .tooltip("Copy message");
-        h_flex()
+        let controls = h_flex()
             .h(px(26.))
             .items_center()
             .gap(crate::components::visual::CONTROL_GAP)
@@ -240,7 +256,17 @@ impl ConversationView {
                             });
                         }),
                 )
-                .child(Self::question_menu(message.id, content, view))
+            })
+            .into_any_element();
+        h_flex()
+            .h(px(25.))
+            .items_center()
+            .child(TurnTools {
+                message: message_id,
+                controls,
+            })
+            .when(!content.trim().is_empty(), |row| {
+                row.child(Self::question_menu(message.id, content, view))
             })
             .into_any_element()
     }

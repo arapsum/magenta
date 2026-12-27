@@ -179,7 +179,10 @@ impl ConversationView {
                 "Allow once",
             ),
             AgentApprovalSubject::Command(command) => (
-                format!("Run in {} · network off", command.cwd),
+                format!(
+                    "Run in {} · Up to {} seconds · File and network restrictions unreported",
+                    command.cwd, command.timeout_seconds
+                ),
                 Some(command.display()),
                 "Run",
             ),

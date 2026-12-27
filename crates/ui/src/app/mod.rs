@@ -328,12 +328,12 @@ impl MainView {
         let finder_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
         let focus_handle = cx.focus_handle();
         let subscriptions = Self::subscribe_to_window(&sidebar, &finder_input, window, cx);
-        let tab_subscriptions = Self::subscribe_to_tab(&tab, window, cx);
+
         let mut main = Self {
+            tab_subscriptions: Self::subscribe_to_tab(&tab, window, cx),
             sidebar,
             tab,
             tabs,
-            tab_subscriptions,
             feedback: feedback::PromptFeedback::default(),
             send_message,
             agent: services.agent,
@@ -417,7 +417,7 @@ impl MainView {
     }
 
     fn initialize_window(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.focus_handle.focus(window, cx);
+        self.focus_conversation_input(window, cx);
         shortcuts::bind(cx);
         self.subscriptions
             .push(self.thread_find.subscribe(window, cx));
@@ -479,6 +479,18 @@ impl MainView {
             cx.observe_in(composer, window, move |main, composer, window, cx| {
                 main.sync_prompt_feedback(window, cx);
                 if main.tab.composer == composer {
+                    let open = composer.read(cx).model_menu_open();
+                    if main.tab.conversation.read(cx).model_menu.is_open() != open {
+                        main.tab.conversation.update(cx, |chat, cx| {
+                            use crate::components::conversation::ModelMenu;
+                            chat.model_menu = if open {
+                                ModelMenu::Open
+                            } else {
+                                ModelMenu::Closed
+                            };
+                            cx.notify();
+                        });
+                    }
                     main.sync_project_picker(cx);
                 }
                 let has_draft = composer.read(cx).has_draft(cx);
@@ -647,7 +659,7 @@ impl MainView {
         cx.subscribe_in(
             conversation,
             window,
-            |main, _, event: &ConversationViewEvent, window, cx| match event {
+            |main, source, event: &ConversationViewEvent, window, cx| match event {
                 ConversationViewEvent::GenerationStarted => {
                     main.tab
                         .composer
@@ -696,11 +708,14 @@ impl MainView {
                     main.open_prompt_library(Some(prompt.clone()), window, cx);
                 }
                 ConversationViewEvent::ReusePrompt(prompt) => {
-                    main.start_navigation(
-                        history::Navigation::ReusePrompt(prompt.clone()),
-                        window,
-                        cx,
-                    );
+                    let action = history::Navigation::ReusePrompt(prompt.clone());
+                    main.start_navigation(action, window, cx);
+                }
+                ConversationViewEvent::JumpToPrompt(id) => {
+                    main.jump_to_prompt(source, *id, window, cx);
+                }
+                ConversationViewEvent::JumpWithinPage => {
+                    main.finish_find_for_jump(source, window, cx);
                 }
                 ConversationViewEvent::LoadEarlier => main.load_earlier(window, cx),
                 ConversationViewEvent::LoadNewer => main.load_newer(window, cx),
@@ -727,9 +742,7 @@ impl MainView {
                     });
                 }
                 ConversationViewEvent::FocusComposer => {
-                    main.tab
-                        .composer
-                        .update(cx, |composer, cx| composer.focus(window, cx));
+                    main.focus_conversation_input(window, cx);
                 }
                 ConversationViewEvent::OpenProviderSettings => main.open_settings(window, cx),
                 ConversationViewEvent::WorkspaceChange(change) => {

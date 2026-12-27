@@ -258,3 +258,106 @@ fn archive_filter_and_restore_keep_the_open_thread_and_draft(cx: &mut TestAppCon
         assert!(main.tab.composer.read(app).submission_is_ready());
     });
 }
+
+#[derive(Clone, Copy)]
+enum Jump {
+    Prompt,
+    Heading,
+    Latest,
+}
+
+#[gpui_kit::test]
+fn prompt_jump_discards_a_pending_find_page(cx: &mut TestAppContext) {
+    discard_pending_find_page(cx, Jump::Prompt);
+}
+
+#[gpui_kit::test]
+fn heading_jump_discards_a_pending_find_page(cx: &mut TestAppContext) {
+    discard_pending_find_page(cx, Jump::Heading);
+}
+
+#[gpui_kit::test]
+fn latest_jump_discards_a_pending_find_page(cx: &mut TestAppContext) {
+    discard_pending_find_page(cx, Jump::Latest);
+}
+
+fn discard_pending_find_page(cx: &mut TestAppContext, jump: Jump) {
+    use gpui_kit::test::TestWindowExt as _;
+    let ports = Arc::new(TestPorts::default());
+    let mut loaded = match_page(201, true, false);
+    let answer = super::reuse_prompt::stored_message(
+        &loaded,
+        202,
+        MessageRole::Assistant,
+        &format!(
+            "## Overview\n\n{}",
+            "A long paragraph for navigation.\n\n".repeat(30)
+        ),
+    );
+    loaded.page.messages.push(answer);
+    queue_page(&ports, loaded);
+    *ports.thread_matches.lock() = stored_hits();
+    let (release, pending) = futures_channel::oneshot::channel();
+    ports.loads.lock().push_back(Box::pin(async move {
+        pending.await.unwrap();
+        Ok(match_page(3, false, true))
+    }));
+    let (window, view) = open_thread(cx, ports.clone(), 1000.);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1100.), px(900.)));
+    visual.run_until_parked();
+    visual.simulate_input("Keep");
+    if matches!(jump, Jump::Latest) {
+        visual.update(|w, cx| {
+            w.hover("prompt-rail", cx);
+            w.render_frame(cx);
+        });
+        visual.run_until_parked();
+        click(&mut visual, "prompt-mark-201");
+    }
+    visual.simulate_keystrokes(FIND);
+    visual.simulate_input("needle");
+    visual.run_until_parked();
+    assert_eq!(*ports.around_loads.lock(), [(THREAD, MessageSequence(3))]);
+    match jump {
+        Jump::Prompt => {
+            visual.update(|w, cx| {
+                w.hover("prompt-rail", cx);
+                w.render_frame(cx);
+            });
+            visual.run_until_parked();
+            click(&mut visual, "prompt-mark-201");
+        }
+        Jump::Latest => click(&mut visual, "jump-to-latest-message"),
+        Jump::Heading => {
+            // Find shortens the viewport. Bring the reply footer back
+            // into view before opening the real heading menu.
+            visual.simulate_event(gpui_kit::ScrollEvent {
+                position: gpui_kit::point(px(640.), px(360.)),
+                delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-1600.))),
+                ..Default::default()
+            });
+            visual.run_until_parked();
+            click(&mut visual, "reply-actions-202");
+            visual.simulate_keystrokes("down down right down enter");
+            visual.run_until_parked();
+        }
+    }
+    _ = release.send(());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("thread-find-current-message").is_none());
+    match jump {
+        Jump::Prompt => assert!(visual.debug_bounds("current-question-201").is_some()),
+        Jump::Latest => assert!(visual.debug_bounds("jump-to-latest-message").is_none()),
+        Jump::Heading => {
+            let top = visual.debug_bounds("reply-heading-0").unwrap().top();
+            assert!((px(52.)..px(200.)).contains(&top), "{top:?}");
+        }
+    }
+    visual.simulate_input(" this");
+    view.read_with(cx, |main, app| {
+        assert!(main.thread_find.conversation.is_none());
+        assert_eq!(main.tab.composer.read(app).prompt_text(app), "Keep this");
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}

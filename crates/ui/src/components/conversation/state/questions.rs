@@ -19,10 +19,13 @@ impl ConversationView {
     /// Step by user turns, independent of how many assistant messages follow each one.
     /// Return false only if an adjacent history page is needed.
     pub(crate) fn step_question(&mut self, forward: bool, cx: &mut Context<'_, Self>) -> bool {
-        let cursor = self.question_cursor.and_then(|id| {
+        // After a manual scroll the highlighted row may have left the
+        // viewport. Use the same origin as the sticky prompt indicator.
+        let cursor = self.question_cursor.and_then(|_| {
+            let current = self.page_questions().nth(self.visible_prompt())?.0.id;
             self.messages
                 .iter()
-                .position(|entry| entry.message.id == id)
+                .position(|entry| entry.message.id == current)
         });
         let mut candidates = self
             .messages
