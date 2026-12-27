@@ -406,6 +406,7 @@ impl ConversationView {
             conversation: None,
             messages: Vec::new(),
             list_state,
+            annotation: AnnotationPlacement::Inline,
             generation: 0,
             streaming_message: None,
             generation_task: None,

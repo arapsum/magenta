@@ -59,9 +59,18 @@ pub struct ConversationThread {
     pub messages: Vec<Message>,
 }
 
-const MESSAGE_MAX_WIDTH: gpui_kit::Pixels = px(736.);
-const COMPOSER_MAX_WIDTH: gpui_kit::Pixels = px(760.);
-const USER_MESSAGE_MAX_WIDTH: gpui_kit::Pixels = px(520.);
+const MESSAGE_MAX_WIDTH: gpui_kit::Pixels = px(753.);
+const COMPOSER_MAX_WIDTH: gpui_kit::Pixels = px(753.);
+const USER_MESSAGE_MAX_WIDTH: gpui_kit::Pixels = px(753.);
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum AnnotationPlacement {
+    Inline,
+    Margin,
+}
+
+// Extra vertical space owned by the Jump to latest affordance.
+const JUMP_SIZE: gpui_kit::Pixels = px(34.);
+const FOOTER_GAP: gpui_kit::Pixels = px(10.);
 const LIST_OVERDRAW: gpui_kit::Pixels = px(640.);
 #[allow(dead_code)]
 const GENERATION_CLOCK_INTERVAL: Duration = Duration::from_secs(1);
@@ -332,6 +341,7 @@ pub struct ConversationView {
     conversation: Option<Conversation>,
     messages: Vec<RenderedMessage>,
     list_state: ListState,
+    pub(super) annotation: AnnotationPlacement,
     generation: u64,
     streaming_message: Option<MessageId>,
     generation_task: Option<Task<()>>,
@@ -537,11 +547,30 @@ impl ConversationView {
 
 impl Render for ConversationView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        use gpui_kit::base::ElementExt as _;
+        let layout = cx.entity();
+        let previous = self.annotation;
         let view = cx.entity();
         let list_state = self.list_state.clone();
         v_flex()
             .relative()
             .size_full()
+            .on_prepaint(move |b, _, cx| {
+                // Leave an independent gutter for line notes and prompt navigation.
+                // The message and composer always share the pane's centre.
+                let placement = if b.size.width >= px(1280.) {
+                    AnnotationPlacement::Margin
+                } else {
+                    AnnotationPlacement::Inline
+                };
+                if previous != placement {
+                    layout.update(cx, |s, cx| {
+                        s.annotation = placement;
+                        s.list_state.remeasure();
+                        cx.notify();
+                    });
+                }
+            })
             .min_w_0()
             .bg(cx.theme().tokens.background.background)
             .text_color(cx.theme().foreground)

@@ -1,3 +1,5 @@
+mod code_scroll;
+use gpui_kit::base::ElementExt as _;
 use std::{
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
@@ -18,7 +20,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     AnyElement, App, AppContext as _, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, rems,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px, rems,
 };
 
 use super::{
@@ -290,8 +293,20 @@ struct CodeBlockData {
     offset: usize,
     content_id: u64,
     lines: usize,
+    note: Option<(usize, String, String)>,
     language: String,
     code: gpui_kit::SharedString,
+}
+
+// Optional fenced-code metadata. The provider must name the line and
+// explanation explicitly. Never infer an annotation from the language.
+fn line_note(meta: &str, code: &str) -> Option<(usize, String, String)> {
+    let mut fields = meta.strip_prefix("line=")?.splitn(3, '|');
+    let line: usize = fields.next()?.parse().ok()?;
+    let title = fields.next()?.trim();
+    let body = fields.next()?.trim();
+    (line > 0 && line <= code.lines().count() && !title.is_empty() && !body.is_empty())
+        .then(|| (line, title.to_owned(), body.to_owned()))
 }
 
 const CODE_RADIUS: f32 = 10.;
@@ -325,6 +340,7 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
                     offset,
                     content_id: content_id(source, offset),
                     lines: text.lines().count(),
+                    note: code.meta.as_deref().and_then(|meta| line_note(meta, &text)),
                     language,
                     code: text.clone(),
                 },
@@ -354,7 +370,23 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
             is_dark: cx.theme().is_dark(),
             ..Default::default()
         };
-        v_flex()
+        let leading = (cx.theme().mono_font_size * 1.55).round();
+
+        let link = super::evidence::Connection::default();
+
+        let annotation = block.note.as_ref().filter(|_| !folded);
+        let visible_anchor = annotation.filter(|_| {
+            !self
+                .view
+                .upgrade()
+                .is_some_and(|v| v.read(cx).model_menu.is_open())
+        });
+        let numbered = block.lines < 2000 && window.viewport_size().width >= px(720.);
+        let wide = self.view.upgrade().is_some_and(|v| {
+            v.read(cx).annotation == super::conversation::AnnotationPlacement::Margin
+        });
+        let scroll = code_scroll::State::for_block(id, window, cx);
+        let code = v_flex()
             .w_full()
             .mb(rems(0.35))
             .overflow_hidden()
@@ -366,27 +398,130 @@ impl MarkdownPlugin for PremiumCodeBlockPlugin {
             .when(!folded, |column| {
                 let fenced = fenced_markdown(&block.language, &block.code);
                 let offset = block.offset;
-                column.child(
+                let content = h_flex()
+                    .items_start()
+                    .min_w_full()
+                    .flex_none()
+                    .when_some(annotation, |row, (line, _, _)| {
+                        row.child(highlight_line(*line, leading, &link, cx))
+                    })
+                    .when(numbered, |row| {
+                        row.child(code_gutter(block.lines, leading, cx))
+                    })
+                    .child(
+                        TextView::markdown(("premium-code-body", id), fenced)
+                            .selectable(true)
+                            // The surrounding header already labels the language and owns Copy.
+                            .code_block_actions(|_, _, _| div())
+                            .style(code_style)
+                            .w_full()
+                            .text_size(cx.theme().mono_font_size)
+                            .line_height(leading),
+                    );
+                column.child(code_scroll::render(
+                    scroll,
+                    id,
+                    offset,
+                    content,
+                    visible_anchor,
+                    cx,
+                ))
+            });
+        v_flex()
+            .relative()
+            .w_full()
+            .child(code)
+            .when_some(visible_anchor, |v, note| {
+                v.child(line_annotation(id, note, leading, wide, &link, cx))
+            })
+            .when(wide && visible_anchor.is_some(), |v| {
+                v.child(
                     div()
-                        .id(("reply-code", id))
-                        .debug_selector(move || format!("code-body-{offset}"))
-                        .w_full()
-                        .min_w_0()
-                        .overflow_x_scrollbar()
-                        .child(
-                            TextView::markdown(("premium-code-body", id), fenced)
-                                .selectable(true)
-                                // The surrounding header already labels the language and owns Copy.
-                                .code_block_actions(|_, _, _| div())
-                                .style(code_style)
-                                .w_full()
-                                .text_size(cx.theme().mono_font_size)
-                                .line_height((cx.theme().mono_font_size * 1.55).round()),
-                        ),
+                        .absolute()
+                        .inset_0()
+                        .right(-px(258.))
+                        .child(link.paint(cx)),
                 )
             })
             .into_any_element()
     }
+}
+
+fn highlight_line(
+    line: usize,
+    leading: gpui_kit::Pixels,
+    connector: &super::evidence::Connection,
+    cx: &App,
+) -> impl IntoElement {
+    let from = connector.from.clone();
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        // Start beyond the full line, including overflow, never over a glyph.
+        .on_prepaint(move |b, _, _| from.set(Some(b)))
+        .top(px(12.) + leading * f32::from(u16::try_from(line - 1).unwrap_or_default()))
+        .h(leading)
+        .border_l_2()
+        .border_color(cx.theme().magenta)
+        .bg(cx.theme().magenta.opacity(0.17))
+}
+
+fn code_gutter(count: usize, leading: gpui_kit::Pixels, cx: &App) -> impl IntoElement {
+    div()
+        .flex_none()
+        .py(px(12.))
+        .px(px(18.))
+        .text_right()
+        .border_r_1()
+        .border_color(cx.theme().border)
+        .font_family(cx.theme().mono_font_family.clone())
+        .text_color(cx.theme().muted_foreground)
+        .text_size(cx.theme().mono_font_size - px(2.))
+        .line_height(leading)
+        .child(
+            (1..=count)
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+}
+
+fn line_annotation(
+    id: u64,
+    note: &(usize, String, String),
+    leading: gpui_kit::Pixels,
+    wide: bool,
+    connection: &super::evidence::Connection,
+    cx: &App,
+) -> AnyElement {
+    let (line, title, text) = note;
+    let to = connection.to.clone();
+    let top = px(57.) + leading * f32::from(u16::try_from(line - 1).unwrap_or_default());
+
+    v_flex()
+        .id(("code-line-annotation", id))
+        .role(gpui_kit::Role::Note)
+        .aria_label(format!("Line {line}. {title}. {text}"))
+        .gap(px(10.))
+        .when(wide, |v| v.absolute().left(px(777.)).top(top).w(px(199.)))
+        .when(!wide, |v| v.p(px(12.)))
+        .child(
+            div()
+                .on_prepaint(move |b, _, _| to.set(Some(b)))
+                .pl(px(12.))
+                .text_color(cx.theme().magenta)
+                .font_medium()
+                .text_size(px(16.))
+                .child(format!("{title} · {line}")),
+        )
+        .child(
+            div()
+                .text_size(px(15.))
+                .line_height(px(23.))
+                .child(text.clone()),
+        )
+        .into_any_element()
 }
 
 fn render_code_header(
@@ -404,7 +539,7 @@ fn render_code_header(
     let view = plugin.view.clone();
     let (language_icon, is_branded_icon) = language_icon(&block.language);
     h_flex()
-        .h(px(34.))
+        .h(px(45.))
         .rounded_t(px(HEADER_RADIUS))
         .when(folded, |header| header.rounded_b(px(HEADER_RADIUS)))
         .bg(visual::surface(visual::SurfaceLevel::Raised, cx))
