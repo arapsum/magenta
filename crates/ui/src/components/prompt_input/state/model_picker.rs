@@ -149,6 +149,33 @@ impl PromptComposer {
         cx.notify();
     }
 
+    // The catalog can resolve a concrete model without pinning it to the
+    // draft. Choosing an effort explicitly switches to a manual choice.
+    pub(in crate::components::prompt_input) const fn picker_is_automatic(&self) -> bool {
+        self.model_picker.automatic
+            || (self.model_picker.pending.is_none()
+                && self.model_picker.effort.is_none()
+                && self.active_generation_is_automatic())
+    }
+
+    pub(in crate::components::prompt_input) fn picker_catalog_choice(
+        &self,
+    ) -> Option<(&ModelDescriptor, &EffortLevel)> {
+        let proposed = self.model_picker.pending.as_ref().or(self.model.as_ref())?;
+        let current = self
+            .models
+            .iter()
+            .find(|m| m.provider == proposed.provider && m.id == proposed.id)?;
+        let effort = self
+            .model_picker
+            .effort
+            .as_ref()
+            .or(self.effort.as_ref())
+            .unwrap_or(&current.default_effort);
+        (current.supported_efforts.is_empty() || current.supported_efforts.contains(effort))
+            .then_some((current, effort))
+    }
+
     pub(in crate::components::prompt_input) fn confirm_choice(
         &mut self,
         cx: &mut Context<'_, Self>,
@@ -157,31 +184,14 @@ impl PromptComposer {
             self.select_automatic(cx);
             return true;
         }
-        if self.model_picker.pending.is_none() && self.model_picker.effort.is_none() {
-            return self.model.is_some();
-        }
-        let Some(proposed) = self.model_picker.pending.as_ref().or(self.model.as_ref()) else {
+        let Some((current, effort)) = self.picker_catalog_choice() else {
             return false;
         };
-        let Some(current) = self
-            .models
-            .iter()
-            .find(|m| m.provider == proposed.provider && m.id == proposed.id)
-        else {
-            return false;
-        };
-        let effort = self
-            .model_picker
-            .effort
-            .as_ref()
-            .or(self.effort.as_ref())
-            .cloned()
-            .unwrap_or_else(|| current.default_effort.clone());
-        if !current.supported_efforts.is_empty() && !current.supported_efforts.contains(&effort) {
-            return false;
+        if self.model_picker.pending.is_some() || self.model_picker.effort.is_some() {
+            let effort = effort.clone();
+            self.select_model(current.clone(), cx);
+            self.select_effort(effort, cx);
         }
-        self.select_model(current.clone(), cx);
-        self.select_effort(effort, cx);
         true
     }
 

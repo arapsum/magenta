@@ -122,6 +122,65 @@ fn compact_search_shows_both_matches_and_cancel_keeps_the_current_model(cx: &mut
 }
 
 #[gpui_kit::test]
+fn automatic_names_the_policy_until_the_user_stages_an_effort(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(374.), px(560.)), PromptComposer::new);
+    window
+        .update(cx, |composer, window, cx| {
+            composer.set_models(
+                vec![ModelDescriptor {
+                    supported_efforts: vec![EffortLevel::Low, EffortLevel::High],
+                    ..model("terra", EffortLevel::Low)
+                }],
+                cx,
+            );
+            assert!(composer.active_generation_is_automatic());
+            composer.insert_prompt("Keep this draft", window, cx);
+            composer.focus_model_selector(window, cx);
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    for query in ["", "nebula"] {
+        if !query.is_empty() {
+            visual.simulate_input(query);
+            visual.run_until_parked();
+            assert!(visual.debug_bounds("prompt-model-picker-empty").is_some());
+        }
+        visual.update(|w, _| {
+            assert_eq!(w.find("model-confirm").label(), Some("Use Automatic"));
+        });
+    }
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
+    window
+        .update(&mut visual, |composer, _, cx| {
+            assert!(composer.active_generation_is_automatic());
+            assert_eq!(composer.prompt_text(cx), "Keep this draft");
+        })
+        .unwrap();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    let high = visual.debug_bounds("effort-high").unwrap().center();
+    visual.simulate_click(high, Modifiers::default());
+    visual.run_until_parked();
+    visual.update(|w, _| {
+        assert_eq!(w.find("model-confirm").label(), Some("Use terra, High"));
+    });
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |composer, _, _| {
+            assert!(!composer.active_generation_is_automatic());
+            assert_eq!(composer.effort, Some(EffortLevel::High));
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
 fn model_confirmation_names_the_staged_choice_even_after_search_changes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(374.), px(480.)), PromptComposer::new);
@@ -150,10 +209,7 @@ fn model_confirmation_names_the_staged_choice_even_after_search_changes(cx: &mut
         visual.simulate_keystrokes("down");
         visual.run_until_parked();
         visual.update(|w, _| {
-            assert_eq!(
-                w.find("model-confirm").label(),
-                Some("Confirm terra for the next reply")
-            );
+            assert_eq!(w.find("model-confirm").label(), Some("Use terra"));
         });
         if stage {
             visual.simulate_keystrokes("enter");
@@ -161,7 +217,7 @@ fn model_confirmation_names_the_staged_choice_even_after_search_changes(cx: &mut
             visual.update(|w, _| {
                 assert_eq!(
                     w.find("model-confirm").label(),
-                    Some("Confirm terra-mini for the next reply")
+                    Some("Use terra-mini, High")
                 );
             });
         }
@@ -173,10 +229,7 @@ fn model_confirmation_names_the_staged_choice_even_after_search_changes(cx: &mut
             visual.run_until_parked();
             assert!(visual.debug_bounds("prompt-model-picker-empty").is_some());
             visual.update(|w, _| {
-                assert_eq!(
-                    w.find("model-confirm").label(),
-                    Some("Confirm terra for the next reply")
-                );
+                assert_eq!(w.find("model-confirm").label(), Some("Use terra"));
             });
         }
         visual.simulate_keystrokes("ctrl-enter");
@@ -340,8 +393,9 @@ fn model_search_preserves_the_choice_until_keyboard_confirmation(cx: &mut TestAp
     visual.run_until_parked();
     assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
     window
-        .update(&mut visual, |composer, window, _| {
+        .update(&mut visual, |composer, window, cx| {
             assert_eq!(composer.model.as_ref().unwrap().id.0, "lookup-20");
+            assert_eq!(composer.prompt_text(cx), "Keep working on this draft");
             assert!(composer.model_picker.trigger.is_focused(window));
         })
         .unwrap();
@@ -391,6 +445,10 @@ fn picker_can_replace_an_unavailable_saved_effort_with_a_catalog_choice(cx: &mut
     visual.run_until_parked();
     assert!(visual.debug_bounds("prompt-effort-unavailable").is_some());
     assert!(visual.debug_bounds("effort-high").is_none());
+    // The shortcut must respect the same disabled state as the button.
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-effort-unavailable").is_some());
     visual.update(|window, cx| {
         window.press("tab", cx);
         window.press("enter", cx);

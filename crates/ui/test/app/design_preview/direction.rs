@@ -689,6 +689,12 @@ fn staged_effort_and_draft_remain_visible_at_desktop_sizes(cx: &mut gpui_kit::Te
         visual.simulate_click(effort.center(), gpui_kit::Modifiers::default());
         visual.run_until_parked();
         let effort = visual.debug_bounds("effort-high").unwrap();
+        visual.update(|window, _| {
+            assert_eq!(
+                window.find("model-confirm").label(),
+                Some("Use High for next reply, GPT-6.1 Terra")
+            );
+        });
         let details = visual.debug_bounds("prompt-model-details").unwrap();
         let picker = visual.debug_bounds("prompt-model-picker-surface").unwrap();
         let draft = visual.debug_bounds("prompt-composer-surface").unwrap();

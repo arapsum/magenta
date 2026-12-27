@@ -40,6 +40,13 @@ fn export_picker_previews() {
     for (appearance, name, viewport, query) in [
         (AppearanceMode::Dark, "dark", (1180., 800.), None),
         (AppearanceMode::Light, "light", (1180., 800.), Some("terra")),
+        (AppearanceMode::Light, "automatic", (374., 560.), None),
+        (
+            AppearanceMode::Dark,
+            "automatic-empty",
+            (374., 480.),
+            Some("nebula"),
+        ),
         (AppearanceMode::Dark, "compact", (374., 560.), Some("terra")),
         (AppearanceMode::Light, "short", (374., 480.), Some("terra")),
         (AppearanceMode::Dark, "empty", (900., 680.), Some("nebula")),
@@ -52,7 +59,11 @@ fn export_picker_previews() {
                 let models = catalog();
                 let selected = models[0].clone();
                 composer.set_models(models, cx);
-                composer.select_model(selected, cx);
+                if name.starts_with("automatic") {
+                    composer.select_automatic(cx);
+                } else {
+                    composer.select_model(selected, cx);
+                }
                 composer.set_thread_active(true, cx);
                 composer.focus_model_selector(window, cx);
             });

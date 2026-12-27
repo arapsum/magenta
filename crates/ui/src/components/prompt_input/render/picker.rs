@@ -280,33 +280,23 @@ impl PromptComposer {
         cx: &App,
     ) -> AnyElement {
         let picker = &self.model_picker;
-        let preview = picker
-            .pending
-            .as_ref()
-            .or(self.model.as_ref())
-            .filter(|_| !picker.automatic);
-        let valid = picker.automatic
-            || preview.is_some_and(|m| {
-                self.models.iter().any(|v| {
-                    v.provider == m.provider
-                        && v.id == m.id
-                        && (v.supported_efforts.is_empty()
-                            || picker
-                                .effort
-                                .as_ref()
-                                .or(self.effort.as_ref())
-                                .is_none_or(|e| v.supported_efforts.contains(e)))
-                })
-            });
+        let valid = picker.automatic || self.picker_catalog_choice().is_some();
         let selected = self.picker_selection_name();
         let action = if !tall {
             selected.map_or_else(|| "Confirm".to_owned(), |name| format!("Use {name}"))
-        } else if picker.automatic {
+        } else if self.picker_is_automatic() {
             "Use Automatic".into()
         } else if let Some(e) = &picker.effort {
             format!("Use {} for next reply", e.label())
         } else {
             "Use for next reply".into()
+        };
+        let label: SharedString = match (tall, selected, &picker.effort) {
+            (true, Some(model), _) if !self.picker_is_automatic() => {
+                format!("{action}, {model}").into()
+            }
+            (false, _, Some(effort)) => format!("{action}, {}", effort.label()).into(),
+            _ => action.clone().into(),
         };
         let target = view.downgrade();
         let accept = popover.clone();
@@ -336,11 +326,8 @@ impl PromptComposer {
                         .debug_selector(|| "model-confirm".into())
                         .primary()
                         .disabled(!valid)
-                        .accessibility_label(selected.map_or_else(
-                            || action.clone(),
-                            |name| format!("Confirm {name} for the next reply"),
-                        ))
-                        .tooltip(action.clone())
+                        .accessibility_label(label.clone())
+                        .tooltip(label)
                         .min_w_0()
                         .child(div().min_w_0().truncate().child(action))
                         .h(px(if tall { 46. } else { 34. }))
@@ -357,7 +344,7 @@ impl PromptComposer {
             .into_any_element()
     }
     fn picker_selection_name(&self) -> Option<&str> {
-        if self.model_picker.automatic {
+        if self.picker_is_automatic() {
             Some("Automatic")
         } else {
             self.model_picker
@@ -444,8 +431,7 @@ impl PromptComposer {
         window: &Window,
         cx: &App,
     ) -> Button {
-        let automatic = self.model_picker.automatic
-            || (self.model_picker.pending.is_none() && self.active_generation_is_automatic());
+        let automatic = self.picker_is_automatic();
         let selectable = option.selectable();
         let (id, label, caption, provider, selected, model) = match option {
             ModelOption::Automatic => (
