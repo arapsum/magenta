@@ -71,21 +71,29 @@ impl MainView {
         let Some(inbox) = self.review_inbox.as_mut() else {
             return;
         };
-        // An expired detail must never hand its Enter key to the next
-        // request. Return to the dialog until the user chooses another.
-        if inbox.detail_focus.is_focused(window)
-            && (window.viewport_size().width < px(1150.)
-                || inbox.resolved
-                || !inbox
-                    .selected
-                    .or(inbox.initial_target)
-                    .is_some_and(|target| {
-                        self.response_runs
-                            .run_for_message(target.message)
-                            .is_some_and(|run| {
-                                run.review_target() == target && run.inbox_state().is_some()
-                            })
-                    }))
+        // Never transfer Enter from a disappeared row or detail to a
+        // different request. Keep Escape and Tab inside the inbox.
+        let expired_row = inbox.message_focus.iter().any(|(&id, handle)| {
+            handle.is_focused(window)
+                && self
+                    .response_runs
+                    .run_for_message(id)
+                    .is_none_or(|run| run.inbox_state().is_none())
+        });
+        if expired_row
+            || (inbox.detail_focus.is_focused(window)
+                && (Self::content_size(window).width < px(1150.)
+                    || inbox.resolved
+                    || !inbox
+                        .selected
+                        .or(inbox.initial_target)
+                        .is_some_and(|target| {
+                            self.response_runs
+                                .run_for_message(target.message)
+                                .is_some_and(|run| {
+                                    run.review_target() == target && run.inbox_state().is_some()
+                                })
+                        })))
         {
             inbox.focus.focus(window, cx);
         }
@@ -151,7 +159,7 @@ impl MainView {
 
     fn initial_review_target(&self, window: &Window) -> Option<ReviewTarget> {
         // The two-column inbox previews the first code review on entry.
-        let wide = window.viewport_size().width >= px(1150.);
+        let wide = Self::content_size(window).width >= px(1150.);
         self.response_runs
             .inbox_items()
             .into_iter()
@@ -515,8 +523,8 @@ impl MainView {
         let button = Button::new(("review-inbox-message", id))
             .debug_selector(move || format!("review-inbox-message-{id}"))
             .accessibility_id(format!("review-inbox-message-{id}"))
+            .tooltip(accessibility_label.clone())
             .accessibility_label(accessibility_label)
-            .tooltip(origin.clone())
             .on_click(cx.listener(move |main, _, window, cx| {
                 main.open_review_target(target, window, cx);
             }));

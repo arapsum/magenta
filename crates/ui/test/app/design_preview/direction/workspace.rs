@@ -1,4 +1,5 @@
 use super::*;
+mod identity;
 mod inbox;
 use gpui_kit::component::input::Position;
 use gpui_kit::{Context, Window};

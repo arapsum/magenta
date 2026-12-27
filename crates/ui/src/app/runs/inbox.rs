@@ -66,6 +66,7 @@ pub(in crate::app) struct ReviewItem<'a> {
     provider: &'a str,
     also_unsaved: bool,
     question: Option<&'a AgentOwnerQuestion>,
+    workspace: Option<(&'a str, &'a str)>,
     created_at: Timestamp,
 }
 
@@ -110,13 +111,25 @@ impl ReviewItem<'_> {
     ) -> String {
         format!(
             "{} · {} · {}",
-            self.state.label(),
+            self.with_workspace(self.state.label().to_owned()),
             self.origin(items, projects),
             self.title
         )
     }
 
+    pub(in crate::app) fn with_workspace(&self, label: String) -> String {
+        if let Some((tool, path)) = self.workspace {
+            format!("{tool} · {path} · {label}")
+        } else {
+            label
+        }
+    }
+
     pub(in crate::app) fn label(&self) -> String {
+        self.with_workspace(self.status_label())
+    }
+
+    pub(in crate::app) fn status_label(&self) -> String {
         let state = self.state.label();
         self.question
             .and_then(|question| question.prompt.lines().next())
@@ -207,6 +220,14 @@ impl ResponseRunCoordinator {
                 project: run.conversation.workspace_root.as_deref(),
                 also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
                 question: run.owner_question(),
+                workspace: run.pending_approval.as_ref().and_then(|(_, request)| {
+                    match &request.subject {
+                        magenta_core::AgentApprovalSubject::Workspace { path, .. } => {
+                            Some((request.tool_name.as_str(), path.as_str()))
+                        }
+                        magenta_core::AgentApprovalSubject::Command(_) => None,
+                    }
+                }),
                 created_at: run.assistant.created_at,
             })
         });
@@ -226,6 +247,7 @@ impl ResponseRunCoordinator {
                 project: queued.conversation.workspace_root.as_deref(),
                 also_unsaved: false,
                 question: None,
+                workspace: None,
                 created_at: queued.assistant.created_at,
             });
         let mut items = active.chain(waiting).collect::<Vec<_>>();

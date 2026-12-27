@@ -393,7 +393,7 @@ impl MainView {
         let b = Button::new(("review-inbox-message", id))
             .debug_selector(move || format!("review-inbox-message-{id}"))
             .accessibility_label(format!("{title} · {origin} · {}", item.label()))
-            .tooltip(origin.clone())
+            .tooltip(item.with_workspace(origin.clone()))
             .ghost()
             .w_full()
             .flex_none()
@@ -536,8 +536,9 @@ impl MainView {
             .min_h_0()
             .flex_1()
             .overflow_y_scrollbar()
-            .gap(px(28.))
-            .p(px(30.))
+            .gap(px(22.))
+            .px(px(30.))
+            .py(px(22.))
             .child(
                 div()
                     .font_family(cx.theme().mono_font_family.clone())
@@ -558,20 +559,19 @@ impl MainView {
                     visual::decision(cx)
                         .p(px(24.))
                         .gap(px(18.))
-                        .when_some(
-                            match &request.subject {
-                                magenta_core::AgentApprovalSubject::Command(cmd) => {
-                                    Some(cmd.display())
-                                }
-                                magenta_core::AgentApprovalSubject::Workspace { .. } => None,
-                            },
-                            |v, cmd| {
-                                v.child(
-                                    div()
-                                        .font_family(cx.theme().mono_font_family.clone())
-                                        .child(cmd),
-                                )
-                            },
+                        .child(
+                            div()
+                                .font_family(cx.theme().mono_font_family.clone())
+                                .child(match &request.subject {
+                                    magenta_core::AgentApprovalSubject::Command(cmd) => {
+                                        cmd.display()
+                                    }
+                                    magenta_core::AgentApprovalSubject::Workspace {
+                                        path, ..
+                                    } => {
+                                        format!("{} · {path}", request.tool_name)
+                                    }
+                                }),
                         )
                         .child(request.reason.clone()),
                 );
@@ -594,7 +594,7 @@ impl MainView {
             .label(action)
             .accessibility_label(format!(
                 "{action} · {}",
-                item.origin(items, self.sidebar.read(cx).projects())
+                item.with_workspace(item.origin(items, self.sidebar.read(cx).projects()))
             ))
             .on_click(cx.listener(move |m, _, w, cx| m.open_review_target(target, w, cx)));
         v_flex()
@@ -608,7 +608,7 @@ impl MainView {
                     h_flex()
                         .gap(px(18.))
                         .items_center()
-                        .child(div().flex_1().child(item.label()))
+                        .child(div().flex_1().min_w_0().child(item.status_label()))
                         .child(
                             tabbable_button(open, enabled)
                                 .with_focus(Some(&inbox.detail_focus))

@@ -413,6 +413,23 @@ impl MainView {
             .items_center()
             .gap(px(12.))
             .when_some(summary, |row, (status, target, title, running)| {
+                let color = if running {
+                    cx.theme().cyan
+                } else {
+                    cx.theme().warning
+                };
+                if !self.storage_ready.is_ready() || !self.can_open_dialog(cx) {
+                    return row.child(
+                        div()
+                            .id("background-status")
+                            .role(gpui_kit::Role::Status)
+                            .aria_label(title)
+                            .text_color(color)
+                            .max_w(px(128.))
+                            .truncate()
+                            .child(status),
+                    );
+                }
                 row.child(tabbable_button(
                     Button::new("background-chat")
                         .ghost()
@@ -420,11 +437,7 @@ impl MainView {
                         .debug_selector(|| "background-chat".into())
                         .accessibility_label(title.clone())
                         .tooltip(title)
-                        .text_color(if running {
-                            cx.theme().cyan
-                        } else {
-                            cx.theme().warning
-                        })
+                        .text_color(color)
                         .child(div().max_w(px(128.)).truncate().child(status))
                         .on_click(
                             cx.listener(move |m, _, w, cx| m.visit_review_target(target, w, cx)),

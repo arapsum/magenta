@@ -14,7 +14,7 @@ impl MainView {
         w: &mut gpui_kit::Window,
         cx: &mut gpui_kit::Context<'_, Self>,
     ) {
-        if !self.navigation_page(w.viewport_size().width) {
+        if !self.navigation_page(Self::content_size(w).width) {
             return;
         }
         if self.review_inbox.is_some() {

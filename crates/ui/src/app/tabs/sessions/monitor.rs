@@ -21,6 +21,15 @@ fn monitor_columns(
         .child(column().max_w(px(128.)).child(status))
 }
 
+fn excerpt(text: &str) -> String {
+    let mut chars = text.chars();
+    let mut body: String = chars.by_ref().take(2000).collect();
+    if chars.next().is_some() {
+        body.push('…');
+    }
+    body
+}
+
 impl MainView {
     fn monitor_header(
         &self,
@@ -318,14 +327,7 @@ impl MainView {
                     visual::dialogue("session-prompt", true, cx)
                         .text_size(visual::body_size(cx))
                         .line_height(visual::body_leading(cx))
-                        .child(
-                            prompt
-                                .message
-                                .content
-                                .chars()
-                                .take(2000)
-                                .collect::<String>(),
-                        ),
+                        .child(excerpt(&prompt.message.content)),
                 );
             }
             if !message.content.is_empty() {
@@ -333,7 +335,7 @@ impl MainView {
                     self.reply_bubble("session-response", run, px(17.), cx)
                         .text_size(visual::body_size(cx))
                         .line_height(visual::body_leading(cx))
-                        .child(message.content.chars().take(2000).collect::<String>()),
+                        .child(excerpt(&message.content)),
                 );
             }
             if !message.assistant_trace.entries.is_empty() {
@@ -344,6 +346,9 @@ impl MainView {
                         .rounded(px(13.))
                         .bg(cx.theme().tab_bar)
                         .shadow(visual::inset(cx))
+                        .when(message.assistant_trace.entries.len() > 32, |body| {
+                            body.child("Latest 32 steps")
+                        })
                         .children(
                             message
                                 .assistant_trace
