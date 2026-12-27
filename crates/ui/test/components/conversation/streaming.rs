@@ -206,3 +206,63 @@ fn superseding_a_generation_rejects_chunks_from_the_old_stream(cx: &mut TestAppC
         })
         .expect("the conversation test window should remain open");
 }
+
+#[gpui_kit::test]
+fn regenerated_reply_only_lists_its_own_headings(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let handle = cx.open_window(size(px(900.), px(640.)), |window, cx| {
+        let composer = cx.new(|cx| PromptComposer::new(window, cx));
+        ConversationView::new(composer, window, cx)
+    });
+    let mut text_view = None;
+    for (id, replaces, content, titles) in [
+        (2, None, "## First\n\n## Second", vec!["First", "Second"]),
+        (3, Some(2), "Plain", vec![]),
+        (3, None, "Plain\n\n## Another", vec!["Another"]),
+        (3, None, "## Changed", vec!["Changed"]),
+    ] {
+        handle
+            .update(cx, |view, _, cx| {
+                let mut assistant = message(id, MessageRole::Assistant, MessageStatus::Complete);
+                assistant.content = content.into();
+                let conversation = conversation();
+                view.apply_live_run(
+                    LiveRunSnapshot {
+                        messages: vec![LiveRunMessage {
+                            message: assistant,
+                            sequence: Some(magenta_core::MessageSequence(2)),
+                            created_at: magenta_core::Timestamp(2),
+                            generation: conversation.generation.clone(),
+                            omitted_context_messages: 0,
+                            replaces: replaces.map(MessageId),
+                        }],
+                        conversation,
+                        streaming_message: None,
+                        generation_progress: None,
+                        agent_controller: None,
+                        workspace_review_status: None,
+                        pending_agent_approval: None,
+                        live_commands: HashMap::new(),
+                    },
+                    cx,
+                );
+            })
+            .unwrap();
+        cx.run_until_parked();
+        handle
+            .update(cx, |view, _, _| {
+                let reply = &view.messages[0];
+                let entity = reply.markdown.as_ref().unwrap().entity_id();
+                assert_eq!(*text_view.get_or_insert(entity), entity);
+                let headings = reply.outline.headings();
+                assert_eq!(
+                    headings
+                        .iter()
+                        .map(|(_, s)| s.as_ref())
+                        .collect::<Vec<&str>>(),
+                    titles
+                );
+            })
+            .unwrap();
+    }
+}

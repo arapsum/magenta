@@ -19,6 +19,14 @@ struct Anchor {
 }
 
 impl Outline {
+    pub(super) fn headings(&self) -> Vec<(usize, gpui_kit::SharedString)> {
+        self.0
+            .lock()
+            .iter()
+            .map(|(offset, anchor)| (*offset, anchor.title.clone()))
+            .collect()
+    }
+
     // The Markdown renderer supplies both the label and the real block
     // position. No second parser, text search or heading count limit.
     pub(super) fn add_headings(
@@ -31,13 +39,7 @@ impl Outline {
         let Some(rendered) = view.read(cx).messages.iter().find(|r| r.message.id == id) else {
             return menu;
         };
-        let headings = rendered
-            .outline
-            .0
-            .lock()
-            .iter()
-            .map(|(offset, anchor)| (*offset, anchor.title.clone()))
-            .collect::<Vec<_>>();
+        let headings = rendered.outline.headings();
         if !headings.is_empty() {
             let target = view.clone();
             menu = menu.submenu("Jump to heading", window, cx, move |mut list, window, _| {
@@ -126,6 +128,10 @@ impl MarkdownPlugin for Outline {
         let positions = self.0.clone();
         let title = gpui_kit::SharedString::from(node.as_text().to_owned());
         div()
+            .id(("reply-heading", key))
+            .role(gpui_kit::Role::Heading)
+            .aria_label(title.clone())
+            .aria_level(usize::from(heading.depth))
             .debug_selector(move || format!("reply-heading-{key}"))
             .w_full()
             .mt(px(12.))

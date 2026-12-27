@@ -652,13 +652,19 @@ impl ConversationView {
         if can_update_in_place {
             if message.role == MessageRole::Assistant {
                 let normalized = markdown::normalize_for_text_view(&message.content);
+                let previous = rendered.markdown_source.as_deref().unwrap_or_default();
+                let appended = normalized.strip_prefix(previous);
+                // Regeneration reuses the text view, but a replacement must
+                // never inherit anchors measured for the previous answer.
+                if message.id != rendered.message.id || appended.is_none() {
+                    rendered.outline = super::outline::Outline::default();
+                }
                 if rendered.markdown.is_none()
                     || rendered.markdown_source.as_deref() != Some(normalized.as_str())
                 {
                     if let Some(markdown) = rendered.markdown.as_ref() {
-                        let previous = rendered.markdown_source.as_deref().unwrap_or_default();
                         markdown.update(cx, |state, cx| {
-                            if let Some(delta) = normalized.strip_prefix(previous) {
+                            if let Some(delta) = appended {
                                 state.push_str(delta, cx);
                             } else {
                                 state.set_text(&normalized, cx);
