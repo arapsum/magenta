@@ -314,7 +314,7 @@ impl NotesPanel {
         v_flex()
             .flex_1()
             .min_h_0()
-            .child(Self::editor_modes(editor, busy, cx))
+            .child(self.editor_modes(editor, busy, cx))
             .child(editor.preview.as_ref().map_or_else(
                 || self.editor_fields(editor, busy, cx).into_any_element(),
                 |preview| preview.render(cx).into_any_element(),
@@ -400,14 +400,6 @@ impl NotesPanel {
                     && !revision.markdown.trim().is_empty();
                 controls
                     .child(
-                        button("note-source", "View source")
-                            .outline()
-                            .disabled(disable_saved_actions)
-                            .on_click(cx.listener(move |panel, _, window, cx| {
-                                panel.open_source(index, window, cx);
-                            })),
-                    )
-                    .child(
                         button("note-compare", "Compare revisions")
                             .outline()
                             .disabled(
@@ -436,7 +428,8 @@ impl NotesPanel {
                     )
                     .child(tabbable_button(
                         button("note-editor-quote", "Quote in draft")
-                            .outline()
+                            .ghost()
+                            .when(quote_available, |b| b.text_color(cx.theme().magenta))
                             .tooltip(if clean {
                                 self.quote_tooltip(revision)
                             } else {
@@ -449,12 +442,17 @@ impl NotesPanel {
                         quote_available,
                     ))
             })
-            .child(
-                button("note-save", if busy { "Working…" } else { "Save revision" })
-                    .primary()
-                    .disabled(busy || clean)
-                    .on_click(cx.listener(|panel, _, window, cx| panel.save_editor(window, cx))),
-            )
+            .when(!clean || busy || editor.note.is_none(), |bar| {
+                bar.child(
+                    button("note-save", if busy { "Working…" } else { "Save revision" })
+                        .when(!clean, gpui_kit::component::button::ButtonVariants::primary)
+                        .when(clean, gpui_kit::component::button::ButtonVariants::ghost)
+                        .disabled(busy || clean)
+                        .on_click(
+                            cx.listener(|panel, _, window, cx| panel.save_editor(window, cx)),
+                        ),
+                )
+            })
     }
 
     fn quote_tooltip(&self, revision: &NoteRevision) -> &'static str {

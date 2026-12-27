@@ -10,19 +10,55 @@ const UNSAVED: &str = "Use this checklist before cutting a **desktop release**.\
 #[ignore = "Exports working note previews with a native GPU renderer"]
 fn export_note_previews() {
     for (appearance, name, viewport) in [
+        (AppearanceMode::Light, "studio", (1600., 900.)),
         (AppearanceMode::Dark, "dark", (1180., 800.)),
         (AppearanceMode::Light, "light", (1180., 800.)),
         (AppearanceMode::Dark, "compact", (420., 680.)),
     ] {
         let (mut cx, handle, view) = preview(appearance, viewport, false);
-        populate_conversation(&mut cx, &view);
+        let studio = name == "studio";
+        if studio {
+            load_titled_turns(
+                &mut cx,
+                &view,
+                "Validate task titles",
+                &[
+                    (MessageRole::User, "Which task titles should we reject?"),
+                    (
+                        MessageRole::Assistant,
+                        "Reject missing, empty and whitespace-only titles before saving.",
+                    ),
+                    (MessageRole::User, "What should a disabled task return?"),
+                    (
+                        MessageRole::Assistant,
+                        "Do you mean a completed task or a task that no longer exists?",
+                    ),
+                ],
+            );
+        } else {
+            populate_conversation(&mut cx, &view);
+        }
         let id = cx
             .update_window(handle.into(), |_, window, cx| {
                 view.update(cx, |main, cx| {
                     main.tab.composer.update(cx, |composer, cx| {
-                        composer.insert_prompt("Which checks should we automate?", window, cx);
+                        composer.set_thread_active(true, cx);
+                        composer.insert_prompt(
+                            if studio {
+                                "I mean a completed task."
+                            } else {
+                                "Which checks should we automate?"
+                            },
+                            window,
+                            cx,
+                        );
                     });
-                    let id = seed_note(main);
+                    if studio {
+                        main.sidebar.update(cx, |side, cx| {
+                            side.set_history(vec![summary(1, "Validate task titles")], cx);
+                        });
+                    }
+                    let id = seed_note(main, studio);
                     main.open_notes(None, window, cx);
                     id
                 })
@@ -33,7 +69,9 @@ fn export_note_previews() {
             window.render_frame(cx);
             window.click(("open-note", id), cx);
             window.render_frame(cx);
-            replace_markdown(window, cx);
+            if !studio {
+                replace_markdown(window, cx);
+            }
             window.render_frame(cx);
             window.click("note-preview-mode", cx);
         })
@@ -62,7 +100,7 @@ fn export_note_previews() {
     }
 }
 
-fn seed_note(main: &MainView) -> u64 {
+fn seed_note(main: &MainView, studio: bool) -> u64 {
     let note = main
         .note_store
         .create(
@@ -72,8 +110,18 @@ fn seed_note(main: &MainView) -> u64 {
                 message_sequence: MessageSequence(2),
             },
             NoteRevision {
-                title: "Release checklist draft".into(),
-                markdown: EARLIER.into(),
+                title: if studio {
+                    "Validation"
+                } else {
+                    "Release checklist draft"
+                }
+                .into(),
+                markdown: if studio {
+                    "Trim the task title before saving."
+                } else {
+                    EARLIER
+                }
+                .into(),
             },
         )
         .unwrap();
@@ -82,8 +130,10 @@ fn seed_note(main: &MainView) -> u64 {
             note.id,
             1,
             NoteRevision {
-                title: "Desktop release checklist".into(),
-                markdown: CURRENT.into(),
+                title: if studio {"Task validation"} else {"Desktop release checklist"}.into(),
+                markdown: if studio {
+                    "A title must contain at least one visible character.\n\n## Acceptance criteria\n\n- Trim before checking the title.\n- Return 400 for a blank title.\n- Keep the original task if validation fails.\n\n## Open question\n\nCan a completed task be renamed?"
+                } else {CURRENT}.into(),
             },
         )
         .unwrap();
