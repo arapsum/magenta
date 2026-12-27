@@ -149,6 +149,23 @@ impl PromptComposer {
         cx.notify();
     }
 
+    pub(in crate::components::prompt_input) fn preview_effort(
+        &mut self,
+        effort: EffortLevel,
+        cx: &mut Context<'_, Self>,
+    ) {
+        // Pin the preview to the displayed model. A later catalog refresh
+        // must not apply this choice to a different default.
+        if self.model_picker.pending.is_none() {
+            let Some(model) = self.model.clone() else {
+                return;
+            };
+            self.model_picker.pending = Some(model);
+        }
+        self.model_picker.effort = Some(effort);
+        cx.notify();
+    }
+
     // The catalog can resolve a concrete model without pinning it to the
     // draft. Choosing an effort explicitly switches to a manual choice.
     pub(in crate::components::prompt_input) const fn picker_is_automatic(&self) -> bool {
@@ -172,7 +189,8 @@ impl PromptComposer {
             .as_ref()
             .or(self.effort.as_ref())
             .unwrap_or(&current.default_effort);
-        (current.supported_efforts.is_empty() || current.supported_efforts.contains(effort))
+        Self::model_efforts(current)
+            .contains(effort)
             .then_some((current, effort))
     }
 

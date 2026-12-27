@@ -38,6 +38,13 @@ pub(super) fn catalog() -> Vec<ModelDescriptor> {
 #[ignore = "Exports model search and catalog details with the native GPU renderer"]
 fn export_picker_previews() {
     for (appearance, name, viewport, query) in [
+        (AppearanceMode::Dark, "local", (1180., 800.), Some("local")),
+        (
+            AppearanceMode::Light,
+            "local-small",
+            (374., 480.),
+            Some("local"),
+        ),
         (AppearanceMode::Dark, "dark", (1180., 800.), None),
         (AppearanceMode::Light, "light", (1180., 800.), Some("terra")),
         (AppearanceMode::Light, "automatic", (374., 560.), None),
@@ -48,6 +55,12 @@ fn export_picker_previews() {
             Some("nebula"),
         ),
         (AppearanceMode::Dark, "compact", (374., 560.), Some("terra")),
+        (
+            AppearanceMode::Light,
+            "short-draft",
+            (374., 480.),
+            Some("terra"),
+        ),
         (AppearanceMode::Light, "short", (374., 480.), Some("terra")),
         (AppearanceMode::Dark, "empty", (900., 680.), Some("nebula")),
     ] {
@@ -56,7 +69,15 @@ fn export_picker_previews() {
         cx.update_window(handle.into(), |_, window, cx| {
             let composer = view.read(cx).tab.composer.clone();
             composer.update(cx, |composer, cx| {
-                let models = catalog();
+                let mut models = catalog();
+                if name.starts_with("local") {
+                    models.push(ModelDescriptor {
+                        display_name: "Local model".into(),
+                        default_effort: EffortLevel::None,
+                        supported_efforts: vec![EffortLevel::None],
+                        ..model("local")
+                    });
+                }
                 let selected = models[0].clone();
                 composer.set_models(models, cx);
                 if name.starts_with("automatic") {
@@ -65,6 +86,9 @@ fn export_picker_previews() {
                     composer.select_model(selected, cx);
                 }
                 composer.set_thread_active(true, cx);
+                if name == "short-draft" {
+                    composer.insert_prompt("Keep my draft visible", window, cx);
+                }
                 composer.focus_model_selector(window, cx);
             });
             window.press("enter", cx);
@@ -75,7 +99,17 @@ fn export_picker_previews() {
             cx.update_window(handle.into(), |_, window, cx| window.input(query, cx))
                 .unwrap();
         }
+        if name.starts_with("local") {
+            cx.run_until_parked();
+            cx.update_window(handle.into(), |_, w, cx| w.press("enter", cx))
+                .unwrap();
+        }
         save(&mut cx, handle, &format!("{name}-model-picker"));
+        if name == "short-draft" {
+            cx.update_window(handle.into(), |_, w, cx| w.click("effort-high", cx))
+                .unwrap();
+            save(&mut cx, handle, "short-draft-effort");
+        }
         if name == "compact" {
             for (key, label) in [("down", "highlight"), ("enter", "selection")] {
                 cx.update_window(handle.into(), |_, w, cx| w.press(key, cx))

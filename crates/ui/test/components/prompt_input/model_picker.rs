@@ -167,6 +167,11 @@ fn automatic_names_the_policy_until_the_user_stages_an_effort(cx: &mut TestAppCo
     let high = visual.debug_bounds("effort-high").unwrap().center();
     visual.simulate_click(high, Modifiers::default());
     visual.run_until_parked();
+    // Filtering to the same resolved model must keep the proposed effort.
+    let search = visual.debug_bounds("prompt-model-search").unwrap().center();
+    visual.simulate_click(search, Modifiers::default());
+    visual.simulate_input("terra");
+    visual.run_until_parked();
     visual.update(|w, _| {
         assert_eq!(w.find("model-confirm").label(), Some("Use terra, High"));
     });
@@ -178,6 +183,139 @@ fn automatic_names_the_policy_until_the_user_stages_an_effort(cx: &mut TestAppCo
             assert_eq!(composer.effort, Some(EffortLevel::High));
         })
         .unwrap();
+}
+
+#[gpui_kit::test]
+fn staged_effort_keeps_its_model_when_the_catalog_changes(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for manual in [true, false] {
+        let window = cx.open_window(size(px(374.), px(560.)), PromptComposer::new);
+        window
+            .update(cx, |composer, window, cx| {
+                let current = model("terra", EffortLevel::Low);
+                composer.set_models(vec![current.clone()], cx);
+                if manual {
+                    composer.select_model(current, cx);
+                }
+                composer.insert_prompt("Keep this draft", window, cx);
+                composer.focus_model_selector(window, cx);
+            })
+            .unwrap();
+        let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        for id in ["effort-high", "prompt-model-search"] {
+            let center = visual.debug_bounds(id).unwrap().center();
+            visual.simulate_click(center, Modifiers::default());
+            visual.run_until_parked();
+        }
+        visual.simulate_input("terra");
+        visual.run_until_parked();
+        visual.update(|w, _| {
+            assert_eq!(w.find("model-confirm").label(), Some("Use terra, High"));
+        });
+        window
+            .update(&mut visual, |composer, _, cx| {
+                composer.set_models(vec![model("terra-mini", EffortLevel::Low)], cx);
+            })
+            .unwrap();
+        visual.run_until_parked();
+        visual.simulate_keystrokes("ctrl-enter");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
+        window
+            .update(&mut visual, |composer, _, cx| {
+                assert_eq!(
+                    composer.model_picker.pending.as_ref().unwrap().id.0,
+                    "terra"
+                );
+                assert_eq!(composer.model_picker.effort, Some(EffortLevel::High));
+                assert_eq!(composer.prompt_text(cx), "Keep this draft");
+                assert_eq!(composer.active_generation_is_automatic(), !manual);
+            })
+            .unwrap();
+    }
+}
+
+#[gpui_kit::test]
+fn saved_effort_recovers_to_the_only_catalog_default(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(374.), px(560.)), PromptComposer::new);
+    window
+        .update(cx, |composer, window, cx| {
+            let current = ModelDescriptor {
+                supported_efforts: vec![],
+                ..model("terra", EffortLevel::Low)
+            };
+            let saved = GenerationConfig::new(
+                current.provider.clone(),
+                current.id.clone(),
+                EffortLevel::High,
+            );
+            composer.set_models(vec![current], cx);
+            composer.set_configuration(&saved, cx);
+            composer.focus_model_selector(window, cx);
+        })
+        .unwrap();
+    let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-effort-unavailable").is_some());
+    let low = visual.debug_bounds("effort-low").unwrap().center();
+    visual.simulate_click(low, Modifiers::default());
+    visual.run_until_parked();
+    visual.simulate_keystrokes("ctrl-enter");
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |composer, _, _| {
+            assert!(composer.active_effort_available());
+            assert_eq!(composer.effort, Some(EffortLevel::Low));
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
+fn model_confirmation_omits_effort_when_the_model_has_no_effort_control(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for (width, height, efforts) in [(374., 480., vec![EffortLevel::None]), (1180., 800., vec![])] {
+        let window = cx.open_window(size(px(width), px(height)), PromptComposer::new);
+        window
+            .update(cx, |composer, window, cx| {
+                composer.set_models(
+                    vec![ModelDescriptor {
+                        supported_efforts: efforts,
+                        ..model("local", EffortLevel::None)
+                    }],
+                    cx,
+                );
+                composer.focus_model_selector(window, cx);
+            })
+            .unwrap();
+        let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        visual.simulate_input("local");
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("prompt-model-efforts").is_none());
+        visual.update(|w, _| {
+            assert_eq!(w.find("model-confirm").label(), Some("Use local"));
+        });
+        visual.simulate_keystrokes("ctrl-enter");
+        visual.run_until_parked();
+        window
+            .update(&mut visual, |composer, _, _| {
+                assert!(!composer.active_generation_is_automatic());
+                assert_eq!(composer.effort, Some(EffortLevel::None));
+            })
+            .unwrap();
+    }
 }
 
 #[gpui_kit::test]

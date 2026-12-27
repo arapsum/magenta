@@ -4,8 +4,8 @@ impl PromptComposer {
         &self,
         model: &ModelDescriptor,
         view: &Entity<Self>,
-        popover: &Entity<PopoverState>,
         tall: bool,
+        short: bool,
         cx: &App,
     ) -> impl Styled + IntoElement {
         let available = self
@@ -17,7 +17,7 @@ impl PromptComposer {
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty());
-        let show_effort = !matches!(model.supported_efforts.as_slice(), [] | [EffortLevel::None]);
+        let show_effort = has_effort_control(model);
 
         v_flex()
             .id("prompt-model-details")
@@ -70,16 +70,17 @@ impl PromptComposer {
                     tooltip_label("prompt-model-description", description, cx)
                         .text_size(px(12.))
                         .line_height(px(16.))
-                        .line_clamp(3),
+                        .when(short, gpui_kit::Styled::truncate)
+                        .when(!short, |label| label.line_clamp(3)),
                 )
             })
             .when(
                 available && (show_effort || !self.active_effort_available()),
                 |details| {
                     details.child(self.model_picker_efforts(
-                        &model.supported_efforts,
+                        Self::model_efforts(model),
+                        short,
                         view,
-                        popover,
                         cx,
                     ))
                 },

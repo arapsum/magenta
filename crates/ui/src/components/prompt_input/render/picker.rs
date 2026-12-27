@@ -10,6 +10,10 @@ use gpui_kit::{
 };
 use magenta_core::ModelDescriptor;
 
+const fn has_effort_control(model: &ModelDescriptor) -> bool {
+    !matches!(PromptComposer::model_efforts(model), [EffortLevel::None])
+}
+
 fn checkmark(cx: &App) -> Icon {
     Icon::new(IconName::Check)
         .size(px(15.))
@@ -18,11 +22,7 @@ fn checkmark(cx: &App) -> Icon {
 
 impl PromptComposer {
     fn model_trigger(&self, cx: &App) -> Button {
-        let efforts = self
-            .model
-            .as_ref()
-            .map_or(&[][..], |model| model.supported_efforts.as_slice());
-        let show_effort = !matches!(efforts, [] | [EffortLevel::None]);
+        let show_effort = self.model.as_ref().is_some_and(has_effort_control);
         let model_label: SharedString = self.model.as_ref().map_or_else(
             || "Choose model".into(),
             |model| model.display_name.clone().into(),
@@ -177,6 +177,7 @@ impl PromptComposer {
         let popover = cx.entity();
         let viewport = window.viewport_size();
         let width = (viewport.width - px(28.)).min(px(440.));
+        let short = viewport.height < px(520.);
         let tall = viewport.height >= px(780.) && width >= px(440.);
         let height = (viewport.height - px(32.)).min(px(if tall { 556. } else { 420. }));
         let picker = &self.model_picker;
@@ -256,7 +257,7 @@ impl PromptComposer {
             )
             .when_some(preview, |v, m| {
                 v.child(
-                    self.model_picker_details(m, view, &popover, tall, cx)
+                    self.model_picker_details(m, view, tall, short, cx)
                         .min_h_0()
                         .min_w_0()
                         .px(pad)
@@ -282,20 +283,23 @@ impl PromptComposer {
         let picker = &self.model_picker;
         let valid = picker.automatic || self.picker_catalog_choice().is_some();
         let selected = self.picker_selection_name();
-        let action = if !tall {
+        let show_effort = picker
+            .pending
+            .as_ref()
+            .or(self.model.as_ref())
+            .is_some_and(has_effort_control);
+        let describe_effort = tall && show_effort && !self.picker_is_automatic();
+        let effort = picker.effort.as_ref().filter(|_| show_effort);
+        let action = if !describe_effort {
             selected.map_or_else(|| "Confirm".to_owned(), |name| format!("Use {name}"))
-        } else if self.picker_is_automatic() {
-            "Use Automatic".into()
-        } else if let Some(e) = &picker.effort {
-            format!("Use {} for next reply", e.label())
+        } else if let Some(level) = effort {
+            format!("Use {} for next reply", level.label())
         } else {
             "Use for next reply".into()
         };
-        let label: SharedString = match (tall, selected, &picker.effort) {
-            (true, Some(model), _) if !self.picker_is_automatic() => {
-                format!("{action}, {model}").into()
-            }
-            (false, _, Some(effort)) => format!("{action}, {}", effort.label()).into(),
+        let label: SharedString = match (describe_effort, selected, effort) {
+            (true, Some(model), _) => format!("{action}, {model}").into(),
+            (false, _, Some(level)) => format!("{action}, {}", level.label()).into(),
             _ => action.clone().into(),
         };
         let target = view.downgrade();
@@ -530,8 +534,8 @@ impl PromptComposer {
     fn model_picker_efforts(
         &self,
         efforts: &[EffortLevel],
+        short: bool,
         view: &Entity<Self>,
-        popover: &Entity<PopoverState>,
         cx: &App,
     ) -> impl IntoElement {
         let unavailable = self
@@ -580,24 +584,26 @@ impl PromptComposer {
                             self.model_picker.effort.as_ref().or(self.effort.as_ref())
                                 == Some(effort),
                             view,
-                            popover,
                             cx,
                         )
                     })),
             )
-            .when_some(self.model_picker.effort.as_ref(), |v, e| {
-                v.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(cx.theme().muted_foreground)
-                        .child(match e {
-                            EffortLevel::High => {
-                                "High spends more time reasoning through trade-offs."
-                            }
-                            _ => effort_description(e),
-                        }),
-                )
-            })
+            .when_some(
+                self.model_picker.effort.as_ref().filter(|_| !short),
+                |v, e| {
+                    v.child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(cx.theme().muted_foreground)
+                            .child(match e {
+                                EffortLevel::High => {
+                                    "High spends more time reasoning through trade-offs."
+                                }
+                                _ => effort_description(e),
+                            }),
+                    )
+                },
+            )
     }
 }
 
@@ -605,7 +611,6 @@ fn effort_button(
     effort: &EffortLevel,
     selected: bool,
     view: &Entity<PromptComposer>,
-    _popover: &Entity<PopoverState>,
     cx: &App,
 ) -> Button {
     let id = format!("effort-{}", effort.wire_value());
@@ -650,8 +655,7 @@ fn effort_button(
         )
         .on_click(move |_, _window, cx| {
             _ = view.update(cx, |composer, cx| {
-                composer.model_picker.effort = Some(effort_for_click.clone());
-                cx.notify();
+                composer.preview_effort(effort_for_click.clone(), cx);
             });
         })
 }
