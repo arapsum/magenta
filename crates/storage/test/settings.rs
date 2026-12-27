@@ -284,3 +284,29 @@ fn preview_model_presets_are_independent_of_the_next_startup_provider() {
     );
     assert!(reloaded.generation_for(ChatBackend::OpenAi).chat.is_some());
 }
+
+#[test]
+fn previous_typography_preserves_custom_values_and_round_trips_reading_controls() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.toml");
+    fs::write(
+        &path,
+        "version = 3\n[typography]\nui_size = 15\nmonospace_size = 13\nextra = 'keep'\n",
+    )
+    .unwrap();
+    let mut settings = TomlSettingsStore::load_sync(&path).unwrap();
+    assert_eq!(settings.typography.ui_size, 15);
+    assert_eq!(settings.typography.monospace_size, 13);
+    assert_eq!(
+        settings.typography.message_size,
+        AppSettings::default().typography.message_size
+    );
+    settings.typography.message_size = 19;
+    settings.typography.monospace_size = 19;
+    settings.typography.message_font = magenta_core::FontChoice::Family("Reader".into());
+    settings.typography.accent = 4;
+    settings.typography.leading_percent = 170;
+    TomlSettingsStore::save_sync(&path, &settings).unwrap();
+    assert_eq!(TomlSettingsStore::load_sync(&path).unwrap(), settings);
+    assert!(fs::read_to_string(path).unwrap().contains("extra = 'keep'"));
+}

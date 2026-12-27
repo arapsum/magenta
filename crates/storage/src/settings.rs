@@ -147,6 +147,19 @@ fn read_settings(document: &DocumentMut) -> AppSettings {
         appearance,
         reduce_motion: bool_at(document, &["appearance", "reduce_motion"]).unwrap_or(false),
         typography: TypographySettings {
+            message_font: string_at(document, &["typography", "message_font"]).map_or_else(
+                || typography.message_font.clone(),
+                |s| FontChoice::from_config_value(s, FontChoice::SystemUi),
+            ),
+            message_size: size_at(document, "message_size", typography.message_size),
+            leading_percent: integer_at(document, &["typography", "leading_percent"])
+                .and_then(|n| u16::try_from(n).ok())
+                .filter(|n| (120..=200).contains(n))
+                .unwrap_or(typography.leading_percent),
+            accent: integer_at(document, &["appearance", "accent"])
+                .and_then(|n| u8::try_from(n).ok())
+                .filter(|n| *n < 6)
+                .unwrap_or_default(),
             ui_font,
             ui_size: size_at(document, "ui_size", typography.ui_size),
             monospace_font,
@@ -182,6 +195,12 @@ fn write_settings(document: &mut DocumentMut, settings: &AppSettings) {
         AppearanceMode::Dark => "dark",
     });
     document["appearance"]["reduce_motion"] = value(settings.reduce_motion);
+    document["appearance"]["accent"] = value(i64::from(settings.typography.accent));
+    document["typography"]["message_font"] =
+        value(settings.typography.message_font.as_config_value());
+    document["typography"]["message_size"] = value(i64::from(settings.typography.message_size));
+    document["typography"]["leading_percent"] =
+        value(i64::from(settings.typography.leading_percent));
     document["typography"]["ui_font"] = value(settings.typography.ui_font.as_config_value());
     document["typography"]["ui_size"] = value(i64::from(settings.typography.ui_size));
     document["typography"]["monospace_font"] =

@@ -98,6 +98,14 @@ impl MathFontStyle {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TypographySettings {
+    #[serde(default = "default_message_font")]
+    pub message_font: FontChoice,
+    #[serde(default = "default_message_size")]
+    pub message_size: u16,
+    #[serde(default = "default_leading")]
+    pub leading_percent: u16,
+    #[serde(default)]
+    pub accent: u8,
     pub ui_font: FontChoice,
     pub ui_size: u16,
     pub monospace_font: FontChoice,
@@ -107,13 +115,27 @@ pub struct TypographySettings {
     pub display_math_size: u16,
 }
 
+const fn default_message_font() -> FontChoice {
+    FontChoice::SystemUi
+}
+const fn default_message_size() -> u16 {
+    18
+}
+const fn default_leading() -> u16 {
+    150
+}
+
 impl Default for TypographySettings {
     fn default() -> Self {
         Self {
+            message_font: default_message_font(),
+            message_size: default_message_size(),
+            leading_percent: default_leading(),
+            accent: 0,
             ui_font: FontChoice::SystemUi,
-            ui_size: 15,
+            ui_size: 16,
             monospace_font: FontChoice::SystemMonospace,
-            monospace_size: 13,
+            monospace_size: 18,
             math_font: MathFontStyle::Default,
             inline_math_size: 13,
             display_math_size: 16,
