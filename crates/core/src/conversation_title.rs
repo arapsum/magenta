@@ -21,15 +21,36 @@ pub fn fallback_from_prompt(prompt: &str, empty_title: &str) -> String {
     compact_title(&title, FALLBACK_MAX_WORDS, FALLBACK_MAX_CHARS, true)
 }
 
+// An ATX heading is a boundary between the suggested title and the answer.
+// Keep literal hashes in names like C# and issue references like #128.
+fn heading(line: &str) -> Option<&str> {
+    let line = line.trim_end();
+    let rest = line.trim_start_matches('#');
+    if !(1..=6).contains(&(line.len() - rest.len()))
+        || !(rest.is_empty() || rest.starts_with([' ', '\t']))
+    {
+        return None;
+    }
+    let closing = rest.trim_end_matches('#');
+    Some(if closing.ends_with([' ', '\t']) {
+        closing.trim()
+    } else {
+        rest.trim()
+    })
+}
+
 /// Strip presentation markup and limit the provider's suggested name.
 #[must_use]
 pub fn normalize_generated(value: &str) -> Option<String> {
     // A provider may return a whole Markdown answer instead of a title.
-    // Stop before the first fenced block, without changing manual names.
-    let mut title = value
+    // Use a leading heading on its own, or stop before the first section.
+    let value = value.trim_start();
+    let text = value.lines().next().and_then(heading).unwrap_or(value);
+    let mut title = text
         .lines()
+        .map(str::trim)
         .take_while(|line| {
-            !line.trim_start().starts_with("```") && !line.trim_start().starts_with("~~~")
+            !line.starts_with("```") && !line.starts_with("~~~") && heading(line).is_none()
         })
         .flat_map(str::split_whitespace)
         .collect::<Vec<_>>()
@@ -135,6 +156,27 @@ mod tests {
             ),
             "Kotlin Projects: Organization, Dependencies,…"
         );
+    }
+
+    #[test]
+    fn generated_titles_do_not_run_into_markdown_sections() {
+        for (answer, expected) in [
+            (
+                "Here is the example.\n\n## Ownership\nMore",
+                "Here is the example",
+            ),
+            (
+                "  ## Ownership in Rust ##\nA long reply",
+                "Ownership in Rust",
+            ),
+            ("## Fix #128 in C# ##  \nDetails", "Fix #128 in C#"),
+            ("## Ownership ##\t\nDetails", "Ownership"),
+            ("# Records in C#\nDetails", "Records in C#"),
+            ("Fix #128 in C#", "Fix #128 in C#"),
+            ("#128 fixes", "#128 fixes"),
+        ] {
+            assert_eq!(normalize_generated(answer).as_deref(), Some(expected));
+        }
     }
 
     #[test]
