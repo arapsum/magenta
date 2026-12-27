@@ -43,6 +43,7 @@ impl MainView {
             .map(|r| AgentRow {
                 id: r.id,
                 name: r.name.into(),
+                suffix: r.suffix(),
                 folder: r.folder.into(),
                 status: r.status,
                 attention: r.attention,

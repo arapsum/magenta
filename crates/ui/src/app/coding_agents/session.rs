@@ -42,6 +42,8 @@ pub(super) struct Session {
     pub terminal: Option<Parser<Replies>>,
     pub surface_focus: FocusHandle,
     pub end_focus: FocusHandle,
+    pub recovery_focus: FocusHandle,
+    pub keep_focus: FocusHandle,
     pub decision_scroll: ScrollHandle,
     pub invalid_choice: bool,
     pub confirm_end: bool,
@@ -172,6 +174,8 @@ impl Session {
             terminal,
             surface_focus,
             end_focus: cx.focus_handle().tab_stop(true),
+            recovery_focus: cx.focus_handle().tab_stop(true),
+            keep_focus: cx.focus_handle().tab_stop(true),
             decision_scroll: ScrollHandle::new(),
             invalid_choice: false,
             _terminal_keys: keys,
@@ -258,8 +262,14 @@ impl Session {
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        if self.state == State::Exited && self.review.is_none() {
-            self.end_focus.focus(window, cx);
+        if self.confirm_end {
+            self.keep_focus.focus(window, cx);
+        } else if self.state == State::Exited && self.review.is_none() {
+            if self.input.read(cx).value().is_empty() {
+                self.end_focus.focus(window, cx);
+            } else {
+                self.recovery_focus.focus(window, cx);
+            }
         } else if self.review.is_some()
             || (self.terminal.is_some() && !self.chat_view())
             || self.pending.first().is_some_and(|d| !d.question)
@@ -347,18 +357,45 @@ impl MainView {
         cx.notify();
     }
 
-    pub(super) fn end_agent(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if let Some(s) = self.coding_agents.current() {
-            if s.state == State::Exited {
+    pub(super) fn stop_agent(&mut self, id: u64, serial: Option<u64>, cx: &mut Context<'_, Self>) {
+        if let Some(s) = self.coding_agents.current()
+            && s.id == id
+            && s.state == State::Working
+            && !s.confirm_end
+            && s.pending.first().map(|d| d.serial) == serial
+            && s.send(Command::Cancel)
+        {
+            s.state = State::Stopping;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn end_agent(
+        &mut self,
+        id: u64,
+        confirmed: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(s) = self.coding_agents.current()
+            && s.id == id
+            && confirmed == s.confirm_end
+        {
+            if s.state == State::Exited && (confirmed || s.input.read(cx).value().is_empty()) {
                 self.remove_agent(window, cx);
                 return;
             }
-            if s.confirm_end {
+            if confirmed {
                 s.control.end();
                 s.state = State::Stopping;
                 s.confirm_end = false;
+                // Keep focus mounted while waiting for the process to exit.
+                if let Some(panel) = &self.coding_agents.panel {
+                    panel.focus.focus(window, cx);
+                }
             } else {
                 s.confirm_end = true;
+                s.focus(window, cx);
             }
             cx.notify();
         }

@@ -62,7 +62,12 @@ fn export_coding_agent_previews() {
             save(&mut cx, handle, &format!("{name}-folded"));
             cx.update_window(handle.into(), |_, w, cx| {
                 view.update(cx, |main, cx| {
-                    main.review_test_agent(&west, true, w, cx);
+                    main.review_test_agent(
+                        if label == "wide" { &east } else { &west },
+                        true,
+                        w,
+                        cx,
+                    );
                 });
             })
             .unwrap();
@@ -174,5 +179,14 @@ fn export_coding_agent_exit_previews() {
             advance(&cx, start);
         }
         save(&mut cx, handle, &format!("{theme}-agent-recover-draft"));
+        cx.update_window(handle.into(), |_, w, cx| w.click("agent-end", cx))
+            .unwrap();
+        save(&mut cx, handle, &format!("{theme}-agent-discard-draft"));
+        cx.update_window(handle.into(), |_, w, cx| {
+            w.resize(gpui_kit::size(px(1120.), px(720.)));
+            w.bounds_changed(cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{theme}-wide-discard-draft"));
     }
 }

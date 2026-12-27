@@ -7,6 +7,7 @@ use gpui_kit::assets::IconName as Glyph;
 pub struct AgentRow {
     pub id: u64,
     pub name: String,
+    pub suffix: String,
     pub folder: PathBuf,
     pub status: &'static str,
     pub attention: bool,
@@ -18,9 +19,10 @@ impl AgentRow {
     pub(super) fn render(&self, active: bool, view: Entity<SidebarView>, cx: &App) -> AnyElement {
         let id = self.id;
         let label = format!(
-            "{} · {} · {}",
+            "{} · {}{} · {}",
             self.name,
             self.folder.display(),
+            self.suffix,
             self.status
         );
         let folder = self
@@ -62,7 +64,7 @@ impl AgentRow {
                             .truncate()
                             .text_ellipsis_start()
                             .text_size(px(13.))
-                            .child(format!("{} · {folder}", self.name)),
+                            .child(format!("{} · {folder}{}", self.name, self.suffix)),
                     )
                     .child(
                         div()

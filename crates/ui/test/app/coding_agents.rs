@@ -226,6 +226,9 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
     visual.run_until_parked();
     press_enter(&mut visual);
     visual.run_until_parked();
+    assert!(view.read_with(cx, |main, _| main.coding_agents.visible()));
+    click(&mut visual, "agent-end");
+    click(&mut visual, "agent-end-now");
     assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
 }
 
@@ -384,11 +387,11 @@ fn check_handoff(
 fn coding_agent_decisions_remain_scoped_and_reachable_in_a_short_window(cx: &mut TestAppContext) {
     let (window, view) = setup_at(cx, super::temporary::connected(), size(px(720.), px(860.)));
     cx.run_until_parked();
-    let folders = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+    let folder = tempfile::tempdir().unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     cx.executor().allow_parking();
     let mut targets = Vec::new();
-    for folder in &folders {
+    for _ in 0..2 {
         visual.update(|w, cx| {
             view.update(cx, |main, cx| {
                 main.review_test_agent(folder.path(), false, w, cx);
@@ -411,6 +414,13 @@ fn coding_agent_decisions_remain_scoped_and_reachable_in_a_short_window(cx: &mut
         );
         targets.push(target);
     }
+    let suffixes = view.read_with(cx, |main, _| {
+        main.coding_agents
+            .rows()
+            .map(|row| row.suffix())
+            .collect::<Vec<_>>()
+    });
+    assert_ne!(suffixes[0], suffixes[1]);
     assert_ne!(targets[0].0, targets[1].0);
     assert_eq!(targets[0].1, targets[1].1);
     visual.update(|w, cx| {
@@ -480,7 +490,6 @@ fn coding_agent_recovers_unsent_text_after_exit(cx: &mut TestAppContext) {
                 main.coding_agents.rows().any(|s| s.status == "Ended")
             })
         });
-        visual.simulate_keystrokes("tab");
         visual.run_until_parked();
         press_enter(&mut visual);
         visual.run_until_parked();
@@ -493,5 +502,21 @@ fn coding_agent_recovers_unsent_text_after_exit(cx: &mut TestAppContext) {
             })
         );
         click(&mut visual, "agent-end");
+        visual.update(|w, cx| {
+            assert_eq!(w.find("agent-keep").focused(), Some(true));
+            view.update(cx, |main, cx| {
+                let id = main.coding_agents.active_id().unwrap();
+                main.fold_agents(w, cx);
+                main.visit_agent(id, w, cx);
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|w, _| assert_eq!(w.find("agent-keep").focused(), Some(true)));
+        press_enter(&mut visual);
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("terminal-draft").is_some());
+        click(&mut visual, "agent-end");
+        click(&mut visual, "agent-end-now");
+        assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
     }
 }

@@ -42,40 +42,7 @@ impl Session {
             body = body.child(self.log.render(self, window, cx));
         }
         if self.confirm_end {
-            body = body.child(
-                h_flex()
-                    .flex_wrap()
-                    .flex_none()
-                    .p(px(10.))
-                    .gap(px(7.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(180.))
-                            .child("End the process? Changes on disk remain."),
-                    )
-                    .child(button(
-                        "agent-keep",
-                        "Keep running",
-                        false,
-                        true,
-                        cx,
-                        |main, _, cx| {
-                            if let Some(s) = main.coding_agents.current() {
-                                s.confirm_end = false;
-                                cx.notify();
-                            }
-                        },
-                    ))
-                    .child(button(
-                        "agent-end-now",
-                        "End process",
-                        true,
-                        true,
-                        cx,
-                        MainView::end_agent,
-                    )),
-            );
+            body = body.child(self.end_confirmation(cx));
         } else if let Some(d) = self.pending.first() {
             body = body.child(self.decision(d, window.viewport_size().height, cx));
         } else if self.terminal.is_none() || self.chat_view() {
@@ -91,11 +58,69 @@ impl Session {
                         .border_t_1()
                         .border_color(cx.theme().border)
                         .child(hint("Unsent message", cx).flex_1())
-                        .child(self.copy_draft(cx)),
+                        .child(self.copy_draft()),
                 );
             }
         }
         body.into_any_element()
+    }
+
+    fn end_confirmation(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let id = self.id;
+        let exited = self.state == State::Exited;
+        let label = if exited { "Keep draft" } else { "Keep running" };
+        let keep = Button::new("agent-keep")
+            .small()
+            .label(label)
+            .accessibility_label(label)
+            .accessibility_id("agent-keep")
+            .debug_selector(|| "agent-keep".into())
+            .when(exited, Button::primary)
+            .when(!exited, Button::outline)
+            .on_click(cx.listener(move |main, _, window, cx| {
+                if let Some(s) = main.coding_agents.current()
+                    && s.id == id
+                    && s.confirm_end
+                {
+                    s.confirm_end = false;
+                    s.focus(window, cx);
+                    cx.notify();
+                }
+            }));
+        let discard = button(
+            "agent-end-now",
+            if exited {
+                "Discard draft"
+            } else {
+                "End process"
+            },
+            !exited,
+            true,
+            cx,
+            move |main, window, cx| main.end_agent(id, true, window, cx),
+        );
+        h_flex()
+            .flex_wrap()
+            .flex_none()
+            .p(px(10.))
+            .gap(px(7.))
+            .child(div().flex_1().min_w(px(180.)).child(if exited {
+                "Discard the unsent draft?"
+            } else {
+                "End the process? Changes on disk remain."
+            }))
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap(px(7.))
+                    .child(
+                        tabbable_button(keep, true)
+                            .raised(exited)
+                            .with_focus(Some(&self.keep_focus)),
+                    )
+                    .child(discard),
+            )
+            .into_any_element()
     }
 
     fn heading(&self, cx: &Context<'_, MainView>) -> AnyElement {
@@ -162,6 +187,7 @@ impl Session {
                 } else {
                     "End"
                 };
+                let id = self.id;
                 let end = Button::new("agent-end")
                     .small()
                     .outline()
@@ -170,7 +196,9 @@ impl Session {
                     .accessibility_id("agent-end")
                     .debug_selector(|| "agent-end".into())
                     .disabled(self.confirm_end)
-                    .on_click(cx.listener(|main, _, window, cx| main.end_agent(window, cx)));
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.end_agent(id, false, window, cx);
+                    }));
                 row.child(tabbable_button(end, !self.confirm_end).with_focus(Some(&self.end_focus)))
             })
             .into_any_element()
@@ -343,9 +371,14 @@ impl Session {
                 )
             })
             .when(self.invalid_choice, |body| {
-                let message = "Enter one of the listed choices.";
+                let message = match d.choices.as_slice() {
+                    [a, b] if a.len() + b.len() <= 22 && !a.contains('\n') && !b.contains('\n') => {
+                        format!("Enter {a} or {b}.")
+                    }
+                    _ => "Enter one of the listed choices.".to_owned(),
+                };
                 body.child(
-                    hint(message, cx)
+                    hint(message.clone(), cx)
                         .id("agent-answer-error")
                         .debug_selector(|| "agent-answer-error".into())
                         .role(Role::Alert)
@@ -408,20 +441,15 @@ impl Session {
 }
 
 fn stop(session: &Session, cx: &Context<'_, MainView>) -> AnyElement {
+    let id = session.id;
+    let serial = session.pending.first().map(|d| d.serial);
     button(
         "agent-stop",
         "Stop",
         false,
         session.state == State::Working,
         cx,
-        |main, _, cx| {
-            if let Some(s) = main.coding_agents.current()
-                && s.send(Command::Cancel)
-            {
-                s.state = State::Stopping;
-            }
-            cx.notify();
-        },
+        move |main, _, cx| main.stop_agent(id, serial, cx),
     )
 }
 

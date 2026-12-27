@@ -203,20 +203,23 @@ impl Session {
             .into_any_element()
     }
 
-    pub(super) fn copy_draft(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(super) fn copy_draft(&self) -> AnyElement {
         let input = self.input.clone();
-        render::button(
-            "terminal-draft",
-            "Copy draft",
-            false,
-            true,
-            cx,
-            move |_, _, cx| {
+        let button = Button::new("terminal-draft")
+            .small()
+            .outline()
+            .label("Copy draft")
+            .accessibility_id("terminal-draft")
+            .accessibility_label("Copy draft")
+            .debug_selector(|| "terminal-draft".into())
+            .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(
                     input.read(cx).value().to_string(),
                 ));
-            },
-        )
+            });
+        tabbable_button(button, true)
+            .with_focus(Some(&self.recovery_focus))
+            .into_any_element()
     }
 
     fn terminal_controls(&self, rows: u16, cols: u16, cx: &Context<'_, MainView>) -> AnyElement {
@@ -245,7 +248,7 @@ impl Session {
                     .aria_label(hint.clone())
                     .child(hint),
             )
-            .when(has_draft, |row| row.child(self.copy_draft(cx)))
+            .when(has_draft, |row| row.child(self.copy_draft()))
             .child(render::button(
                 "terminal-copy",
                 "Copy screen",

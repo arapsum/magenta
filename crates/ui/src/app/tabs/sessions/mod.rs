@@ -206,9 +206,10 @@ impl MainView {
         let agents = self.coding_agents.visible();
         rows.extend(self.coding_agents.rows().map(|s| SessionRow {
             title: format!(
-                "{} · {}",
+                "{} · {}{}",
                 s.name,
-                s.folder.file_name().unwrap_or_default().to_string_lossy()
+                s.folder.file_name().unwrap_or_default().to_string_lossy(),
+                s.suffix()
             ),
             project: Some(s.folder.to_owned()),
             target: SessionTarget::Agent(s.id),

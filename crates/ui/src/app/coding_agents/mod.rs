@@ -96,10 +96,21 @@ pub(super) struct Row<'a> {
     pub id: u64,
     pub name: &'a str,
     pub folder: &'a Path,
+    pub disambiguator: Option<u64>,
     pub attention: bool,
     pub busy: bool,
     pub status: &'static str,
     pub unread: bool,
+}
+
+impl Row<'_> {
+    pub fn suffix(&self) -> String {
+        if let Some(id) = self.disambiguator {
+            format!(" #{id}")
+        } else {
+            String::new()
+        }
+    }
 }
 
 impl Desk {
@@ -147,6 +158,14 @@ impl Desk {
             id: s.id,
             name: &s.launch.profile().name,
             folder: s.launch.folder(),
+            disambiguator: self
+                .sessions
+                .iter()
+                .any(|other| {
+                    other.id != s.id
+                        && other.launch.folder().file_name() == s.launch.folder().file_name()
+                })
+                .then_some(s.id),
             attention: !s.pending.is_empty(),
             busy: s.state.busy(),
             status: s.status(),

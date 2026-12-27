@@ -70,6 +70,11 @@ impl MainView {
         w: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        self.stop_agent(target.0, Some(target.1), cx);
+        let session = self.coding_agents.session().unwrap();
+        assert!(session.state == State::Working);
+        self.stop_agent(session.id, Some(target.1 + 1), cx);
+        assert!(self.coding_agents.session().unwrap().state == State::Working);
         self.decide_agent(target, Answer::Decline, w, cx);
     }
 

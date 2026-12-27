@@ -246,6 +246,9 @@ impl MainView {
                             div()
                                 .w_full()
                                 .truncate()
+                                .when(matches!(target, SessionTarget::Agent(_)), |title| {
+                                    title.text_ellipsis_start()
+                                })
                                 .text_size(px(13.))
                                 .font_medium()
                                 .child(row.title.clone()),

@@ -72,7 +72,12 @@ impl MainView {
         } else {
             cx.theme().magenta
         };
-        let label = format!("{}  /  {}", row.name, folder_label(row.folder));
+        let label = format!(
+            "{}  /  {}{}",
+            row.name,
+            folder_label(row.folder),
+            row.suffix()
+        );
         let pending = desk.rows().filter(|r| r.attention).count();
         let status = if pending > 1 {
             format!("{pending} decisions")
@@ -84,9 +89,10 @@ impl MainView {
                 .id("agent-bar")
                 .role(Role::Status)
                 .aria_label(format!(
-                    "{} · {} · {status}",
+                    "{} · {}{} · {status}",
                     row.name,
-                    row.folder.display()
+                    row.folder.display(),
+                    row.suffix()
                 ))
                 .flex_none()
                 .h(px(36.))
@@ -268,8 +274,9 @@ impl MainView {
         };
         for s in self.coding_agents.rows() {
             let id = s.id;
-            let label = format!("{} · {}", s.name, folder_label(s.folder));
-            let tip = format!("{} · {} · {}", s.name, s.folder.display(), s.status);
+            let suffix = s.suffix();
+            let label = format!("{} · {}{suffix}", s.name, folder_label(s.folder));
+            let tip = format!("{} · {}{suffix} · {}", s.name, s.folder.display(), s.status);
             let tab = Button::new(("agent-tab", id))
                 .small()
                 .ghost()
