@@ -1,4 +1,4 @@
-use std::{cmp::Reverse, path::Path};
+use std::{cmp::Reverse, collections::HashMap, path::Path};
 
 use magenta_application::AgentApprovalController;
 use magenta_core::{AgentOwnerQuestion, ConversationId, MessageId, MessageSequence, Timestamp};
@@ -60,7 +60,11 @@ impl ReviewState {
 
 #[derive(Clone, Copy)]
 enum ReviewOperation<'a> {
-    File(&'a str, &'a str),
+    File {
+        tool: &'a str,
+        path: &'a str,
+        numbered: bool,
+    },
     Command(&'a str),
 }
 
@@ -125,7 +129,17 @@ impl ReviewItem<'_> {
 
     pub(in crate::app) fn with_operation(&self, label: String) -> String {
         match self.operation {
-            Some(ReviewOperation::File(tool, path)) => format!("{tool} · {path} · {label}"),
+            Some(ReviewOperation::File {
+                tool,
+                path,
+                numbered,
+            }) => {
+                if numbered {
+                    format!("#{} · {tool} · {path} · {label}", self.target.message.0)
+                } else {
+                    format!("{tool} · {path} · {label}")
+                }
+            }
             Some(ReviewOperation::Command(program)) => {
                 format!("{program} · #{} · {label}", self.target.message.0)
             }
@@ -155,6 +169,29 @@ impl ReviewItem<'_> {
 }
 
 impl ResponseRun {
+    fn review_operation(&self, numbered: bool) -> Option<ReviewOperation<'_>> {
+        let (_, request) = self.pending_approval.as_ref()?;
+        match &request.subject {
+            magenta_core::AgentApprovalSubject::Workspace { path, .. } => {
+                Some(ReviewOperation::File {
+                    tool: &request.tool_name,
+                    path,
+                    numbered,
+                })
+            }
+            // Command arguments stay in the review, even for identical programs.
+            magenta_core::AgentApprovalSubject::Command(cmd) if numbered => {
+                Some(ReviewOperation::Command(
+                    Path::new(&cmd.program)
+                        .file_name()
+                        .and_then(std::ffi::OsStr::to_str)
+                        .unwrap_or("Command"),
+                ))
+            }
+            magenta_core::AgentApprovalSubject::Command(_) => None,
+        }
+    }
+
     pub(in crate::app) const fn review_target(&self) -> ReviewTarget {
         ReviewTarget {
             conversation: self.conversation.id,
@@ -217,46 +254,29 @@ impl ResponseRunCoordinator {
             .map(|(conversation, _)| *conversation)
     }
 
-    fn review_operation<'a>(&'a self, run: &'a ResponseRun) -> Option<ReviewOperation<'a>> {
-        let (_, request) = run.pending_approval.as_ref()?;
-        match &request.subject {
-            magenta_core::AgentApprovalSubject::Workspace { path, .. } => {
-                Some(ReviewOperation::File(&request.tool_name, path))
-            }
-            magenta_core::AgentApprovalSubject::Command(cmd) => {
-                // When another permission competes for the same project, use a
-                // stable request number. Command arguments stay in the review.
-                self.runs
-                    .values()
-                    .any(|other| {
-                        other.assistant_id() != run.assistant_id()
-                            && other.pending_approval.is_some()
-                            && other.conversation.workspace_root == run.conversation.workspace_root
-                    })
-                    .then(|| {
-                        ReviewOperation::Command(
-                            Path::new(&cmd.program)
-                                .file_name()
-                                .and_then(std::ffi::OsStr::to_str)
-                                .unwrap_or("Command"),
-                        )
-                    })
+    pub(in crate::app) fn inbox_items(&self) -> Vec<ReviewItem<'_>> {
+        // Two chats can request the same file in the same project. Count only
+        // pending permissions, once per collection, before formatting any row.
+        let mut permissions = HashMap::new();
+        if self.runs.len() > 1 {
+            for run in self.runs.values().filter(|r| r.pending_approval.is_some()) {
+                *permissions
+                    .entry(run.conversation.workspace_root.as_deref())
+                    .or_insert(0_usize) += 1;
             }
         }
-    }
-
-    pub(in crate::app) fn inbox_items(&self) -> Vec<ReviewItem<'_>> {
         let active = self.runs.values().filter_map(|run| {
             let state = run.inbox_state()?;
+            let project = run.conversation.workspace_root.as_deref();
             Some(ReviewItem {
                 target: run.review_target(),
                 state,
                 title: &run.conversation.title,
                 provider: &run.assistant.generation.provider.0,
-                project: run.conversation.workspace_root.as_deref(),
+                project,
                 also_unsaved: run.is_unsaved() && state != ReviewState::ResponseUnsaved,
                 question: run.owner_question(),
-                operation: self.review_operation(run),
+                operation: run.review_operation(permissions.get(&project).is_some_and(|&n| n > 1)),
                 created_at: run.assistant.created_at,
             })
         });
