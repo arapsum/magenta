@@ -50,7 +50,7 @@ impl SidebarView {
             .into_any_element()
     }
 
-    fn row_name(project: &Project, peers: &HashMap<&str, Vec<&Path>>) -> String {
+    pub(super) fn row_name(project: &Project, peers: &HashMap<&str, Vec<&Path>>) -> String {
         let Some(roots) = peers.get(project.name.as_str()) else {
             return project.name.clone();
         };

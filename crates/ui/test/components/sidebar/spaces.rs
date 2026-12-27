@@ -146,6 +146,32 @@ fn choose_color(visual: &mut VisualTestContext, label: &str) {
 }
 
 #[gpui_kit::test]
+fn restoring_one_of_two_hidden_projects_identifies_its_folder(cx: &mut TestAppContext) {
+    let fixture = Arc::new(OrganizationFixture::default());
+    let projects = ["/work/first/api", "/work/second/api"].map(|root| {
+        fixture.0.lock().preferences.insert(
+            root.into(),
+            ProjectPreferences {
+                hidden: true,
+                ..ProjectPreferences::default()
+            },
+        );
+        project(root, "api")
+    });
+    let (_sidebar, mut visual) = setup(cx, &fixture, projects.into(), vec![]);
+    click(&mut visual, "hidden-projects-toggle");
+    visual.update(|w, _| {
+        w.find_by_label("Restore first/api to Projects");
+        w.find_by_label("Restore second/api to Projects");
+    });
+    click(&mut visual, "restore-hidden-project-/work/second/api");
+    let state = fixture.0.lock();
+    assert!(state.preferences[Path::new("/work/first/api")].hidden);
+    assert!(!state.preferences[Path::new("/work/second/api")].hidden);
+    drop(state);
+}
+
+#[gpui_kit::test]
 fn hiding_and_restoring_a_project_preserves_its_color_pin_group_and_chats(cx: &mut TestAppContext) {
     let fixture = Arc::new(OrganizationFixture::default());
     {

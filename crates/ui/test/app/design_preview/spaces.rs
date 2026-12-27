@@ -89,6 +89,8 @@ fn spaces() -> (Vec<Project>, ProjectOrganization) {
             ProjectColor::Rose,
         ),
         ("design-kit", "Design kit", None, ProjectColor::Green),
+        ("first/api", "api", None, ProjectColor::Blue),
+        ("second/api", "api", None, ProjectColor::Teal),
     ]
     .into_iter()
     .enumerate()
@@ -101,7 +103,7 @@ fn spaces() -> (Vec<Project>, ProjectOrganization) {
                 group: group.map(str::to_owned),
                 color: Some(color),
                 pinned: index == 0 || index == 4,
-                hidden: index == 4,
+                hidden: matches!(index, 4 | 6 | 7),
             },
         );
         Project {

@@ -99,7 +99,7 @@ impl SidebarView {
                 )
             })
             .when(focused.is_none() && !hidden.is_empty(), |lists| {
-                lists.child(self.hidden_projects(&hidden, view, cx))
+                lists.child(self.hidden_projects(&hidden, &peers, view, cx))
             })
             .into_any_element()
     }
@@ -149,7 +149,13 @@ impl SidebarView {
             .into_any_element()
     }
 
-    fn hidden_projects(&self, projects: &[&Project], view: &Entity<Self>, cx: &App) -> AnyElement {
+    fn hidden_projects(
+        &self,
+        projects: &[&Project],
+        peers: &HashMap<&str, Vec<&Path>>,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
         let toggle = view.clone();
         let expanded = self.project_sidebar.hidden_expanded;
         let count = projects.len();
@@ -200,18 +206,23 @@ impl SidebarView {
                     }),
             )
             .when(expanded, |list| {
-                list.children(
-                    projects
-                        .iter()
-                        .map(|project| self.hidden_project_row(project, view, cx)),
-                )
+                list.children(projects.iter().map(|project| {
+                    self.hidden_project_row(project, Self::row_name(project, peers), view, cx)
+                }))
             })
             .into_any_element()
     }
 
-    fn hidden_project_row(&self, project: &Project, view: &Entity<Self>, cx: &App) -> AnyElement {
+    fn hidden_project_row(
+        &self,
+        project: &Project,
+        name: String,
+        view: &Entity<Self>,
+        cx: &App,
+    ) -> AnyElement {
         let root = project.root.clone();
         let debug_root = root.clone();
+        let restore = format!("Restore {name} to Projects");
         let view = view.clone();
         h_flex()
             .id(Arc::<Path>::from(project.root.as_path()))
@@ -240,7 +251,7 @@ impl SidebarView {
                     .text_ellipsis()
                     .text_size(px(12.))
                     .text_color(cx.theme().sidebar_foreground)
-                    .child(project.name.clone()),
+                    .child(name),
             )
             .child(
                 Button::new("restore-hidden-project")
@@ -252,7 +263,7 @@ impl SidebarView {
                     .label("Restore")
                     .disabled(!self.project_sidebar.can_edit() || self.rename_is_open())
                     .tooltip(format!("Restore {} to Projects", project.root.display()))
-                    .accessibility_label(format!("Restore {} to Projects", project.name))
+                    .accessibility_label(restore)
                     .on_click(move |_, window, cx| {
                         view.update(cx, |sidebar, cx| {
                             sidebar.organize_project(
