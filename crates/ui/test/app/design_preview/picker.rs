@@ -41,6 +41,7 @@ fn export_picker_previews() {
         (AppearanceMode::Dark, "dark", (1180., 800.), None),
         (AppearanceMode::Light, "light", (1180., 800.), Some("terra")),
         (AppearanceMode::Dark, "compact", (374., 560.), Some("terra")),
+        (AppearanceMode::Light, "short", (374., 480.), Some("terra")),
         (AppearanceMode::Dark, "empty", (900., 680.), Some("nebula")),
     ] {
         let (mut cx, handle, view) = preview(appearance, viewport, false);

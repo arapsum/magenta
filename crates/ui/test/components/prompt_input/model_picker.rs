@@ -67,6 +67,61 @@ fn long_catalog_keeps_new_models_reachable_and_selectable(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn compact_search_shows_both_matches_and_cancel_keeps_the_current_model(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for height in [480., 560.] {
+        let window = cx.open_window(size(px(374.), px(height)), PromptComposer::new);
+        window
+            .update(cx, |composer, window, cx| {
+                let first = model("terra", EffortLevel::Low);
+                composer.set_models(
+                    vec![first.clone(), model("terra-mini", EffortLevel::High)],
+                    cx,
+                );
+                composer.select_model(first, cx);
+                composer.focus_model_selector(window, cx);
+            })
+            .unwrap();
+        let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+        visual.simulate_input("terra");
+        visual.run_until_parked();
+        let list = visual.debug_bounds("prompt-model-list").unwrap();
+        for id in ["model-openai-terra", "model-openai-terra-mini"] {
+            let row = visual.debug_bounds(id).unwrap();
+            assert!(
+                row.top() >= list.top() && row.bottom() <= list.bottom(),
+                "{row:?} {list:?}"
+            );
+        }
+        visual.simulate_keystrokes("down enter");
+        visual.run_until_parked();
+        window
+            .update(&mut visual, |composer, _, _| {
+                assert_eq!(
+                    composer.model_picker.pending.as_ref().unwrap().id.0,
+                    "terra-mini"
+                );
+            })
+            .unwrap();
+        for id in ["model-cancel", "model-confirm"] {
+            let bounds = visual.debug_bounds(id).unwrap();
+            assert!(bounds.top() >= px(0.) && bounds.bottom() <= px(height));
+        }
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
+        window
+            .update(cx, |composer, _, _| {
+                assert_eq!(composer.model.as_ref().unwrap().id.0, "terra");
+                assert_eq!(composer.effort, Some(EffortLevel::Low));
+            })
+            .unwrap();
+    }
+}
+
+#[gpui_kit::test]
 fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(374.), px(480.)), PromptComposer::new);

@@ -159,7 +159,8 @@ impl PromptComposer {
             if tall {
                 (height * 0.24).min(px(136.))
             } else if width < px(400.) {
-                px(68.).min(height * 0.2)
+                // Two 42 px results, the gap and both 7 px list insets.
+                px(100.).min(height * 0.26)
             } else {
                 px(122.).min(height * 0.32)
             }
@@ -186,6 +187,7 @@ impl PromptComposer {
             .filter(|_| !picker.automatic);
         let keyboard = popover.clone();
         let pad = px(if tall { 20. } else { 12. });
+        let (search_label, count, list) = self.model_picker_list(view, window, cx);
         let list_height = Self::picker_list_height(tall, preview.is_some(), width, height);
         v_flex()
             .id("prompt-model-picker-surface")
@@ -220,10 +222,11 @@ impl PromptComposer {
                                 .text_size(px(20.))
                                 .child("Model and effort"),
                         )
-                        .child(div().text_color(cx.theme().muted_foreground).child(format!(
-                            "{} results    ·    Esc",
-                            self.model_picker_options(&picker.query(cx)).len()
-                        ))),
+                        .child(
+                            div()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(format!("{count} results    ·    Esc")),
+                        ),
                 )
             })
             .child(
@@ -235,7 +238,7 @@ impl PromptComposer {
                     .child(
                         Input::new(&picker.search)
                             .accessibility_id("prompt-model-search")
-                            .aria_label("Search models by name or ID")
+                            .aria_label(search_label)
                             .role(Role::SearchInput)
                             .prefix(Icon::new(IconName::Search))
                             .cleanable(true)
@@ -246,11 +249,10 @@ impl PromptComposer {
                     ),
             )
             .child(
-                div().px(pad - px(6.)).flex_none().child(
-                    self.model_picker_list(view, window, cx)
-                        .w_full()
-                        .max_h(list_height),
-                ),
+                div()
+                    .px(pad - px(6.))
+                    .flex_none()
+                    .child(list.w_full().max_h(list_height)),
             )
             .when_some(preview, |v, m| {
                 v.child(
@@ -352,13 +354,31 @@ impl PromptComposer {
         view: &Entity<Self>,
         window: &Window,
         cx: &App,
-    ) -> impl Styled + IntoElement {
+    ) -> (SharedString, usize, impl Styled + IntoElement) {
         let query = self.model_picker.query(cx);
         let options = self.model_picker_options(&query);
         let active = self.model_picker.highlighted(&options, !query.is_empty());
         let focused = self.model_picker.search.focus_handle(cx).is_focused(window);
+        // Focus stays on the search input while Up and Down move the preview.
+        // Name the highlighted result separately from the confirmed selection.
+        let count = options.len();
         let empty = options.is_empty();
-        v_flex()
+        let label: SharedString = match active.filter(|_| focused) {
+            Some(index) => {
+                let name = match options[index] {
+                    ModelOption::Automatic => "Automatic",
+                    ModelOption::Catalog(m) | ModelOption::Unavailable(m) => &m.display_name,
+                };
+                format!(
+                    "Search models by name or ID, {name}, {} of {count}",
+                    index + 1
+                )
+                .into()
+            }
+            None if empty => "Search models by name or ID, no matching models".into(),
+            None => "Search models by name or ID".into(),
+        };
+        let list = v_flex()
             .id("prompt-model-list")
             .debug_selector(|| "prompt-model-list".into())
             .track_scroll(&self.model_picker.scroll)
@@ -388,7 +408,8 @@ impl PromptComposer {
                     cx,
                 ))
             })
-            .vertical_scrollbar(&self.model_picker.scroll)
+            .vertical_scrollbar(&self.model_picker.scroll);
+        (label, count, list)
     }
 
     fn model_picker_model_row(
