@@ -27,6 +27,12 @@ pub(super) struct AgentRun {
 }
 
 impl AgentRun {
+    pub(super) fn owns(&self, task: &ProjectTask) -> bool {
+        self.version == task.version()
+    }
+    pub(super) const fn reviewing(&self) -> bool {
+        !self.planning && self.active()
+    }
     pub(super) const fn active(&self) -> bool {
         self.answer.task.is_some()
     }
@@ -177,7 +183,18 @@ impl MainView {
                     if panel.scroll.max_offset().y + panel.scroll.offset().y <= px(2.) {
                         panel.scroll.scroll_to_bottom();
                     }
-                    if !keep_reading && run.unsaved() {
+                    if !keep_reading
+                        && !run.unsaved()
+                        && !panel.editing_feedback
+                        && !panel.run_selected()
+                    {
+                        // A failed response still owns the retry action. Selecting
+                        // normally would clear the completed run and its diagnostic.
+                        panel.selected = panel.running_task().map(ProjectTask::id);
+                        panel.view.inspect = false;
+                        panel.view.page = Page::Detail;
+                        panel.set_revision(panel.latest(), cx);
+                    } else if !keep_reading && panel.run.as_ref().is_some_and(AgentRun::unsaved) {
                         main.save_contribution(window, cx);
                     }
                     cx.notify();

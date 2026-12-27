@@ -23,7 +23,11 @@ pub(super) fn title(task: &ProjectTask) -> String {
 
 impl TaskPanel {
     pub(super) fn status(&self, task: &ProjectTask, cx: &App) -> (&'static str, gpui_kit::Hsla) {
-        if Some(task.id()) == self.selected && self.run.as_ref().is_some_and(AgentRun::active) {
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|r| r.active() && r.owns(task))
+        {
             return (
                 if task.stage() == Stage::NeedsPlan {
                     "Planning…"
@@ -44,7 +48,12 @@ impl TaskPanel {
         }
     }
 
-    pub(in crate::app) fn render(&self, width: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(in crate::app) fn render(
+        &self,
+        width: Pixels,
+        height: Pixels,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
         let compact = width < px(780.);
         let has_tasks = self
             .board
@@ -54,6 +63,8 @@ impl TaskPanel {
         let show_layout = self.board.is_some()
             && self.preview.is_none()
             && (width >= px(480.) || board || self.view.page == Page::Detail);
+        let wide = width >= px(1260.) && height >= px(790.) && self.wide_board();
+        let inspect = wide && self.inspects_revision();
         let panel = v_flex()
             .id("project-tasks")
             .debug_selector(|| "project-tasks".into())
@@ -78,13 +89,35 @@ impl TaskPanel {
             .min_h_0()
             .bg(cx.theme().background)
             .overflow_hidden()
-            .text_size(px(13.))
-            .child(self.header(compact, cx))
-            .when(show_layout, |panel| {
+            .text_size(px(if wide { 16. } else { 13. }))
+            .when(wide && board, |v| v.child(self.board_heading(cx)))
+            .when(
+                (!wide && (!board || width < px(480.))) || (!board && !inspect),
+                |v| v.child(self.header(compact, cx)),
+            )
+            .when(show_layout && !(wide && board), |panel| {
                 panel.child(self.layout_bar(compact, width, cx))
             })
-            .child(if board {
-                self.board_body(width, cx)
+            .child(if inspect && !board {
+                self.plan_inspector(false, cx)
+            } else if board {
+                if inspect {
+                    v_flex()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.board_body(width, cx))
+                        .child(self.plan_inspector(true, cx))
+                        .into_any_element()
+                } else if self.inspects_revision() && width >= px(480.) {
+                    v_flex()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.board_body(width, cx))
+                        .child(self.plan_summary(cx))
+                        .into_any_element()
+                } else {
+                    self.board_body(width, cx)
+                }
             } else {
                 let list = has_tasks
                     && width >= px(562.)
@@ -209,27 +242,30 @@ impl TaskPanel {
             .when(compact && self.preview.is_none(), |row| {
                 row.child(self.task_menu(cx)).child(self.new_button(cx))
             })
-            .child(tabbable_button(
-                Button::new("task-close")
-                    .debug_selector(|| "task-close".into())
-                    .ghost()
-                    .small()
-                    .icon(IconName::Close)
-                    .accessibility_label("Close project tasks")
-                    .tooltip(if self.busy() {
-                        "Wait for saving or stop the active run first"
-                    } else {
-                        "Close (Esc)"
-                    })
-                    .disabled(self.busy())
-                    .on_click(cx.listener(|main, _, window, cx| {
-                        main.task_intent(Intent::Close, false, window, cx);
-                    })),
-                !self.busy(),
-            ))
+            .child(self.close_button(cx))
             .into_any_element()
     }
 
+    pub(super) fn close_button(&self, cx: &Context<'_, MainView>) -> impl IntoElement {
+        tabbable_button(
+            Button::new("task-close")
+                .debug_selector(|| "task-close".into())
+                .ghost()
+                .small()
+                .icon(IconName::Close)
+                .accessibility_label("Close project tasks")
+                .tooltip(if self.busy() {
+                    "Wait for saving or stop the active run first"
+                } else {
+                    "Close (Esc)"
+                })
+                .disabled(self.busy())
+                .on_click(cx.listener(|main, _, window, cx| {
+                    main.task_intent(Intent::Close, false, window, cx);
+                })),
+            !self.busy(),
+        )
+    }
     pub(super) fn new_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let enabled = (self.on_board() || self.selected.is_some()) && !self.busy();
         tabbable_button(
@@ -248,14 +284,15 @@ impl TaskPanel {
         .into_any_element()
     }
 
-    fn task_menu(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(super) fn task_menu(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let view = cx.entity();
         Button::new("task-menu")
             .debug_selector(|| "task-menu".into())
             .small()
             .ghost()
-            .label(if self.on_board() { "Board" } else { "Tasks" })
-            .icon(IconName::ChevronDown)
+            .icon(IconName::Ellipsis)
+            .accessibility_label("Task actions")
+            .tooltip("Task actions")
             .disabled(self.board.is_none() || self.saving.is_some())
             .dropdown_menu(move |mut menu, window, cx| {
                 menu = menu.scrollable(true);
@@ -274,6 +311,22 @@ impl TaskPanel {
                                 main.task_intent(intent, false, window, cx);
                             },
                         )));
+                    }
+                    if panel.can_share(cx) {
+                        menu =
+                            menu.item(PopupMenuItem::new("Project room").on_click(
+                                window.listener_for(&view, |main, _, w, cx| {
+                                    main.open_project_room(w, cx);
+                                }),
+                            ))
+                            .item(
+                                PopupMenuItem::new("Import task").on_click(window.listener_for(
+                                    &view,
+                                    |main, _, w, cx| {
+                                        main.preview_packet(true, w, cx);
+                                    },
+                                )),
+                            );
                     }
                     for task in board.tasks().iter().rev() {
                         if !panel.allows(Intent::Select(task.id())) {
@@ -444,7 +497,7 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn revision_button(&self, next: bool, cx: &Context<'_, MainView>) -> AnyElement {
+    pub(super) fn revision_button(&self, next: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let (id, label, icon) = if next {
             ("task-next", "Next revision", IconName::ChevronRight)
         } else {
@@ -457,7 +510,7 @@ impl TaskPanel {
         };
         let enabled = revision != self.revision
             && revision <= self.latest()
-            && !self.busy()
+            && self.saving.is_none()
             && !self.editing_feedback
             && !self.dirty(cx);
         tabbable_button(
@@ -574,31 +627,34 @@ impl TaskPanel {
                     column
                 }
             })
-            .when_some(self.run.as_ref().filter(|_| !older), |column, run| {
-                let role = if task.stage() == Stage::NeedsPlan {
-                    "Planner"
-                } else {
-                    "Reviewer"
-                };
-                column.child(
-                    v_flex()
-                        .gap(px(10.))
-                        .w_full()
-                        .child(Self::role(role, &run.answer.model, cx))
-                        .when_some(run.answer.formatted.as_ref(), |section, body| {
-                            section.child(body.render(cx))
-                        })
-                        .when(!run.active() && !run.unsaved(), |section| {
-                            section.child(
-                                div()
-                                    .id("task-interrupted")
-                                    .role(Role::Status)
-                                    .text_color(cx.theme().warning)
-                                    .child(run.answer.status.label()),
-                            )
-                        }),
-                )
-            })
+            .when_some(
+                self.run.as_ref().filter(|r| !older && r.owns(task)),
+                |column, run| {
+                    let role = if task.stage() == Stage::NeedsPlan {
+                        "Planner"
+                    } else {
+                        "Reviewer"
+                    };
+                    column.child(
+                        v_flex()
+                            .gap(px(10.))
+                            .w_full()
+                            .child(Self::role(role, &run.answer.model, cx))
+                            .when_some(run.answer.formatted.as_ref(), |section, body| {
+                                section.child(body.render(cx))
+                            })
+                            .when(!run.active() && !run.unsaved(), |section| {
+                                section.child(
+                                    div()
+                                        .id("task-interrupted")
+                                        .role(Role::Status)
+                                        .text_color(cx.theme().warning)
+                                        .child(run.answer.status.label()),
+                                )
+                            }),
+                    )
+                },
+            )
             .into_any_element()
     }
 

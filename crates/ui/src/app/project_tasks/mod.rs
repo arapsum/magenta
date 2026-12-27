@@ -5,6 +5,7 @@ mod board;
 mod controls;
 mod handoff;
 pub(super) use handoff::packet_contents;
+mod inspector;
 mod render;
 mod run;
 
@@ -51,7 +52,14 @@ enum Placement {
     ReturnPrompt(u64),
 }
 
+#[derive(Clone, Copy)]
+pub(in crate::app) struct PlanLink {
+    pub(in crate::app) id: u64,
+    pub(in crate::app) version: magenta_core::project_tasks::TaskVersion,
+}
+
 pub(super) struct TaskPanel {
+    requested: Option<PlanLink>,
     origin: (u64, PathBuf),
     placement: Placement,
     focus: FocusHandle,
@@ -75,10 +83,26 @@ pub(super) struct TaskPanel {
 }
 
 impl TaskPanel {
+    pub(in crate::app) fn inbox_tasks(&self) -> Option<(&std::path::Path, &[ProjectTask])> {
+        Some((&self.origin.1, self.board.as_ref()?.tasks()))
+    }
+
     const fn minimized(&self) -> bool {
         !matches!(self.placement, Placement::Docked)
     }
 
+    fn matches_link(&self, link: PlanLink) -> bool {
+        self.board.iter().flat_map(TaskBoard::tasks).any(|t| {
+            t.id() == link.id && t.version() == link.version && t.stage() == Stage::NeedsDecision
+        })
+    }
+
+    fn contains_task(&self, id: u64) -> bool {
+        self.board
+            .iter()
+            .flat_map(TaskBoard::tasks)
+            .any(|task| task.id() == id)
+    }
     fn selected_task(&self) -> Option<&ProjectTask> {
         let id = self.selected?;
         self.board
@@ -88,6 +112,18 @@ impl TaskPanel {
             .find(|task| task.id() == id)
     }
 
+    fn running_task(&self) -> Option<&ProjectTask> {
+        let run = self.run.as_ref()?;
+        self.board
+            .as_ref()?
+            .tasks()
+            .iter()
+            .find(|task| run.owns(task))
+    }
+    fn run_selected(&self) -> bool {
+        self.running_task()
+            .is_some_and(|t| Some(t.id()) == self.selected)
+    }
     fn latest(&self) -> usize {
         self.selected_task().map_or(0, |task| {
             task.steps().len() / 3 - usize::from(task.stage() == Stage::Approved)
@@ -122,7 +158,9 @@ impl TaskPanel {
         self.editing_feedback = false;
         self.selected = id;
         self.error = None;
-        self.run = None;
+        if !self.run.as_ref().is_some_and(AgentRun::active) {
+            self.run = None;
+        }
         self.confirmation = None;
         self.set_revision(self.latest(), cx);
         self.input
@@ -139,8 +177,62 @@ impl TaskPanel {
         }
     }
 
+    // A reviewer may finish while a different revision owns the text field.
+    // Keep that draft bound to the version the user saw, even on stale storage.
+    fn finish_background_review(&mut self, board: TaskBoard, cx: &mut Context<'_, MainView>) {
+        let version = self.selected_task().map(ProjectTask::version);
+        if board
+            .tasks()
+            .iter()
+            .any(|task| Some(task.version()) == version)
+        {
+            self.board = Some(board);
+        } else {
+            self.error =
+                Some("The plan changed. Copy your feedback before reloading the task.".into());
+        }
+        self.run = None;
+        cx.notify();
+    }
+
     fn busy(&self) -> bool {
         self.saving.is_some() || self.run.as_ref().is_some_and(AgentRun::active)
+    }
+
+    fn selection_after_save(
+        &self,
+        board: &TaskBoard,
+        imported: Option<&str>,
+        latest: bool,
+    ) -> Option<u64> {
+        imported.map_or_else(
+            || {
+                if latest {
+                    board.tasks().last().map(ProjectTask::id)
+                } else {
+                    self.selected
+                }
+            },
+            |id| {
+                board
+                    .tasks()
+                    .iter()
+                    .find(|task| task.portable_id() == id)
+                    .map(ProjectTask::id)
+            },
+        )
+    }
+    fn accepts_feedback(&self) -> bool {
+        self.saving.is_none()
+            && !self.run_selected()
+            && self
+                .run
+                .as_ref()
+                .is_none_or(|r| r.reviewing() || (!r.active() && !r.unsaved()))
+            && self
+                .selected_task()
+                .is_some_and(|task| task.stage() == Stage::NeedsDecision)
+            && self.revision == self.latest()
     }
 
     fn dirty(&self, cx: &App) -> bool {
@@ -154,6 +246,67 @@ impl TaskPanel {
 }
 
 impl MainView {
+    pub(in crate::app) fn open_inbox_plan(
+        &mut self,
+        root: &std::path::Path,
+        link: PlanLink,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.project_tasks.as_ref().is_some_and(|p| {
+            p.blocks_close(cx) && (p.origin.1 != root || !p.allows(Intent::Select(link.id)))
+        }) {
+            Self::plan_unavailable(
+                "Finish the current task or save your changes first.",
+                window,
+                cx,
+            );
+            return;
+        }
+        if self
+            .finder_project(cx)
+            .is_none_or(|(_, current)| current != root)
+        {
+            if let Some(project) = self.sidebar.read(cx).project_for_root(root) {
+                self.open_plan_project(project, link, window, cx);
+            } else {
+                Self::plan_unavailable("Open this project before reviewing its plan.", window, cx);
+            }
+            return;
+        }
+        self.open_project_tasks(window, cx);
+        let Some(panel) = self
+            .project_tasks
+            .as_mut()
+            .filter(|p| p.origin.1 == root && !p.minimized())
+        else {
+            return;
+        };
+        if panel.board.is_none() && panel.saving.is_some() {
+            panel.requested = Some(link);
+            return;
+        }
+        if panel.matches_link(link) {
+            self.task_intent(Intent::Select(link.id), false, window, cx);
+        } else {
+            Self::plan_unavailable(
+                "This task has changed. Review the latest saved plan.",
+                window,
+                cx,
+            );
+        }
+    }
+
+    fn plan_unavailable(message: &'static str, window: &mut Window, cx: &mut Context<'_, Self>) {
+        use gpui_kit::component::{WindowExt as _, notification::Notification};
+        window.push_notification(
+            Notification::new()
+                .title("Plan unavailable")
+                .message(message)
+                .autohide(true),
+            cx,
+        );
+    }
     pub(super) fn open_project_tasks(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if self.coding_agents.visible() && !self.agent_project_available(cx) {
             self.fold_agents(window, cx);
@@ -219,6 +372,7 @@ impl MainView {
             [planner, reviewer]
         });
         self.project_tasks = Some(TaskPanel {
+            requested: None,
             view: BoardView::new(self.board_projects.contains(&origin.1), cx),
             origin,
             placement: Placement::Docked,
@@ -269,9 +423,20 @@ impl MainView {
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        let Some(panel) = self.project_tasks.as_mut().filter(|panel| !panel.busy()) else {
+        let separate_decision = matches!(
+            change,
+            Some(Change::Append(_, Step::Approve | Step::RequestChanges(_)))
+        );
+        let Some(panel) = self
+            .project_tasks
+            .as_mut()
+            .filter(|panel| !panel.busy() || (separate_decision && panel.accepts_feedback()))
+        else {
             return;
         };
+        let preserve_feedback = (panel.editing_feedback || panel.revision != panel.latest())
+            && !panel.run_selected()
+            && matches!(change, Some(Change::Append(_, Step::Review(_))));
         let imported = match &change {
             Some(Change::Import(_, packet)) => Some(packet.task_id().to_owned()),
             _ => None,
@@ -298,18 +463,12 @@ impl MainView {
                 panel.saving = None;
                 match result {
                     Ok(board) => {
-                        let target = if let Some(id) = &imported {
-                            board
-                                .tasks()
-                                .iter()
-                                .find(|task| task.portable_id() == id)
-                                .map(ProjectTask::id)
-                        } else if select_latest {
-                            board.tasks().last().map(ProjectTask::id)
-                        } else {
-                            panel.selected
-                        };
-                        let handoff =
+                        if preserve_feedback {
+                            panel.finish_background_review(board,cx);
+                            return;
+                        }
+                        let target = panel.selection_after_save(&board,imported.as_deref(),select_latest);
+                    let handoff =
                             start_review && panel.run.as_ref().is_some_and(AgentRun::handoff);
                         if deleted && panel.view.page == Page::Detail {
                             panel.view.page = Page::Board;
@@ -317,12 +476,38 @@ impl MainView {
                             panel.view.page = Page::Detail;
                         }
                         panel.board = Some(board);
+                        if let Some(link)=panel.requested.take(){
+                            if panel.matches_link(link){
+                                panel.view.page=Page::Detail;
+                                panel.select(Some(link.id),window,cx);
+                            }else{
+                                panel.error=Some("The plan has changed. Select a task to review its latest revision.".into());
+                            }
+                            cx.notify();
+                            return;
+                        }
+                        let pending_review =
+                            separate_decision && panel.run.as_ref().is_some_and(AgentRun::unsaved);
+                        let waiting = if pending_review {
+                            panel.run.take()
+                        } else {
+                            None
+                        };
                         panel.select(target, window, cx);
+                        if let Some(run) = waiting {
+                            panel.run = Some(run);
+                            main.save_contribution(window, cx);
+                        }
                         if handoff {
                             main.start_task_stage(true, window, cx);
                         }
                     }
                     Err(error) => {
+                        if !separate_decision && !panel.editing_feedback && panel.run.is_some() && !panel.run_selected() {
+                            panel.selected = panel.running_task().map(ProjectTask::id);
+                            panel.set_revision(panel.latest(), cx);
+                            panel.view.inspect = false;
+                        }
                         panel.error = Some(error.to_string());
                         if let Some(run) = &mut panel.run {
                             run.cancel_handoff();
@@ -351,21 +536,15 @@ impl MainView {
             return;
         }
         if let Intent::Select(id) = intent
-            && !panel
-                .board
-                .iter()
-                .flat_map(TaskBoard::tasks)
-                .any(|task| task.id() == id)
+            && !panel.contains_task(id)
         {
             return;
         }
-        if panel.preview.take().is_some() {
+        let preview = panel.preview.take().is_some();
+        if preview {
             panel.error = None;
-            panel.focus_page(window, cx);
-            cx.notify();
-            return;
         }
-        if panel.confirmation.take().is_some() && !confirmed {
+        if preview || (panel.confirmation.take().is_some() && !confirmed) {
             panel.focus_page(window, cx);
             cx.notify();
             return;
@@ -377,7 +556,8 @@ impl MainView {
                     .is_some_and(|id| intent == Intent::Select(id)));
         if !confirmed
             && (intent == Intent::Delete
-                || (panel.dirty(cx) && !(returning && panel.run.is_some())))
+                || (panel.dirty(cx)
+                    && !(returning && panel.run.is_some() && !panel.editing_feedback)))
         {
             panel.confirmation = Some(intent);
             panel.focus.focus(window, cx);
@@ -413,6 +593,19 @@ impl MainView {
             }
             Intent::Select(id) => {
                 if panel.view.page == Page::Board {
+                    let size = window.viewport_size();
+                    if size.width >= px(1430.)
+                        && size.height >= px(790.)
+                        && panel
+                            .board
+                            .iter()
+                            .flat_map(TaskBoard::tasks)
+                            .any(|t| t.id() == id && t.stage() == Stage::NeedsDecision)
+                    {
+                        panel.view.inspect = true;
+                        panel.select(Some(id), window, cx);
+                        return;
+                    }
                     panel.view.page = Page::Detail;
                     if panel.selected == Some(id) {
                         panel.focus.focus(window, cx);
@@ -444,9 +637,7 @@ impl MainView {
         let text = panel.input.read(cx).value().trim().to_owned();
         let change = match panel.selected_task() {
             None => Change::Create(text),
-            Some(task)
-                if task.stage() == Stage::NeedsDecision && panel.revision == panel.latest() =>
-            {
+            Some(task) if panel.editing_feedback && panel.accepts_feedback() => {
                 Change::Append(task.version(), Step::RequestChanges(text))
             }
             _ => return,

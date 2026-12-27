@@ -1,7 +1,7 @@
 use super::*;
 
 impl TaskPanel {
-    pub(in crate::app::project_tasks) fn focus_page(&self, window: &mut Window, cx: &mut App) {
+    pub(in crate::app) fn focus_page(&self, window: &mut Window, cx: &mut App) {
         if self.on_board() && self.view.cursor.is_some() {
             self.view.focus.focus(window, cx);
         } else {

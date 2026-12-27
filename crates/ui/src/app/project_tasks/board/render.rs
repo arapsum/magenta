@@ -20,9 +20,13 @@ fn lane_width(width: Pixels) -> Option<Pixels> {
 }
 
 impl TaskPanel {
-    fn layout_button(&self, board: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
+    pub(in crate::app::project_tasks) fn layout_button(
+        &self,
+        board: bool,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
         let (id, label, icon, intent) = if board {
-            ("task-board", "Board", Glyph::Kanban, Intent::Board)
+            ("task-board", "Kanban", Glyph::Kanban, Intent::Board)
         } else {
             ("task-list-view", "List", Glyph::List, Intent::List)
         };
@@ -63,6 +67,9 @@ impl TaskPanel {
             .flat_map(TaskBoard::tasks)
             .filter(|task| task.stage() != Stage::Approved)
             .count();
+        if self.on_board() && width >= px(480.) {
+            return self.context_header(count, width, cx);
+        }
         let back = self.view.page == Page::Detail;
         let mut row = h_flex()
             .flex_none()
@@ -98,7 +105,29 @@ impl TaskPanel {
                     .child(self.layout_button(true, cx)),
             );
         }
-        if compact {
+        if back && width >= px(560.) {
+            let name = self.project_label();
+            row = row.child(
+                div()
+                    .max_w(width * 0.32)
+                    .min_w_0()
+                    .truncate()
+                    .font_semibold()
+                    .child(name),
+            );
+        }
+        if self.view.page == Page::Detail
+            && self.header_run()
+            && let Some(task) = self.running_task()
+        {
+            row = row.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(cx.theme().info)
+                    .child(format!("Running #{}", task.id())),
+            );
+        } else if compact {
             row = row.child(
                 div().flex_1().min_w_0().truncate().font_medium().child(
                     self.origin
@@ -131,6 +160,55 @@ impl TaskPanel {
             row.child(div().flex_1()).child(self.new_button(cx))
         })
         .into_any_element()
+    }
+
+    pub(in crate::app::project_tasks) fn project_label(&self) -> String {
+        self.origin
+            .1
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    }
+    fn context_header(
+        &self,
+        count: usize,
+        width: Pixels,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
+        let name = self.project_label();
+        h_flex()
+            .items_center()
+            .h(px(50.))
+            .px(px(12.))
+            .gap(px(8.))
+            .w_full()
+            .flex_none()
+            .child(Icon::new(Glyph::Folder).size(px(16.)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_semibold()
+                    .child(name),
+            )
+            .when(width >= px(595.), |v| {
+                v.child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(format!("{count} open plans")),
+                )
+            })
+            .when(
+                !Self::stacked(width, cx) && lane_width(width).is_some(),
+                |row| row.child(self.stage_navigation(cx)),
+            )
+            .child(self.layout_button(false, cx))
+            .child(self.new_button(cx))
+            .child(self.task_menu(cx))
+            .child(self.close_button(cx))
+            .into_any_element()
     }
 
     fn stage_navigation(&self, cx: &Context<'_, MainView>) -> AnyElement {
@@ -247,7 +325,11 @@ impl TaskPanel {
         for (i, tasks) in columns.into_iter().enumerate() {
             column = column.child(self.column_header(i, tasks.len(), true, cx));
             if !self.view.folded[i] {
-                column = column.children(tasks.into_iter().map(|task| self.card(task, true, cx)));
+                column = column.children(
+                    tasks
+                        .into_iter()
+                        .map(|task| self.card(task, true, false, cx)),
+                );
             }
         }
         column.vertical_scrollbar(handle).into_any_element()
@@ -269,13 +351,17 @@ impl TaskPanel {
             .items_stretch()
             .size_full()
             .min_h_0()
-            .gap(GAP)
+            .gap(if width >= px(1260.) { px(19.) } else { GAP })
             .children(columns.into_iter().enumerate().map(|(i, tasks)| {
                 let handle = &self.view.scroll[i];
                 v_flex()
                     .flex_1()
                     .min_w(lane.unwrap_or(MIN_LANE))
                     .min_h_0()
+                    .rounded(px(12.))
+                    .p(px(9.))
+                    .bg(cx.theme().tab_bar_segmented)
+                    .shadow(visual::inset(cx))
                     .gap(px(8.))
                     .child(self.column_header(i, tasks.len(), false, cx))
                     .child(
@@ -285,19 +371,25 @@ impl TaskPanel {
                             .flex_1()
                             .min_h_0()
                             .gap(px(10.))
+                            .px(px(3.))
+                            .py(px(3.))
                             .track_scroll(handle)
                             .overflow_y_scroll()
                             .when(tasks.is_empty(), |column| {
                                 column.child(Self::empty_column(cx))
                             })
-                            .children(tasks.into_iter().map(|task| self.card(task, false, cx)))
+                            .children(
+                                tasks
+                                    .into_iter()
+                                    .map(|task| self.card(task, false, width >= px(1260.), cx)),
+                            )
                             .vertical_scrollbar(handle),
                     )
             }));
         div()
             .size_full()
             .min_h_0()
-            .px(INSET)
+            .px(if width >= px(1260.) { px(34.) } else { INSET })
             .py(px(12.))
             .child(if lane.is_some() {
                 content
@@ -316,7 +408,7 @@ impl TaskPanel {
     ) -> AnyElement {
         let stacked = Self::stacked(width, cx);
         let columns = self.columns();
-        let footer = self.busy()
+        let footer = (self.busy() && !(width >= px(1260.) && self.header_run()))
             || self.confirmation.is_some()
             || self.run.as_ref().is_some_and(AgentRun::unsaved);
         let empty = columns.iter().all(Vec::is_empty);
@@ -335,7 +427,11 @@ impl TaskPanel {
                     .on_key_down(cx.listener(MainView::board_key))
                     .flex_1()
                     .min_h_0()
-                    .bg(surface(SurfaceLevel::Navigation, cx))
+                    .bg(if width >= px(1260.) {
+                        cx.theme().background
+                    } else {
+                        surface(SurfaceLevel::Navigation, cx)
+                    })
                     .when(!footer, |body| body.rounded_b(px(13.)))
                     .child(if empty {
                         v_flex()

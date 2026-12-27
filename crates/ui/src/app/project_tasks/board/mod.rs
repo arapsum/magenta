@@ -1,5 +1,4 @@
-//! The board and list share the saved history. Live work belongs to the
-//! selected task, independently of where keyboard navigation has moved.
+//! The board and list share saved history. A live review owns its task version.
 mod cards;
 mod navigation;
 mod refresh;
@@ -36,6 +35,7 @@ pub(super) enum Page {
 
 pub(super) struct BoardView {
     pub(super) page: Page,
+    pub(super) inspect: bool,
     pub(super) cursor: Option<u64>,
     pub(super) refresh: Option<Task<()>>,
     refresh_error: Option<String>,
@@ -50,6 +50,7 @@ pub(super) struct BoardView {
 impl BoardView {
     pub(super) fn new(board: bool, cx: &App) -> Self {
         Self {
+            inspect: false,
             page: if board { Page::Board } else { Page::List },
             cursor: None,
             refresh: None,
@@ -73,7 +74,14 @@ impl TaskPanel {
         if self.busy() {
             return intent == Intent::Board
                 || (self.on_board()
-                    && self.selected.is_some_and(|id| intent == Intent::Select(id)));
+                    && (self.selected.is_some_and(|id| intent == Intent::Select(id))
+                        || self.run.as_ref().is_some_and(|r| {
+                            r.reviewing()
+                                && self.board.iter().flat_map(TaskBoard::tasks).any(|t| {
+                                    intent == Intent::Select(t.id())
+                                        && (r.owns(t) || t.stage() == Stage::NeedsDecision)
+                                })
+                        })));
         }
         true
     }

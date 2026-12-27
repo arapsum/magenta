@@ -42,7 +42,11 @@ impl TaskPanel {
             .child(
                 div().debug_selector(|| "task-input".into()).child(
                     Textarea::new(&self.input)
-                        .disabled(self.busy() || self.confirmation.is_some())
+                        .disabled(
+                            self.confirmation.is_some()
+                                || (self.busy()
+                                    && !(self.editing_feedback && self.accepts_feedback())),
+                        )
                         .aria_label(label)
                         .rounded(visual::CONTROL_RADIUS)
                         .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
@@ -221,7 +225,9 @@ impl TaskPanel {
     fn save_input(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let feedback = self.editing_feedback;
         let value = self.input.read(cx).value();
-        let enabled = !value.trim().is_empty() && value.len() <= 32 * 1024;
+        let enabled = (!feedback || self.accepts_feedback())
+            && !value.trim().is_empty()
+            && value.len() <= 32 * 1024;
         let label = if feedback {
             "Save feedback"
         } else {
@@ -337,15 +343,25 @@ impl TaskPanel {
         if let Some(preview) = &self.preview {
             return preview.footer(cx);
         }
+        if self.editing_feedback
+            && !self.run_selected()
+            && self.run.as_ref().is_none_or(|r| !r.unsaved())
+        {
+            return self.save_input(cx);
+        }
         if let Some(run) = &self.run {
             if run.active() {
-                return actions()
+                let status = self.running_task().map_or_else(
+                    || run.answer.status.label().to_owned(),
+                    |t| format!("#{} · {}", t.id(), run.answer.status.label()),
+                );
+                let running = actions()
                     .child(
                         div()
                             .id("task-progress")
                             .role(Role::Status)
                             .flex_1()
-                            .child(run.answer.status.label()),
+                            .child(status),
                     )
                     .child(button(
                         "task-minimize",
@@ -369,6 +385,14 @@ impl TaskPanel {
                         },
                     ))
                     .into_any_element();
+                if !self.on_board() && self.accepts_feedback() {
+                    return v_flex()
+                        .gap(px(8.))
+                        .child(running)
+                        .child(Self::decision(cx))
+                        .into_any_element();
+                }
+                return running;
             }
             if run.unsaved() {
                 return button(

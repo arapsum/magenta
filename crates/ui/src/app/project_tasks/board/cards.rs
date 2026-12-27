@@ -78,9 +78,7 @@ fn delivery(queue: &Queue) -> (String, Option<Next>) {
 
 impl TaskPanel {
     fn card_status(&self, task: &ProjectTask, cx: &App) -> (String, Option<Next>) {
-        if Some(task.id()) == self.selected
-            && let Some(run) = &self.run
-        {
+        if let Some(run) = self.run.as_ref().filter(|r| r.owns(task)) {
             if run.unsaved() {
                 return (
                     if self.saving.is_some() {
@@ -107,6 +105,7 @@ impl TaskPanel {
         &self,
         task: &ProjectTask,
         stacked: bool,
+        wide: bool,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let id = task.id();
@@ -123,8 +122,63 @@ impl TaskPanel {
         let hover = theme.list_hover;
         let ring = theme.ring;
         let enabled = self.allows(Intent::Select(id)) && self.saving.is_none();
-        let size = (theme.font_size - px(1.)).max(px(13.));
-        let meta = (size - px(2.)).max(px(12.));
+        let content = self.card_content(task, stacked, wide, status, note, cx);
+        v_flex()
+            .id(("kanban-card", id))
+            .debug_selector(move || format!("kanban-card-{id}"))
+            .role(Role::Button)
+            .aria_label(label)
+            .aria_description(if enabled {
+                "Open task details"
+            } else {
+                "Finish the active task first"
+            })
+            .flex_none()
+            .min_w_0()
+            .w_full()
+            .when(!stacked, |card| {
+                card.min_h(px(if wide { 143. } else { 114. }))
+            })
+            .p(px(12.))
+            .rounded(px(if wide { 14. } else { 9. }))
+            .border_1()
+            .border_color(theme.border)
+            .bg(visual::surface(visual::SurfaceLevel::Floating, cx))
+            .shadow(visual::elevation(visual::Elevation::Control, cx))
+            .when(cursor, |card| card.track_focus(&self.view.focus))
+            .when(self.selected == Some(id), |card| {
+                card.bg(theme.sidebar_accent)
+                    .shadow(vec![box_shadow(3., 0., 0., 0., accent).inset()])
+            })
+            .when(enabled, |card| {
+                card.cursor_pointer()
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.task_intent(Intent::Select(id), false, window, cx);
+                    }))
+            })
+            .focus_visible(move |style| style.border_color(ring))
+            .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+            .child(content)
+            .into_any_element()
+    }
+    fn card_content(
+        &self,
+        task: &ProjectTask,
+        stacked: bool,
+        wide: bool,
+        status: String,
+        note: Option<Next>,
+        cx: &App,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let id = task.id();
+        let size = (theme.font_size + px(if wide { 2. } else { -1. })).max(px(13.));
+        let meta = (size - px(if wide { 3. } else { 2. })).max(px(12.));
+        let active = self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.owns(task) && run.active());
         let number = || {
             div()
                 .flex_none()
@@ -134,7 +188,19 @@ impl TaskPanel {
         };
         let mut content = v_flex().w_full().min_w_0().gap(px(5.));
         if !stacked {
-            content = content.child(number());
+            let mut heading = h_flex().items_center().gap(px(10.)).child(number());
+            if wide && let Some(context) = task.brief().lines().nth(1) {
+                heading = heading.child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .text_size(meta)
+                        .font_family(theme.mono_font_family.clone())
+                        .text_color(theme.muted_foreground)
+                        .child(context.to_owned()),
+                );
+            }
+            content = content.child(heading);
         }
         content = content
             .child(
@@ -149,8 +215,8 @@ impl TaskPanel {
                             .line_clamp(2)
                             .text_size(size)
                             .line_height(size + px(5.))
-                            .font_medium()
-                            .child(title.clone()),
+                            .font_semibold()
+                            .child(super::super::render::title(task)),
                     ),
             )
             .child(
@@ -159,6 +225,12 @@ impl TaskPanel {
                     .gap(px(5.))
                     .text_size(meta)
                     .text_color(theme.muted_foreground)
+                    .when(active, |v| {
+                        v.items_center()
+                            .font_medium()
+                            .text_color(theme.info)
+                            .child(Icon::new(Glyph::Clock).size(px(14.)))
+                    })
                     .child(status)
                     .when_some(note, |row, note| {
                         let color = match note {
@@ -170,41 +242,51 @@ impl TaskPanel {
                     }),
             );
 
-        v_flex()
-            .id(("kanban-card", id))
-            .debug_selector(move || format!("kanban-card-{id}"))
-            .role(Role::Button)
-            .aria_label(label)
-            .aria_description(if enabled {
-                "Open task details"
-            } else {
-                "Finish the active task first"
-            })
-            .flex_none()
-            .min_w_0()
-            .w_full()
-            .when(!stacked, |card| card.min_h(px(114.)))
-            .p(px(12.))
-            .rounded(px(9.))
-            .border_1()
-            .border_color(theme.border)
-            .bg(visual::surface(visual::SurfaceLevel::Floating, cx))
-            .when(cursor, |card| card.track_focus(&self.view.focus))
-            .when(self.selected == Some(id), |card| {
-                card.bg(theme.sidebar_accent)
-                    .shadow(vec![box_shadow(3., 0., 0., 0., accent).inset()])
-            })
-            .when(enabled, |card| {
-                card.cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .on_click(cx.listener(move |main, _, window, cx| {
-                        main.task_intent(Intent::Select(id), false, window, cx);
-                    }))
-            })
-            .when(!enabled, |card| card.opacity(0.65))
-            .focus_visible(move |style| style.border_color(ring))
-            .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-            .child(content)
-            .into_any_element()
+        if wide {
+            content = content.gap(px(7.));
+            content = Self::progress(content, task, meta, cx);
+        }
+        content.into_any_element()
+    }
+    fn progress(
+        mut content: gpui_kit::Div,
+        task: &ProjectTask,
+        meta: Pixels,
+        cx: &App,
+    ) -> gpui_kit::Div {
+        let theme = cx.theme();
+        let accent = theme.magenta;
+        let queue = task.queue().items();
+        if !queue.is_empty() {
+            let fraction = |n: usize| f32::from(u16::try_from(n).unwrap_or(u16::MAX));
+            let integrated = queue
+                .iter()
+                .filter(|item| matches!(item.state(), State::Integrated(..)))
+                .count();
+            content = content.child(
+                div()
+                    .w_full()
+                    .h(px(5.))
+                    .rounded_full()
+                    .bg(theme.border)
+                    .child(
+                        div()
+                            .h_full()
+                            .rounded_full()
+                            .w(gpui_kit::relative(
+                                fraction(integrated) / fraction(queue.len()),
+                            ))
+                            .bg(theme.success),
+                    ),
+            );
+        } else if task.stage() == Stage::NeedsDecision {
+            content = content.child(
+                div()
+                    .text_color(accent)
+                    .text_size(meta)
+                    .child(format!("Revision {}", task.steps().len() / 3 + 1)),
+            );
+        }
+        content
     }
 }

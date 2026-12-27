@@ -60,6 +60,8 @@ fn kanban_groups_saved_steps_and_traverses_cards_without_sending(cx: &mut TestAp
     assert!(visual.debug_bounds("task-run").is_none());
     visual.simulate_keystrokes("right right enter");
     visual.run_until_parked();
+    assert!(visual.debug_bounds("prompt-composer-surface").is_some());
+    click(&mut visual, "review-plan");
     assert!(visual.debug_bounds("task-approve").is_some());
     click(&mut visual, "task-feedback");
     visual.simulate_input("Please test error cases");
@@ -103,6 +105,8 @@ fn kanban_expands_from_the_last_stage_without_clipping_the_first(cx: &mut TestAp
     seed(&ports);
     let (window, _) = setup_files(cx, &ports);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1280.), px(830.)));
+    visual.run_until_parked();
     open(&mut visual);
     click(&mut visual, "task-board");
     let fully_visible = |visual: &mut VisualTestContext, id: &'static str| {
@@ -131,6 +135,8 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
     seed(&ports);
     let (window, _) = setup_files(cx, &ports);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1280.), px(830.)));
+    visual.run_until_parked();
     open(&mut visual);
     click(&mut visual, "task-board");
     click(&mut visual, "kanban-later");
@@ -277,6 +283,8 @@ fn kanban_reconciles_other_windows_by_id_when_returning_to_the_board(cx: &mut Te
     seed(&ports);
     let (window, view) = setup_files(cx, &ports);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1280.), px(830.)));
+    visual.run_until_parked();
     open(&mut visual);
     click(&mut visual, "task-board");
     click(&mut visual, "kanban-later");
@@ -431,4 +439,24 @@ fn dock_switches_tools_without_blocking_chat_or_losing_a_brief(cx: &mut TestAppC
         );
     });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
+fn rail_separates_project_tasks_from_the_session_board(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_input("Follow up");
+    visual.run_until_parked();
+    click(&mut visual, "rail-tasks");
+    assert!(view.read_with(cx, |m, _| m.visible_task_board().is_some()));
+    assert!(visual.debug_bounds("kanban-card-1").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    click(&mut visual, "rail-sessions");
+    view.read_with(cx, |m, cx| {
+        assert!(m.session_board_is_open());
+        assert_eq!(m.tab.composer.read(cx).prompt_text(cx), "Follow up");
+    });
 }

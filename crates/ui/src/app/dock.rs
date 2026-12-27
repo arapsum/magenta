@@ -257,7 +257,7 @@ impl MainView {
                 .map(|n| n.view.clone().into_any_element()),
             Tool::Kanban => self
                 .visible_task_board()
-                .map(|panel| panel.render(width, cx)),
+                .map(|panel| panel.render(width, Self::content_size(window).height, cx)),
         };
         let view = cx.entity();
         let dock = v_flex()

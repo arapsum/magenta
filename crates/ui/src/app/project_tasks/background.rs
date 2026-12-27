@@ -100,7 +100,7 @@ impl MainView {
             .project_tasks
             .as_ref()
             .filter(|panel| panel.minimized() && panel.placement != Placement::Parked)?;
-        let task = panel.selected_task();
+        let task = panel.running_task().or_else(|| panel.selected_task());
         let name = panel
             .origin
             .1

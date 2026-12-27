@@ -14,7 +14,7 @@ enum OpenProject {
     Register(PathBuf),
     AttachPath(PathBuf),
     Attach(Project),
-    NewChat(Project),
+    NewChat(Project, Option<super::project_tasks::PlanLink>),
 }
 
 impl MainView {
@@ -158,17 +158,32 @@ impl MainView {
             && self.can_open_dialog(cx)
             && self.project_access_available(cx)
         {
-            self.start_navigation(Navigation::Project(project), window, cx);
+            self.start_navigation(Navigation::Project(project, None), window, cx);
         }
     }
 
+    pub(super) fn open_plan_project(
+        &mut self,
+        project: Project,
+        link: super::project_tasks::PlanLink,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.storage_ready.is_ready()
+            && self.can_open_dialog(cx)
+            && self.project_access_available(cx)
+        {
+            self.start_navigation(Navigation::Project(project, Some(link)), window, cx);
+        }
+    }
     pub(super) fn prepare_project_chat(
         &mut self,
         project: Project,
+        plan: Option<super::project_tasks::PlanLink>,
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.resolve_project(OpenProject::NewChat(project), window, cx);
+        self.resolve_project(OpenProject::NewChat(project, plan), window, cx);
     }
 
     fn resolve_project(
@@ -187,12 +202,16 @@ impl MainView {
         self.operation = Operation::OpeningProject;
         self.update_composer_availability(cx);
         self.operation_task = Some(cx.spawn_in(window, async move |view, window| {
-            let new_chat = matches!(action, OpenProject::NewChat(_) | OpenProject::Register(_));
+            let new_chat = matches!(action, OpenProject::NewChat(..) | OpenProject::Register(_));
+            let plan = match &action {
+                OpenProject::NewChat(project, Some(link)) => Some((project.root.clone(), *link)),
+                _ => None,
+            };
             let result = match action {
                 OpenProject::Register(root) | OpenProject::AttachPath(root) => {
                     catalog.add(root).await
                 }
-                OpenProject::Attach(project) | OpenProject::NewChat(project) => {
+                OpenProject::Attach(project) | OpenProject::NewChat(project, _) => {
                     catalog.touch(project).await
                 }
             };
@@ -210,6 +229,11 @@ impl MainView {
                             } else if main.workspace_selection() == origin {
                                 main.fold_agents(window, cx);
                                 main.new_project_tab(project, window, cx);
+                                if let Some((root, link)) = plan
+                                    && main.finder_project(cx).is_some_and(|(_, p)| p == root)
+                                {
+                                    main.open_inbox_plan(&root, link, window, cx);
+                                }
                             }
                         }
                     }

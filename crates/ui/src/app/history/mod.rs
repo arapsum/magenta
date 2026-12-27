@@ -38,7 +38,10 @@ pub(super) enum Operation {
 #[derive(Clone)]
 pub(super) enum Navigation {
     New,
-    Project(magenta_core::Project),
+    Project(
+        magenta_core::Project,
+        Option<super::project_tasks::PlanLink>,
+    ),
     RestoreDraft,
     Split(Option<u64>),
     ReusePrompt(String),
@@ -239,8 +242,8 @@ impl MainView {
                 self.open_new_chat(window, cx);
                 return;
             }
-            Navigation::Project(project) => {
-                self.prepare_project_chat(project, window, cx);
+            Navigation::Project(project, plan) => {
+                self.prepare_project_chat(project, plan, window, cx);
                 return;
             }
             Navigation::RestoreDraft => {
