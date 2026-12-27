@@ -7,6 +7,7 @@ mod coding_agents;
 mod commits;
 mod comparison;
 mod configuration;
+mod direction;
 mod feedback;
 mod history_tools;
 mod journeys;
@@ -57,6 +58,15 @@ fn preview(
     appearance: AppearanceMode,
     viewport: (f32, f32),
     setup: bool,
+) -> (HeadlessAppContext, WindowHandle<Root>, Entity<MainView>) {
+    preview_with(appearance, viewport, setup, |_| {})
+}
+
+fn preview_with(
+    appearance: AppearanceMode,
+    viewport: (f32, f32),
+    setup: bool,
+    prepare: impl FnOnce(&Arc<TestPorts>),
 ) -> (HeadlessAppContext, WindowHandle<Root>, Entity<MainView>) {
     let mut cx = HeadlessAppContext::with_platform(
         gpui_kit::platform::current_platform(true).text_system(),
@@ -112,6 +122,7 @@ fn preview(
         )),
         Ok(GenerationEvent::Completed(GenerationOutcome::new(FinishReason::Stop, None))),
     ])));
+    prepare(&ports);
     let slot = Rc::new(RefCell::new(None));
     let view_slot = slot.clone();
     let handle = cx

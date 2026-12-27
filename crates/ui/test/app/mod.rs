@@ -82,6 +82,7 @@ struct TestPorts {
     archived: Mutex<Vec<ConversationSummary>>,
     thread_searches: Mutex<Vec<(ConversationId, String)>>,
     thread_matches: Mutex<Vec<ConversationMatch>>,
+    matches_by_thread: Mutex<std::collections::HashMap<ConversationId, Vec<ConversationMatch>>>,
     bookmarks: Mutex<Vec<(ConversationId, MessageId)>>,
     projects: Mutex<Vec<Project>>,
     checkout_branch: Mutex<Option<String>>,
@@ -280,7 +281,12 @@ impl ConversationStore for TestPorts {
         query: String,
     ) -> StorageFuture<Vec<ConversationMatch>> {
         self.thread_searches.lock().push((id, query));
-        let hits = self.thread_matches.lock().clone();
+        let hits = self
+            .matches_by_thread
+            .lock()
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| self.thread_matches.lock().clone());
         Box::pin(async move { Ok(hits) })
     }
     fn workspace_review_target(
