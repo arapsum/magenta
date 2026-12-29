@@ -333,24 +333,8 @@ fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
     tab_to(&mut visual, "Reply B");
     visual.update(|w, _| {
         assert_eq!(w.find_by_label("Retry reply B").disabled(), Some(true));
-        assert_eq!(
-            w.find_by_label("Disconnected. Copy before closing to reconnect.")
-                .role(),
-            Some(gpui_kit::Role::Status)
-        );
     });
-    assert!(cx.read_from_clipboard().is_none());
-    tab_to(&mut visual, "Copy question");
-    visual.update(|w, cx| w.press("enter", cx));
-    visual.run_until_parked();
-    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), question);
-    visual.update(|w, _| {
-        assert_eq!(
-            w.find_by_label("Copied. Reconnect, then paste in Compare.")
-                .role(),
-            Some(gpui_kit::Role::Status)
-        );
-    });
+    check_question_copy(&mut visual, cx, question);
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
     assert_eq!(
@@ -360,12 +344,8 @@ fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
     *ports.account.lock() = account;
     visual.update(|w, cx| view.update(cx, |main, cx| main.restore_account(w, cx)));
     visual.run_until_parked();
-    visual.update(|w, cx| {
-        view.update(cx, |main, cx| {
-            main.open_comparison("Unrelated draft".into(), w, cx);
-        });
-    });
-    visual.run_until_parked();
+    click(&mut visual, "prompt-add-menu-trigger");
+    click(&mut visual, "prompt-compare");
     visual.simulate_keystrokes("ctrl-a ctrl-v");
     visual.run_until_parked();
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
@@ -378,6 +358,36 @@ fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
         view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
         "Unrelated draft"
     );
+}
+
+fn check_question_copy(visual: &mut VisualTestContext, cx: &TestAppContext, question: &str) {
+    let ready = "Disconnected. Copy the question last. Reconnect, select all in Compare and paste.";
+    let copied = "Disconnected. Question copied. Reconnect, select all in Compare and paste.";
+    let status = |visual: &mut VisualTestContext, message: &str| {
+        visual.update(|w, _| {
+            assert_eq!(
+                w.find_by_label(message).role(),
+                Some(gpui_kit::Role::Status)
+            );
+        });
+    };
+    assert!(cx.read_from_clipboard().is_none());
+    tab_to(visual, "Copy question");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), question);
+    visual.update(|w, cx| w.click(("comparison-copy", 1_usize), cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "Second");
+    status(visual, ready);
+    click(visual, "compare-copy-question");
+    status(visual, copied);
+    visual
+        .background_executor
+        .advance_clock(std::time::Duration::from_secs(3));
+    visual.run_until_parked();
+    status(visual, ready);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), question);
 }
 
 #[gpui_kit::test]

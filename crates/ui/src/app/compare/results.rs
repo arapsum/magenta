@@ -98,16 +98,7 @@ impl Comparison {
                     .outline()
                     .label("Copy question")
                     .accessibility_label("Copy question")
-                    .on_click(cx.listener(|main, _, _, cx| {
-                        if let Some(round) = main.comparison.as_mut().and_then(|d| d.round.as_mut())
-                        {
-                            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-                                round.question.to_string(),
-                            ));
-                            round.question_copied = true;
-                            cx.notify();
-                        }
-                    }));
+                    .on_click(cx.listener(|main, _, _, cx| main.copy_comparison_question(cx)));
                 row.child(tabbable_button(copy, true))
             })
     }
@@ -500,7 +491,13 @@ impl Comparison {
                 row.child(
                     Clipboard::new(("comparison-copy", index))
                         .value(answer.text.clone())
-                        .tooltip("Copy reply as Markdown"),
+                        .tooltip("Copy reply as Markdown")
+                        .when(round.copy_confirmation.is_some(), |copy| {
+                            let view = cx.weak_entity();
+                            copy.on_copied(move |_, _, cx| {
+                                _ = view.update(cx, MainView::clear_question_confirmation);
+                            })
+                        }),
                 )
             })
             .child(Self::reply_action(round, index, main, cx))
@@ -558,5 +555,33 @@ impl Comparison {
                 ),
             enabled,
         )
+    }
+}
+
+impl MainView {
+    fn copy_comparison_question(&mut self, cx: &mut Context<'_, Self>) {
+        let Some(round) = self.comparison.as_mut().and_then(|d| d.round.as_mut()) else {
+            return;
+        };
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+            round.question.to_string(),
+        ));
+        // The round owns the timer. Copying again restarts it and leaving
+        // the results cancels it without observing the system clipboard.
+        round.copy_confirmation = Some(cx.spawn(async move |view, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(2))
+                .await;
+            _ = view.update(cx, Self::clear_question_confirmation);
+        }));
+        cx.notify();
+    }
+
+    fn clear_question_confirmation(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some(round) = self.comparison.as_mut().and_then(|d| d.round.as_mut())
+            && round.copy_confirmation.take().is_some()
+        {
+            cx.notify();
+        }
     }
 }

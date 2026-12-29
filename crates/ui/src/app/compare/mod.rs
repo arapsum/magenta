@@ -138,7 +138,7 @@ pub(super) struct Round {
     pub(super) replies: [Reply; 2],
     identities: Identities,
     retry_allowed: bool,
-    question_copied: bool,
+    copy_confirmation: Option<gpui_kit::Task<()>>,
 }
 
 pub(super) struct Reply {
@@ -187,10 +187,10 @@ impl Round {
 
     fn retry_notice(&self, main: &MainView) -> Option<&'static str> {
         if main.account_state.connected().is_none() {
-            Some(if self.question_copied {
-                "Copied. Reconnect, then paste in Compare."
+            Some(if self.copy_confirmation.is_some() {
+                "Disconnected. Question copied. Reconnect, select all in Compare and paste."
             } else {
-                "Disconnected. Copy before closing to reconnect."
+                "Disconnected. Copy the question last. Reconnect, select all in Compare and paste."
             })
         } else if !self.retry_allowed {
             Some("Connection changed. Edit clears both replies and keeps your question.")
@@ -611,7 +611,7 @@ impl MainView {
                 replies,
                 identities,
                 retry_allowed: true,
-                question_copied: false,
+                copy_confirmation: None,
             });
             dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
             dialog.focused_side = None;

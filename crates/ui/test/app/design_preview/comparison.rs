@@ -325,6 +325,8 @@ fn export_comparison_recovery_previews() {
             press(&mut cx, handle, "compare-copy-question");
             cx.advance_clock(Duration::from_millis(400));
             save(&mut cx, handle, "short-comparison-copied");
+            cx.advance_clock(Duration::from_secs(2));
+            save(&mut cx, handle, "short-comparison-copy-reset");
         }
     }
 }
