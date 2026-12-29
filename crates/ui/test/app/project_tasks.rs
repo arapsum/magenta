@@ -103,9 +103,9 @@ fn task_assignments_are_independent_and_keyboard_accessible(cx: &mut TestAppCont
         w.bounds_changed(cx);
     });
     visual.run_until_parked();
-    for (role, model, keys) in [
-        ("Planner", "first", "down down enter"),
-        ("Reviewer", "second", "down down down down enter"),
+    for (role, model, replacement, keys) in [
+        ("Planner", "first", "second", "down down down down enter"),
+        ("Reviewer", "second", "first", "down down enter"),
     ] {
         let label = format!("{role} model and effort, {model} · Medium");
         for _ in 0..40 {
@@ -121,17 +121,25 @@ fn task_assignments_are_independent_and_keyboard_accessible(cx: &mut TestAppCont
         );
         visual.simulate_keystrokes("enter");
         visual.run_until_parked();
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert_eq!(
+            visual.update(|w, _| w.find_by_label(&label).focused()),
+            Some(true)
+        );
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
         visual.simulate_keystrokes(keys);
         visual.run_until_parked();
-        let changed = format!("{role} model and effort, {model} · High");
+        let changed = format!("{role} model and effort, {replacement} · High");
         assert!(
             visual.update(|w, _| w.try_find_by_label(&changed).is_some()),
             "{changed}"
         );
     }
     visual.update(|w, _| {
-        w.find_by_label("Planner model and effort, first · High");
-        w.find_by_label("Reviewer model and effort, second · High");
+        w.find_by_label("Planner model and effort, second · High");
+        w.find_by_label("Reviewer model and effort, first · High");
     });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert_eq!(stage(&ports), Stage::NeedsPlan);
