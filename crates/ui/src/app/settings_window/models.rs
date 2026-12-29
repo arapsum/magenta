@@ -63,7 +63,9 @@ fn generation_group(
         SettingGroup::new()
             .title(title)
             .item(model_item(view, models, mode, model_options));
-    if !models.is_empty()
+    // A stale saved effort still needs a visible path back to None.
+    if effort_options.len() <= 1
+        && !models.is_empty()
         && models
             .iter()
             .all(|model| model.available_efforts() == [EffortLevel::None])

@@ -1,0 +1,136 @@
+use super::*;
+use gpui_kit::MouseButton;
+use magenta_core::GenerationPreference;
+
+fn fixed_model(ports: &TestPorts, explicit: bool) {
+    let name = "local";
+    let fixed = ModelDescriptor {
+        display_name: "Local model".into(),
+        default_effort: EffortLevel::None,
+        supported_efforts: if explicit {
+            vec![EffortLevel::None]
+        } else {
+            Vec::new()
+        },
+        ..model(name)
+    };
+    let saved =
+        GenerationPreference::new(fixed.provider.clone(), fixed.id.clone(), EffortLevel::High);
+    *ports.models.lock() = vec![fixed];
+    ports.settings.lock().generation.chat = Some(saved);
+}
+
+fn open_defaults(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+    window.render_frame(cx);
+    let bounds = window
+        .find_by_label("Toggle Model defaults submenu")
+        .bounds();
+    let point = point(px(80.), bounds.center().y);
+    window.pointer_move(point, None, cx);
+    window.pointer_down(point, MouseButton::Left, cx);
+    window.pointer_up(point, MouseButton::Left, cx);
+    window.render_frame(cx);
+}
+
+const LABEL: &str = "Effort: High (unavailable)";
+
+fn show_stale_effort(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+    window.activate_window();
+    for _ in 0..26 {
+        window.press("tab", cx);
+        if window.find_by_label(LABEL).focused() == Some(true) {
+            window.press("enter", cx);
+            return;
+        }
+    }
+    panic!("The unavailable effort needs a keyboard path to recovery");
+}
+
+fn choose_none(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+    window.press("up", cx);
+    window.press("enter", cx);
+}
+
+#[test]
+#[ignore = "Exports stale effort recovery in Model defaults in both themes"]
+fn export_effort_settings_previews() {
+    for (theme, name, explicit) in [
+        (AppearanceMode::Light, "light", true),
+        (AppearanceMode::Dark, "dark", false),
+    ] {
+        let (mut cx, main, view) = preview_with(theme, (900., 760.), false, |ports| {
+            fixed_model(ports, explicit);
+        });
+        let settings = open_appearance(&mut cx, main, &view);
+        cx.run_until_parked();
+        cx.update_window(settings.into(), |_, w, cx| open_defaults(w, cx))
+            .unwrap();
+        save(&mut cx, settings, &format!("{name}-stale-effort"));
+        cx.update_window(settings.into(), |_, w, cx| show_stale_effort(w, cx))
+            .unwrap();
+        save(&mut cx, settings, &format!("{name}-effort-recovery"));
+        cx.update_window(settings.into(), |_, w, cx| choose_none(w, cx))
+            .unwrap();
+        save(&mut cx, settings, &format!("{name}-effort-corrected"));
+    }
+}
+
+#[gpui_kit::test]
+fn unavailable_saved_effort_can_be_cleared_by_keyboard_when_only_none_remains(
+    cx: &mut TestAppContext,
+) {
+    check_saved_effort(cx, false);
+}
+
+#[gpui_kit::test]
+fn unavailable_saved_effort_can_be_cleared_when_none_is_explicit(cx: &mut TestAppContext) {
+    check_saved_effort(cx, true);
+}
+
+fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
+    let ports = super::super::super::temporary::connected();
+    fixed_model(&ports, explicit);
+    let (main, view) = super::super::super::setup(cx, ports.clone());
+    cx.update(crate::theme::init);
+    cx.run_until_parked();
+    let settings = open_appearance(cx, main, &view);
+    let mut visual = VisualTestContext::from_window(settings.into(), cx);
+    visual.run_until_parked();
+    visual.update(open_defaults);
+    visual.run_until_parked();
+    visual.update(show_stale_effort);
+    visual.run_until_parked();
+    visual.update(choose_none);
+    visual.run_until_parked();
+    visual.update(|w, cx| {
+        assert!(w.try_find_by_label(LABEL).is_none());
+        assert!(w.try_find_by_label("Effort: None").is_none());
+        assert_eq!(
+            crate::settings::generation(cx).chat.unwrap().effort,
+            EffortLevel::None
+        );
+    });
+    let saved = ports
+        .saved_settings
+        .lock()
+        .last()
+        .unwrap()
+        .generation
+        .chat
+        .clone()
+        .unwrap();
+    assert_eq!(saved.model, ModelId::new("local"));
+    assert_eq!(saved.effort, EffortLevel::None);
+    visual.update(|w, _| w.remove_window());
+    cx.run_until_parked();
+    let reopened = open_appearance(cx, main, &view);
+    let mut visual = VisualTestContext::from_window(reopened.into(), cx);
+    visual.run_until_parked();
+    visual.update(open_defaults);
+    visual.run_until_parked();
+    visual.update(|w, cx| {
+        assert_eq!(crate::settings::generation(cx).chat, Some(saved));
+        assert!(w.try_find_by_label(LABEL).is_none());
+        assert!(w.try_find_by_label("Effort: None").is_none());
+    });
+}
