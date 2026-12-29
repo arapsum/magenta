@@ -91,6 +91,41 @@ fn create(visual: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
+fn task_assignments_are_independent_and_keyboard_accessible(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestQueryExt as _;
+
+    let ports = connected();
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    create(&mut visual);
+    for (role, model) in [("Planner", "first"), ("Reviewer", "second")] {
+        let label = format!("{role} model and effort, {model} · Medium");
+        for _ in 0..40 {
+            if visual.update(|w, _| w.find_by_label(&label).focused() == Some(true)) {
+                break;
+            }
+            visual.simulate_keystrokes("tab");
+            visual.run_until_parked();
+        }
+        assert!(
+            visual.update(|w, _| w.find_by_label(&label).focused() == Some(true)),
+            "{label}"
+        );
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        visual.simulate_keystrokes("down down enter");
+        visual.run_until_parked();
+        let changed = format!("{role} model and effort, first · High");
+        assert!(
+            visual.update(|w, _| w.try_find_by_label(&changed).is_some()),
+            "{changed}"
+        );
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert_eq!(stage(&ports), Stage::NeedsPlan);
+}
+
+#[gpui_kit::test]
 fn project_tasks_pass_completed_work_through_review_and_only_draft_after_approval(
     cx: &mut TestAppContext,
 ) {

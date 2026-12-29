@@ -86,7 +86,8 @@ impl TaskPanel {
                 div()
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(role),
+                    .truncate()
+                    .child(format!("{role} · {}", generation.effort.label())),
             )
             .child(
                 Button::new(id)
@@ -95,11 +96,17 @@ impl TaskPanel {
                     .outline()
                     .w_full()
                     .accessibility_label(format!("{role} model and effort, {label}"))
-                    .tooltip(label.clone())
-                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .tooltip(label)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(generation.model.0.clone()),
+                    )
                     .child(Icon::new(IconName::ChevronDown).xsmall())
                     .dropdown_menu(move |mut menu, window, cx| {
-                        menu = menu.scrollable(true);
+                        menu = menu.label(role).scrollable(true);
                         for model in view
                             .read(cx)
                             .models
@@ -131,7 +138,8 @@ impl TaskPanel {
                             }
                         }
                         menu
-                    }),
+                    })
+                    .anchor(gpui_kit::Anchor::BottomLeft),
             )
             .into_any_element()
     }

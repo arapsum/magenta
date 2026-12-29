@@ -96,6 +96,41 @@ fn export_project_task_previews() {
     }
 }
 
+#[test]
+#[ignore = "Exports task model and effort menus without running either agent"]
+fn export_assignment_previews() {
+    for (appearance, size, name) in [
+        (AppearanceMode::Dark, (1280., 830.), "dark"),
+        (AppearanceMode::Light, (420., 680.), "compact"),
+    ] {
+        let (mut cx, handle, view) = preview_with(appearance, size, false, |ports| {
+            ports.models.lock().push(model("luna"));
+        });
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                let root = PathBuf::from("/workspace/hono-crud");
+                main.task_store
+                    .as_ref()
+                    .update(&root, Change::Create("Add a health check".into()))
+                    .unwrap();
+                let project = main.project_for_history(root, cx);
+                main.set_project(Some(project), window, cx);
+                main.open_project_tasks(window, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-assignment"));
+        for role in ["task-planner", "task-reviewer"] {
+            cx.update_window(handle.into(), |_, window, cx| window.click(role, cx))
+                .unwrap();
+            save(&mut cx, handle, &format!("{name}-{role}"));
+            cx.update_window(handle.into(), |_, window, cx| window.press("escape", cx))
+                .unwrap();
+            cx.run_until_parked();
+        }
+    }
+}
+
 fn sample_with_queue(
     store: &dyn TaskStore,
     project: &Path,
