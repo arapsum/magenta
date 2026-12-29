@@ -107,6 +107,94 @@ impl Comparison {
             .child(tabbable_button(close, true))
     }
 
+    pub(super) fn scroll_region(
+        id: impl Into<gpui_kit::ElementId>,
+        name: &'static str,
+        scroll: &ScrollHandle,
+        focus: &FocusHandle,
+        cx: &Context<'_, MainView>,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+        let scroll = scroll.clone();
+        let focus = focus.clone();
+        let ring = cx.theme().ring;
+        div()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(name)
+            .track_focus(&focus)
+            .border_1()
+            .border_color(cx.theme().transparent)
+            .focus_visible(move |el| el.border_color(ring))
+            .track_scroll(&scroll)
+            .overflow_y_scroll()
+            .on_key_down(move |event, window, cx| {
+                // Leave text editing and open popups in charge of their keys.
+                if focus.is_focused(window) {
+                    let before = scroll.offset();
+                    crate::components::visual::page_scroll(event, &scroll, cx);
+                    if scroll.offset() != before {
+                        window.refresh();
+                    }
+                }
+            })
+    }
+
+    fn setup_action(main: &MainView, ready: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
+        if matches!(main.model_catalog_state, ModelCatalogState::Failed(_))
+            && main.account_state.connected().is_some()
+        {
+            return tabbable_button(
+                Button::new("compare-reload")
+                    .debug_selector(|| "compare-reload".into())
+                    .outline()
+                    .label("Reload models")
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        if let Some(dialog) = &main.comparison
+                            && dialog.round.is_none()
+                            && matches!(main.model_catalog_state, ModelCatalogState::Failed(_))
+                        {
+                            dialog.prompt.focus_handle(cx).focus(window, cx);
+                            main.load_models(window, cx);
+                        }
+                    })),
+                true,
+            );
+        }
+        tabbable_button(
+            Button::new("compare-start")
+                .debug_selector(|| "compare-start".into())
+                .primary()
+                .label("Send to both")
+                .disabled(!ready)
+                .on_click(cx.listener(|main, _, window, cx| main.start_comparison(window, cx))),
+            ready,
+        )
+    }
+
+    fn question_field(&self) -> impl IntoElement {
+        // Tab and Shift+Tab move between form controls, even in a multiline question.
+        v_flex()
+            .gap(px(6.))
+            .child(div().font_medium().child("Question"))
+            .child(
+                div()
+                    .debug_selector(|| "compare-question".into())
+                    .capture_action(|_: &gpui_kit::component::input::IndentInline, w, cx| {
+                        cx.stop_propagation();
+                        w.focus_next(cx);
+                    })
+                    .capture_action(|_: &gpui_kit::component::input::OutdentInline, w, cx| {
+                        cx.stop_propagation();
+                        w.focus_prev(cx);
+                    })
+                    .child(
+                        Textarea::new(&self.prompt)
+                            .w_full()
+                            .aria_label("Question for both models"),
+                    ),
+            )
+    }
+
     fn setup(&self, main: &MainView, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let theme = cx.theme();
         let budgets = self.budgets(main, cx);
@@ -133,18 +221,7 @@ impl Comparison {
             .px(px(18.))
             .py(if compact { px(12.) } else { px(18.) })
             .gap(gap)
-            .child(
-                v_flex()
-                    .gap(px(6.))
-                    .child(div().font_medium().child("Question"))
-                    .child(
-                        div().debug_selector(|| "compare-question".into()).child(
-                            Textarea::new(&self.prompt)
-                                .w_full()
-                                .aria_label("Question for both models"),
-                        ),
-                    ),
-            )
+            .child(self.question_field())
             .child(columns)
             .child(self.blind_setting(cx))
             .when(compact, |column| {
@@ -165,24 +242,23 @@ impl Comparison {
             |error| *error,
             |_| "Both requests may use plan limits or incur charges.",
         );
-        let send = Button::new("compare-start")
-            .debug_selector(|| "compare-start".into())
-            .primary()
-            .label("Send to both")
-            .disabled(budgets.is_err())
-            .on_click(cx.listener(|main, _, window, cx| main.start_comparison(window, cx)));
         v_flex()
             .min_h_0()
             .w_full()
             .flex_1()
             .overflow_hidden()
             .child(
-                div()
-                    .id("compare-setup")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(panel),
+                Self::scroll_region(
+                    "compare-setup",
+                    "Comparison settings",
+                    &self.setup_scroll,
+                    &self.setup_focus,
+                    cx,
+                )
+                .flex_1()
+                .min_h_0()
+                .child(panel)
+                .vertical_scrollbar(&self.setup_scroll),
             )
             .child(
                 Self::footer(cx)
@@ -201,7 +277,7 @@ impl Comparison {
                             .child(note)
                             .test_support(),
                     )
-                    .child(tabbable_button(send, budgets.is_ok())),
+                    .child(Self::setup_action(main, budgets.is_ok(), cx)),
             )
             .into_any_element()
     }

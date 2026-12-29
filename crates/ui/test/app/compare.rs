@@ -647,3 +647,81 @@ fn check_comparison_catalog_refresh(cx: &mut TestAppContext, keep_model: bool) {
         );
     }
 }
+
+#[gpui_kit::test]
+fn comparison_reload_recovers_the_same_question_without_submitting(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 368., 600.);
+    ports.fail_models.store(true, Ordering::SeqCst);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| main.load_models(window, cx));
+    });
+    visual.run_until_parked();
+    assert!(matches!(
+        view.read_with(cx, |main, _| main.model_catalog_state),
+        super::super::ModelCatalogState::Failed(_)
+    ));
+    assert!(visual.debug_bounds("compare-reload").is_some());
+    assert!(visual.debug_bounds("compare-start").is_none());
+    ports.fail_models.store(false, Ordering::SeqCst);
+    click(&mut visual, "compare-reload");
+    assert!(visual.debug_bounds("compare-unavailable").is_none());
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Question for both models").focused()),
+        Some(true)
+    );
+    assert!(ports.captured.lock().is_empty());
+    click(&mut visual, "compare-start");
+    let sent = ports.captured.lock();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0].generation.model, ModelId::new("left"));
+    assert_eq!(sent[1].generation.model, ModelId::new("right"));
+    assert_eq!(
+        sent[0].messages[0].content,
+        "Explain `#[repr(C)]` with Rust and C examples"
+    );
+}
+
+#[gpui_kit::test]
+fn keyboard_pages_compact_setup_and_long_replies_above_comparison_footer(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, _) = open_comparison(cx, ports, 368., 600.);
+    visual.update(|w, _| w.activate_window());
+    visual.run_until_parked();
+    click(&mut visual, "compare-question");
+    for (action, content) in [
+        ("", "compare-question"),
+        ("compare-start", "compare-markdown-0"),
+        ("compare-focus-1", "compare-markdown-1"),
+    ] {
+        if !action.is_empty() {
+            click(&mut visual, action);
+        }
+        let footer = visual.debug_bounds("compare-footer").unwrap();
+        let start = visual.debug_bounds(content).unwrap().top();
+        for _ in 0..18 {
+            match action {
+                "" => visual.simulate_keystrokes("shift-tab"),
+                "compare-start" => visual.simulate_keystrokes("tab"),
+                _ => {}
+            }
+            visual.run_until_parked();
+            visual.simulate_keystrokes("pagedown");
+            visual.run_until_parked();
+            if visual.debug_bounds(content).unwrap().top() < start || action != "compare-start" {
+                break;
+            }
+        }
+        assert!(
+            visual.debug_bounds(content).unwrap().top() < start,
+            "Page Down in {content}"
+        );
+        assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+        visual.simulate_keystrokes("home");
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds(content).unwrap().top(), start);
+        assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+    }
+}

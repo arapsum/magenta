@@ -271,8 +271,12 @@ impl Comparison {
                         || "Show both replies".to_owned(),
                         |n| format!("Read reply {}", SIDES[n]),
                     ))
-                    .on_click(cx.listener(move |main, _, _, cx| {
+                    .on_click(cx.listener(move |main, _, window, cx| {
                         if let Some(dialog) = &mut main.comparison {
+                            // Never leave focus on the reply that just disappeared.
+                            if let Some(index) = side {
+                                dialog.reply_focus[index].focus(window, cx);
+                            }
                             dialog.focused_side = side;
                             cx.notify();
                         }
@@ -291,42 +295,45 @@ impl Comparison {
     ) -> AnyElement {
         let answer = &round.replies[index].answer;
         let scroll = &self.scroll[index];
-        let body = div()
-            .id(("comparison-answer", index))
-            .debug_selector(move || format!("compare-answer-{index}"))
-            .track_scroll(scroll)
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .w_full()
-            .overflow_y_scroll()
-            .child(
-                v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .p(px(16.))
-                    .gap(px(10.))
-                    .when_some(answer.formatted.as_ref(), |column, body| {
-                        column.child(
-                            div()
-                                .debug_selector(move || format!("compare-markdown-{index}"))
-                                .w_full()
-                                .min_w_0()
-                                .child(body.render(cx)),
-                        )
-                    })
-                    .when(matches!(answer.status, Status::Interrupted(_)), |column| {
-                        column.child(
-                            div()
-                                .id(("compare-status", index))
-                                .role(Role::Status)
-                                .text_color(cx.theme().muted_foreground)
-                                .text_size(px(12.))
-                                .child(answer.status.label()),
-                        )
-                    }),
-            )
-            .vertical_scrollbar(scroll);
+        let body = Self::scroll_region(
+            ("comparison-answer", index),
+            ["Reply A", "Reply B"][index],
+            scroll,
+            &self.reply_focus[index],
+            cx,
+        )
+        .debug_selector(move || format!("compare-answer-{index}"))
+        .flex_1()
+        .min_h_0()
+        .min_w_0()
+        .w_full()
+        .child(
+            v_flex()
+                .w_full()
+                .min_w_0()
+                .p(px(15.))
+                .gap(px(10.))
+                .when_some(answer.formatted.as_ref(), |column, body| {
+                    column.child(
+                        div()
+                            .debug_selector(move || format!("compare-markdown-{index}"))
+                            .w_full()
+                            .min_w_0()
+                            .child(body.render(cx)),
+                    )
+                })
+                .when(matches!(answer.status, Status::Interrupted(_)), |column| {
+                    column.child(
+                        div()
+                            .id(("compare-status", index))
+                            .role(Role::Status)
+                            .text_color(cx.theme().muted_foreground)
+                            .text_size(px(12.))
+                            .child(answer.status.label()),
+                    )
+                }),
+        )
+        .vertical_scrollbar(scroll);
         v_flex()
             .id(("compare-card", index))
             .debug_selector(move || format!("compare-card-{index}"))

@@ -117,6 +117,9 @@ pub(super) struct Comparison {
     pickers: [Entity<SelectState<Models>>; 2],
     effort_pickers: [Entity<SelectState<Levels>>; 2],
     _subscriptions: Vec<Subscription>,
+    setup_scroll: ScrollHandle,
+    setup_focus: FocusHandle,
+    reply_focus: [FocusHandle; 2],
     pub(super) scroll: [ScrollHandle; 2],
     focused_side: Option<usize>,
     catalog_initialized: bool,
@@ -299,6 +302,9 @@ impl Comparison {
             .account_state
             .connected()
             .ok_or("Connect your account to compare models.")?;
+        if matches!(main.model_catalog_state, ModelCatalogState::Failed(_)) {
+            return Err("Could not load the model list.");
+        }
         if !main.model_catalog_state.is_loaded()
             || !crate::settings::active_backend(cx).matches(&account.provider)
         {
@@ -388,6 +394,9 @@ impl MainView {
             prompt,
             pickers,
             effort_pickers,
+            setup_scroll: ScrollHandle::new(),
+            setup_focus: cx.focus_handle().tab_stop(true),
+            reply_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             focused_side: None,
             catalog_initialized: false,

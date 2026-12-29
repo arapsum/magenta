@@ -113,7 +113,11 @@ fn export_comparison_refresh_previews() {
         (AppearanceMode::Light, (390., 690.), "compact"),
         (AppearanceMode::Light, (368., 600.), "short"),
     ] {
-        let (mut cx, handle, view) = preview(theme, size, false);
+        let mut source = None;
+        let (mut cx, handle, view) = preview_with(theme, size, false, |ports| {
+            source = Some(ports.clone());
+        });
+        source.unwrap().fail_models.store(true, Ordering::SeqCst);
         let left = model("terra");
         let right = ModelDescriptor {
             default_effort: EffortLevel::High,
@@ -127,6 +131,22 @@ fn export_comparison_refresh_previews() {
         })
         .unwrap();
         save(&mut cx, handle, &format!("{name}-comparison-before"));
+        if name == "short" {
+            cx.update_window(handle.into(), |_, w, cx| {
+                w.activate_window();
+                w.press("shift-tab", cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            cx.update_window(handle.into(), |_, w, cx| w.press("pagedown", cx))
+                .unwrap();
+            save(&mut cx, handle, "short-comparison-scroll");
+            cx.update_window(handle.into(), |_, w, cx| {
+                w.press("home", cx);
+                w.press("tab", cx);
+            })
+            .unwrap();
+        }
         for (state, update) in [
             (
                 "effort",
@@ -146,5 +166,10 @@ fn export_comparison_refresh_previews() {
             .unwrap();
             save(&mut cx, handle, &format!("{name}-comparison-{state}"));
         }
+        cx.update_window(handle.into(), |_, w, cx| {
+            view.update(cx, |main, cx| main.load_models(w, cx));
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-comparison-failure"));
     }
 }
