@@ -138,6 +138,7 @@ pub(super) struct Round {
     pub(super) replies: [Reply; 2],
     identities: Identities,
     retry_allowed: bool,
+    question_copied: bool,
 }
 
 pub(super) struct Reply {
@@ -184,6 +185,26 @@ impl Round {
         })
     }
 
+    fn retry_notice(&self, main: &MainView) -> Option<&'static str> {
+        if main.account_state.connected().is_none() {
+            Some(if self.question_copied {
+                "Copied. Reconnect, then paste in Compare."
+            } else {
+                "Disconnected. Copy before closing to reconnect."
+            })
+        } else if !self.retry_allowed {
+            Some("Connection changed. Edit clears both replies and keeps your question.")
+        } else if matches!(main.model_catalog_state, ModelCatalogState::Failed(_)) {
+            if self.running() {
+                Some("Model list unavailable. Finish or stop the active replies before editing.")
+            } else {
+                Some("Model list unavailable. Edit clears both replies. Then choose Reload models.")
+            }
+        } else {
+            None
+        }
+    }
+
     fn retry_generation(
         &self,
         side: usize,
@@ -194,12 +215,14 @@ impl Round {
         if reply.answer.task.is_some() {
             return Err("This reply is still running.");
         }
+        if let Some(notice) = self.retry_notice(main) {
+            return Err(notice);
+        }
         let original = &reply.generation;
-        if !self.retry_allowed
-            || main
-                .account_state
-                .connected()
-                .is_none_or(|account| account.provider != original.provider)
+        if main
+            .account_state
+            .connected()
+            .is_none_or(|account| account.provider != original.provider)
             || !crate::settings::active_backend(cx).matches(&original.provider)
         {
             return Err("The connection changed. Edit the comparison to start again.");
@@ -449,6 +472,11 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        // Editing a result during a failed refresh must preserve both
+        // selections until we can reconcile them with the next catalog.
+        if !self.model_catalog_state.is_loaded() {
+            return;
+        }
         let Some(dialog) = self
             .comparison
             .as_ref()
@@ -583,6 +611,7 @@ impl MainView {
                 replies,
                 identities,
                 retry_allowed: true,
+                question_copied: false,
             });
             dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
             dialog.focused_side = None;

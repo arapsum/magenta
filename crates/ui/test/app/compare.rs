@@ -153,7 +153,7 @@ pub(super) fn long_reply(ports: &TestPorts, prefix: &str) {
     complete_reply(ports, markdown);
 }
 
-fn complete_reply(ports: &TestPorts, markdown: String) {
+pub(super) fn complete_reply(ports: &TestPorts, markdown: String) {
     let events = [
         Ok(GenerationEvent::TextDelta(markdown)),
         Ok(GenerationEvent::Completed(GenerationOutcome::new(

@@ -93,9 +93,9 @@ impl MainView {
         let account = composer.blocking_error().map(|error| {
             // Setup provides recovery instructions. An intentional sign-out
             // needs no alert. Still track both to clear explicit reminders.
-            // Compare already shows a persistent catalog error and a retry.
-            // Announce it in chat if the failure still exists on dismissal.
-            let in_comparison = self.comparison.as_ref().is_some_and(|d| d.round.is_none())
+            // Setup and results explain catalog failures next to the decision.
+            // Announce the error in chat if it still exists on dismissal.
+            let in_comparison = self.comparison.is_some()
                 && matches!(self.model_catalog_state, super::ModelCatalogState::Failed(e) if e == error)
                 && self.account_state.connected().is_some();
             let announce = (self.tab.id.is_some() || crate::settings::setup_acknowledged(cx))

@@ -250,3 +250,81 @@ fn focus_control(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, label:
     .unwrap();
     cx.run_until_parked();
 }
+
+#[test]
+#[ignore = "Exports the running and disconnected comparison and failed model discovery"]
+fn export_comparison_recovery_previews() {
+    for (theme, name, pending) in [
+        (AppearanceMode::Light, "short", true),
+        (AppearanceMode::Dark, "dark", false),
+    ] {
+        let mut source = None;
+        let (mut cx, handle, view) = preview_with(theme, (368., 600.), false, |ports| {
+            source = Some(ports.clone());
+            ports.models.lock().push(model("luna"));
+        });
+        let ports = source.unwrap();
+        // This fixture owns both streams, including cancellation on disconnect.
+        ports.streams.lock().clear();
+        let (first, a) = mpsc::unbounded();
+        let (second, b) = mpsc::unbounded();
+        if pending {
+            ports.streams.lock().push_back(Box::pin(a));
+            ports.streams.lock().push_back(Box::pin(b));
+        } else {
+            for text in [FIRST, SECOND] {
+                super::super::compare::complete_reply(&ports, text.into());
+            }
+        }
+        cx.update_window(handle.into(), |_, w, cx| {
+            view.update(cx, |main, cx| main.open_comparison(QUESTION.into(), w, cx));
+        })
+        .unwrap();
+        press(&mut cx, handle, "compare-start");
+        if pending {
+            first
+                .unbounded_send(Ok(GenerationEvent::TextDelta(
+                    "Confirm the incident owner.".into(),
+                )))
+                .unwrap();
+            second
+                .unbounded_send(Ok(GenerationEvent::TextDelta(
+                    "Agree on the next check.".into(),
+                )))
+                .unwrap();
+            save(&mut cx, handle, "short-comparison-streams");
+            cx.update_window(handle.into(), |_, w, cx| w.hover("compare-close", cx))
+                .unwrap();
+            cx.run_until_parked();
+            cx.advance_clock(Duration::from_millis(900));
+            save(&mut cx, handle, "short-comparison-close");
+            press(&mut cx, handle, ("compare-focus", 1_usize));
+            // Let the close tooltip finish its 300 ms grace period.
+            cx.advance_clock(Duration::from_millis(400));
+        }
+        cx.update_window(handle.into(), |_, w, cx| {
+            view.update(cx, |main, cx| {
+                if pending {
+                    main.run_account_action(crate::app::AccountAction::Disconnect, w, cx);
+                } else {
+                    ports.fail_models.store(true, Ordering::SeqCst);
+                    main.load_models(w, cx);
+                }
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-comparison-recovery"));
+        assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+        if pending {
+            assert!(first.is_closed() && second.is_closed());
+            cx.update_window(handle.into(), |_, w, cx| w.hover("compare-close", cx))
+                .unwrap();
+            cx.run_until_parked();
+            cx.advance_clock(Duration::from_millis(900));
+            save(&mut cx, handle, "short-comparison-stopped-close");
+            press(&mut cx, handle, "compare-copy-question");
+            cx.advance_clock(Duration::from_millis(400));
+            save(&mut cx, handle, "short-comparison-copied");
+        }
+    }
+}

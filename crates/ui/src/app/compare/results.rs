@@ -1,5 +1,6 @@
 use super::*;
 use crate::components::{tabbable_button, visual::TabbableButton};
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{Disableable as _, clipboard::Clipboard};
 
 impl Comparison {
@@ -44,6 +45,9 @@ impl Comparison {
             .overflow_hidden()
             .child(self.question(&round.question, cx))
             .child(panels)
+            .when_some(round.retry_notice(main), |column, notice| {
+                column.child(Self::recovery(notice, main, cx))
+            })
             .children(stacked.map(|controls| {
                 h_flex()
                     .min_w_0()
@@ -61,6 +65,51 @@ impl Comparison {
                     .child(Self::result_actions(round, width < px(500.), cx)),
             )
             .into_any_element()
+    }
+
+    fn recovery(
+        notice: &'static str,
+        main: &MainView,
+        cx: &Context<'_, MainView>,
+    ) -> impl IntoElement {
+        h_flex()
+            .flex_none()
+            .min_w_0()
+            .px(px(16.))
+            .pb(px(8.))
+            .gap(px(8.))
+            .child(
+                div()
+                    .id("compare-recovery")
+                    .role(Role::Status)
+                    .aria_label(notice)
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(12.))
+                    .line_height(px(17.))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(notice)
+                    .test_support(),
+            )
+            .when(main.account_state.connected().is_none(), |row| {
+                let copy = Button::new("compare-copy-question")
+                    .debug_selector(|| "compare-copy-question".into())
+                    .small()
+                    .outline()
+                    .label("Copy question")
+                    .accessibility_label("Copy question")
+                    .on_click(cx.listener(|main, _, _, cx| {
+                        if let Some(round) = main.comparison.as_mut().and_then(|d| d.round.as_mut())
+                        {
+                            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                                round.question.to_string(),
+                            ));
+                            round.question_copied = true;
+                            cx.notify();
+                        }
+                    }));
+                row.child(tabbable_button(copy, true))
+            })
     }
 
     fn result_actions(
@@ -341,16 +390,19 @@ impl Comparison {
                                 .child(body.render(cx)),
                         )
                     })
-                    .when(matches!(answer.status, Status::Interrupted(_)), |column| {
-                        column.child(
-                            div()
-                                .id(("compare-status", index))
-                                .role(Role::Status)
-                                .text_color(cx.theme().muted_foreground)
-                                .text_size(px(12.))
-                                .child(answer.status.label()),
-                        )
-                    }),
+                    .when(
+                        matches!(answer.status, Status::Interrupted(reason) if reason != "Stopped" || round.retry_allowed),
+                        |column| {
+                            column.child(
+                                div()
+                                    .id(("compare-status", index))
+                                    .role(Role::Status)
+                                    .text_color(cx.theme().muted_foreground)
+                                    .text_size(px(12.))
+                                    .child(answer.status.label()),
+                            )
+                        },
+                    ),
             );
         v_flex()
             .id(("compare-card", index))

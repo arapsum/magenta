@@ -81,7 +81,11 @@ impl Comparison {
             } else {
                 "Close comparison"
             })
-            .tooltip("Close comparison (Esc)")
+            .tooltip(if running {
+                "Close and stop any active replies (Esc)"
+            } else {
+                "Close comparison (Esc)"
+            })
             .when(running && !compact, |button| button.label("Stop and close"))
             .icon(IconName::Close)
             .on_click(cx.listener(|main, _, window, cx| main.dismiss_comparison(window, cx)));
@@ -304,7 +308,7 @@ impl Comparison {
         cx: &App,
     ) -> (String, String) {
         let backend = crate::backend::label(crate::settings::active_backend(cx));
-        let scope = "Only this question is sent. Closing discards both replies.";
+        let scope = "Only this question is sent. Closing discards edits and replies.";
         let mut description = format!("{backend}. {scope}");
         if let Some(reports) = budgets {
             use std::fmt::Write as _;

@@ -8,14 +8,7 @@ fn comparison_reload_recovers_the_same_question_without_submitting(cx: &mut Test
     let question = "How do the representations differ?";
     visual.simulate_keystrokes("ctrl-a");
     visual.simulate_input(question);
-    click(&mut visual, "compare-model-0");
-    visual.simulate_input("third");
-    visual.run_until_parked();
-    visual.simulate_keystrokes("enter");
-    visual.run_until_parked();
-    click(&mut visual, "compare-effort-0");
-    visual.simulate_keystrokes("down enter");
-    visual.run_until_parked();
+    select_third_high(&mut visual);
     ports.fail_models.store(true, Ordering::SeqCst);
     visual.update(|window, cx| {
         view.update(cx, |main, cx| main.load_models(window, cx));
@@ -299,4 +292,167 @@ fn compact_blind_switch_is_visible_before_tab_and_after_resizing(cx: &mut TestAp
         visual.update(|w, _| w.find_by_label("Blind comparison").focused()),
         Some(true)
     );
+}
+
+#[gpui_kit::test]
+fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
+    let ports = connected();
+    let account = ports.account.lock().clone();
+    let question = "Edited question\nKeep the exact second line.";
+    let (first, a) = mpsc::unbounded();
+    let (second, b) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(a));
+    ports.streams.lock().push_back(Box::pin(b));
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 368., 600.);
+    visual.update(|w, cx| {
+        w.activate_window();
+        view.update(cx, |main, cx| {
+            main.tab.composer.update(cx, |composer, cx| {
+                composer.insert_prompt("Unrelated draft", w, cx);
+            });
+        });
+    });
+    click(&mut visual, "compare-question");
+    visual.simulate_keystrokes("ctrl-a");
+    visual.simulate_input(question);
+    click(&mut visual, "compare-start");
+    first
+        .unbounded_send(Ok(GenerationEvent::TextDelta("First".into())))
+        .unwrap();
+    second
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Second".into())))
+        .unwrap();
+    click(&mut visual, "compare-focus-1");
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.run_account_action(crate::app::AccountAction::Disconnect, w, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert!(first.is_closed() && second.is_closed());
+    tab_to(&mut visual, "Reply B");
+    visual.update(|w, _| {
+        assert_eq!(w.find_by_label("Retry reply B").disabled(), Some(true));
+        assert_eq!(
+            w.find_by_label("Disconnected. Copy before closing to reconnect.")
+                .role(),
+            Some(gpui_kit::Role::Status)
+        );
+    });
+    assert!(cx.read_from_clipboard().is_none());
+    tab_to(&mut visual, "Copy question");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), question);
+    visual.update(|w, _| {
+        assert_eq!(
+            w.find_by_label("Copied. Reconnect, then paste in Compare.")
+                .role(),
+            Some(gpui_kit::Role::Status)
+        );
+    });
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
+        "Unrelated draft"
+    );
+    *ports.account.lock() = account;
+    visual.update(|w, cx| view.update(cx, |main, cx| main.restore_account(w, cx)));
+    visual.run_until_parked();
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.open_comparison("Unrelated draft".into(), w, cx);
+        });
+    });
+    visual.run_until_parked();
+    visual.simulate_keystrokes("ctrl-a ctrl-v");
+    visual.run_until_parked();
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+    click(&mut visual, "compare-start");
+    let sent = ports.captured.lock();
+    assert_eq!(sent.len(), 4);
+    assert!(sent.iter().all(|r| r.messages[0].content == question));
+    drop(sent);
+    assert_eq!(
+        view.read_with(cx, |main, cx| main.tab.composer.read(cx).prompt_text(cx)),
+        "Unrelated draft"
+    );
+}
+
+#[gpui_kit::test]
+fn failed_refresh_explains_how_to_reload_a_finished_comparison(cx: &mut TestAppContext) {
+    check_finished_reload(cx, false);
+}
+
+#[gpui_kit::test]
+fn failed_refresh_requires_replacing_a_removed_effort_after_edit(cx: &mut TestAppContext) {
+    check_finished_reload(cx, true);
+}
+
+fn check_finished_reload(cx: &mut TestAppContext, remove_effort: bool) {
+    let ports = connected();
+    complete_reply(&ports, "First answer".into());
+    complete_reply(&ports, "Second answer".into());
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 368., 600.);
+    select_third_high(&mut visual);
+    click(&mut visual, "compare-start");
+    ports.fail_models.store(true, Ordering::SeqCst);
+    visual.update(|w, cx| view.update(cx, |main, cx| main.load_models(w, cx)));
+    visual.run_until_parked();
+    visual.update(|w, _| {
+        assert_eq!(w.find_by_label("Rerun reply A").disabled(), Some(true));
+        assert_eq!(
+            w.find_by_label(
+                "Model list unavailable. Edit clears both replies. Then choose Reload models."
+            )
+            .role(),
+            Some(gpui_kit::Role::Status)
+        );
+    });
+    assert!(visual.update(|w, cx| w.notifications(cx).is_empty()));
+    click(&mut visual, "compare-rerun-0");
+    assert!(visual.debug_bounds("compare-markdown-0").is_some());
+    click(&mut visual, "compare-edit");
+    ports.models.lock().rotate_left(1);
+    if remove_effort {
+        ports.models.lock()[1].supported_efforts = vec![EffortLevel::Medium];
+    }
+    ports.fail_models.store(false, Ordering::SeqCst);
+    click(&mut visual, "compare-reload");
+    if remove_effort {
+        assert!(visual.debug_bounds("compare-unavailable").is_some());
+        click(&mut visual, "compare-start");
+        assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+        click(&mut visual, "compare-effort-0");
+        visual.simulate_keystrokes("down enter");
+        visual.run_until_parked();
+    }
+    assert!(visual.debug_bounds("compare-unavailable").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+    click(&mut visual, "compare-start");
+    let sent = ports.captured.lock();
+    assert_eq!(sent.len(), 4);
+    assert_eq!(sent[2].generation.model, ModelId::new("third"));
+    assert_eq!(
+        sent[2].generation.effort,
+        if remove_effort {
+            EffortLevel::Medium
+        } else {
+            EffortLevel::High
+        }
+    );
+    assert_eq!(sent[3].generation.model, ModelId::new("right"));
+    assert_eq!(sent[3].generation.effort, EffortLevel::Medium);
+}
+
+fn select_third_high(visual: &mut VisualTestContext) {
+    click(visual, "compare-model-0");
+    visual.simulate_input("third");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(visual, "compare-effort-0");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
 }
