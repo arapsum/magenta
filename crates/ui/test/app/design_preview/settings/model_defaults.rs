@@ -90,13 +90,19 @@ fn unavailable_saved_effort_can_be_cleared_by_keyboard_when_only_none_remains(
 }
 
 #[gpui_kit::test]
-fn unavailable_saved_effort_can_be_cleared_when_none_is_explicit(cx: &mut TestAppContext) {
+fn unavailable_saved_effort_can_be_cleared_for_projects_with_explicit_none(
+    cx: &mut TestAppContext,
+) {
     check_saved_effort(cx, true);
 }
 
 fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     let ports = super::super::super::temporary::connected();
     fixed_model(&ports, explicit);
+    if explicit {
+        let mut saved = ports.settings.lock();
+        saved.generation.work = saved.generation.chat.take();
+    }
     let (main, view) = super::super::super::setup(cx, ports.clone());
     cx.update(crate::theme::init);
     cx.run_until_parked();
@@ -110,12 +116,22 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     visual.update(choose_none);
     visual.run_until_parked();
     visual.update(|w, cx| {
+        assert!(w.focused(cx).is_some());
+        w.press("tab", cx);
+    });
+    visual.run_until_parked();
+    visual.update(|w, _| assert_eq!(w.find_by_label("Search...").focused(), Some(true)));
+    visual.update(|w, cx| {
         assert!(w.try_find_by_label(LABEL).is_none());
         assert!(w.try_find_by_label("Effort: None").is_none());
-        assert_eq!(
-            crate::settings::generation(cx).chat.unwrap().effort,
-            EffortLevel::None
-        );
+        let active = crate::settings::generation(cx);
+        let (scope, other) = if explicit {
+            (active.work, active.chat)
+        } else {
+            (active.chat, active.work)
+        };
+        assert_eq!(scope.unwrap().effort, EffortLevel::None);
+        assert!(other.is_none());
     });
     let saved = ports
         .saved_settings
@@ -123,11 +139,15 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
         .last()
         .unwrap()
         .generation
-        .chat
-        .clone()
-        .unwrap();
-    assert_eq!(saved.model, ModelId::new("local"));
-    assert_eq!(saved.effort, EffortLevel::None);
+        .clone();
+    let corrected = if explicit {
+        saved.work.as_ref()
+    } else {
+        saved.chat.as_ref()
+    }
+    .unwrap();
+    assert_eq!(corrected.model, ModelId::new("local"));
+    assert_eq!(corrected.effort, EffortLevel::None);
     visual.update(|w, _| w.remove_window());
     cx.run_until_parked();
     let reopened = open_appearance(cx, main, &view);
@@ -136,7 +156,7 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     visual.update(open_defaults);
     visual.run_until_parked();
     visual.update(|w, cx| {
-        assert_eq!(crate::settings::generation(cx).chat, Some(saved));
+        assert_eq!(crate::settings::generation(cx), saved);
         assert!(w.try_find_by_label(LABEL).is_none());
         assert!(w.try_find_by_label("Effort: None").is_none());
     });

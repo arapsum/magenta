@@ -64,16 +64,18 @@ fn generation_group(
             .title(title)
             .item(model_item(view, models, mode, model_options));
     // A stale saved effort still needs a visible path back to None.
-    if effort_options.len() <= 1
-        && !models.is_empty()
-        && models
-            .iter()
-            .all(|model| model.available_efforts() == [EffortLevel::None])
-    {
+    if effort_options.len() <= 1 && fixed_none(models) {
         group
     } else {
         group.item(effort_item(view, models, mode, effort_options, automatic))
     }
+}
+
+fn fixed_none(models: &[ModelDescriptor]) -> bool {
+    !models.is_empty()
+        && models
+            .iter()
+            .all(|model| model.available_efforts() == [EffortLevel::None])
 }
 
 fn model_item(
@@ -154,6 +156,10 @@ fn effort_item(
                     return;
                 };
                 set_view.update(cx, |view, cx| {
+                    // Removing a focused dropdown must leave Tab working in Settings.
+                    if effort == EffortLevel::None && fixed_none(&view.models) {
+                        view.pending_focus = Some(view.focus.clone());
+                    }
                     view.update_generation_settings(
                         |generation| {
                             if let Some(preference) = preference_mut(generation, &set_mode) {

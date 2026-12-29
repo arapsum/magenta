@@ -73,6 +73,7 @@ pub struct SettingsWindow {
     deferred_save: bool,
     unsaved: bool,
     feedback: Option<SettingsFeedback>,
+    pending_focus: Option<gpui_kit::FocusHandle>,
 }
 
 #[derive(Clone, Debug)]
@@ -137,6 +138,7 @@ impl SettingsWindow {
             deferred_save: false,
             unsaved: false,
             feedback: None,
+            pending_focus: None,
         })
     }
 
@@ -493,6 +495,11 @@ impl SettingsWindow {
 
 impl Render for SettingsWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        if let Some(target) = self.pending_focus.take()
+            && self.focus.contains_focused(window, cx)
+        {
+            target.focus(window, cx);
+        }
         let pages = self.settings_pages(window, cx);
         let settings_id = match self.destination {
             SettingsDestination::Setup => "magenta-settings-setup",
