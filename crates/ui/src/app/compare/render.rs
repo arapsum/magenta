@@ -212,7 +212,7 @@ impl Comparison {
             SIDES[index]
         };
         let model = self.selected_model(index, main, cx);
-        let fixed = model.is_none_or(|m| levels(m).len() <= 1);
+        let fixed = model.is_none_or(|m| m.available_efforts().len() <= 1);
         let model_select = Select::new(&self.pickers[index])
             .id(("compare-model", index))
             .accessibility_label(format!("Model {name}"))

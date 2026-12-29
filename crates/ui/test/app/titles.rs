@@ -133,18 +133,28 @@ fn assert_title(cx: &TestAppContext, view: &Entity<MainView>, title: &str) {
 
 #[gpui_kit::test]
 fn successful_retry_names_the_failed_chat_from_the_opening_prompt(cx: &mut TestAppContext) {
+    check_title_retry(cx, &connected());
+}
+
+#[gpui_kit::test]
+fn default_only_catalog_accepts_send_title_and_retry(cx: &mut TestAppContext) {
     let ports = connected();
-    let answer = queue(&ports);
-    let title = queue(&ports);
-    let (mut visual, view) = start(cx, &ports);
+    ports.models.lock()[0].supported_efforts.clear();
+    check_title_retry(cx, &ports);
+}
+
+fn check_title_retry(cx: &mut TestAppContext, ports: &Arc<TestPorts>) {
+    let answer = queue(ports);
+    let title = queue(ports);
+    let (mut visual, view) = start(cx, ports);
     interrupt(&title);
     interrupt(&answer);
     visual.run_until_parked();
     assert_eq!(ports.saves.lock()[0].status, MessageStatus::Failed);
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 
-    let retry = queue(&ports);
-    let recovered = queue(&ports);
+    let retry = queue(ports);
+    let recovered = queue(ports);
     *ports.prepared_turn.lock() = Some(turn(TREES, 3));
     let chat = page(ID.0);
     ports
@@ -162,6 +172,11 @@ fn successful_retry_names_the_failed_chat_from_the_opening_prompt(cx: &mut TestA
     visual.run_until_parked();
     let requests = ports.captured.lock().clone();
     assert_eq!(requests.len(), 4);
+    assert!(
+        requests
+            .iter()
+            .all(|r| r.generation.effort == EffortLevel::Medium)
+    );
     assert_eq!(requests[1].messages, requests[3].messages);
     assert!(requests[3].messages[0].content.ends_with(TREES));
     complete(&recovered, "Origins of Early Trees");

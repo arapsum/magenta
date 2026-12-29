@@ -197,13 +197,25 @@ fn local_session_opens_cloud_history_without_replaying_or_retargeting_it(cx: &mu
 
 #[gpui_kit::test]
 fn a_removed_local_model_cannot_replace_a_saved_answer(cx: &mut TestAppContext) {
+    check_invalid_replay(cx, &local_profile(cx), "removed:latest", EffortLevel::None);
+}
+
+#[gpui_kit::test]
+fn default_only_catalog_rejects_a_stale_saved_effort(cx: &mut TestAppContext) {
     let ports = local_profile(cx);
+    ports.models.lock()[0].supported_efforts.clear();
+    check_invalid_replay(cx, &ports, "fixture:latest", EffortLevel::High);
+}
+
+fn check_invalid_replay(
+    cx: &mut TestAppContext,
+    ports: &Arc<TestPorts>,
+    model: &str,
+    effort: EffortLevel,
+) {
     let mut history = page(9);
-    history.conversation.generation = GenerationConfig::new(
-        ProviderId::new("ollama"),
-        ModelId::new("removed:latest"),
-        EffortLevel::None,
-    );
+    history.conversation.generation =
+        GenerationConfig::new(ProviderId::new("ollama"), ModelId::new(model), effort);
     history.page.messages = vec![
         super::reuse_prompt::stored_message(&history, 1, MessageRole::User, "Question"),
         super::reuse_prompt::stored_message(&history, 2, MessageRole::Assistant, "Original"),

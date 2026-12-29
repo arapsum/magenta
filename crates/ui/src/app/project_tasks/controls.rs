@@ -106,12 +106,7 @@ impl TaskPanel {
                             .iter()
                             .filter(|model| model.provider == selected.provider)
                         {
-                            let efforts = if model.supported_efforts.is_empty() {
-                                std::slice::from_ref(&model.default_effort)
-                            } else {
-                                &model.supported_efforts
-                            };
-                            for effort in efforts {
+                            for effort in model.available_efforts() {
                                 let choice = run::configuration(model, effort);
                                 menu = menu.item(
                                     PopupMenuItem::new(format!(

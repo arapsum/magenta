@@ -78,7 +78,7 @@ impl PromptComposer {
                 available && (show_effort || !self.active_effort_available()),
                 |details| {
                     details.child(self.model_picker_efforts(
-                        Self::model_efforts(model),
+                        model.available_efforts(),
                         short,
                         view,
                         cx,

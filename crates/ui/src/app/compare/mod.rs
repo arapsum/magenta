@@ -75,14 +75,6 @@ impl SelectItem for Level {
     }
 }
 
-fn levels(model: &ModelDescriptor) -> &[EffortLevel] {
-    if model.supported_efforts.is_empty() {
-        std::slice::from_ref(&model.default_effort)
-    } else {
-        &model.supported_efforts
-    }
-}
-
 fn effort_options(
     model: Option<&ModelDescriptor>,
     preferred: Option<&EffortLevel>,
@@ -90,7 +82,7 @@ fn effort_options(
     let Some(model) = model else {
         return (SearchableVec::new(Vec::new()), None);
     };
-    let available = levels(model);
+    let available = model.available_efforts();
     let position = |effort: &EffortLevel| {
         available
             .iter()
@@ -201,7 +193,8 @@ impl Round {
             .find(|model| {
                 model.provider == original.provider
                     && &model.id == original_id
-                    && levels(model)
+                    && model
+                        .available_efforts()
                         .iter()
                         .any(|effort| effort.wire_value() == original.effort.wire_value())
             })
@@ -264,7 +257,8 @@ impl Comparison {
                 .read(cx)
                 .selected_value()
                 .ok_or("Choose an effort for each model.")?;
-            levels(models[index])
+            models[index]
+                .available_efforts()
                 .iter()
                 .find(|item| item.wire_value() == selected.wire_value())
                 .ok_or("A selected model no longer supports its chosen effort.")
@@ -286,7 +280,12 @@ impl Comparison {
         {
             return Err("Wait for the model list to load.");
         }
-        if main.models.len() < 2 && main.models.first().is_none_or(|m| levels(m).len() < 2) {
+        if main.models.len() < 2
+            && main
+                .models
+                .first()
+                .is_none_or(|m| m.available_efforts().len() < 2)
+        {
             return Err("Comparison needs two models or two effort levels.");
         }
         let selected = |side| {
@@ -416,7 +415,7 @@ impl MainView {
                         .read(cx)
                         .selected_value()
                         .unwrap_or(&m.default_effort);
-                    levels(m)
+                    m.available_efforts()
                         .iter()
                         .find(|level| level.wire_value() != other.wire_value())
                 }

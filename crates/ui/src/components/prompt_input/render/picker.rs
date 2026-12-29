@@ -11,7 +11,7 @@ use gpui_kit::{
 use magenta_core::ModelDescriptor;
 
 const fn has_effort_control(model: &ModelDescriptor) -> bool {
-    !matches!(PromptComposer::model_efforts(model), [EffortLevel::None])
+    !matches!(model.available_efforts(), [EffortLevel::None])
 }
 
 fn checkmark(cx: &App) -> Icon {

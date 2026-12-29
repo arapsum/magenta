@@ -12,18 +12,6 @@ impl PromptComposer {
             && self.generation_settings.for_mode(self.mode()).is_none()
     }
 
-    // A provider can advertise only a default, without an effort menu.
-    // Use the same fallback as the comparison request validator.
-    pub(in crate::components::prompt_input) const fn model_efforts(
-        model: &ModelDescriptor,
-    ) -> &[EffortLevel] {
-        if model.supported_efforts.is_empty() {
-            std::slice::from_ref(&model.default_effort)
-        } else {
-            model.supported_efforts.as_slice()
-        }
-    }
-
     pub(crate) const fn active_model_available(&self) -> bool {
         self.model_available
     }
@@ -77,7 +65,7 @@ impl PromptComposer {
             .find(|model| (&model.provider, &model.id) == (&config.provider, &config.model));
         self.model_available = live.is_some();
         self.effort_available =
-            live.is_some_and(|model| Self::model_efforts(model).contains(&config.effort));
+            live.is_some_and(|model| model.available_efforts().contains(&config.effort));
         self.model = Some(
             live.cloned()
                 .unwrap_or_else(|| Self::synthetic_model(&config)),
@@ -146,7 +134,7 @@ impl PromptComposer {
 
     pub(crate) fn select_effort(&mut self, effort: EffortLevel, cx: &mut Context<'_, Self>) {
         if let Some(model) = &self.model
-            && Self::model_efforts(model).contains(&effort)
+            && model.available_efforts().contains(&effort)
         {
             self.selection = GenerationSelection::Manual(
                 GenerationConfig::new(model.provider.clone(), model.id.clone(), effort)

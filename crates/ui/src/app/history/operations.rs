@@ -387,7 +387,7 @@ impl MainView {
             && self.model_catalog_state.is_loaded()
             && self.models.iter().any(|m| {
                 (&m.provider, &m.id) == (&config.provider, &config.model)
-                    && m.supported_efforts.contains(&config.effort)
+                    && m.available_efforts().contains(&config.effort)
             })
     }
 

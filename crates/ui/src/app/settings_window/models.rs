@@ -66,7 +66,7 @@ fn generation_group(
     if !models.is_empty()
         && models
             .iter()
-            .all(|model| model.supported_efforts == [EffortLevel::None])
+            .all(|model| model.available_efforts() == [EffortLevel::None])
     {
         group
     } else {
@@ -248,19 +248,12 @@ fn effort_options(
         .as_ref()
         .map(|configuration| configuration.effort.clone());
     let effective_model = effective.and_then(|configuration| {
-        models
-            .iter()
-            .find(|model| {
-                if model.provider != configuration.provider {
-                    return false;
-                }
-                model.id == configuration.model
-            })
-            .cloned()
+        models.iter().find(|model| {
+            (&model.provider, &model.id) == (&configuration.provider, &configuration.model)
+        })
     });
-    let mut efforts = effective_model
-        .as_ref()
-        .map_or_else(Vec::new, |model| model.supported_efforts.clone());
+    let mut efforts =
+        effective_model.map_or_else(Vec::new, |model| model.available_efforts().to_vec());
 
     if let Some(preference) = preference.as_ref()
         && !efforts.contains(&preference.effort)
@@ -275,8 +268,7 @@ fn effort_options(
                 .as_ref()
                 .is_some_and(|preference| preference.effort == effort)
                 && effective_model
-                    .as_ref()
-                    .is_some_and(|model| !model.supported_efforts.contains(&effort));
+                    .is_some_and(|model| !model.available_efforts().contains(&effort));
             let effective = effective_effort.as_ref().is_some_and(|effective| {
                 *effective == effort
                     && preference
@@ -357,3 +349,7 @@ const fn preference_mut<'a>(
         ConversationMode::Agent => settings.work.as_mut(),
     }
 }
+
+#[cfg(test)]
+#[path = "../../../test/app/model_settings.rs"]
+mod tests;

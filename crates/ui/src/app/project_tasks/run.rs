@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 pub(super) fn configuration(model: &ModelDescriptor, preferred: &EffortLevel) -> GenerationConfig {
     let effort = model
-        .supported_efforts
+        .available_efforts()
         .iter()
         .find(|effort| effort.wire_value() == preferred.wire_value())
         .unwrap_or(&model.default_effort);

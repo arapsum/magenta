@@ -92,7 +92,7 @@ pub fn resolve_generation_defaults(
         }
     };
 
-    let effort = if model.supported_efforts.contains(&preference.effort) {
+    let effort = if model.available_efforts().contains(&preference.effort) {
         preference.effort.clone()
     } else {
         model.default_effort.clone()

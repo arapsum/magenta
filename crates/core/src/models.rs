@@ -17,6 +17,18 @@ pub struct ModelDescriptor {
     pub limits: GenerationLimits,
 }
 
+impl ModelDescriptor {
+    /// Providers that omit the list offer only the advertised default.
+    #[must_use]
+    pub const fn available_efforts(&self) -> &[EffortLevel] {
+        if self.supported_efforts.is_empty() {
+            std::slice::from_ref(&self.default_effort)
+        } else {
+            self.supported_efforts.as_slice()
+        }
+    }
+}
+
 pub trait ModelCatalog: Send + Sync {
     fn models(&self) -> ModelCatalogFuture;
 }

@@ -189,7 +189,8 @@ impl PromptComposer {
             .as_ref()
             .or(self.effort.as_ref())
             .unwrap_or(&current.default_effort);
-        Self::model_efforts(current)
+        current
+            .available_efforts()
             .contains(effort)
             .then_some((current, effort))
     }

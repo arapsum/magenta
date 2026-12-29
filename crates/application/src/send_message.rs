@@ -369,12 +369,8 @@ fn comparison_requests(
     }
     let question = plain_message(MessageRole::User, prompt);
     let request = |model: &ModelDescriptor, effort: &EffortLevel| {
-        let available_efforts = if model.supported_efforts.is_empty() {
-            std::slice::from_ref(&model.default_effort)
-        } else {
-            &model.supported_efforts
-        };
-        let effort = available_efforts
+        let effort = model
+            .available_efforts()
             .iter()
             .find(|supported| supported.wire_value() == effort.wire_value())
             .ok_or("A selected model no longer supports its chosen effort.")?;
