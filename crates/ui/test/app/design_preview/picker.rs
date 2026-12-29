@@ -34,10 +34,15 @@ pub(super) fn catalog() -> Vec<ModelDescriptor> {
     models
 }
 
-#[test]
-#[ignore = "Exports model search and catalog details with the native GPU renderer"]
-fn export_picker_previews() {
-    for (appearance, name, viewport, query) in [
+type PickerCase = (
+    AppearanceMode,
+    &'static str,
+    (f32, f32),
+    Option<&'static str>,
+);
+
+fn picker_cases() -> [PickerCase; 12] {
+    [
         (AppearanceMode::Dark, "local", (1180., 800.), Some("local")),
         (
             AppearanceMode::Light,
@@ -61,9 +66,27 @@ fn export_picker_previews() {
             (374., 480.),
             Some("terra"),
         ),
+        (
+            AppearanceMode::Light,
+            "edge-519",
+            (374., 519.),
+            Some("terra"),
+        ),
+        (
+            AppearanceMode::Light,
+            "edge-520",
+            (374., 520.),
+            Some("terra"),
+        ),
         (AppearanceMode::Light, "short", (374., 480.), Some("terra")),
         (AppearanceMode::Dark, "empty", (900., 680.), Some("nebula")),
-    ] {
+    ]
+}
+
+#[test]
+#[ignore = "Exports model search and catalog details with the native GPU renderer"]
+fn export_picker_previews() {
+    for (appearance, name, viewport, query) in picker_cases() {
         let (mut cx, handle, view) = preview(appearance, viewport, false);
         populate_conversation(&mut cx, &view);
         cx.update_window(handle.into(), |_, window, cx| {
@@ -86,7 +109,7 @@ fn export_picker_previews() {
                     composer.select_model(selected, cx);
                 }
                 composer.set_thread_active(true, cx);
-                if name == "short-draft" {
+                if name == "short-draft" || name.starts_with("edge-") {
                     composer.insert_prompt("Keep my draft visible", window, cx);
                 }
                 composer.focus_model_selector(window, cx);
@@ -105,10 +128,25 @@ fn export_picker_previews() {
                 .unwrap();
         }
         save(&mut cx, handle, &format!("{name}-model-picker"));
-        if name == "short-draft" {
+        if name == "short-draft" || name.starts_with("edge-") {
             cx.update_window(handle.into(), |_, w, cx| w.click("effort-high", cx))
                 .unwrap();
-            save(&mut cx, handle, "short-draft-effort");
+            save(&mut cx, handle, &format!("{name}-effort"));
+            if name != "short-draft" {
+                continue;
+            }
+            for level in [EffortLevel::Medium, EffortLevel::None] {
+                let mut models = catalog();
+                models[0].default_effort = level.clone();
+                models[0].supported_efforts = vec![level.clone()];
+                let composer = view.read_with(&cx, |m, _| m.tab.composer.clone());
+                composer.update(&mut cx, |composer, cx| composer.set_models(models, cx));
+                save(
+                    &mut cx,
+                    handle,
+                    &format!("refreshed-{}", level.wire_value()),
+                );
+            }
         }
         if name == "compact" {
             for (key, label) in [("down", "highlight"), ("enter", "selection")] {

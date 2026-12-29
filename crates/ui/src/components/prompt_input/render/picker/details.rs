@@ -12,11 +12,19 @@ impl PromptComposer {
             .models
             .iter()
             .any(|m| m.provider == model.provider && m.id == model.id);
+        let efforts = model.available_efforts();
+        let unavailable = self
+            .model_picker
+            .effort
+            .as_ref()
+            .or(self.effort.as_ref())
+            .filter(|level| !efforts.contains(level));
         let description = model
             .description
             .as_deref()
             .map(str::trim)
-            .filter(|s| !s.is_empty());
+            .filter(|s| !s.is_empty())
+            .filter(|_| !short || unavailable.is_none());
         let show_effort = has_effort_control(model);
 
         v_flex()
@@ -75,14 +83,9 @@ impl PromptComposer {
                 )
             })
             .when(
-                available && (show_effort || !self.active_effort_available()),
+                available && (show_effort || unavailable.is_some()),
                 |details| {
-                    details.child(self.model_picker_efforts(
-                        model.available_efforts(),
-                        short,
-                        view,
-                        cx,
-                    ))
+                    details.child(self.model_picker_efforts(efforts, unavailable, short, view, cx))
                 },
             )
     }

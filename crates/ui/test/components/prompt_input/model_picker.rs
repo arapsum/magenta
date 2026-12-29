@@ -239,6 +239,87 @@ fn staged_effort_keeps_its_model_when_the_catalog_changes(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn refresh_requires_a_supported_replacement_for_a_removed_staged_effort(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for (replacement, id) in [
+        (EffortLevel::Low, "effort-low"),
+        (EffortLevel::None, "effort-none"),
+    ] {
+        let mut composer = None;
+        let window = cx.open_window(size(px(374.), px(480.)), |window, cx| {
+            let view = cx.new(|cx| {
+                let mut composer = PromptComposer::new(window, cx);
+                composer.set_models(vec![model("terra", EffortLevel::Low)], cx);
+                composer.insert_prompt("Keep this draft", window, cx);
+                composer.focus_model_selector(window, cx);
+                composer
+            });
+            composer = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let composer = composer.unwrap();
+        let mut visual = gpui_kit::VisualTestContext::from_window(window.into(), cx);
+        visual.update(|w, _| w.activate_window());
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        let high = visual.debug_bounds("effort-high").unwrap().center();
+        visual.simulate_click(high, Modifiers::default());
+        visual.run_until_parked();
+        composer.update(&mut visual, |composer, cx| {
+            assert_eq!(composer.model_picker.effort, Some(EffortLevel::High));
+            composer.set_models(
+                vec![ModelDescriptor {
+                    supported_efforts: vec![replacement.clone()],
+                    ..model("terra", replacement.clone())
+                }],
+                cx,
+            );
+        });
+        visual.run_until_parked();
+        visual.simulate_keystrokes("ctrl-enter");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
+        assert!(visual.debug_bounds("prompt-effort-unavailable").is_some());
+        assert!(visual.debug_bounds("effort-high").is_none());
+        visual.update(|w, _| assert_eq!(w.find("model-confirm").label(), Some("Confirm")));
+        if replacement == EffortLevel::None {
+            let search = visual.debug_bounds("prompt-model-search").unwrap().center();
+            visual.simulate_click(search, Modifiers::default());
+            visual.run_until_parked();
+            visual.simulate_keystrokes("tab");
+            visual.run_until_parked();
+            visual.update(|w, _| {
+                use gpui_kit::test::TestQueryExt as _;
+                assert_eq!(w.find_by_label("None effort").focused(), Some(true));
+            });
+            visual.update(|w, cx| w.press("enter", cx));
+        } else {
+            let choice = visual.debug_bounds(id).unwrap().center();
+            visual.simulate_click(choice, Modifiers::default());
+        }
+        visual.run_until_parked();
+        visual.update(|w, cx| {
+            let picker = &composer.read(cx).model_picker;
+            assert_eq!(picker.effort.as_ref(), Some(&replacement));
+            if replacement == EffortLevel::None {
+                assert!(picker.search.focus_handle(cx).is_focused(w));
+            }
+        });
+        assert!(visual.debug_bounds("prompt-effort-unavailable").is_none());
+        assert!(visual.debug_bounds("prompt-model-picker-surface").is_some());
+        visual.simulate_keystrokes("ctrl-enter");
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("prompt-model-picker-surface").is_none());
+        composer.update(&mut visual, |composer, cx| {
+            assert_eq!(composer.effort.as_ref(), Some(&replacement));
+            assert_eq!(composer.prompt_text(cx), "Keep this draft");
+            assert!(!composer.active_generation_is_automatic());
+        });
+    }
+}
+
+#[gpui_kit::test]
 fn saved_effort_recovers_to_the_only_catalog_default(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(374.), px(560.)), PromptComposer::new);

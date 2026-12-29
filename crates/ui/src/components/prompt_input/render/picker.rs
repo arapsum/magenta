@@ -160,7 +160,7 @@ impl PromptComposer {
                 (height * 0.24).min(px(136.))
             } else if width < px(400.) {
                 // Two 42 px results, the gap and both 7 px list insets.
-                px(100.).min(height * 0.26)
+                px(100.).min(height * 0.30)
             } else {
                 px(122.).min(height * 0.32)
             }
@@ -177,10 +177,15 @@ impl PromptComposer {
         let popover = cx.entity();
         let viewport = window.viewport_size();
         let width = (viewport.width - px(28.)).min(px(440.));
-        let short = viewport.height < px(520.);
-        let tall = viewport.height >= px(780.) && width >= px(440.);
-        let height = (viewport.height - px(32.)).min(px(if tall { 556. } else { 420. }));
         let picker = &self.model_picker;
+        // Reserve both popover insets above the actual draft. A fixed
+        // window breakpoint can reveal more detail over the first line.
+        let room = picker.surface_top.get() - px(16.);
+        let short = room < px(420.);
+        let tall = room >= px(556.) && viewport.height >= px(780.) && width >= px(440.);
+        let height = (viewport.height - px(32.))
+            .min(room.max(px(360.)))
+            .min(px(if tall { 556. } else { 420. }));
         let preview = picker
             .pending
             .as_ref()
@@ -189,6 +194,7 @@ impl PromptComposer {
         let keyboard = popover.clone();
         let pad = px(if tall { 20. } else { 12. });
         let (search_label, count, list) = self.model_picker_list(view, window, cx);
+        let noun = if count == 1 { "result" } else { "results" };
         let list_height = Self::picker_list_height(tall, preview.is_some(), width, height);
         v_flex()
             .id("prompt-model-picker-surface")
@@ -226,7 +232,7 @@ impl PromptComposer {
                         .child(
                             div()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(format!("{count} results    ·    Esc")),
+                                .child(format!("{count} {noun}    ·    Esc")),
                         ),
                 )
             })
@@ -282,12 +288,13 @@ impl PromptComposer {
     ) -> AnyElement {
         let picker = &self.model_picker;
         let valid = picker.automatic || self.picker_catalog_choice().is_some();
-        let selected = self.picker_selection_name();
-        let show_effort = picker
-            .pending
-            .as_ref()
-            .or(self.model.as_ref())
-            .is_some_and(has_effort_control);
+        let selected = self.picker_selection_name().filter(|_| valid);
+        let show_effort = valid
+            && picker
+                .pending
+                .as_ref()
+                .or(self.model.as_ref())
+                .is_some_and(has_effort_control);
         let describe_effort = tall && show_effort && !self.picker_is_automatic();
         let effort = picker.effort.as_ref().filter(|_| show_effort);
         let action = if !describe_effort {
@@ -534,14 +541,11 @@ impl PromptComposer {
     fn model_picker_efforts(
         &self,
         efforts: &[EffortLevel],
+        unavailable: Option<&EffortLevel>,
         short: bool,
         view: &Entity<Self>,
         cx: &App,
     ) -> impl IntoElement {
-        let unavailable = self
-            .effort
-            .as_ref()
-            .filter(|_| !self.active_effort_available());
         v_flex()
             .id("prompt-model-efforts")
             .debug_selector(|| "prompt-model-efforts".into())
@@ -566,8 +570,13 @@ impl PromptComposer {
                         .debug_selector(|| "prompt-effort-unavailable".into())
                         .role(Role::Status)
                         .text_size(px(11.))
+                        .line_height(px(16.))
                         .text_color(cx.theme().warning)
-                        .child(format!("Saved {} effort is unavailable.", effort.label())),
+                        .child(if self.model_picker.effort.is_some() {
+                            format!("{} is unavailable. Choose an effort.", effort.label())
+                        } else {
+                            format!("Saved {} effort is unavailable.", effort.label())
+                        }),
                 )
             })
             .child(
@@ -589,7 +598,10 @@ impl PromptComposer {
                     })),
             )
             .when_some(
-                self.model_picker.effort.as_ref().filter(|_| !short),
+                self.model_picker
+                    .effort
+                    .as_ref()
+                    .filter(|_| !short && unavailable.is_none()),
                 |v, e| {
                     v.child(
                         div()
@@ -653,9 +665,23 @@ fn effort_button(
                         .child(effort.label().to_owned()),
                 ),
         )
-        .on_click(move |_, _window, cx| {
+        .on_click(move |_, window, cx| {
             _ = view.update(cx, |composer, cx| {
                 composer.preview_effort(effort_for_click.clone(), cx);
+                // The recovery button disappears for a model without
+                // configurable effort. Keep focus inside the picker.
+                if composer
+                    .model_picker
+                    .pending
+                    .as_ref()
+                    .is_some_and(|model| !has_effort_control(model))
+                {
+                    composer
+                        .model_picker
+                        .search
+                        .focus_handle(cx)
+                        .focus(window, cx);
+                }
             });
         })
 }
