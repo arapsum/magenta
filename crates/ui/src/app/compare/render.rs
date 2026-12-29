@@ -2,7 +2,13 @@ use super::*;
 use crate::components::tabbable_button;
 use crate::components::visual::FloatingSurface as _;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{Disableable as _, input::Textarea, select::Select, switch::Switch};
+use gpui_kit::component::{
+    Disableable as _,
+    input::Textarea,
+    scroll::{Scrollbar, ScrollbarMode},
+    select::Select,
+    switch::Switch,
+};
 
 impl Comparison {
     pub(in crate::app) fn render(
@@ -108,25 +114,33 @@ impl Comparison {
     }
 
     pub(super) fn scroll_region(
-        id: impl Into<gpui_kit::ElementId>,
+        region: gpui_kit::Stateful<gpui_kit::Div>,
         name: &'static str,
         scroll: &ScrollHandle,
         focus: &FocusHandle,
         cx: &Context<'_, MainView>,
-    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+    ) -> impl IntoElement {
         let scroll = scroll.clone();
         let focus = focus.clone();
         let ring = cx.theme().ring;
-        div()
-            .id(id)
+        region
             .role(Role::Group)
             .aria_label(name)
-            .track_focus(&focus)
             .border_1()
             .border_color(cx.theme().transparent)
             .focus_visible(move |el| el.border_color(ring))
             .track_scroll(&scroll)
             .overflow_y_scroll()
+            // Anchor the thumb to the tracked viewport, independent of the
+            // scrolling content. Keep overflow discoverable before scrolling.
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(Scrollbar::vertical(&scroll).mode(ScrollbarMode::Always)),
+            )
+            .test_support()
+            .track_focus(&focus)
             .on_key_down(move |event, window, cx| {
                 // Leave text editing and open popups in charge of their keys.
                 if focus.is_focused(window) {
@@ -214,30 +228,37 @@ impl Comparison {
                     cx,
                 )
             }));
-        let explanation = "Each model receives only this question. Closing discards the replies.";
+        let (details, description) = self.setup_scope(compact, budgets.as_ref().ok(), cx);
+        let intro = v_flex().gap(gap).child(self.question_field()).child(
+            div()
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(theme.muted_foreground)
+                .child(details),
+        );
+        let sections = [
+            intro.into_any_element(),
+            columns.into_any_element(),
+            self.blind_setting(cx).into_any_element(),
+        ];
         let panel = v_flex()
+            .id("compare-setup")
+            .aria_description(description)
+            .flex_1()
+            .min_h_0()
             .w_full()
             .min_w_0()
             .px(px(18.))
             .py(if compact { px(12.) } else { px(18.) })
             .gap(gap)
-            .child(self.question_field())
-            .child(columns)
-            .child(self.blind_setting(cx))
-            .when(compact, |column| {
-                column.child(
-                    div()
-                        .font_medium()
-                        .child(crate::backend::label(crate::settings::active_backend(cx))),
-                )
-            })
-            .child(
+            .children(sections.into_iter().enumerate().map(|(index, section)| {
                 div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(theme.muted_foreground)
-                    .child(explanation),
-            );
+                    .id(("compare-section", index))
+                    .track_focus(&self.setup_sections[index])
+                    .w_full()
+                    .flex_none()
+                    .child(section)
+            }));
         let note = budgets.as_ref().map_or_else(
             |error| *error,
             |_| "Both requests may use plan limits or incur charges.",
@@ -247,19 +268,13 @@ impl Comparison {
             .w_full()
             .flex_1()
             .overflow_hidden()
-            .child(
-                Self::scroll_region(
-                    "compare-setup",
-                    "Comparison settings",
-                    &self.setup_scroll,
-                    &self.setup_focus,
-                    cx,
-                )
-                .flex_1()
-                .min_h_0()
-                .child(panel)
-                .vertical_scrollbar(&self.setup_scroll),
-            )
+            .child(Self::scroll_region(
+                panel,
+                "Comparison settings",
+                &self.setup_scroll,
+                &self.setup_focus,
+                cx,
+            ))
             .child(
                 Self::footer(cx)
                     .child(
@@ -280,6 +295,34 @@ impl Comparison {
                     .child(Self::setup_action(main, budgets.is_ok(), cx)),
             )
             .into_any_element()
+    }
+
+    fn setup_scope(
+        &self,
+        compact: bool,
+        budgets: Option<&[ContextBudgetReport; 2]>,
+        cx: &App,
+    ) -> (String, String) {
+        let backend = crate::backend::label(crate::settings::active_backend(cx));
+        let scope = "Only this question is sent. Closing discards both replies.";
+        let mut description = format!("{backend}. {scope}");
+        if let Some(reports) = budgets {
+            use std::fmt::Write as _;
+            let labels = if self.blind { ["1", "2"] } else { SIDES };
+            for (label, report) in labels.into_iter().zip(reports) {
+                let _ = write!(
+                    description,
+                    " Model {label}, about {} of {} input tokens.",
+                    report.estimated_input_tokens, report.input_budget_tokens
+                );
+            }
+        }
+        let details = if compact {
+            format!("{backend} · {scope}")
+        } else {
+            scope.to_owned()
+        };
+        (details, description)
     }
 
     fn settings_column(

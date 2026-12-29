@@ -81,6 +81,10 @@ fn export_comparison_previews() {
         press(&mut cx, handle, "compare-start");
         save(&mut cx, handle, &format!("{device}-blind-comparison"));
         if device == "compact" {
+            press(&mut cx, handle, "compare-reveal");
+            save(&mut cx, handle, "compact-revealed-a");
+            press(&mut cx, handle, ("compare-focus", 1_usize));
+            save(&mut cx, handle, "compact-revealed-b");
             continue;
         }
         press(&mut cx, handle, "compare-vote-a");
@@ -103,6 +107,46 @@ fn export_comparison_previews() {
         assert_eq!(ports.requests.load(Ordering::SeqCst), 3);
         save(&mut cx, handle, "dark-comparison-synthesis");
     }
+    export_short_reading();
+}
+
+fn export_short_reading() {
+    let (mut cx, handle, view) = preview(AppearanceMode::Light, (368., 600.), false);
+    let ports = Arc::new(TestPorts::default());
+    for prefix in ["First", "Second"] {
+        super::super::compare::long_reply(&ports, prefix);
+    }
+    cx.update_window(handle.into(), |_, w, cx| {
+        view.update(cx, |main, cx| {
+            main.send_message = SendMessage::new(ports.clone(), ports.clone());
+            main.set_model_catalog(vec![model("terra"), model("luna")], w, cx);
+            main.open_comparison(
+                format!(
+                    "{QUESTION}\n{}\nWhat is the next step?",
+                    "Describe the pending checks.\n".repeat(14)
+                ),
+                w,
+                cx,
+            );
+        });
+    })
+    .unwrap();
+    press(&mut cx, handle, "compare-start");
+    press(&mut cx, handle, ("compare-focus", 1_usize));
+    for key in ["pagedown", "home"] {
+        cx.update_window(handle.into(), |_, w, cx| {
+            w.activate_window();
+            w.press(key, cx);
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("short-reply-{key}"));
+    }
+    press(&mut cx, handle, "compare-toggle-question");
+    save(&mut cx, handle, "short-expanded-question");
+    focus_control(&mut cx, handle, "Original question");
+    cx.update_window(handle.into(), |_, w, cx| w.press("end", cx))
+        .unwrap();
+    save(&mut cx, handle, "short-question-end");
 }
 
 #[test]
@@ -143,7 +187,20 @@ fn export_comparison_refresh_previews() {
             save(&mut cx, handle, "short-comparison-scroll");
             cx.update_window(handle.into(), |_, w, cx| {
                 w.press("home", cx);
+            })
+            .unwrap();
+            save(&mut cx, handle, "short-comparison-home");
+            cx.update_window(handle.into(), |_, w, cx| {
                 w.press("tab", cx);
+            })
+            .unwrap();
+        }
+        if name == "short" {
+            focus_control(&mut cx, handle, "Blind comparison");
+            save(&mut cx, handle, "short-comparison-blind-focus");
+            press(&mut cx, handle, "compare-close");
+            cx.update_window(handle.into(), |_, w, cx| {
+                view.update(cx, |main, cx| main.open_comparison(QUESTION.into(), w, cx));
             })
             .unwrap();
         }
@@ -172,4 +229,20 @@ fn export_comparison_refresh_previews() {
         .unwrap();
         save(&mut cx, handle, &format!("{name}-comparison-failure"));
     }
+}
+
+fn focus_control(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>, label: &'static str) {
+    use gpui_kit::test::TestQueryExt as _;
+    cx.update_window(handle.into(), |_, w, cx| {
+        for _ in 0..18 {
+            w.render_frame(cx);
+            if w.find_by_label(label).focused() == Some(true) {
+                return;
+            }
+            w.press("tab", cx);
+        }
+        panic!("{label} is unreachable");
+    })
+    .unwrap();
+    cx.run_until_parked();
 }

@@ -11,7 +11,9 @@ impl Comparison {
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let narrow = width < px(810.);
-        let current = self.focused_side.or_else(|| narrow.then_some(0));
+        let current = self
+            .focused_side
+            .or_else(|| narrow.then_some(self.narrow_side));
         let panels = h_flex()
             .flex_1()
             .min_w_0()
@@ -226,23 +228,35 @@ impl Comparison {
                     .font_medium()
                     .child("Question"),
             )
-            .child(
+            .child(if self.question_expanded {
+                Self::scroll_region(
+                    div()
+                        .id("compare-question-text")
+                        .flex_1()
+                        .min_w_0()
+                        .max_h(px(96.))
+                        .pr(px(10.))
+                        .child(
+                            div()
+                                .debug_selector(|| "compare-original-text".into())
+                                .child(question.clone()),
+                        ),
+                    "Original question",
+                    &self.question_scroll,
+                    &self.question_focus,
+                    cx,
+                )
+                .into_any_element()
+            } else {
                 div()
-                    .id("compare-question-text")
                     .flex_1()
                     .min_w_0()
-                    .when(self.question_expanded, |text| {
-                        text.max_h(px(96.)).overflow_y_scroll()
-                    })
-                    .when(!self.question_expanded, |text| {
-                        text.overflow_hidden().whitespace_nowrap().text_ellipsis()
-                    })
-                    .child(if self.question_expanded {
-                        question.clone()
-                    } else {
-                        question.replace(['\r', '\n'], " ").into()
-                    }),
-            )
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(question.replace(['\r', '\n'], " "))
+                    .into_any_element()
+            })
             .child(tabbable_button(toggle, true))
     }
 
@@ -295,45 +309,39 @@ impl Comparison {
     ) -> AnyElement {
         let answer = &round.replies[index].answer;
         let scroll = &self.scroll[index];
-        let body = Self::scroll_region(
-            ("comparison-answer", index),
-            ["Reply A", "Reply B"][index],
-            scroll,
-            &self.reply_focus[index],
-            cx,
-        )
-        .debug_selector(move || format!("compare-answer-{index}"))
-        .flex_1()
-        .min_h_0()
-        .min_w_0()
-        .w_full()
-        .child(
-            v_flex()
-                .w_full()
-                .min_w_0()
-                .p(px(15.))
-                .gap(px(10.))
-                .when_some(answer.formatted.as_ref(), |column, body| {
-                    column.child(
-                        div()
-                            .debug_selector(move || format!("compare-markdown-{index}"))
-                            .w_full()
-                            .min_w_0()
-                            .child(body.render(cx)),
-                    )
-                })
-                .when(matches!(answer.status, Status::Interrupted(_)), |column| {
-                    column.child(
-                        div()
-                            .id(("compare-status", index))
-                            .role(Role::Status)
-                            .text_color(cx.theme().muted_foreground)
-                            .text_size(px(12.))
-                            .child(answer.status.label()),
-                    )
-                }),
-        )
-        .vertical_scrollbar(scroll);
+        let body = div()
+            .id(("comparison-answer", index))
+            .debug_selector(move || format!("compare-answer-{index}"))
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .w_full()
+            .child(
+                v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .p(px(15.))
+                    .gap(px(10.))
+                    .when_some(answer.formatted.as_ref(), |column, body| {
+                        column.child(
+                            div()
+                                .debug_selector(move || format!("compare-markdown-{index}"))
+                                .w_full()
+                                .min_w_0()
+                                .child(body.render(cx)),
+                        )
+                    })
+                    .when(matches!(answer.status, Status::Interrupted(_)), |column| {
+                        column.child(
+                            div()
+                                .id(("compare-status", index))
+                                .role(Role::Status)
+                                .text_color(cx.theme().muted_foreground)
+                                .text_size(px(12.))
+                                .child(answer.status.label()),
+                        )
+                    }),
+            );
         v_flex()
             .id(("compare-card", index))
             .debug_selector(move || format!("compare-card-{index}"))
@@ -347,7 +355,13 @@ impl Comparison {
             .rounded(px(10.))
             .bg(cx.theme().background)
             .child(Self::answer_header(round, index, main, cx))
-            .child(body)
+            .child(Self::scroll_region(
+                body,
+                ["Reply A", "Reply B"][index],
+                scroll,
+                &self.reply_focus[index],
+                cx,
+            ))
             .into_any_element()
     }
 
@@ -373,7 +387,7 @@ impl Comparison {
             };
             let details = match (&answer.status, answer.usage) {
                 (Status::Complete, Some(counts)) => format!(
-                    "{effort}  ·  {} input / {} output tokens",
+                    "{effort}  ·  {}\u{a0}input / {}\u{a0}output tokens",
                     counts.input_tokens, counts.output_tokens
                 ),
                 _ => format!("{effort}  ·  {status}"),
@@ -385,7 +399,8 @@ impl Comparison {
             .debug_selector(move || format!("compare-heading-{index}"))
             .w_full()
             .flex_none()
-            .h(px(64.))
+            .min_h(px(64.))
+            .py(px(8.))
             .items_center()
             .gap(px(10.))
             .px(px(14.))
@@ -411,9 +426,8 @@ impl Comparison {
                     )
                     .child(
                         div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
+                            .min_w_0()
+                            .line_height(px(16.))
                             .text_size(px(12.))
                             .text_color(cx.theme().muted_foreground)
                             .child(details),

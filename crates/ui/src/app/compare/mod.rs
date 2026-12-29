@@ -119,7 +119,11 @@ pub(super) struct Comparison {
     _subscriptions: Vec<Subscription>,
     setup_scroll: ScrollHandle,
     setup_focus: FocusHandle,
+    setup_sections: [FocusHandle; 3],
+    question_scroll: ScrollHandle,
+    question_focus: FocusHandle,
     reply_focus: [FocusHandle; 2],
+    narrow_side: usize,
     pub(super) scroll: [ScrollHandle; 2],
     focused_side: Option<usize>,
     catalog_initialized: bool,
@@ -387,6 +391,28 @@ impl MainView {
                 .push(cx.subscribe(&picker, |_, _, _: &SelectEvent<Levels>, cx| cx.notify()));
             picker
         });
+        // Remember the last reading position without forcing Both into single-view mode.
+        let reply_focus = [0, 1].map(|side| {
+            let focus = cx.focus_handle().tab_stop(true);
+            subscriptions.push(cx.on_focus(&focus, window, move |main, _, _| {
+                if let Some(dialog) = &mut main.comparison {
+                    dialog.narrow_side = side;
+                }
+            }));
+            focus
+        });
+        let setup_scroll = ScrollHandle::new();
+        let setup_sections = std::array::from_fn(|index| {
+            let focus = cx.focus_handle().tab_stop(false);
+            let scroll = setup_scroll.clone();
+            subscriptions.push(cx.on_focus_in(&focus, window, move |_, _, cx| {
+                if scroll.max_offset().y > px(0.) {
+                    scroll.scroll_to_item(index);
+                    cx.notify();
+                }
+            }));
+            focus
+        });
         prompt.focus_handle(cx).focus(window, cx);
         self.comparison = Some(Comparison {
             focus: cx.focus_handle(),
@@ -394,9 +420,13 @@ impl MainView {
             prompt,
             pickers,
             effort_pickers,
-            setup_scroll: ScrollHandle::new(),
+            setup_scroll,
+            setup_sections,
             setup_focus: cx.focus_handle().tab_stop(true),
-            reply_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+            question_scroll: ScrollHandle::new(),
+            question_focus: cx.focus_handle().tab_stop(true),
+            reply_focus,
+            narrow_side: 0,
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             focused_side: None,
             catalog_initialized: false,
@@ -406,6 +436,7 @@ impl MainView {
             round: None,
         });
         self.refresh_comparison_models(window, cx);
+        cx.defer_in(window, Self::sync_prompt_feedback);
         cx.notify();
     }
 
@@ -553,6 +584,8 @@ impl MainView {
             });
             dialog.scroll = std::array::from_fn(|_| ScrollHandle::new());
             dialog.focused_side = None;
+            dialog.narrow_side = 0;
+            dialog.question_scroll = ScrollHandle::new();
             dialog.question_expanded = false;
             dialog.focus.focus(window, cx);
         }
@@ -675,6 +708,7 @@ impl MainView {
                 .as_ref()
                 .unwrap_or(&self.focus_handle)
                 .focus(window, cx);
+            cx.defer_in(window, Self::sync_prompt_feedback);
             // Dropping the dialog drops both tasks and their provider streams.
             cx.notify();
         }

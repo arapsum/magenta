@@ -1,0 +1,214 @@
+use super::*;
+use gpui_kit::{component::WindowExt as _, test::TestWindowExt as _};
+
+#[gpui_kit::test]
+fn comparison_reload_recovers_the_same_question_without_submitting(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 368., 600.);
+    let question = "How do the representations differ?";
+    visual.simulate_keystrokes("ctrl-a");
+    visual.simulate_input(question);
+    click(&mut visual, "compare-model-0");
+    visual.simulate_input("third");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    click(&mut visual, "compare-effort-0");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    ports.fail_models.store(true, Ordering::SeqCst);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| main.load_models(window, cx));
+    });
+    visual.run_until_parked();
+    assert!(matches!(
+        view.read_with(cx, |main, _| main.model_catalog_state),
+        crate::app::ModelCatalogState::Failed(_)
+    ));
+    assert!(visual.debug_bounds("compare-reload").is_some());
+    assert!(visual.update(|w, cx| w.notifications(cx).is_empty()));
+    assert!(visual.debug_bounds("compare-start").is_none());
+    ports.models.lock().rotate_left(1);
+    ports.fail_models.store(false, Ordering::SeqCst);
+    click(&mut visual, "compare-reload");
+    assert!(visual.debug_bounds("compare-unavailable").is_none());
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Question for both models").focused()),
+        Some(true)
+    );
+    assert!(ports.captured.lock().is_empty());
+    click(&mut visual, "compare-start");
+    let sent = ports.captured.lock();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0].generation.model, ModelId::new("third"));
+    assert_eq!(sent[0].generation.effort, EffortLevel::High);
+    assert_eq!(sent[1].generation.model, ModelId::new("right"));
+    assert_eq!(sent[1].generation.effort, EffortLevel::Medium);
+    for request in sent.iter() {
+        assert_eq!(request.messages.len(), 1);
+        assert_eq!(request.messages[0].content, question);
+    }
+}
+
+#[gpui_kit::test]
+fn keyboard_pages_compact_setup_and_long_replies_above_comparison_footer(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, _) = open_comparison(cx, ports, 368., 600.);
+    visual.update(|w, _| w.activate_window());
+    visual.run_until_parked();
+    visual.update(|w, _| {
+        let group = w.find_by_label("Comparison settings");
+        let scope = group.description().unwrap();
+        assert!(scope.contains("OpenAI · ChatGPT"));
+        assert!(scope.contains("Only this question is sent"));
+        assert_eq!(scope.matches("input tokens").count(), 2);
+    });
+    click(&mut visual, "compare-question");
+    for (action, content) in [
+        ("", "compare-question"),
+        ("compare-start", "compare-markdown-0"),
+        ("compare-focus-1", "compare-markdown-1"),
+    ] {
+        if !action.is_empty() {
+            click(&mut visual, action);
+        }
+        let footer = visual.debug_bounds("compare-footer").unwrap();
+        let start = visual.debug_bounds(content).unwrap().top();
+        for _ in 0..18 {
+            match action {
+                "" => visual.simulate_keystrokes("shift-tab"),
+                "compare-start" => visual.simulate_keystrokes("tab"),
+                _ => {}
+            }
+            visual.run_until_parked();
+            visual.simulate_keystrokes("pagedown");
+            visual.run_until_parked();
+            if visual.debug_bounds(content).unwrap().top() < start || action != "compare-start" {
+                break;
+            }
+        }
+        assert!(
+            visual.debug_bounds(content).unwrap().top() < start,
+            "Page Down in {content}"
+        );
+        assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+        visual.simulate_keystrokes("home");
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds(content).unwrap().top(), start);
+        assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+    }
+}
+
+fn tab_to(visual: &mut VisualTestContext, label: &str) {
+    for _ in 0..22 {
+        if visual.update(|w, _| {
+            w.try_find_by_label(label)
+                .is_some_and(|el| el.focused() == Some(true))
+        }) {
+            return;
+        }
+        visual.simulate_keystrokes("tab");
+        visual.run_until_parked();
+    }
+    panic!("Tab did not reach {label}");
+}
+
+#[gpui_kit::test]
+fn narrowing_a_comparison_keeps_the_focused_reply(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 1080., 720.);
+    visual.update(|w, _| w.activate_window());
+    click(&mut visual, "compare-start");
+    tab_to(&mut visual, "Reply B");
+    visual.update(|w, cx| {
+        w.resize(size(px(368.), px(600.)));
+        w.bounds_changed(cx);
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-card-1").is_some());
+    let top = visual.debug_bounds("compare-markdown-1").unwrap().top();
+    visual.simulate_keystrokes("pagedown");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-markdown-1").unwrap().top() < top);
+    tab_to(&mut visual, "Read reply A");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-card-0").is_some());
+    tab_to(&mut visual, "Read reply B");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-markdown-1").unwrap().top() < top);
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-models").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn expanded_question_pages_without_moving_either_reply(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, view) = open_comparison(cx, ports, 368., 600.);
+    visual.update(|w, _| w.activate_window());
+    visual.simulate_input(&"How does field order affect the ABI?\n".repeat(24));
+    visual.run_until_parked();
+    click(&mut visual, "compare-start");
+    click(&mut visual, "compare-toggle-question");
+    tab_to(&mut visual, "Original question");
+    let footer = visual.debug_bounds("compare-footer").unwrap();
+    let top = visual.debug_bounds("compare-original-text").unwrap().top();
+    for key in ["pagedown", "end", "home"] {
+        visual.simulate_keystrokes(key);
+        visual.run_until_parked();
+        let position = visual.debug_bounds("compare-original-text").unwrap().top();
+        if key == "home" {
+            assert_eq!(position, top);
+        } else {
+            assert!(position < top);
+        }
+        assert_eq!(visual.debug_bounds("compare-footer").unwrap(), footer);
+        view.read_with(cx, |main, _| {
+            for reply in &main.comparison.as_ref().unwrap().scroll {
+                assert_eq!(reply.offset().y, px(0.));
+            }
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn comparison_catalog_failure_survives_dismissal_in_chat(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 368., 600.);
+    ports.fail_models.store(true, Ordering::SeqCst);
+    visual.update(|window, cx| {
+        view.update(cx, |main, cx| main.load_models(window, cx));
+    });
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-reload").is_some());
+    assert!(visual.update(|w, cx| w.notifications(cx).is_empty()));
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-models").is_none());
+    assert_eq!(visual.update(|w, cx| w.notifications(cx).len()), 1);
+    assert!(ports.captured.lock().is_empty());
+}
+
+#[gpui_kit::test]
+fn tab_keeps_blind_comparison_visible_above_the_footer(cx: &mut TestAppContext) {
+    let (mut visual, _) = open_comparison(cx, connected(), 368., 600.);
+    visual.update(|w, _| w.activate_window());
+    tab_to(&mut visual, "Blind comparison");
+    // The focus event schedules reveal for the following frame.
+    visual.update(gpui_kit::test::TestWindowExt::render_frame);
+    let toggle = visual.debug_bounds("compare-blind").unwrap();
+    let footer = visual.debug_bounds("compare-footer").unwrap();
+    assert!(
+        toggle.bottom() <= footer.top(),
+        "{toggle:?} overlaps {footer:?}"
+    );
+}
