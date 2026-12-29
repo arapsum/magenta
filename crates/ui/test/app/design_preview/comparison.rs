@@ -104,3 +104,46 @@ fn export_comparison_previews() {
         save(&mut cx, handle, "dark-comparison-synthesis");
     }
 }
+
+#[test]
+#[ignore = "Exports a comparison awaiting a replacement model or effort"]
+fn export_comparison_refresh_previews() {
+    for (theme, size, name) in [
+        (AppearanceMode::Dark, (1150., 760.), "wide"),
+        (AppearanceMode::Light, (390., 690.), "compact"),
+    ] {
+        let (mut cx, handle, view) = preview(theme, size, false);
+        let left = model("terra");
+        let right = ModelDescriptor {
+            default_effort: EffortLevel::High,
+            ..model("luna")
+        };
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |main, cx| {
+                main.set_model_catalog(vec![left.clone(), right.clone()], window, cx);
+                main.open_comparison(QUESTION.into(), window, cx);
+            });
+        })
+        .unwrap();
+        save(&mut cx, handle, &format!("{name}-comparison-before"));
+        for (state, update) in [
+            (
+                "effort",
+                ModelDescriptor {
+                    default_effort: EffortLevel::Medium,
+                    supported_efforts: vec![EffortLevel::Medium],
+                    ..right
+                },
+            ),
+            ("model", model("nova")),
+        ] {
+            cx.update_window(handle.into(), |_, window, cx| {
+                view.update(cx, |main, cx| {
+                    main.set_model_catalog(vec![left.clone(), update], window, cx);
+                });
+            })
+            .unwrap();
+            save(&mut cx, handle, &format!("{name}-comparison-{state}"));
+        }
+    }
+}

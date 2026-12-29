@@ -212,7 +212,9 @@ impl Comparison {
             SIDES[index]
         };
         let model = self.selected_model(index, main, cx);
-        let fixed = model.is_none_or(|m| m.available_efforts().len() <= 1);
+        let effort = &self.effort_pickers[index];
+        let fixed = model.is_some_and(|m| m.available_efforts().len() == 1)
+            && effort.read(cx).selected_value().is_some();
         let model_select = Select::new(&self.pickers[index])
             .id(("compare-model", index))
             .accessibility_label(format!("Model {name}"))
@@ -220,8 +222,7 @@ impl Comparison {
             .search_placeholder("Find a model")
             .menu_max_h(px(212.))
             .disabled(main.models.is_empty());
-        let effort = &self.effort_pickers[index];
-        let effort_control = if fixed && model.is_some() {
+        let effort_control = if fixed {
             let level = effort
                 .read(cx)
                 .selected_value()
@@ -244,7 +245,7 @@ impl Comparison {
                 .accessibility_label(format!("Effort for model {name}"))
                 .placeholder("Choose effort")
                 .menu_max_h(px(216.))
-                .disabled(fixed)
+                .disabled(model.is_none())
                 .into_any_element()
         };
         v_flex()

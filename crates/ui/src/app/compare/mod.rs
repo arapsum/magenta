@@ -75,9 +75,17 @@ impl SelectItem for Level {
     }
 }
 
+#[derive(Clone, Copy)]
+enum EffortChoice<'a> {
+    Initial(Option<&'a EffortLevel>),
+    ChangeModel,
+    Refresh,
+}
+
 fn effort_options(
     model: Option<&ModelDescriptor>,
-    preferred: Option<&EffortLevel>,
+    current: Option<&EffortLevel>,
+    choice: EffortChoice<'_>,
 ) -> (Levels, Option<IndexPath>) {
     let Some(model) = model else {
         return (SearchableVec::new(Vec::new()), None);
@@ -88,13 +96,17 @@ fn effort_options(
             .iter()
             .position(|item| item.wire_value() == effort.wire_value())
     };
-    let selected = preferred
-        .and_then(position)
-        .or_else(|| position(&model.default_effort))
-        .unwrap_or(0);
+    let default = || position(&model.default_effort).unwrap_or(0);
+    let selected = match choice {
+        EffortChoice::Initial(preferred) => {
+            Some(preferred.and_then(position).unwrap_or_else(default))
+        }
+        EffortChoice::ChangeModel => Some(current.and_then(position).unwrap_or_else(default)),
+        EffortChoice::Refresh => current.and_then(position),
+    };
     (
         SearchableVec::new(available.iter().cloned().map(Level).collect::<Vec<_>>()),
-        Some(IndexPath::new(selected)),
+        selected.map(IndexPath::new),
     )
 }
 
@@ -107,6 +119,7 @@ pub(super) struct Comparison {
     _subscriptions: Vec<Subscription>,
     pub(super) scroll: [ScrollHandle; 2],
     focused_side: Option<usize>,
+    catalog_initialized: bool,
     question_expanded: bool,
     blind: bool,
     pub(super) round: Option<Round>,
@@ -222,12 +235,12 @@ impl Comparison {
         &self,
         side: usize,
         model: Option<&ModelDescriptor>,
-        fallback: Option<&EffortLevel>,
+        choice: EffortChoice<'_>,
         window: &mut Window,
         cx: &mut Context<'_, MainView>,
     ) {
         self.effort_pickers[side].update(cx, |picker, cx| {
-            let (options, selected) = effort_options(model, picker.selected_value().or(fallback));
+            let (options, selected) = effort_options(model, picker.selected_value(), choice);
             picker.set_items(options, window, cx);
             picker.set_selected_index(selected, window, cx);
             cx.notify();
@@ -256,7 +269,7 @@ impl Comparison {
             let selected = self.effort_pickers[index]
                 .read(cx)
                 .selected_value()
-                .ok_or("Choose an effort for each model.")?;
+                .ok_or("Effort options changed. Choose again.")?;
             models[index]
                 .available_efforts()
                 .iter()
@@ -290,7 +303,7 @@ impl Comparison {
         }
         let selected = |side| {
             self.selected_model(side, main, cx)
-                .ok_or("Choose an available model on each side.")
+                .ok_or("Model list changed. Choose a model.")
         };
         Ok([selected(0)?, selected(1)?])
     }
@@ -357,6 +370,7 @@ impl MainView {
             effort_pickers,
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             focused_side: None,
+            catalog_initialized: false,
             question_expanded: false,
             blind: false,
             _subscriptions: subscriptions,
@@ -366,10 +380,10 @@ impl MainView {
         cx.notify();
     }
 
-    /// Model discovery can finish while the question is being edited. Keep
-    /// selections by provider ID even if the catalog returns in a new order.
+    /// Seed defaults once. A later catalog update must never substitute
+    /// another model or effort underneath a question awaiting review.
     pub(super) fn refresh_comparison_models(
-        &self,
+        &mut self,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
@@ -388,41 +402,50 @@ impl MainView {
                 name: model.display_name.clone().into(),
             })
             .collect::<Vec<_>>();
-        let generation = self.available_generation(cx);
         let position = |id: &String| choices.iter().position(|item| &item.id == id);
-        let [left, right] = dialog
-            .pickers
-            .each_ref()
-            .map(|picker| picker.read(cx).selected_value().and_then(position));
-        let first = left
-            .or_else(|| generation.as_ref().and_then(|g| position(&g.model.0)))
-            .unwrap_or(0);
-        let second = right
-            .or_else(|| (0..choices.len()).find(|i| *i != first))
-            .unwrap_or(first);
+        let initial = !dialog.catalog_initialized && !choices.is_empty();
+        let generation = initial.then(|| self.available_generation(cx)).flatten();
+        let indices = if initial {
+            let first = generation
+                .as_ref()
+                .and_then(|g| position(&g.model.0))
+                .unwrap_or(0);
+            let second = (0..choices.len()).find(|i| *i != first).unwrap_or(first);
+            [Some(first), Some(second)]
+        } else {
+            dialog
+                .pickers
+                .each_ref()
+                .map(|picker| picker.read(cx).selected_value().and_then(position))
+        };
 
-        for (side, index) in [first, second].into_iter().enumerate() {
-            let model = self.models.get(index);
+        for (side, index) in indices.into_iter().enumerate() {
+            let model = index.and_then(|i| self.models.get(i));
             dialog.pickers[side].update(cx, |picker, cx| {
                 picker.set_items(Models::new(choices.clone()), window, cx);
-                picker.set_selected_index(model.map(|_| IndexPath::new(index)), window, cx);
+                picker.set_selected_index(index.map(IndexPath::new), window, cx);
                 cx.notify();
             });
-            let fallback = match (side, model) {
-                (0, _) => generation.as_ref().map(|config| &config.effort),
-                (_, Some(m)) if first == second => {
+            let choice = match (initial, side, model) {
+                (false, _, _) => EffortChoice::Refresh,
+                (true, 0, _) => EffortChoice::Initial(generation.as_ref().map(|g| &g.effort)),
+                (true, _, Some(m)) if indices[0] == indices[1] => {
                     let other = dialog.effort_pickers[0]
                         .read(cx)
                         .selected_value()
                         .unwrap_or(&m.default_effort);
-                    m.available_efforts()
-                        .iter()
-                        .find(|level| level.wire_value() != other.wire_value())
+                    EffortChoice::Initial(
+                        m.available_efforts()
+                            .iter()
+                            .find(|level| level.wire_value() != other.wire_value()),
+                    )
                 }
-                _ => None,
-            }
-            .cloned();
-            dialog.set_effort_options(side, model, fallback.as_ref(), window, cx);
+                _ => EffortChoice::Initial(None),
+            };
+            dialog.set_effort_options(side, model, choice, window, cx);
+        }
+        if initial && let Some(dialog) = &mut self.comparison {
+            dialog.catalog_initialized = true;
         }
     }
 
@@ -444,7 +467,7 @@ impl MainView {
             .models
             .iter()
             .find(|model| Some(model.id.0.as_str()) == id);
-        dialog.set_effort_options(side, model, None, window, cx);
+        dialog.set_effort_options(side, model, EffortChoice::ChangeModel, window, cx);
         cx.notify();
     }
 

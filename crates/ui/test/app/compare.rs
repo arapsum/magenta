@@ -571,3 +571,63 @@ fn long_answers_scroll_independently_below_headers_and_above_the_footer(cx: &mut
     assert_eq!(offsets(), previous);
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 }
+
+#[gpui_kit::test]
+fn comparison_catalog_refresh_requires_a_new_model_before_sending(cx: &mut TestAppContext) {
+    check_comparison_catalog_refresh(cx, false);
+}
+
+#[gpui_kit::test]
+fn comparison_catalog_refresh_requires_a_new_effort_before_sending(cx: &mut TestAppContext) {
+    check_comparison_catalog_refresh(cx, true);
+}
+
+fn check_comparison_catalog_refresh(cx: &mut TestAppContext, keep_model: bool) {
+    let ports = connected();
+    let (mut visual, view) = open_comparison(cx, ports.clone(), 1100., 760.);
+    click(&mut visual, "compare-effort-1");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    let replacement = if keep_model {
+        ModelDescriptor {
+            supported_efforts: vec![EffortLevel::Medium],
+            ..model("right")
+        }
+    } else {
+        model("third")
+    };
+    for _ in 0..2 {
+        visual.update(|window, cx| {
+            view.update(cx, |main, cx| {
+                main.set_model_catalog(vec![model("left"), replacement.clone()], window, cx);
+            });
+        });
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("compare-unavailable").is_some());
+        click(&mut visual, "compare-start");
+        assert!(ports.captured.lock().is_empty());
+    }
+    if keep_model {
+        click(&mut visual, "compare-effort-1");
+        visual.simulate_keystrokes("down enter");
+    } else {
+        click(&mut visual, "compare-model-1");
+        visual.simulate_input("third");
+        visual.run_until_parked();
+        visual.simulate_keystrokes("enter");
+    }
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("compare-unavailable").is_none());
+    click(&mut visual, "compare-start");
+    let sent = ports.captured.lock();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0].generation.model, ModelId::new("left"));
+    assert_eq!(sent[1].generation.model, replacement.id);
+    assert_eq!(sent[1].generation.effort, EffortLevel::Medium);
+    for request in sent.iter() {
+        assert_eq!(
+            request.messages[0].content,
+            "Explain `#[repr(C)]` with Rust and C examples"
+        );
+    }
+}
