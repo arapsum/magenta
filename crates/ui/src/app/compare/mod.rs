@@ -266,10 +266,21 @@ impl Comparison {
         cx: &App,
     ) -> Result<[&'a EffortLevel; 2], &'static str> {
         let effort = |index: usize| {
-            let selected = self.effort_pickers[index]
-                .read(cx)
-                .selected_value()
-                .ok_or("Effort options changed. Choose again.")?;
+            let selected =
+                self.effort_pickers[index]
+                    .read(cx)
+                    .selected_value()
+                    .ok_or(if self.blind {
+                        [
+                            "Choose a new effort for model 1.",
+                            "Choose a new effort for model 2.",
+                        ][index]
+                    } else {
+                        [
+                            "Choose a new effort for model A.",
+                            "Choose a new effort for model B.",
+                        ][index]
+                    })?;
             models[index]
                 .available_efforts()
                 .iter()
@@ -302,8 +313,17 @@ impl Comparison {
             return Err("Comparison needs two models or two effort levels.");
         }
         let selected = |side| {
-            self.selected_model(side, main, cx)
-                .ok_or("Model list changed. Choose a model.")
+            self.selected_model(side, main, cx).ok_or(if self.blind {
+                [
+                    "List changed. Choose model 1.",
+                    "List changed. Choose model 2.",
+                ][side]
+            } else {
+                [
+                    "List changed. Choose model A.",
+                    "List changed. Choose model B.",
+                ][side]
+            })
         };
         Ok([selected(0)?, selected(1)?])
     }

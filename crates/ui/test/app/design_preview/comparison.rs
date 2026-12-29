@@ -111,6 +111,7 @@ fn export_comparison_refresh_previews() {
     for (theme, size, name) in [
         (AppearanceMode::Dark, (1150., 760.), "wide"),
         (AppearanceMode::Light, (390., 690.), "compact"),
+        (AppearanceMode::Light, (368., 600.), "short"),
     ] {
         let (mut cx, handle, view) = preview(theme, size, false);
         let left = model("terra");

@@ -1,7 +1,7 @@
 use super::reuse_prompt::{click, load_page, stored_message};
 use super::*;
 use futures_channel::mpsc;
-use gpui_kit::VisualTestContext;
+use gpui_kit::{VisualTestContext, test::TestQueryExt as _};
 
 fn connected() -> Arc<TestPorts> {
     let ports = Arc::new(TestPorts::default());
@@ -596,6 +596,7 @@ fn check_comparison_catalog_refresh(cx: &mut TestAppContext, keep_model: bool) {
     } else {
         model("third")
     };
+    click(&mut visual, "compare-question");
     for _ in 0..2 {
         visual.update(|window, cx| {
             view.update(cx, |main, cx| {
@@ -604,6 +605,21 @@ fn check_comparison_catalog_refresh(cx: &mut TestAppContext, keep_model: bool) {
         });
         visual.run_until_parked();
         assert!(visual.debug_bounds("compare-unavailable").is_some());
+        let status = if keep_model {
+            "Choose a new effort for model B."
+        } else {
+            "List changed. Choose model B."
+        };
+        visual.update(|window, _| {
+            assert_eq!(
+                window.find_by_label(status).role(),
+                Some(gpui_kit::Role::Status)
+            );
+            assert_eq!(
+                window.find_by_label("Question for both models").focused(),
+                Some(true)
+            );
+        });
         click(&mut visual, "compare-start");
         assert!(ports.captured.lock().is_empty());
     }

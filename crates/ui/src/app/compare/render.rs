@@ -1,6 +1,7 @@
 use super::*;
 use crate::components::tabbable_button;
 use crate::components::visual::FloatingSurface as _;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{Disableable as _, input::Textarea, select::Select, switch::Switch};
 
 impl Comparison {
@@ -109,10 +110,11 @@ impl Comparison {
     fn setup(&self, main: &MainView, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
         let theme = cx.theme();
         let budgets = self.budgets(main, cx);
+        let gap = if compact { px(8.) } else { px(14.) };
         let columns = h_flex()
             .w_full()
             .min_w_0()
-            .gap(px(14.))
+            .gap(gap)
             .items_stretch()
             .when(compact, gpui_kit::Styled::flex_col)
             .children([0, 1].map(|index| {
@@ -124,12 +126,13 @@ impl Comparison {
                     cx,
                 )
             }));
-        let explanation = "Only this question goes to each model. Both requests can use plan limits or incur charges. Closing discards the replies.";
+        let explanation = "Each model receives only this question. Closing discards the replies.";
         let panel = v_flex()
             .w_full()
             .min_w_0()
-            .p(px(18.))
-            .gap(px(14.))
+            .px(px(18.))
+            .py(if compact { px(12.) } else { px(18.) })
+            .gap(gap)
             .child(
                 v_flex()
                     .gap(px(6.))
@@ -158,9 +161,10 @@ impl Comparison {
                     .text_color(theme.muted_foreground)
                     .child(explanation),
             );
-        let note = budgets
-            .as_ref()
-            .map_or_else(|error| *error, |_| "Send two independent requests");
+        let note = budgets.as_ref().map_or_else(
+            |error| *error,
+            |_| "Both requests may use plan limits or incur charges.",
+        );
         let send = Button::new("compare-start")
             .debug_selector(|| "compare-start".into())
             .primary()
@@ -184,6 +188,9 @@ impl Comparison {
                 Self::footer(cx)
                     .child(
                         div()
+                            .id("compare-status")
+                            .role(Role::Status)
+                            .aria_label(note)
                             .flex_1()
                             .min_w_0()
                             .text_color(theme.muted_foreground)
@@ -191,7 +198,8 @@ impl Comparison {
                             .when(budgets.is_err(), |el| {
                                 el.debug_selector(|| "compare-unavailable".into())
                             })
-                            .child(note),
+                            .child(note)
+                            .test_support(),
                     )
                     .child(tabbable_button(send, budgets.is_ok())),
             )
@@ -250,7 +258,7 @@ impl Comparison {
         };
         v_flex()
             .min_w_0()
-            .gap(px(7.))
+            .gap(if compact { px(5.) } else { px(7.) })
             .when(compact, gpui_kit::Styled::w_full)
             .when(!compact, gpui_kit::Styled::flex_1)
             .child(
