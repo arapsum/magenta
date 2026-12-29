@@ -198,6 +198,10 @@ fn export_comparison_refresh_previews() {
         if name == "short" {
             focus_control(&mut cx, handle, "Blind comparison");
             save(&mut cx, handle, "short-comparison-blind-focus");
+            press(&mut cx, handle, "compare-blind");
+            focus_control(&mut cx, handle, "Question for both models");
+            cx.advance_clock(Duration::from_millis(650));
+            save(&mut cx, handle, "short-comparison-blind-on");
             press(&mut cx, handle, "compare-close");
             cx.update_window(handle.into(), |_, w, cx| {
                 view.update(cx, |main, cx| main.open_comparison(QUESTION.into(), w, cx));

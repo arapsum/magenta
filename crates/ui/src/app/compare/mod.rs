@@ -123,6 +123,7 @@ pub(super) struct Comparison {
     question_scroll: ScrollHandle,
     question_focus: FocusHandle,
     reply_focus: [FocusHandle; 2],
+    reply_scope: [FocusHandle; 2],
     narrow_side: usize,
     pub(super) scroll: [ScrollHandle; 2],
     focused_side: Option<usize>,
@@ -391,10 +392,10 @@ impl MainView {
                 .push(cx.subscribe(&picker, |_, _, _: &SelectEvent<Levels>, cx| cx.notify()));
             picker
         });
-        // Remember the last reading position without forcing Both into single-view mode.
-        let reply_focus = [0, 1].map(|side| {
-            let focus = cx.focus_handle().tab_stop(true);
-            subscriptions.push(cx.on_focus(&focus, window, move |main, _, _| {
+        // A resize must keep the active reply, including its Stop and Rerun controls.
+        let reply_scope = [0, 1].map(|side| {
+            let focus = cx.focus_handle().tab_stop(false);
+            subscriptions.push(cx.on_focus_in(&focus, window, move |main, _, _| {
                 if let Some(dialog) = &mut main.comparison {
                     dialog.narrow_side = side;
                 }
@@ -425,7 +426,8 @@ impl MainView {
             setup_focus: cx.focus_handle().tab_stop(true),
             question_scroll: ScrollHandle::new(),
             question_focus: cx.focus_handle().tab_stop(true),
-            reply_focus,
+            reply_scope,
+            reply_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             narrow_side: 0,
             scroll: std::array::from_fn(|_| ScrollHandle::new()),
             focused_side: None,

@@ -124,11 +124,16 @@ fn narrowing_a_comparison_keeps_the_focused_reply(cx: &mut TestAppContext) {
     visual.update(|w, _| w.activate_window());
     click(&mut visual, "compare-start");
     tab_to(&mut visual, "Reply B");
-    visual.update(|w, cx| {
-        w.resize(size(px(368.), px(600.)));
-        w.bounds_changed(cx);
-    });
+    visual.simulate_keystrokes("pagedown");
     visual.run_until_parked();
+    let position = visual.debug_bounds("compare-markdown-1").unwrap().top();
+    resize(&mut visual, 368., 600.);
+    resize(&mut visual, 1080., 720.);
+    assert_eq!(
+        visual.debug_bounds("compare-markdown-1").unwrap().top(),
+        position
+    );
+    resize(&mut visual, 368., 600.);
     assert!(visual.debug_bounds("compare-card-1").is_some());
     let top = visual.debug_bounds("compare-markdown-1").unwrap().top();
     visual.simulate_keystrokes("pagedown");
@@ -158,8 +163,13 @@ fn expanded_question_pages_without_moving_either_reply(cx: &mut TestAppContext) 
     visual.simulate_input(&"How does field order affect the ABI?\n".repeat(24));
     visual.run_until_parked();
     click(&mut visual, "compare-start");
-    click(&mut visual, "compare-toggle-question");
-    tab_to(&mut visual, "Original question");
+    tab_to(&mut visual, "Expand original question");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Original question").focused()),
+        Some(true)
+    );
     let footer = visual.debug_bounds("compare-footer").unwrap();
     let top = visual.debug_bounds("compare-original-text").unwrap().top();
     for key in ["pagedown", "end", "home"] {
@@ -210,5 +220,83 @@ fn tab_keeps_blind_comparison_visible_above_the_footer(cx: &mut TestAppContext) 
     assert!(
         toggle.bottom() <= footer.top(),
         "{toggle:?} overlaps {footer:?}"
+    );
+}
+
+fn resize(visual: &mut VisualTestContext, width: f32, height: f32) {
+    visual.update(|w, cx| {
+        w.resize(size(px(width), px(height)));
+        w.bounds_changed(cx);
+    });
+    visual.run_until_parked();
+    visual.update(gpui_kit::test::TestWindowExt::render_frame);
+}
+
+#[gpui_kit::test]
+fn compact_stop_stays_on_reply_b_after_resizing(cx: &mut TestAppContext) {
+    let ports = connected();
+    let (a, first) = mpsc::unbounded();
+    let (b, second) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(first));
+    ports.streams.lock().push_back(Box::pin(second));
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 1080., 720.);
+    visual.update(|w, _| w.activate_window());
+    click(&mut visual, "compare-start");
+    tab_to(&mut visual, "Reply A");
+    tab_to(&mut visual, "Stop reply B");
+    resize(&mut visual, 368., 600.);
+    assert!(visual.debug_bounds("compare-stop-1").is_some());
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Stop reply B").focused()),
+        Some(true)
+    );
+    assert!(!a.is_closed() && !b.is_closed());
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert!(!a.is_closed() && b.is_closed());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn compact_rerun_stays_on_reply_b_without_sending(cx: &mut TestAppContext) {
+    let ports = connected();
+    long_reply(&ports, "First");
+    long_reply(&ports, "Second");
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 1080., 720.);
+    visual.update(|w, _| w.activate_window());
+    click(&mut visual, "compare-start");
+    tab_to(&mut visual, "Reply A");
+    tab_to(&mut visual, "Rerun reply B");
+    for width in [809., 368., 1080.] {
+        resize(&mut visual, width, 600.);
+        assert!(visual.debug_bounds("compare-rerun-1").is_some());
+        assert_eq!(
+            visual.update(|w, _| w.find_by_label("Rerun reply B").focused()),
+            Some(true)
+        );
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn compact_blind_switch_is_visible_before_tab_and_after_resizing(cx: &mut TestAppContext) {
+    let (mut visual, _) = open_comparison(cx, connected(), 368., 600.);
+    visual.update(|w, _| w.activate_window());
+    let visible = |visual: &mut VisualTestContext| {
+        let toggle = visual.debug_bounds("compare-blind").unwrap();
+        let footer = visual.debug_bounds("compare-footer").unwrap();
+        assert!(
+            toggle.bottom() + px(4.) <= footer.top(),
+            "{toggle:?} overlaps {footer:?}"
+        );
+    };
+    visible(&mut visual);
+    resize(&mut visual, 1080., 720.);
+    tab_to(&mut visual, "Blind comparison");
+    resize(&mut visual, 368., 600.);
+    visible(&mut visual);
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Blind comparison").focused()),
+        Some(true)
     );
 }

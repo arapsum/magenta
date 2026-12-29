@@ -205,9 +205,19 @@ impl Comparison {
             } else {
                 "Expand"
             })
-            .on_click(cx.listener(|main, _, _, cx| {
+            .accessibility_label(if self.question_expanded {
+                "Collapse original question"
+            } else {
+                "Expand original question"
+            })
+            .on_click(cx.listener(|main, event, window, cx| {
                 if let Some(dialog) = &mut main.comparison {
                     dialog.question_expanded = !dialog.question_expanded;
+                    if dialog.question_expanded
+                        && matches!(event, gpui_kit::ClickEvent::Keyboard(_))
+                    {
+                        dialog.question_focus.focus(window, cx);
+                    }
                     cx.notify();
                 }
             }));
@@ -344,6 +354,7 @@ impl Comparison {
             );
         v_flex()
             .id(("compare-card", index))
+            .track_focus(&self.reply_scope[index])
             .debug_selector(move || format!("compare-card-{index}"))
             .flex_1()
             .min_w_0()

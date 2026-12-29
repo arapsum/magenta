@@ -239,7 +239,7 @@ impl Comparison {
         let sections = [
             intro.into_any_element(),
             columns.into_any_element(),
-            self.blind_setting(cx).into_any_element(),
+            self.blind_setting(compact, cx).into_any_element(),
         ];
         let panel = v_flex()
             .id("compare-setup")
@@ -410,20 +410,29 @@ impl Comparison {
                     .debug_selector(move || format!("compare-model-{index}"))
                     .child(model_select),
             )
-            .child(div().mt(px(3.)).font_medium().child("Effort"))
             .child(
-                div()
+                v_flex()
                     .min_w_0()
-                    .w_full()
-                    .debug_selector(move || format!("compare-effort-{index}"))
-                    .child(effort_control),
+                    .gap(px(7.))
+                    .when(compact, |row| row.flex_row().items_center())
+                    .when(!compact, |row| row.mt(px(3.)))
+                    .child(div().flex_none().font_medium().child("Effort"))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .when(compact, gpui_kit::Styled::flex_1)
+                            .when(!compact, gpui_kit::Styled::w_full)
+                            .debug_selector(move || format!("compare-effort-{index}"))
+                            .child(effort_control),
+                    ),
             )
             .into_any_element()
     }
 
-    fn blind_setting(&self, cx: &Context<'_, MainView>) -> impl IntoElement {
+    fn blind_setting(&self, compact: bool, cx: &Context<'_, MainView>) -> impl IntoElement {
         h_flex()
             .items_center()
+            .when(compact, gpui_kit::Styled::items_start)
             .min_w_0()
             .gap(px(12.))
             .px(px(12.))
@@ -447,7 +456,7 @@ impl Comparison {
                     ),
             )
             .child(
-                div().flex_none().debug_selector(|| "compare-blind".into()).child(
+                div().flex_none().when(compact, |toggle| toggle.mt(px(2.))).debug_selector(|| "compare-blind".into()).child(
                     Switch::new("compare-blind")
                         .small()
                         .accessibility_label("Blind comparison")
