@@ -317,7 +317,9 @@ fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
     visual.simulate_input(question);
     click(&mut visual, "compare-start");
     first
-        .unbounded_send(Ok(GenerationEvent::TextDelta("First".into())))
+        .unbounded_send(Ok(GenerationEvent::TextDelta(
+            "```rust\nlet a = 1;\n```".into(),
+        )))
         .unwrap();
     second
         .unbounded_send(Ok(GenerationEvent::TextDelta("Second".into())))
@@ -361,8 +363,9 @@ fn disconnected_reply_explains_recovery_without_hover(cx: &mut TestAppContext) {
 }
 
 fn check_question_copy(visual: &mut VisualTestContext, cx: &TestAppContext, question: &str) {
-    let ready = "Disconnected. Copy the question last. Reconnect, select all in Compare and paste.";
-    let copied = "Disconnected. Question copied. Reconnect, select all in Compare and paste.";
+    let ready = "Disconnected. Copy the question last. Close and reconnect. In Compare, select all and paste.";
+    let copied =
+        "Disconnected. Question copied. Close and reconnect. In Compare, select all and paste.";
     let status = |visual: &mut VisualTestContext, message: &str| {
         visual.update(|w, _| {
             assert_eq!(
@@ -382,6 +385,27 @@ fn check_question_copy(visual: &mut VisualTestContext, cx: &TestAppContext, ques
     status(visual, ready);
     click(visual, "compare-copy-question");
     status(visual, copied);
+    visual.update(|w, cx| w.click(("comparison-copy", 1_usize), cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "Second");
+    status(visual, ready);
+    click(visual, "compare-copy-question");
+    tab_to(visual, "Copy reply B as Markdown");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "Second");
+    status(visual, ready);
+    click(visual, "compare-focus-0");
+    click(visual, "compare-copy-question");
+    tab_to(visual, "Copy code from reply A");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard().unwrap().text().unwrap().trim_end(),
+        "let a = 1;"
+    );
+    status(visual, ready);
+    click(visual, "compare-copy-question");
     visual
         .background_executor
         .advance_clock(std::time::Duration::from_secs(3));

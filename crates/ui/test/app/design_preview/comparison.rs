@@ -284,7 +284,7 @@ fn export_comparison_recovery_previews() {
         if pending {
             first
                 .unbounded_send(Ok(GenerationEvent::TextDelta(
-                    "Confirm the incident owner.".into(),
+                    "```rust\nlet owner = team.on_call();\n```".into(),
                 )))
                 .unwrap();
             second
@@ -327,6 +327,12 @@ fn export_comparison_recovery_previews() {
             save(&mut cx, handle, "short-comparison-copied");
             cx.advance_clock(Duration::from_secs(2));
             save(&mut cx, handle, "short-comparison-copy-reset");
+            press(&mut cx, handle, ("comparison-copy", 1_usize));
+            save(&mut cx, handle, "short-comparison-copy-reply");
+            press(&mut cx, handle, ("compare-focus", 0_usize));
+            press(&mut cx, handle, "compare-copy-question");
+            press(&mut cx, handle, ("comparison-code-a", 0_usize));
+            save(&mut cx, handle, "short-comparison-copy-code");
         }
     }
 }

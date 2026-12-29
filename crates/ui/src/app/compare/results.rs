@@ -1,7 +1,7 @@
 use super::*;
-use crate::components::{tabbable_button, visual::TabbableButton};
+use crate::components::{MessageMarkdown, tabbable_button, visual::TabbableButton};
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{Disableable as _, clipboard::Clipboard};
+use gpui_kit::component::{Disableable as _, text::TextView};
 
 impl Comparison {
     pub(super) fn results(
@@ -378,7 +378,7 @@ impl Comparison {
                                 .debug_selector(move || format!("compare-markdown-{index}"))
                                 .w_full()
                                 .min_w_0()
-                                .child(body.render(cx)),
+                                .child(round.markdown(body, index, cx)),
                         )
                     })
                     .when(
@@ -488,17 +488,7 @@ impl Comparison {
                     ),
             )
             .when(!answer.text.is_empty(), |row| {
-                row.child(
-                    Clipboard::new(("comparison-copy", index))
-                        .value(answer.text.clone())
-                        .tooltip("Copy reply as Markdown")
-                        .when(round.copy_confirmation.is_some(), |copy| {
-                            let view = cx.weak_entity();
-                            copy.on_copied(move |_, _, cx| {
-                                _ = view.update(cx, MainView::clear_question_confirmation);
-                            })
-                        }),
-                )
+                row.child(round.copy_reply_button(index, cx))
             })
             .child(Self::reply_action(round, index, main, cx))
     }
@@ -558,30 +548,117 @@ impl Comparison {
     }
 }
 
-impl MainView {
-    fn copy_comparison_question(&mut self, cx: &mut Context<'_, Self>) {
-        let Some(round) = self.comparison.as_mut().and_then(|d| d.round.as_mut()) else {
-            return;
-        };
-        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-            round.question.to_string(),
-        ));
-        // The round owns the timer. Copying again restarts it and leaving
-        // the results cancels it without observing the system clipboard.
-        round.copy_confirmation = Some(cx.spawn(async move |view, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(2))
-                .await;
-            _ = view.update(cx, Self::clear_question_confirmation);
-        }));
-        cx.notify();
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Target {
+    Question,
+    Reply(usize),
+    Code(usize, usize),
+}
+
+pub(super) struct Confirmation {
+    target: Target,
+    _expiry: gpui_kit::Task<()>,
+}
+
+impl Round {
+    fn copied(&self) -> Option<Target> {
+        self.copy_confirmation.as_ref().map(|copy| copy.target)
     }
 
-    fn clear_question_confirmation(&mut self, cx: &mut Context<'_, Self>) {
-        if let Some(round) = self.comparison.as_mut().and_then(|d| d.round.as_mut())
-            && round.copy_confirmation.take().is_some()
-        {
-            cx.notify();
-        }
+    pub(super) fn copied_question(&self) -> bool {
+        self.copied() == Some(Target::Question)
+    }
+
+    fn copy_reply_button(&self, side: usize, cx: &Context<'_, MainView>) -> TabbableButton {
+        let target = Target::Reply(side);
+        let button = copy_button(
+            ("comparison-copy", side),
+            ["Copy reply A as Markdown", "Copy reply B as Markdown"][side],
+            self.copied() == Some(target),
+        )
+        .on_click(cx.listener(move |main, _, _, cx| {
+            main.copy_comparison(target, |round| round.replies[side].answer.text.clone(), cx);
+        }));
+        tabbable_button(button, true)
+    }
+
+    fn markdown(
+        &self,
+        markdown: &MessageMarkdown,
+        side: usize,
+        cx: &Context<'_, MainView>,
+    ) -> TextView {
+        let main = cx.weak_entity();
+        let copied = self.copied();
+        markdown.render(cx).code_block_actions(move |block, _, _| {
+            let offset = block.span.map_or(0, |span| span.start);
+            let target = Target::Code(side, offset);
+            let view = main.clone();
+            let code = block.code();
+            let button = copy_button(
+                (["comparison-code-a", "comparison-code-b"][side], offset),
+                ["Copy code from reply A", "Copy code from reply B"][side],
+                copied == Some(target),
+            )
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                _ = view.update(cx, |main, cx| {
+                    main.copy_comparison(target, |_| code.to_string(), cx);
+                });
+            });
+            tabbable_button(button, true)
+        })
+    }
+}
+
+fn copy_button(id: (&'static str, usize), label: &'static str, copied: bool) -> Button {
+    Button::new(id)
+        .icon(if copied {
+            IconName::Check
+        } else {
+            IconName::Copy
+        })
+        .ghost()
+        .xsmall()
+        .tooltip(if copied { "Copied" } else { label })
+        .accessibility_label(label)
+}
+
+impl MainView {
+    fn copy_comparison_question(&mut self, cx: &mut Context<'_, Self>) {
+        self.copy_comparison(Target::Question, |round| round.question.to_string(), cx);
+    }
+
+    fn copy_comparison(
+        &mut self,
+        target: Target,
+        text: impl FnOnce(&Round) -> String,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(round) = self
+            .comparison
+            .as_mut()
+            .and_then(|dialog| dialog.round.as_mut())
+        else {
+            return;
+        };
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text(round)));
+        // Replacing the timer also cancels it. A confirmation never
+        // disables a control or needs to read the system clipboard.
+        round.copy_confirmation = Some(Confirmation {
+            target,
+            _expiry: cx.spawn(async move |view, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(2))
+                    .await;
+                _ = view.update(cx, |main, cx| {
+                    if let Some(round) = main.comparison.as_mut().and_then(|d| d.round.as_mut()) {
+                        round.copy_confirmation = None;
+                        cx.notify();
+                    }
+                });
+            }),
+        });
+        cx.notify();
     }
 }
