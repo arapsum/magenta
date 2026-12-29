@@ -98,7 +98,15 @@ fn task_assignments_are_independent_and_keyboard_accessible(cx: &mut TestAppCont
     let (window, _) = setup_files(cx, &ports);
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     create(&mut visual);
-    for (role, model) in [("Planner", "first"), ("Reviewer", "second")] {
+    visual.update(|w, cx| {
+        w.resize(size(px(420.), px(680.)));
+        w.bounds_changed(cx);
+    });
+    visual.run_until_parked();
+    for (role, model, keys) in [
+        ("Planner", "first", "down down enter"),
+        ("Reviewer", "second", "down down down down enter"),
+    ] {
         let label = format!("{role} model and effort, {model} · Medium");
         for _ in 0..40 {
             if visual.update(|w, _| w.find_by_label(&label).focused() == Some(true)) {
@@ -113,14 +121,18 @@ fn task_assignments_are_independent_and_keyboard_accessible(cx: &mut TestAppCont
         );
         visual.simulate_keystrokes("enter");
         visual.run_until_parked();
-        visual.simulate_keystrokes("down down enter");
+        visual.simulate_keystrokes(keys);
         visual.run_until_parked();
-        let changed = format!("{role} model and effort, first · High");
+        let changed = format!("{role} model and effort, {model} · High");
         assert!(
             visual.update(|w, _| w.try_find_by_label(&changed).is_some()),
             "{changed}"
         );
     }
+    visual.update(|w, _| {
+        w.find_by_label("Planner model and effort, first · High");
+        w.find_by_label("Reviewer model and effort, second · High");
+    });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert_eq!(stage(&ports), Stage::NeedsPlan);
 }
