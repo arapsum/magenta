@@ -56,6 +56,7 @@ fn choose_none(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
 fn export_effort_settings_previews() {
     for (theme, name, explicit) in [
         (AppearanceMode::Light, "light", true),
+        (AppearanceMode::Light, "compact", true),
         (AppearanceMode::Dark, "dark", false),
     ] {
         let (mut cx, main, view) = preview_with(theme, (900., 760.), false, |ports| {
@@ -63,8 +64,14 @@ fn export_effort_settings_previews() {
         });
         let settings = open_appearance(&mut cx, main, &view);
         cx.run_until_parked();
-        cx.update_window(settings.into(), |_, w, cx| open_defaults(w, cx))
-            .unwrap();
+        cx.update_window(settings.into(), |_, w, cx| {
+            if name == "compact" {
+                w.resize(size(px(640.), px(480.)));
+                w.bounds_changed(cx);
+            }
+            open_defaults(w, cx);
+        })
+        .unwrap();
         save(&mut cx, settings, &format!("{name}-stale-effort"));
         cx.update_window(settings.into(), |_, w, cx| show_stale_effort(w, cx))
             .unwrap();
