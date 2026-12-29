@@ -145,7 +145,10 @@ fn effort_item(
     let set_mode = mode.clone();
     let set_view = view.clone();
     SettingItem::new(
-        "Effort",
+        match mode {
+            ConversationMode::Chat => "Chat effort",
+            ConversationMode::Agent => "Project effort",
+        },
         SettingField::dropdown(
             options,
             move |cx: &App| {

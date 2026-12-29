@@ -32,13 +32,14 @@ fn open_defaults(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
     window.render_frame(cx);
 }
 
-const LABEL: &str = "Effort: High (unavailable)";
+const CHAT: &str = "Chat effort: High (unavailable)";
+const PROJECT: &str = "Project effort: High (unavailable)";
 
-fn show_stale_effort(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+fn show_stale_effort(label: &str, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
     window.activate_window();
     for _ in 0..26 {
         window.press("tab", cx);
-        if window.find_by_label(LABEL).focused() == Some(true) {
+        if window.find_by_label(label).focused() == Some(true) {
             window.press("enter", cx);
             return;
         }
@@ -73,7 +74,7 @@ fn export_effort_settings_previews() {
         })
         .unwrap();
         save(&mut cx, settings, &format!("{name}-stale-effort"));
-        cx.update_window(settings.into(), |_, w, cx| show_stale_effort(w, cx))
+        cx.update_window(settings.into(), |_, w, cx| show_stale_effort(CHAT, w, cx))
             .unwrap();
         save(&mut cx, settings, &format!("{name}-effort-recovery"));
         cx.update_window(settings.into(), |_, w, cx| choose_none(w, cx))
@@ -99,10 +100,15 @@ fn unavailable_saved_effort_can_be_cleared_for_projects_with_explicit_none(
 fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     let ports = super::super::super::temporary::connected();
     fixed_model(&ports, explicit);
-    if explicit {
+    {
         let mut saved = ports.settings.lock();
-        saved.generation.work = saved.generation.chat.take();
+        saved.generation.work = saved.generation.chat.clone();
     }
+    let (label, remaining) = if explicit {
+        (PROJECT, CHAT)
+    } else {
+        (CHAT, PROJECT)
+    };
     let (main, view) = super::super::super::setup(cx, ports.clone());
     cx.update(crate::theme::init);
     cx.run_until_parked();
@@ -111,7 +117,7 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     visual.run_until_parked();
     visual.update(open_defaults);
     visual.run_until_parked();
-    visual.update(show_stale_effort);
+    visual.update(|w, cx| show_stale_effort(label, w, cx));
     visual.run_until_parked();
     visual.update(choose_none);
     visual.run_until_parked();
@@ -122,8 +128,10 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     visual.run_until_parked();
     visual.update(|w, _| assert_eq!(w.find_by_label("Search...").focused(), Some(true)));
     visual.update(|w, cx| {
-        assert!(w.try_find_by_label(LABEL).is_none());
-        assert!(w.try_find_by_label("Effort: None").is_none());
+        assert!(w.try_find_by_label(label).is_none());
+        assert!(w.try_find_by_label("Chat effort: None").is_none());
+        assert!(w.try_find_by_label("Project effort: None").is_none());
+        w.find_by_label(remaining);
         let active = crate::settings::generation(cx);
         let (scope, other) = if explicit {
             (active.work, active.chat)
@@ -131,7 +139,7 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
             (active.chat, active.work)
         };
         assert_eq!(scope.unwrap().effort, EffortLevel::None);
-        assert!(other.is_none());
+        assert_eq!(other.unwrap().effort, EffortLevel::High);
     });
     let saved = ports
         .saved_settings
@@ -157,7 +165,9 @@ fn check_saved_effort(cx: &mut TestAppContext, explicit: bool) {
     visual.run_until_parked();
     visual.update(|w, cx| {
         assert_eq!(crate::settings::generation(cx), saved);
-        assert!(w.try_find_by_label(LABEL).is_none());
-        assert!(w.try_find_by_label("Effort: None").is_none());
+        assert!(w.try_find_by_label(label).is_none());
+        assert!(w.try_find_by_label("Chat effort: None").is_none());
+        assert!(w.try_find_by_label("Project effort: None").is_none());
+        w.find_by_label(remaining);
     });
 }
