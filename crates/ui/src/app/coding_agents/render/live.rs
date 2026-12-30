@@ -151,6 +151,7 @@ impl Session {
                     )
                     .child(
                         hint(folder.clone(), cx)
+                            .font_family(cx.theme().mono_font_family.clone())
                             .id("agent-folder-path")
                             .role(Role::Group)
                             .aria_label(folder)
@@ -359,6 +360,9 @@ impl Session {
                             .pr(px(10.))
                             .text_size(px(13.))
                             .line_height(px(19.))
+                            .when(!d.question, |v| {
+                                v.font_family(cx.theme().mono_font_family.clone())
+                            })
                             .child(d.detail.clone()),
                     )
                     .vertical_scrollbar(&self.decision_scroll),

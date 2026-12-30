@@ -170,12 +170,26 @@ impl Log {
                                 item.role(Role::Group)
                                     .aria_label(format!("{label}. {title}"))
                             })
+                            .items_start()
                             .gap(px(8.))
                             .min_w_0()
                             .flex_none()
-                            .text_size(px(12.))
-                            .child(div().text_color(color).child(label))
-                            .child(div().min_w_0().flex_1().child(title.clone())),
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .min_w(px(52.))
+                                    .max_w(px(96.))
+                                    .text_size(px(12.))
+                                    .line_height(px(19.))
+                                    .text_color(color)
+                                    .child(label),
+                            )
+                            .child(
+                                render::terminal_text(cx)
+                                    .min_w_0()
+                                    .flex_1()
+                                    .child(title.clone()),
+                            ),
                     );
                 }
             }

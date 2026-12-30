@@ -34,6 +34,14 @@ pub(super) fn button(
         .into_any_element()
 }
 
+// Match the terminal grid's type in reflowable command and output rows.
+pub(super) fn terminal_text(cx: &App) -> gpui_kit::Div {
+    div()
+        .font_family(cx.theme().mono_font_family.clone())
+        .text_size(px(13.))
+        .line_height(px(19.))
+}
+
 fn hint(text: impl Into<SharedString>, cx: &App) -> gpui_kit::Div {
     div()
         .text_size(px(12.))

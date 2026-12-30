@@ -74,7 +74,7 @@ impl Session {
             .p(px(16.))
             .gap(px(10.))
             .child(hint("Live terminal output", cx))
-            .child(div().text_size(px(14.)).line_height(px(22.)).child(text))
+            .child(terminal_text(cx).child(text))
             .into_any_element()
     }
 
