@@ -228,7 +228,7 @@ impl TaskPanel {
                     .when(show_project, |label| {
                         label
                             .debug_selector(|| "task-header-project".into())
-                            .child(self.project_label())
+                            .child(self.project_label.clone())
                     }),
             )
             .children(review)

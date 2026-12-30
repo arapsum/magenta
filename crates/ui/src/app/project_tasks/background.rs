@@ -106,12 +106,7 @@ impl MainView {
         } else {
             panel.selected_task()
         };
-        let name = panel
-            .origin
-            .1
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy();
+        let name = &panel.project_label;
         let label = if panel.run.is_some() && task.is_none() {
             "Task changed"
         } else if task.is_none() {
@@ -273,8 +268,15 @@ impl TaskPanel {
         for version in versions.into_values() {
             self.mark_outdated(Some(version));
         }
-        if self.editing_feedback && self.selected_task().is_some_and(|task| self.outdated(task)) {
-            self.decision_error = Some(Self::STALE_FEEDBACK.into());
+        if self.selected_task().is_some_and(|task| self.outdated(task)) {
+            let message = if self.editing_feedback {
+                Self::STALE_FEEDBACK
+            } else if self.view.page == Page::Detail {
+                "Plan changed. Return to the board to reload."
+            } else {
+                "Plan changed. Reopen project tasks to reload."
+            };
+            self.decision_error = Some(message.into());
         }
     }
 

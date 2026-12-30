@@ -143,7 +143,8 @@ impl TaskPanel {
                                 self.confirmation.is_some()
                                     || (self.busy()
                                         && !(self.editing_feedback
-                                            && (self.accepts_feedback()
+                                            && !self.run_selected()
+                                            && (self.saving.is_none()
                                                 || self.saving_review().is_some()))),
                             )
                             .aria_label(label)

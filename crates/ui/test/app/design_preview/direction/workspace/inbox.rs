@@ -328,6 +328,10 @@ fn compact_inbox_enter_opens_the_identified_project_plan(cx: &mut gpui_kit::Test
         );
         assert_eq!(m.response_runs.inbox_items().len(), 2);
     });
+    visual.update(|w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find("task-detail-project").value(), Some("second/api"));
+    });
     assert!(visual.debug_bounds("task-approve").is_some());
 }
 

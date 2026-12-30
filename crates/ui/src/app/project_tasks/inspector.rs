@@ -57,14 +57,7 @@ impl TaskPanel {
                     .font_family(crate::settings::display_font(cx))
                     .text_size(px(22.))
                     .font_semibold()
-                    .child(
-                        self.origin
-                            .1
-                            .file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .into_owned(),
-                    )
+                    .child(self.project_label.clone())
                     .max_w(px(166.))
                     .truncate(),
             )

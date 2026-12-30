@@ -1,7 +1,7 @@
 use super::*;
 use crate::components::motion;
 use crate::components::visual::{SurfaceLevel, surface};
-use gpui_kit::base::ElementExt as _;
+use gpui_kit::base::{ElementExt as _, TestSupportExt as _};
 
 const INSET: Pixels = px(16.);
 const GAP: Pixels = px(12.);
@@ -58,12 +58,13 @@ impl TaskPanel {
     fn detail_project(&self, width: Pixels) -> impl IntoElement {
         // Keep one shrinkable label while another task runs. The full
         // project name remains available to assistive technology.
-        let name = self.project_label();
+        let name = self.project_label.clone();
         div()
             .id("task-detail-project")
             .debug_selector(|| "task-detail-project".into())
             .role(Role::Label)
             .aria_value(name.clone())
+            .test_support()
             .max_w(width * 0.32)
             .min_w_0()
             .truncate()
@@ -170,7 +171,7 @@ impl TaskPanel {
                     .min_w_0()
                     .truncate()
                     .font_medium()
-                    .child(self.project_label()),
+                    .child(self.project_label.clone()),
             );
         }
         row.when(!back, |row| {
@@ -196,21 +197,13 @@ impl TaskPanel {
         .into_any_element()
     }
 
-    pub(in crate::app::project_tasks) fn project_label(&self) -> String {
-        self.origin
-            .1
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned()
-    }
     fn context_header(
         &self,
         count: usize,
         width: Pixels,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
-        let name = self.project_label();
+        let name = self.project_label.clone();
         h_flex()
             .items_center()
             .h(px(50.))

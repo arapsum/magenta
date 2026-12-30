@@ -300,7 +300,8 @@ impl MainView {
                     items.is_empty()
                         && unavailable_projects.is_empty()
                         && self.pending_plans().next().is_none()
-                        && inbox.loading_plans.is_none(),
+                        && inbox.loading_plans.is_none()
+                        && inbox.plan_errors == 0,
                     |this| this.child(self.empty_review_inbox(cx)),
                 )
                 .when(!unavailable_projects.is_empty(), |this| {
@@ -628,6 +629,7 @@ impl MainView {
         };
         crate::components::visual::empty_state(icon, title, detail, cx)
             .id("review-inbox-empty")
+            .debug_selector(|| "review-inbox-empty".into())
             .role(Role::Status)
             .when(self.storage_ready == StorageState::Failed, |this| {
                 this.child(self.review_discovery_retry(cx))

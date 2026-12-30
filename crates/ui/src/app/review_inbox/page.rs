@@ -128,10 +128,15 @@ impl MainView {
             .as_ref()
             .is_some_and(|i| i.plan_errors > 0)
         {
+            let warning = "Some project plans could not be read. Reopen the inbox to retry.";
             options.push(
                 div()
+                    .id("inbox-plan-error")
+                    .debug_selector(|| "inbox-plan-error".into())
+                    .role(Role::Alert)
+                    .aria_label(warning)
                     .text_color(cx.theme().warning)
-                    .child("Some project plans could not be read. Reopen the inbox to retry.")
+                    .child(warning)
                     .into_any_element(),
             );
         }
@@ -341,13 +346,30 @@ impl MainView {
         let title = task.brief().lines().next().unwrap_or_default().to_owned();
         let revision = task.steps().len() / 3 + 1;
         let label = format!("Task plan · {project} · #{id} · revision {revision}   {title}");
+        let ready = self
+            .review_inbox
+            .as_ref()
+            .is_some_and(|inbox| inbox.loading_plans.is_none());
+        let status = if ready {
+            let task = if compact { "" } else { "Task " };
+            format!("Review plan · {task}#{id} · v{revision}")
+        } else {
+            format!("Checking plan #{id}…")
+        };
         let b = Button::new(("inbox-plan", index))
+            .disabled(!ready)
             .debug_selector(move || format!("inbox-plan-{index}"))
             .tooltip(project.to_string())
             .accessibility_label(label)
             .on_click(cx.listener(move |m, _, w, cx| {
-                m.close_review_inbox(w, cx);
-                m.open_inbox_plan(&root, project_tasks::PlanLink { id, version }, w, cx);
+                if ready
+                    && m.review_inbox
+                        .as_ref()
+                        .is_some_and(|i| i.loading_plans.is_none())
+                {
+                    m.close_review_inbox(w, cx);
+                    m.open_inbox_plan(&root, project_tasks::PlanLink { id, version }, w, cx);
+                }
             }));
         let b = if compact {
             Self::compact_review_row(
@@ -355,8 +377,8 @@ impl MainView {
                 (Glyph::ListTodo, cx.theme().blue),
                 title,
                 project.to_string(),
-                format!("Review plan · #{id} · v{revision}"),
-                true,
+                status,
+                ready,
                 cx,
             )
         } else {
@@ -381,14 +403,10 @@ impl MainView {
                             .truncate()
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(format!("Review plan · Task #{id} · v{revision}")),
-                    ),
+                    .child(div().text_color(cx.theme().muted_foreground).child(status)),
             )
         };
-        tabbable_button(b, true)
+        tabbable_button(b, ready)
             .with_focus(focus)
             .into_any_element()
     }

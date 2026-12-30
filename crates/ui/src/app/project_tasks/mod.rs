@@ -64,6 +64,7 @@ pub(in crate::app) struct PlanLink {
 
 pub(super) struct TaskPanel {
     requested: Option<PlanLink>,
+    project_label: SharedString,
     origin: (u64, PathBuf),
     placement: Placement,
     focus: FocusHandle,
@@ -398,8 +399,16 @@ impl MainView {
                 );
             [planner, reviewer]
         });
+        let peers = self
+            .sidebar
+            .read(cx)
+            .projects()
+            .iter()
+            .map(|p| p.root.as_path());
+        let project_label = crate::components::sidebar::project_suffix(&origin.1, &peers);
         self.project_tasks = Some(TaskPanel {
             requested: None,
+            project_label: project_label.to_string_lossy().into_owned().into(),
             view: BoardView::new(self.board_projects.contains(&origin.1), cx),
             origin,
             placement: Placement::Docked,
