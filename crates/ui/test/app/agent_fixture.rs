@@ -121,6 +121,15 @@ impl MainView {
             .map(|s| s.input.read(cx).value().to_string())
     }
 
+    pub(in crate::app) fn test_terminal_history(&mut self, cx: &mut Context<'_, Self>) {
+        let session = self.coding_agents.current().unwrap();
+        let parser = session.terminal.as_mut().unwrap();
+        for row in 1..=80 {
+            parser.process(format!("\r\n{row:02}  iiiiii  WWWWWW  test case").as_bytes());
+        }
+        cx.notify();
+    }
+
     pub(in crate::app) fn test_agent_output(&self) -> Option<String> {
         let session = self.coding_agents.session()?;
         if let Some(parser) = &session.terminal {

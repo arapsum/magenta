@@ -202,6 +202,18 @@ fn terminal_routes_text_to_the_pty_without_inserting_a_handoff(cx: &mut TestAppC
     visual.simulate_keystrokes("shift-tab");
     visual.run_until_parked();
     visual.update(|window, _| assert!(terminal.is_focused(window)));
+    cx.update(|cx| view.update(cx, MainView::test_terminal_history));
+    visual.run_until_parked();
+    let output =
+        |cx: &TestAppContext| view.read_with(cx, |main, _| main.test_agent_output().unwrap());
+    let latest = output(cx);
+    assert!(latest.contains("80  iiiiii"));
+    visual.simulate_keystrokes("shift-pageup");
+    visual.run_until_parked();
+    assert!(!output(cx).contains("80  iiiiii"));
+    visual.simulate_keystrokes("shift-pagedown");
+    visual.run_until_parked();
+    assert_eq!(output(cx), latest);
     visual.simulate_keystrokes("h i escape enter");
     wait(cx, |cx| {
         view.read_with(cx, |main, _| {

@@ -2,6 +2,7 @@ use super::*;
 use gpui_kit::{ClipboardItem, Hsla, Keystroke, base::ElementExt as _, rgb};
 use magenta_agents::terminal::{Color, Screen};
 
+const HISTORY_HINT: &str = "Shift+Page Up and Shift+Page Down scroll terminal history";
 const LINE: f32 = 18.;
 const CELL: f32 = 8.25;
 
@@ -94,10 +95,18 @@ pub(super) fn key_handler(focus: FocusHandle, cx: &mut Context<'_, MainView>) ->
             };
             if session.chat_view()
                 || session.surface_focus != focus
-                || session.state == State::Exited
                 || session.review.is_some()
                 || session.confirm_end
             {
+                return;
+            }
+            if session.page_history(key) {
+                cx.stop_propagation();
+                window.prevent_default();
+                cx.notify();
+                return;
+            }
+            if session.state == State::Exited {
                 return;
             }
             if key.modifiers.alt && !key.modifiers.control && !key.modifiers.shift && key.key == "g"
@@ -264,6 +273,10 @@ impl Session {
                     })
                     .role(Role::Note)
                     .aria_label(hint.clone())
+                    .aria_description(HISTORY_HINT)
+                    .tooltip(|window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(HISTORY_HINT).build(window, cx)
+                    })
                     .child(hint),
             )
             .when(has_draft, |row| row.child(self.copy_draft()))
@@ -286,6 +299,31 @@ impl Session {
                 },
             ))
             .into_any_element()
+    }
+
+    // Leave plain paging and full-screen programs' keys with the PTY.
+    // Consume both ends of history even when the offset is already clamped.
+    fn page_history(&mut self, key: &Keystroke) -> bool {
+        let mods = key.modifiers;
+        if !mods.shift || mods.control || mods.alt || mods.platform {
+            return false;
+        }
+        let Some(parser) = self.terminal.as_mut() else {
+            return false;
+        };
+        let screen = parser.screen_mut();
+        if screen.alternate_screen() {
+            return false;
+        }
+        let page = usize::from(screen.size().0.get().saturating_sub(1).max(1));
+        let offset = screen.scrollback();
+        let position = match key.key.as_str() {
+            "pageup" => offset + page,
+            "pagedown" => offset.saturating_sub(page),
+            _ => return false,
+        };
+        screen.set_scrollback(position);
+        true
     }
 
     fn terminal_key(&mut self, key: &Keystroke, cx: &App) {
