@@ -98,10 +98,6 @@ impl TaskPanel {
         self.conflicts.contains(&task.version())
     }
 
-    pub(in crate::app) fn inbox_tasks(&self) -> Option<(&std::path::Path, &[ProjectTask])> {
-        Some((&self.origin.1, self.board.as_ref()?.tasks()))
-    }
-
     const fn minimized(&self) -> bool {
         !matches!(self.placement, Placement::Docked)
     }
@@ -282,14 +278,12 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.project_tasks.as_ref().is_some_and(|p| {
-            p.blocks_close(cx) && (p.origin.1 != root || !p.allows(Intent::Select(link.id)))
-        }) {
-            Self::plan_unavailable(
-                "Finish the current task or save your changes first.",
-                window,
-                cx,
-            );
+        if let Some(message) = self
+            .project_tasks
+            .as_ref()
+            .and_then(|p| p.plan_blocker(root, link.id, cx))
+        {
+            Self::plan_unavailable(message, window, cx);
             return;
         }
         if self
@@ -317,6 +311,10 @@ impl MainView {
         }
         if panel.matches_link(link) {
             self.task_intent(Intent::Select(link.id), false, window, cx);
+        } else if panel.can_share(cx) {
+            // Re-read a replacement and check this exact version on completion.
+            panel.requested = Some(link);
+            self.persist_tasks(None, window, cx);
         } else {
             Self::plan_unavailable(
                 "This task has changed. Review the latest saved plan.",
@@ -545,6 +543,7 @@ impl MainView {
                         }
                     }
                     Err(error) => {
+                        panel.requested = None;
                         panel.save_error(error, revision, separate_decision);
                     }
                 }

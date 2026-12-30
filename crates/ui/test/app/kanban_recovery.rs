@@ -460,15 +460,92 @@ fn deleted_plan_offers_copy_and_discard_without_retry(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn decision_conflict_leaves_no_outdated_inbox_item(cx: &mut TestAppContext) {
-    check_external_decision(cx, false);
+    check_external_decision(cx, false, false);
 }
 
 #[gpui_kit::test]
 fn inbox_uses_the_replacement_revision_once(cx: &mut TestAppContext) {
-    check_external_decision(cx, true);
+    check_external_decision(cx, true, false);
 }
 
-fn check_external_decision(cx: &mut TestAppContext, replace: bool) {
+#[gpui_kit::test]
+fn inbox_detects_external_approval_before_submit(cx: &mut TestAppContext) {
+    check_external_decision(cx, false, true);
+}
+
+#[gpui_kit::test]
+fn inbox_detects_external_replacement_before_submit(cx: &mut TestAppContext) {
+    check_external_decision(cx, true, true);
+}
+
+fn external_decision(ports: &TestPorts, root: &Path, replace: bool) -> TaskBoard {
+    let mut board = TaskStore::load(ports, root).unwrap();
+    let task = &board.tasks()[1];
+    let changes = if replace {
+        vec![
+            Step::RequestChanges("External changes".into()),
+            task.steps()[0].clone(),
+            task.steps()[1].clone(),
+        ]
+    } else {
+        vec![Step::Approve]
+    };
+    for step in changes {
+        board = TaskStore::update(
+            ports,
+            root,
+            Change::Append(board.tasks()[1].version(), step),
+        )
+        .unwrap();
+    }
+    board
+}
+
+#[gpui_kit::test]
+fn inbox_rechecks_a_clean_board_and_recovers_from_a_failed_read(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    v.simulate_resize(size(px(420.), px(680.)));
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-menu");
+    v.simulate_keystrokes("down enter");
+    v.run_until_parked();
+    click(&mut v, "kanban-card-2");
+    let root = Path::new("/test-project");
+    let board = external_decision(&ports, root, true);
+    ports.fail_task_load.store(true, Ordering::SeqCst);
+    v.update(|w, cx| view.update(cx, |main, cx| main.open_review_inbox(w, cx)));
+    v.run_until_parked();
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    // An unsuccessful read alone cannot invalidate the editor's version.
+    v.update(|w, cx| {
+        w.render_frame(cx);
+        assert!(
+            !w.find_by_label("Approve plan, task #2, revision 1")
+                .disabled()
+                .unwrap_or(false)
+        );
+    });
+    ports.fail_task_load.store(false, Ordering::SeqCst);
+    v.update(|w, cx| view.update(cx, |main, cx| main.open_review_inbox(w, cx)));
+    v.run_until_parked();
+    click(&mut v, "inbox-plan-0");
+    v.update(|w, cx| {
+        w.render_frame(cx);
+        assert!(
+            w.find_by_label("Approve plan, task #2, revision 2")
+                .visible()
+        );
+    });
+    assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+fn check_external_decision(cx: &mut TestAppContext, replace: bool, before_save: bool) {
     let ports = connected();
     seed(&ports);
     let (sender, stream) = mpsc::unbounded();
@@ -495,30 +572,16 @@ fn check_external_decision(cx: &mut TestAppContext, replace: bool) {
     v.run_until_parked();
 
     let root = Path::new("/test-project");
-    let mut board = TaskStore::load(&*ports, root).unwrap();
-    let task = &board.tasks()[1];
-    let changes = if replace {
-        vec![
-            Step::RequestChanges("External changes".into()),
-            task.steps()[0].clone(),
-            task.steps()[1].clone(),
-        ]
-    } else {
-        vec![Step::Approve]
-    };
-    for step in changes {
-        board = TaskStore::update(
-            &*ports,
-            root,
-            Change::Append(board.tasks()[1].version(), step),
-        )
-        .unwrap();
+    let board = external_decision(&ports, root, replace);
+    if !before_save {
+        click(&mut v, "task-save");
     }
-    click(&mut v, "task-save");
     click(&mut v, "task-stop");
     assert!(sender.is_closed());
-    check_draft(&mut v, false);
-    view.read_with(cx, |main, _| assert!(main.pending_plans().next().is_none()));
+    check_draft(&mut v, before_save);
+    if !before_save {
+        view.read_with(cx, |main, _| assert!(main.pending_plans().next().is_none()));
+    }
     v.update(|w, cx| view.update(cx, |main, cx| main.open_review_inbox(w, cx)));
     v.run_until_parked();
     view.read_with(cx, |main, _| {
@@ -530,9 +593,43 @@ fn check_external_decision(cx: &mut TestAppContext, replace: bool) {
         let want = replace.then(|| board.tasks()[1].version());
         assert_eq!(versions, want.as_slice());
     });
+    if replace {
+        let label = v.update(|w, cx| {
+            w.render_frame(cx);
+            w.find(("inbox-plan", 0_usize)).label().unwrap().to_owned()
+        });
+        if before_save {
+            focus_part(&mut v, &label);
+            v.update(|w, cx| w.press("enter", cx));
+        } else {
+            click(&mut v, "inbox-plan-0");
+        }
+        v.run_until_parked();
+        view.read_with(cx, |main, _| assert!(main.review_inbox.is_none()));
+        check_draft(&mut v, false);
+        assert!(v.debug_bounds("task-error").is_some());
+        assert_eq!(label, "Task plan · test-project · #2 · revision 2   Task 2");
+        click(&mut v, "task-back-board");
+        assert!(v.debug_bounds("task-confirm").is_some());
+        click(&mut v, "task-confirm");
+        v.update(|w, cx| view.update(cx, |main, cx| main.open_review_inbox(w, cx)));
+        v.run_until_parked();
+        click(&mut v, "inbox-plan-0");
+        v.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(
+                w.find_by_label("Approve plan, task #2, revision 2")
+                    .visible()
+            );
+        });
+        assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
+        assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+        return;
+    }
     v.simulate_keystrokes("escape");
     v.run_until_parked();
     check_draft(&mut v, false);
+    assert!(v.debug_bounds("task-error").is_some());
 }
 
 #[gpui_kit::test]

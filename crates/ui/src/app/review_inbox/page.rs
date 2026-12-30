@@ -6,8 +6,12 @@ use magenta_core::project_tasks::{ProjectTask, Stage, TaskVersion};
 
 impl MainView {
     pub(super) fn load_inbox_plans(&mut self, window: &Window, cx: &Context<'_, Self>) {
-        // Read saved plans even when their board is closed. A loaded board
-        // owns its live decisions and is not duplicated in this projection.
+        // Only invalidate decisions that were already visible when this
+        // read began. A newer local write must win over a delayed reply.
+        let mut pending = self
+            .project_tasks
+            .as_ref()
+            .and_then(project_tasks::TaskPanel::inbox_versions);
         let mut roots = self
             .sidebar
             .read(cx)
@@ -26,13 +30,24 @@ impl MainView {
         };
         let store = self.task_store.clone();
         inbox.loading_plans = Some(cx.spawn_in(window, async move |view, w| {
-            let (plans, errors) = w
+            let (plans, errors, obsolete) = w
                 .background_executor()
                 .spawn(async move {
                     let mut plans = Vec::new();
                     let mut errors = 0;
+                    let mut obsolete = None;
                     for root in roots {
                         if let Ok(board) = store.load(&root) {
+                            if pending.as_ref().is_some_and(|(path, _)| path == &root)
+                                && let Some((path, mut versions)) = pending.take()
+                            {
+                                for task in board.tasks() {
+                                    if versions.get(&task.id()) == Some(&task.version()) {
+                                        versions.remove(&task.id());
+                                    }
+                                }
+                                obsolete = Some((path, versions));
+                            }
                             plans.extend(
                                 board
                                     .tasks()
@@ -44,11 +59,15 @@ impl MainView {
                             errors += 1;
                         }
                     }
-                    (plans, errors)
+                    (plans, errors, obsolete)
                 })
                 .await;
             _ = view.update_in(w, |m, _, cx| {
                 if let Some(i) = &mut m.review_inbox {
+                    if let (Some(panel), Some((path, versions))) = (&mut m.project_tasks, obsolete)
+                    {
+                        panel.retire_inbox_versions(&path, versions);
+                    }
                     for (root, task) in &plans {
                         i.track_plan(root, task.id(), cx);
                     }
@@ -320,7 +339,8 @@ impl MainView {
         let version: TaskVersion = task.version();
         let project = project.to_string_lossy();
         let title = task.brief().lines().next().unwrap_or_default().to_owned();
-        let label = format!("Task plan · {project} · #{id}   {title}");
+        let revision = task.steps().len() / 3 + 1;
+        let label = format!("Task plan · {project} · #{id} · revision {revision}   {title}");
         let b = Button::new(("inbox-plan", index))
             .debug_selector(move || format!("inbox-plan-{index}"))
             .tooltip(project.to_string())
@@ -335,7 +355,7 @@ impl MainView {
                 (Glyph::ListTodo, cx.theme().blue),
                 title,
                 project.to_string(),
-                format!("Review plan · Task #{id}"),
+                format!("Review plan · #{id} · v{revision}"),
                 true,
                 cx,
             )
@@ -364,7 +384,7 @@ impl MainView {
                     .child(
                         div()
                             .text_color(cx.theme().muted_foreground)
-                            .child(format!("Review plan · Task #{id}")),
+                            .child(format!("Review plan · Task #{id} · v{revision}")),
                     ),
             )
         };

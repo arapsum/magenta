@@ -241,7 +241,9 @@ fn duplicate_plans_and_permissions_keep_their_origins_across_inbox_layouts(
             assert!(second.is_focused(w), "Permission lost focus at {width}px");
             let mut focused = 0;
             for label in ["first/api", "second/api"] {
-                w.find_by_label(&format!("Task plan · {label} · #4   Add task updates"));
+                w.find_by_label(&format!(
+                    "Task plan · {label} · #4 · revision 2   Add task updates"
+                ));
                 let row = w.find_by_label(&format!(
                     "{TITLE} · {label} · decision-provider · Permission needed"
                 ));
@@ -268,7 +270,7 @@ fn duplicate_plans_and_permissions_keep_their_origins_across_inbox_layouts(
         visual.update(|w, cx| {
             w.render_frame(cx);
             assert_eq!(
-                w.find_by_label("Task plan · second/api · #4   Add task updates")
+                w.find_by_label("Task plan · second/api · #4 · revision 2   Add task updates")
                     .focused(),
                 Some(true),
                 "Plan lost focus at {width}px"

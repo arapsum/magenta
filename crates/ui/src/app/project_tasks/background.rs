@@ -1,6 +1,7 @@
 //! Keep an explicitly started pair working while the owner uses other tabs.
 use super::*;
 use gpui_kit::component::tooltip::Tooltip;
+use std::collections::HashMap;
 
 impl MainView {
     pub(in crate::app) const fn visible_task_board(&self) -> Option<&TaskPanel> {
@@ -221,7 +222,7 @@ impl TaskPanel {
             self.stale_plan = self.selected_task().cloned();
             self.mark_outdated(version);
             let message = if self.editing_feedback {
-                "Plan changed. Copy your feedback before returning to the board."
+                Self::STALE_FEEDBACK
             } else {
                 "Plan changed. Return to the board to reload."
             };
@@ -245,6 +246,52 @@ impl TaskPanel {
         {
             self.conflicts.push(version);
         }
+    }
+
+    pub(in crate::app) fn inbox_tasks(&self) -> Option<(&std::path::Path, &[ProjectTask])> {
+        Some((&self.origin.1, self.board.as_ref()?.tasks()))
+    }
+
+    pub(in crate::app) fn inbox_versions(&self) -> Option<(PathBuf, HashMap<u64, TaskVersion>)> {
+        let (path, tasks) = self.inbox_tasks()?;
+        let versions = tasks
+            .iter()
+            .filter(|task| task.stage() == Stage::NeedsDecision)
+            .map(|task| (task.id(), task.version()))
+            .collect();
+        Some((path.to_owned(), versions))
+    }
+
+    pub(in crate::app) fn retire_inbox_versions(
+        &mut self,
+        path: &std::path::Path,
+        versions: HashMap<u64, TaskVersion>,
+    ) {
+        if self.origin.1 != path || versions.is_empty() {
+            return;
+        }
+        for version in versions.into_values() {
+            self.mark_outdated(Some(version));
+        }
+        if self.editing_feedback && self.selected_task().is_some_and(|task| self.outdated(task)) {
+            self.decision_error = Some(Self::STALE_FEEDBACK.into());
+        }
+    }
+
+    const STALE_FEEDBACK: &'static str =
+        "Plan changed. Copy your feedback before returning to the board.";
+
+    pub(super) fn plan_blocker(
+        &self,
+        root: &std::path::Path,
+        id: u64,
+        cx: &App,
+    ) -> Option<&'static str> {
+        if self.editing_feedback && self.selected_task().is_some_and(|task| self.outdated(task)) {
+            return Some(Self::STALE_FEEDBACK);
+        }
+        (self.blocks_close(cx) && (self.origin.1 != root || !self.allows(Intent::Select(id))))
+            .then_some("Finish the current task or save your changes first.")
     }
 
     pub(in crate::app) fn show_saved_plan(
