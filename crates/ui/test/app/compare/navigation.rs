@@ -401,7 +401,7 @@ fn check_question_copy(visual: &mut VisualTestContext, cx: &TestAppContext, ques
     visual.update(|w, cx| w.press("enter", cx));
     visual.run_until_parked();
     assert_eq!(
-        cx.read_from_clipboard().unwrap().text().unwrap().trim_end(),
+        cx.read_from_clipboard().unwrap().text().unwrap(),
         "let a = 1;"
     );
     status(visual, ready);
@@ -494,11 +494,9 @@ fn select_third_high(visual: &mut VisualTestContext) {
 #[gpui_kit::test]
 fn comparison_code_actions_keep_distinct_names_and_expiring_feedback(cx: &mut TestAppContext) {
     let ports = connected();
-    complete_reply(
-        &ports,
-        "First\n\n```rust\nlet a = 1;\n```\n\nSecond\n\n```rust\nlet b = 2;\n```".into(),
-    );
-    complete_reply(&ports, "Reply B".into());
+    let answer = "π\n\n```rust\nlet a = 1;\n```\n\nSecond\n\n```rust\nlet b = 2;\n```";
+    complete_reply(&ports, answer.into());
+    complete_reply(&ports, answer.replace("let ", "let mut "));
     let (mut visual, _) = open_comparison(cx, ports.clone(), 1100., 900.);
     visual.update(|w, _| w.activate_window());
     click(&mut visual, "compare-start");
@@ -520,10 +518,7 @@ fn comparison_code_actions_keep_distinct_names_and_expiring_feedback(cx: &mut Te
             w.press("enter", cx);
         });
         visual.run_until_parked();
-        assert_eq!(
-            cx.read_from_clipboard().unwrap().text().unwrap().trim_end(),
-            expected
-        );
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), expected);
         check(visual, Some(label));
     };
     let advance = |visual: &VisualTestContext, millis| {
@@ -539,6 +534,9 @@ fn comparison_code_actions_keep_distinct_names_and_expiring_feedback(cx: &mut Te
     visual.simulate_keystrokes("tab");
     visual.run_until_parked();
     copy(&mut visual, second, "let b = 2;");
+    resize(&mut visual, 368., 600.);
+    check(&mut visual, Some(second));
+    resize(&mut visual, 1100., 900.);
     advance(&visual, 600);
     visual.simulate_keystrokes("shift-tab");
     visual.run_until_parked();
@@ -547,5 +545,16 @@ fn comparison_code_actions_keep_distinct_names_and_expiring_feedback(cx: &mut Te
     check(&mut visual, Some(first));
     advance(&visual, 600);
     check(&mut visual, None);
+    tab_to(&mut visual, "Copy reply A as Markdown");
+    visual.update(|w, cx| w.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), answer);
+    for (index, code) in [(1, "let mut a = 1;"), (2, "let mut b = 2;")] {
+        let label = format!("Copy code block {index} from reply B");
+        tab_to(&mut visual, &label);
+        visual.update(|w, cx| w.press("enter", cx));
+        visual.run_until_parked();
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), code);
+    }
     assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 }
