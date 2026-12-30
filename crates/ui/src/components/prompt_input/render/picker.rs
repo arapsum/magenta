@@ -16,9 +16,18 @@ use magenta_core::ModelDescriptor;
 fn confirmation_text(action: String, label: SharedString) -> impl IntoElement {
     let text = gpui_kit::StyledText::new(action);
     let layout = text.layout().clone();
-    div().min_w_0().truncate().child(
+    div().min_w_0().truncate().text_ellipsis_middle().child(
         gpui_kit::InteractiveText::new("model-confirm-text", text).tooltip(move |_, w, cx| {
-            (layout.text() != label.as_ref()).then(|| Tooltip::new(label.clone()).build(w, cx))
+            (layout.text() != label.as_ref()).then(|| {
+                let full = label.clone();
+                Tooltip::element(move |window, _| {
+                    div()
+                        .max_w((visual::content_bounds(window).size.width - px(76.)).min(px(320.)))
+                        .whitespace_normal()
+                        .child(full.clone())
+                })
+                .build(w, cx)
+            })
         }),
     )
 }
@@ -338,6 +347,7 @@ impl PromptComposer {
             .border_t_1()
             .border_color(cx.theme().border)
             .justify_between()
+            .gap(px(8.))
             .child(
                 Button::new("model-cancel")
                     .debug_selector(|| "model-cancel".into())
@@ -356,6 +366,7 @@ impl PromptComposer {
                         .disabled(!valid)
                         .accessibility_label(label.clone())
                         .min_w_0()
+                        .flex_shrink_1()
                         .child(confirmation_text(action, label))
                         .h(px(if tall { 46. } else { 34. }))
                         .on_click(move |_, w, cx| {
@@ -528,7 +539,7 @@ impl PromptComposer {
                                     .w_full()
                                     .overflow_hidden()
                                     .whitespace_nowrap()
-                                    .text_ellipsis()
+                                    .text_ellipsis_middle()
                                     .text_size(px(13.))
                                     .font_medium()
                                     .child(label),

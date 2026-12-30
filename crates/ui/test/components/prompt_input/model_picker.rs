@@ -373,14 +373,20 @@ fn saved_effort_recovers_to_the_only_catalog_default(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn model_confirmation_omits_effort_when_the_model_has_no_effort_control(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
-    for (width, height, efforts) in [(374., 480., vec![EffortLevel::None]), (1180., 800., vec![])] {
+    let long = "local-for-the-development-workspace-small-quantized";
+    for (width, height, name, efforts) in [
+        (344., 480., long, vec![EffortLevel::None]),
+        (374., 480., long, vec![]),
+        (374., 480., "local", vec![EffortLevel::None]),
+        (1180., 800., "local", vec![]),
+    ] {
         let window = cx.open_window(size(px(width), px(height)), PromptComposer::new);
         window
             .update(cx, |composer, window, cx| {
                 composer.set_models(
                     vec![ModelDescriptor {
                         supported_efforts: efforts,
-                        ..model("local", EffortLevel::None)
+                        ..model(name, EffortLevel::None)
                     }],
                     cx,
                 );
@@ -398,7 +404,11 @@ fn model_confirmation_omits_effort_when_the_model_has_no_effort_control(cx: &mut
         assert!(visual.debug_bounds("prompt-model-efforts").is_none());
         visual.update(|w, _| {
             let confirm = w.find("model-confirm");
-            assert_eq!(confirm.label(), Some("Use local"));
+            assert_eq!(confirm.label(), Some(format!("Use {name}").as_str()));
+            let picker = w.find("prompt-model-picker-surface").bounds();
+            let cancel = w.find("model-cancel").bounds();
+            assert!(confirm.bounds().is_contained_within(&picker));
+            assert!(confirm.bounds().left() > cancel.right());
             assert_eq!(confirm.description(), None);
         });
         visual.simulate_keystrokes("ctrl-enter");
