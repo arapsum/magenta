@@ -64,6 +64,7 @@ pub(super) struct TaskPanel {
     origin: (u64, PathBuf),
     placement: Placement,
     focus: FocusHandle,
+    reading: FocusHandle,
     return_focus: Option<FocusHandle>,
     input: Entity<TextareaState>,
     _subscription: Subscription,
@@ -236,6 +237,26 @@ impl TaskPanel {
             && self.revision == self.latest()
     }
 
+    fn dismiss_preview(&mut self, window: &mut Window, cx: &mut Context<'_, MainView>) -> bool {
+        if self.preview.take().is_none() {
+            return false;
+        }
+        self.error = None;
+        self.focus_page(window, cx);
+        cx.notify();
+        true
+    }
+
+    fn cancel_confirmation(&mut self, window: &mut Window, cx: &mut Context<'_, MainView>) {
+        self.confirmation = None;
+        if self.editing_feedback || self.selected.is_none() {
+            self.input.focus_handle(cx).focus(window, cx);
+        } else {
+            self.focus_page(window, cx);
+        }
+        cx.notify();
+    }
+
     fn dirty(&self, cx: &App) -> bool {
         !self.input.read(cx).value().trim().is_empty()
             || self.run.as_ref().is_some_and(AgentRun::unsaved)
@@ -378,6 +399,7 @@ impl MainView {
             origin,
             placement: Placement::Docked,
             focus,
+            reading: cx.focus_handle().tab_stop(true),
             return_focus,
             input,
             _subscription: subscription,
@@ -531,6 +553,12 @@ impl MainView {
         let Some(panel) = self.project_tasks.as_mut() else {
             return;
         };
+        // Cancel returns to the draft. It must not depend on whether a
+        // concurrent review allows closing the entire task panel.
+        if !confirmed && panel.confirmation.is_some() {
+            panel.cancel_confirmation(window, cx);
+            return;
+        }
         // Looking at a running task must never re-select it. select() clears
         // the pending answer and its handoff to the next agent.
         if panel.saving.is_some() || !panel.allows(intent) {
@@ -541,13 +569,8 @@ impl MainView {
         {
             return;
         }
-        let preview = panel.preview.take().is_some();
-        if preview {
-            panel.error = None;
-        }
-        if preview || (panel.confirmation.take().is_some() && !confirmed) {
-            panel.focus_page(window, cx);
-            cx.notify();
+        panel.confirmation = None;
+        if panel.dismiss_preview(window, cx) {
             return;
         }
         let returning = intent == Intent::Board
@@ -631,7 +654,7 @@ impl MainView {
         }
     }
 
-    fn save_task_input(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+    fn save_task_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let Some(panel) = &self.project_tasks else {
             return;
         };
@@ -639,6 +662,9 @@ impl MainView {
         let change = match panel.selected_task() {
             None => Change::Create(text),
             Some(task) if panel.editing_feedback && panel.accepts_feedback() => {
+                // The save replaces the editor and its buttons. Keep Escape
+                // on the panel without reclaiming focus when the write ends.
+                panel.focus.focus(window, cx);
                 Change::Append(task.version(), Step::RequestChanges(text))
             }
             _ => return,

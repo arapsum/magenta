@@ -75,6 +75,7 @@ impl TaskPanel {
         &self,
         compact: bool,
         width: Pixels,
+        full_plan: bool,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let count = self
@@ -127,16 +128,21 @@ impl TaskPanel {
             && self.header_run()
             && let Some(task) = self.running_task()
         {
-            row = row.child(
-                div()
-                    .id("task-running-indicator")
-                    .debug_selector(|| "task-running-indicator".into())
-                    .role(Role::Label)
-                    .aria_value(format!("Running task #{}", task.id()))
-                    .flex_none()
-                    .text_color(cx.theme().info)
-                    .child(format!("Running #{}", task.id())),
-            );
+            row = row
+                .child(
+                    div()
+                        .id("task-running-indicator")
+                        .debug_selector(|| "task-running-indicator".into())
+                        .role(Role::Label)
+                        .aria_value(format!("Running task #{}", task.id()))
+                        .flex_none()
+                        .text_color(cx.theme().info)
+                        .child(format!("Running #{}", task.id())),
+                )
+                .when(full_plan, |row| {
+                    row.child(Self::background_button(cx))
+                        .child(self.stop_button(cx))
+                });
         } else if compact && !back {
             row = row.child(
                 div()

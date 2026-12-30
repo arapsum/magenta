@@ -42,6 +42,53 @@ fn named_button(
 }
 
 impl TaskPanel {
+    pub(super) fn detail_keys(
+        &self,
+        panel: gpui_kit::Stateful<gpui_kit::Div>,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+        if self.selected.is_none() || self.preview.is_some() || self.confirmation.is_some() {
+            return panel;
+        }
+        let focus = self.focus.clone();
+        let reading = self.reading.clone();
+        let scroll = self.scroll.clone();
+        panel.on_key_down(move |event, window, cx| {
+            if focus.is_focused(window) || reading.is_focused(window) {
+                let before = scroll.offset();
+                visual::page_scroll(event, &scroll, cx);
+                if scroll.offset() != before {
+                    window.refresh();
+                }
+            }
+        })
+    }
+
+    pub(super) fn reading_area(
+        &self,
+        area: gpui_kit::Stateful<gpui_kit::Div>,
+        cx: &App,
+    ) -> impl IntoElement {
+        use gpui_kit::base::TestSupportExt as _;
+        use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
+
+        let ring = cx.theme().ring;
+        let scroll = self.scroll.clone();
+        area.role(Role::Group)
+            .aria_label("Task details")
+            .border_1()
+            .border_color(cx.theme().transparent)
+            .focus_visible(move |style| style.border_color(ring))
+            .child(
+                div().absolute().inset_0().child(
+                    Scrollbar::vertical(&scroll)
+                        .id("task-detail-scrollbar")
+                        .mode(ScrollbarMode::Always),
+                ),
+            )
+            .test_support()
+            .track_focus(&self.reading)
+    }
+
     pub(super) fn editor(&self, cx: &App) -> impl IntoElement {
         let label = if self.editing_feedback {
             "What should change?"
@@ -296,6 +343,17 @@ impl TaskPanel {
             .into_any_element()
     }
 
+    pub(super) fn background_button(cx: &Context<'_, MainView>) -> AnyElement {
+        button(
+            "task-minimize",
+            "Run in background",
+            false,
+            true,
+            cx,
+            MainView::minimize_task,
+        )
+    }
+
     pub(super) fn stop_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let name = self.running_task().map_or_else(
             || "Stop".into(),
@@ -411,14 +469,7 @@ impl TaskPanel {
                             .flex_1()
                             .child(status),
                     )
-                    .child(button(
-                        "task-minimize",
-                        "Run in background",
-                        false,
-                        true,
-                        cx,
-                        MainView::minimize_task,
-                    ))
+                    .child(Self::background_button(cx))
                     .child(self.stop_button(cx))
                     .into_any_element();
                 if !self.on_board() && self.accepts_feedback() {

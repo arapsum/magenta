@@ -33,6 +33,10 @@ fn open(visual: &mut VisualTestContext) {
 }
 
 fn seed(ports: &TestPorts) {
+    seed_with_text(ports, "A saved contribution");
+}
+
+fn seed_with_text(ports: &TestPorts, text: &str) {
     let root = Path::new("/test-project");
     let contribution = || Contribution {
         generation: GenerationConfig::new(
@@ -40,7 +44,7 @@ fn seed(ports: &TestPorts) {
             ModelId::new("first"),
             magenta_core::EffortLevel::Medium,
         ),
-        text: "A saved contribution".into(),
+        text: text.into(),
     };
     for count in (0..4).rev() {
         let mut board =
@@ -186,10 +190,27 @@ fn check_detail_header(visual: &mut VisualTestContext, running: bool) {
     }
 }
 
+fn check_task_paging(visual: &mut VisualTestContext) {
+    let button = visual.debug_bounds("task-approve").unwrap();
+    let mut scroll = |key: &str| {
+        visual.simulate_keystrokes(key);
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds("task-approve"), Some(button));
+        visual.debug_bounds("task-brief-title").unwrap().top()
+    };
+    let start = scroll("home");
+    let page = scroll("pagedown");
+    assert!(page < start);
+    let end = scroll("end");
+    assert!(end < page);
+    assert!(scroll("pageup") > end);
+    assert_eq!(scroll("home"), start);
+}
+
 #[gpui_kit::test]
 fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut TestAppContext) {
     let ports = connected();
-    seed(&ports);
+    seed_with_text(&ports, &"Inspect every change.\n\n".repeat(12));
     let (sender, stream) = mpsc::unbounded();
     ports.streams.lock().push_back(Box::pin(stream));
     let (window, _) = setup_files(cx, &ports);
@@ -208,6 +229,7 @@ fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut Test
     visual.simulate_resize(size(px(559.), px(680.)));
     visual.run_until_parked();
     for label in [
+        "Task details",
         "Stop task #3",
         "Request changes, task #2, revision 1",
         "Approve plan, task #2, revision 1",
@@ -224,9 +246,28 @@ fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut Test
             Some(true),
             "{label}"
         );
+        if label == "Task details" {
+            check_task_paging(&mut visual);
+        }
     }
-    visual.simulate_keystrokes("escape");
+    click(&mut visual, "task-feedback");
+    visual.simulate_input("Check status");
     visual.run_until_parked();
+    click(&mut visual, "task-back-board");
+    assert!(visual.debug_bounds("task-confirm").is_some());
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    click(&mut visual, "task-cancel");
+    assert!(visual.debug_bounds("task-confirm").is_none());
+    visual.simulate_input(" and body");
+    visual.run_until_parked();
+    visual.update(|w, _| {
+        let input = w.find_by_label("What should change?");
+        assert_eq!(input.focused(), Some(true));
+        assert_eq!(input.value(), Some("Check status and body"));
+    });
+    click(&mut visual, "task-back-board");
+    click(&mut visual, "task-confirm");
     assert!(visual.debug_bounds("task-kanban").is_some());
     visual.simulate_resize(size(px(1600.), px(900.)));
     visual.run_until_parked();

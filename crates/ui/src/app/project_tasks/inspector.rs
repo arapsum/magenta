@@ -89,14 +89,7 @@ impl TaskPanel {
                         .text_color(cx.theme().muted_foreground)
                         .child(format!("Running task #{number}")),
                 )
-                .child(controls::button(
-                    "task-minimize",
-                    "Run in background",
-                    false,
-                    true,
-                    cx,
-                    MainView::minimize_task,
-                ))
+                .child(Self::background_button(cx))
                 .child(self.stop_button(cx))
             })
             .child(

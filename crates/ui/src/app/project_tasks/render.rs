@@ -71,6 +71,7 @@ impl TaskPanel {
             .debug_selector(|| "project-tasks".into())
             .track_focus(&self.focus)
             .key_context("ProjectTasks")
+            .when(!inspect && !board, |panel| self.detail_keys(panel))
             .on_action(cx.listener(|main, _: &DismissTasks, window, cx| {
                 let intent = if main
                     .project_tasks
@@ -97,7 +98,7 @@ impl TaskPanel {
                 |v| v.child(self.header(compact, cx)),
             )
             .when(show_layout && !heading, |panel| {
-                panel.child(self.layout_bar(compact, width, cx))
+                panel.child(self.layout_bar(compact, width, inspect, cx))
             })
             .child(if inspect && !board {
                 self.plan_inspector(false, cx)
@@ -567,8 +568,13 @@ impl TaskPanel {
                         body.child(self.details(task, cx))
                     }),
             )
-            .vertical_scrollbar(&self.scroll)
-            .into_any_element()
+            .map(|area| {
+                if self.selected.is_some() && self.confirmation.is_none() {
+                    self.reading_area(area, cx).into_any_element()
+                } else {
+                    area.vertical_scrollbar(&self.scroll).into_any_element()
+                }
+            })
     }
 
     fn workflow(cx: &App) -> AnyElement {
@@ -591,6 +597,7 @@ impl TaskPanel {
             .min_w_0()
             .child(
                 div()
+                    .debug_selector(|| "task-brief-title".into())
                     .font_semibold()
                     .text_size(px(16.))
                     .line_height(px(23.))
