@@ -565,17 +565,38 @@ impl TaskPanel {
     }
 }
 
+const TEST_HEADING: &str = "\n## Proposed regression test\n";
+
 fn plan_sections(text: &str) -> Option<(&str, &str)> {
-    let (steps, example) = text.split_once("\n## Proposed regression test\n")?;
-    if example.trim().is_empty() || steps.is_empty() {
-        return None;
+    let (steps, example) = text.split_once(TEST_HEADING)?;
+    (!example.trim().is_empty() && numbered_steps(steps)).then_some((steps, example))
+}
+
+// Compact details use Markdown, which joins adjacent lines into a paragraph.
+// Separate only the structured steps understood by the full plan inspector.
+pub(in crate::app) fn plan_markdown(text: &str) -> std::borrow::Cow<'_, str> {
+    let steps = text
+        .split_once(TEST_HEADING)
+        .map_or(text, |(steps, _)| steps);
+    if !steps.contains('\n') || !numbered_steps(steps) {
+        return text.into();
     }
-    for (i, line) in steps.lines().enumerate() {
-        let (index, body) = line.split_once("    ")?;
-        let (title, detail) = body.split_once(" — ")?;
-        if index.parse::<usize>().ok()? != i + 1 || title.is_empty() || detail.trim().is_empty() {
-            return None;
-        }
-    }
-    Some((steps, example))
+    let mut display = steps.replace('\n', "\n\n");
+    display.push_str(&text[steps.len()..]);
+    display.into()
+}
+
+fn numbered_steps(steps: &str) -> bool {
+    !steps.is_empty()
+        && steps.lines().enumerate().all(|(i, line)| {
+            let Some((index, body)) = line.split_once("    ") else {
+                return false;
+            };
+            let Some((title, detail)) = body.split_once(" — ") else {
+                return false;
+            };
+            index.parse::<usize>().ok() == Some(i + 1)
+                && !title.is_empty()
+                && !detail.trim().is_empty()
+        })
 }

@@ -64,6 +64,7 @@ impl TaskPanel {
             && self.preview.is_none()
             && (width >= px(480.) || board || self.view.page == Page::Detail);
         let wide = width >= px(1260.) && height >= px(790.) && self.wide_board();
+        let heading = wide && board;
         let inspect = wide && self.inspects_revision();
         let panel = v_flex()
             .id("project-tasks")
@@ -90,12 +91,12 @@ impl TaskPanel {
             .bg(cx.theme().background)
             .overflow_hidden()
             .text_size(px(if wide { 16. } else { 13. }))
-            .when(wide && board, |v| v.child(self.board_heading(cx)))
+            .when(heading, |v| v.child(self.board_heading(cx)))
             .when(
                 (!wide && (!board || width < px(480.))) || (!board && !inspect),
                 |v| v.child(self.header(compact, cx)),
             )
-            .when(show_layout && !(wide && board), |panel| {
+            .when(show_layout && !heading, |panel| {
                 panel.child(self.layout_bar(compact, width, cx))
             })
             .child(if inspect && !board {
@@ -105,18 +106,18 @@ impl TaskPanel {
                     v_flex()
                         .flex_1()
                         .min_h_0()
-                        .child(self.board_body(width, cx))
+                        .child(self.board_body(width, heading, cx))
                         .child(self.plan_inspector(true, cx))
                         .into_any_element()
                 } else if self.inspects_revision() && width >= px(480.) {
                     v_flex()
                         .flex_1()
                         .min_h_0()
-                        .child(self.board_body(width, cx))
+                        .child(self.board_body(width, heading, cx))
                         .child(self.plan_summary(cx))
                         .into_any_element()
                 } else {
-                    self.board_body(width, cx)
+                    self.board_body(width, heading, cx)
                 }
             } else {
                 let list = has_tasks

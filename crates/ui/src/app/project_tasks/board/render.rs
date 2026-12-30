@@ -413,11 +413,12 @@ impl TaskPanel {
     pub(in crate::app::project_tasks) fn board_body(
         &self,
         width: Pixels,
+        heading: bool,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let stacked = Self::stacked(width, cx);
         let columns = self.columns();
-        let footer = (self.busy() && !(width >= px(1260.) && self.header_run()))
+        let footer = (self.busy() && !(heading && self.header_run()))
             || self.confirmation.is_some()
             || self.run.as_ref().is_some_and(AgentRun::unsaved);
         let empty = columns.iter().all(Vec::is_empty);

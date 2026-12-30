@@ -2,6 +2,27 @@ use super::*;
 use gpui_kit::test::TestQueryExt as _;
 use magenta_core::project_tasks::{Contribution, Step};
 
+#[test]
+fn kanban_plan_paragraphs_preserve_unstructured_markdown_and_the_test_body() {
+    let first = "01    Read — Check `id`.";
+    let next = "02    Write — Apply **both** changes.";
+    let test = "\n## Proposed regression test\n```js\nx()\ny()\n```";
+    for tail in ["", test] {
+        let input = format!("{first}\n{next}{tail}");
+        assert_eq!(
+            crate::app::project_tasks::plan_markdown(&input),
+            format!("{first}\n\n{next}{tail}")
+        );
+    }
+    for input in [
+        "a\nb",
+        "01    Step — one\n03    Step — three",
+        "```\n01    A — a\n02    B — b\n```",
+    ] {
+        assert_eq!(crate::app::project_tasks::plan_markdown(input), input);
+    }
+}
+
 fn open(visual: &mut VisualTestContext) {
     visual.simulate_keystrokes("f1");
     visual.simulate_input("Kanban");
@@ -207,6 +228,24 @@ fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut Test
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
     assert!(visual.debug_bounds("task-kanban").is_some());
+    visual.simulate_resize(size(px(1600.), px(900.)));
+    visual.run_until_parked();
+    if visual.debug_bounds("project-tasks").unwrap().size.width < px(1260.) {
+        click(&mut visual, "dock-expand");
+    }
+    for height in [900., 789., 790., 680.] {
+        visual.simulate_resize(size(px(1600.), px(height)));
+        visual.run_until_parked();
+        let panel = visual.debug_bounds("project-tasks").unwrap();
+        assert!(panel.size.width >= px(1260.));
+        visual.update(|w, _| {
+            for label in ["Stop task #3", "Run in background"] {
+                let action = w.find_by_label(label);
+                assert!(action.visible(), "{label} at {height}");
+                assert!(action.bounds().is_contained_within(&panel));
+            }
+        });
+    }
     assert!(!sender.is_closed());
     assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
     click(&mut visual, "task-stop");

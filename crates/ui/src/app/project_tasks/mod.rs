@@ -6,6 +6,7 @@ mod controls;
 mod handoff;
 pub(super) use handoff::packet_contents;
 mod inspector;
+pub(super) use inspector::plan_markdown;
 mod render;
 mod run;
 
@@ -141,7 +142,7 @@ impl TaskPanel {
         self.revision = revision.min(self.latest());
         let steps = self.current_steps();
         let plan = match steps.first() {
-            Some(Step::Plan(item)) => Some(MessageMarkdown::new(&item.text, cx)),
+            Some(Step::Plan(item)) => Some(MessageMarkdown::new(&plan_markdown(&item.text), cx)),
             _ => None,
         };
         self.review = match steps.get(1) {
