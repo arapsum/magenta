@@ -101,13 +101,16 @@ impl PromptComposer {
         }
     }
 
-    pub fn focus(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+    pub(crate) fn editor_focus(&self, cx: &App) -> gpui_kit::FocusHandle {
         self.quote_card
             .as_ref()
             .and_then(|card| card.editor.as_ref())
             .unwrap_or(&self.input)
             .focus_handle(cx)
-            .focus(window, cx);
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.editor_focus(cx).focus(window, cx);
     }
 
     pub(crate) fn prompt_selection(&self, cx: &App) -> std::ops::Range<usize> {

@@ -26,12 +26,6 @@ impl TaskPanel {
     }
 
     pub(super) fn board_heading(&self, cx: &Context<'_, MainView>) -> AnyElement {
-        let count = self
-            .board
-            .iter()
-            .flat_map(TaskBoard::tasks)
-            .filter(|t| t.stage() != Stage::Approved)
-            .count();
         h_flex()
             .flex_none()
             .w_full()
@@ -67,8 +61,9 @@ impl TaskPanel {
                     .truncate()
                     .text_color(cx.theme().muted_foreground)
                     .child(format!(
-                        "{} tasks · {count} open plans",
-                        self.board.as_ref().map_or(0, |b| b.tasks().len())
+                        "{} tasks · {}",
+                        self.board.as_ref().map_or(0, |b| b.tasks().len()),
+                        self.open_plan_status()
                     )),
             )
             .child(div().flex_1())

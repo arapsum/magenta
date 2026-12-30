@@ -191,16 +191,22 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if let Some(inbox) = self.review_inbox.take() {
-            // A version change can remove the button that opened Inbox.
-            // Restore the card only if that board is still in this window.
+            // An external decision can remove both the board inspector and
+            // the task link above chat. Never focus a detached control.
             let present = |focus: &FocusHandle| self.focus_handle.contains(focus, window);
-            inbox
-                .return_focus
-                .as_ref()
-                .filter(|focus| inbox.board_fallback.is_none() || present(focus))
-                .or_else(|| inbox.board_fallback.as_ref().filter(|focus| present(focus)))
-                .unwrap_or(&self.focus_handle)
-                .focus(window, cx);
+            let origin = inbox.return_focus.as_ref().unwrap_or(&self.focus_handle);
+            if present(origin) {
+                origin.focus(window, cx);
+            } else if let Some(card) = inbox.board_fallback.filter(present) {
+                card.focus(window, cx);
+            } else {
+                let editor = self.tab.composer.read(cx).editor_focus(cx);
+                if present(&editor) {
+                    editor.focus(window, cx);
+                } else {
+                    self.focus_handle.focus(window, cx);
+                }
+            }
             cx.notify();
         }
     }

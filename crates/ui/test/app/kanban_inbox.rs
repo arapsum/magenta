@@ -258,3 +258,55 @@ fn inbox_retires_the_board_inspector_and_chat_link(cx: &mut TestAppContext) {
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
 }
+
+#[gpui_kit::test]
+fn inbox_returns_to_the_draft_when_the_chat_link_disappears(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    v.simulate_resize(size(px(1600.), px(900.)));
+    let draft = v.update(|w, cx| {
+        view.update(cx, |main, cx| {
+            main.tab.id = Some(magenta_core::ConversationId(1));
+            main.tab.composer.update(cx, |c, cx| {
+                c.insert_prompt("Private draft", w, cx);
+                c.focus(w, cx);
+            });
+        });
+        w.focused(cx).unwrap()
+    });
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-board");
+    v.simulate_keystrokes("right right enter");
+    v.run_until_parked();
+    for _ in 0..64 {
+        if v.update(|w, _| w.find("chat-task-link").focused()) == Some(true) {
+            break;
+        }
+        v.simulate_keystrokes("tab");
+        v.run_until_parked();
+    }
+    v.update(|w, _| assert_eq!(w.find("chat-task-link").focused(), Some(true)));
+    let root = Path::new("/test-project");
+    let board = external_decision(&ports, root, false);
+    v.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-shift-i"
+    } else {
+        "ctrl-shift-i"
+    });
+    v.run_until_parked();
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    assert!(v.debug_bounds("chat-task-link").is_none());
+    v.update(|w, cx| {
+        assert_eq!(
+            view.read(cx).tab.composer.read(cx).prompt_text(cx),
+            "Private draft"
+        );
+        assert!(draft.is_focused(w), "missing keyboard focus in chat");
+    });
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
+}

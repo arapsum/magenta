@@ -88,6 +88,25 @@ impl TaskPanel {
         )
     }
 
+    // Lane counts describe the cards on screen. The open-plan total
+    // describes actual work, which we cannot infer from an old revision.
+    pub(in crate::app::project_tasks) fn open_plan_status(&self) -> String {
+        let mut count = 0;
+        for task in self.board.iter().flat_map(TaskBoard::tasks) {
+            if !self.conflicts.is_empty() && self.outdated(task) {
+                return "Board changed".into();
+            }
+            if task.stage() != Stage::Approved {
+                count += 1;
+            }
+        }
+        if count == 1 {
+            "1 open plan".into()
+        } else {
+            format!("{count} open plans")
+        }
+    }
+
     pub(in crate::app::project_tasks) fn layout_bar(
         &self,
         compact: bool,
@@ -95,14 +114,8 @@ impl TaskPanel {
         full_plan: bool,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
-        let count = self
-            .board
-            .iter()
-            .flat_map(TaskBoard::tasks)
-            .filter(|task| task.stage() != Stage::Approved)
-            .count();
         if self.on_board() && width >= px(480.) {
-            return self.context_header(count, width, cx);
+            return self.context_header(width, cx);
         }
         let back = self.view.page == Page::Detail;
         let mut row = h_flex()
@@ -180,11 +193,7 @@ impl TaskPanel {
                     .flex_none()
                     .text_size(px(12.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(if count == 1 {
-                        "1 open plan".into()
-                    } else {
-                        format!("{count} open plans")
-                    }),
+                    .child(self.open_plan_status()),
             )
         })
         .when(
@@ -197,12 +206,7 @@ impl TaskPanel {
         .into_any_element()
     }
 
-    fn context_header(
-        &self,
-        count: usize,
-        width: Pixels,
-        cx: &Context<'_, MainView>,
-    ) -> AnyElement {
+    fn context_header(&self, width: Pixels, cx: &Context<'_, MainView>) -> AnyElement {
         let name = self.project_label.clone();
         h_flex()
             .items_center()
@@ -224,7 +228,7 @@ impl TaskPanel {
                 v.child(
                     div()
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!("{count} open plans")),
+                        .child(self.open_plan_status()),
                 )
             })
             .when(
