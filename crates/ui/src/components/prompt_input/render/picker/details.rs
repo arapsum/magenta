@@ -157,6 +157,9 @@ fn limit(label: &'static str, tokens: u64, cx: &App) -> impl IntoElement {
     }
     let value = format!("{count} tokens");
     v_flex()
+        .id(label)
+        .role(Role::Label)
+        .aria_value(format!("{label}, {value}"))
         .flex_1()
         .min_w_0()
         .gap(px(1.))
@@ -177,4 +180,5 @@ fn limit(label: &'static str, tokens: u64, cx: &App) -> impl IntoElement {
                 .font_medium()
                 .text_color(cx.theme().foreground),
         )
+        .test_support()
 }

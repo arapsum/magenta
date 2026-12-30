@@ -1,7 +1,9 @@
 use super::*;
 use gpui_kit::{
-    AppContext as _, Focusable as _, Modifiers, ScrollDelta, ScrollEvent, component::Root, point,
-    px, test::TestWindowExt as _,
+    AppContext as _, Focusable as _, Modifiers, ScrollDelta, ScrollEvent,
+    component::Root,
+    point, px,
+    test::{TestQueryExt as _, TestWindowExt as _},
 };
 
 #[cfg(target_os = "macos")]
@@ -300,7 +302,6 @@ fn refresh_requires_a_supported_replacement_for_a_removed_staged_effort(cx: &mut
             visual.simulate_keystrokes("tab");
             visual.run_until_parked();
             visual.update(|w, _| {
-                use gpui_kit::test::TestQueryExt as _;
                 assert_eq!(w.find_by_label("None effort").focused(), Some(true));
             });
             visual.update(|w, cx| w.press("enter", cx));
@@ -504,6 +505,23 @@ fn compact_picker_keeps_effort_selection_inside_the_window(cx: &mut TestAppConte
     let list = visual.debug_bounds("prompt-model-list").unwrap();
     let details = visual.debug_bounds("prompt-model-details").unwrap();
     let limits = visual.debug_bounds("prompt-model-limits").unwrap();
+    visual.update(|w, _| {
+        assert_eq!(
+            w.find_by_label("Model and effort").role(),
+            Some(gpui_kit::Role::Group)
+        );
+        for label in [
+            "Context window, 400,000 tokens",
+            "Max output, 128,000 tokens",
+        ] {
+            assert!(
+                w.find_all_by_role(gpui_kit::Role::Label)
+                    .iter()
+                    .any(|n| n.value() == Some(label)),
+                "{label}"
+            );
+        }
+    });
     let description = visual.debug_bounds("prompt-model-description").unwrap();
     let effort = visual.debug_bounds("effort-max").unwrap();
     assert!(picker.left() >= px(0.) && picker.right() <= px(374.));

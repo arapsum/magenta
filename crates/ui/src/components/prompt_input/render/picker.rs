@@ -4,6 +4,7 @@ use crate::components::{
     prompt_input::state::model_picker::ModelOption, visual::FloatingSurface as _,
 };
 use details::model_identifier;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::{
     Role, StatefulInteractiveElement as _, Styled,
     component::{input::Input, scroll::ScrollableElement as _, tooltip::Tooltip},
@@ -12,6 +13,27 @@ use magenta_core::ModelDescriptor;
 
 const fn has_effort_control(model: &ModelDescriptor) -> bool {
     !matches!(model.available_efforts(), [EffortLevel::None])
+}
+
+fn picker_heading(count: usize, pad: gpui_kit::Pixels, cx: &App) -> impl IntoElement {
+    let noun = if count == 1 { "result" } else { "results" };
+    h_flex()
+        .flex_none()
+        .items_center()
+        .justify_between()
+        .px(pad)
+        .h(px(60.))
+        .child(
+            div()
+                .font_semibold()
+                .text_size(px(20.))
+                .child("Model and effort"),
+        )
+        .child(
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(format!("{count} {noun}    ·    Esc")),
+        )
 }
 
 fn checkmark(cx: &App) -> Icon {
@@ -194,10 +216,12 @@ impl PromptComposer {
         let keyboard = popover.clone();
         let pad = px(if tall { 20. } else { 12. });
         let (search_label, count, list) = self.model_picker_list(view, window, cx);
-        let noun = if count == 1 { "result" } else { "results" };
         let list_height = Self::picker_list_height(tall, preview.is_some(), width, height);
         v_flex()
             .id("prompt-model-picker-surface")
+            // The kit owns the outer dialog. Name its content as one group.
+            .role(Role::Group)
+            .aria_label("Model and effort")
             .debug_selector(|| "prompt-model-picker-surface".into())
             .key_context("PromptModelPicker")
             .on_action(window.listener_for(view, move |composer, &action, w, cx| {
@@ -215,27 +239,7 @@ impl PromptComposer {
             .overflow_hidden()
             .floating_menu(cx)
             .rounded(px(18.))
-            .when(tall, |v| {
-                v.child(
-                    h_flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_between()
-                        .px(pad)
-                        .h(px(60.))
-                        .child(
-                            div()
-                                .font_semibold()
-                                .text_size(px(20.))
-                                .child("Model and effort"),
-                        )
-                        .child(
-                            div()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(format!("{count} {noun}    ·    Esc")),
-                        ),
-                )
-            })
+            .when(tall, |v| v.child(picker_heading(count, pad, cx)))
             .child(
                 div()
                     .debug_selector(|| "prompt-model-search".into())
@@ -274,6 +278,7 @@ impl PromptComposer {
                 )
             })
             .child(self.picker_actions(view, popover, tall, pad, cx))
+            .test_support()
             .map(|panel| motion::menu("model-picker-reveal", panel))
             .into_any_element()
     }
