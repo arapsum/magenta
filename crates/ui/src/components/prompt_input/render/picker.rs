@@ -11,6 +11,18 @@ use gpui_kit::{
 };
 use magenta_core::ModelDescriptor;
 
+// A duplicate tooltip covers the output budget in a short popover.
+// Compare the actual shaped text on hover, including any ellipsis.
+fn confirmation_text(action: String, label: SharedString) -> impl IntoElement {
+    let text = gpui_kit::StyledText::new(action);
+    let layout = text.layout().clone();
+    div().min_w_0().truncate().child(
+        gpui_kit::InteractiveText::new("model-confirm-text", text).tooltip(move |_, w, cx| {
+            (layout.text() != label.as_ref()).then(|| Tooltip::new(label.clone()).build(w, cx))
+        }),
+    )
+}
+
 const fn has_effort_control(model: &ModelDescriptor) -> bool {
     !matches!(model.available_efforts(), [EffortLevel::None])
 }
@@ -343,9 +355,8 @@ impl PromptComposer {
                         .primary()
                         .disabled(!valid)
                         .accessibility_label(label.clone())
-                        .tooltip(label)
                         .min_w_0()
-                        .child(div().min_w_0().truncate().child(action))
+                        .child(confirmation_text(action, label))
                         .h(px(if tall { 46. } else { 34. }))
                         .on_click(move |_, w, cx| {
                             if target.update(cx, Self::confirm_choice).unwrap_or(false) {

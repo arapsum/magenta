@@ -397,7 +397,9 @@ fn model_confirmation_omits_effort_when_the_model_has_no_effort_control(cx: &mut
         visual.run_until_parked();
         assert!(visual.debug_bounds("prompt-model-efforts").is_none());
         visual.update(|w, _| {
-            assert_eq!(w.find("model-confirm").label(), Some("Use local"));
+            let confirm = w.find("model-confirm");
+            assert_eq!(confirm.label(), Some("Use local"));
+            assert_eq!(confirm.description(), None);
         });
         visual.simulate_keystrokes("ctrl-enter");
         visual.run_until_parked();
