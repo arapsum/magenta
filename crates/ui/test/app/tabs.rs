@@ -361,6 +361,16 @@ fn wide_titlebar_shortcuts_share_the_same_dialog_and_dismissal_paths(cx: &mut Te
     visual.run_until_parked();
     let menu = visual.debug_bounds("conversation-tab-menu").unwrap();
     let split = visual.debug_bounds("titlebar-more").unwrap();
+    visual.update(|w, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        let ghost = w.find("titlebar-temporary");
+        assert_eq!(ghost.label(), Some("Temporary chat"));
+        assert!(ghost.description().unwrap().starts_with("Temporary chat ("));
+        assert_eq!(
+            ghost.bounds().size,
+            w.find("titlebar-bookmarks").bounds().size
+        );
+    });
     for (button, panel) in [
         ("titlebar-temporary", "temporary-chat"),
         ("titlebar-bookmarks", "finder-dialog"),

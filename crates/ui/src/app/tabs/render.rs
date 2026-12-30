@@ -205,7 +205,9 @@ impl MainView {
             px(398.)
         };
         if width >= px(1060.) {
-            reserved += px(230.);
+            // Wide chrome and the optional question menu. The ghost
+            // uses the same fixed slot as Bookmarks at every width.
+            reserved += px(120.);
             if !self.show_sidebar(width, cx)
                 && (self.tab.composer.read(cx).workspace_root().is_some()
                     || self.finder_project(cx).is_some())
@@ -227,7 +229,6 @@ impl MainView {
         width: Pixels,
         cx: &Context<'_, Self>,
     ) -> AnyElement {
-        let labels = width >= px(1060.);
         let temporary = if cfg!(target_os = "macos") {
             "Temporary chat (⌘⇧M)"
         } else {
@@ -239,7 +240,7 @@ impl MainView {
             .items_center()
             .gap(px(6.))
             .pr(px(9.))
-            .when(labels && self.has_question_list(cx), |row| {
+            .when(width >= px(1060.) && self.has_question_list(cx), |row| {
                 row.child(Self::question_trigger(cx.entity()))
             })
             .when(
@@ -251,21 +252,11 @@ impl MainView {
                     Button::new("titlebar-temporary")
                         .debug_selector(|| "titlebar-temporary".into())
                         .ghost()
-                        .small()
-                        .h(px(33.))
-                        .rounded(px(8.))
-                        .icon(Icon::new(Glyph::Ghost).size(px(17.)))
+                        .size(px(32.))
+                        .p_0()
+                        .icon(Icon::new(Glyph::Ghost).size(px(18.)))
                         .accessibility_label("Temporary chat")
                         .tooltip(temporary)
-                        .when(labels, |b| {
-                            b.label("Temporary chat")
-                                .px(px(11.))
-                                .bg(cx.theme().button)
-                                .shadow(crate::components::visual::elevation(
-                                    crate::components::visual::Elevation::Control,
-                                    cx,
-                                ))
-                        })
                         .on_click(cx.listener(|main, _, w, cx| main.open_temporary(w, cx))),
                     true,
                 ))
