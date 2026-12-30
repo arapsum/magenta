@@ -247,6 +247,26 @@ impl TaskPanel {
         }
     }
 
+    pub(in crate::app) fn show_saved_plan(
+        &self,
+        root: &std::path::Path,
+        saved: &ProjectTask,
+    ) -> bool {
+        let Some((path, tasks)) = self.inbox_tasks() else {
+            return true;
+        };
+        // A conflict keeps the draft on its original revision. Only a newer
+        // decision from disk may stand in for that stale board entry.
+        path != root
+            || (!self.conflicts.is_empty()
+                && !self.outdated(saved)
+                && tasks.iter().any(|old| {
+                    old.id() == saved.id()
+                        && self.outdated(old)
+                        && old.steps().len() < saved.steps().len()
+                }))
+    }
+
     pub(super) fn save_error(
         &mut self,
         error: BoardError,
@@ -259,10 +279,12 @@ impl TaskPanel {
             self.mark_outdated(revision);
         }
         if decision && let Some(id) = self.selected {
-            self.decision_error = Some(if error == BoardError::Conflict {
-                format!("Task #{id} changed. Your decision wasn’t saved.")
-            } else {
-                format!("Decision on #{id} wasn’t saved. {error}")
+            self.decision_error = Some(match error {
+                BoardError::Conflict => format!("Task #{id} changed. Your decision wasn’t saved."),
+                BoardError::Write => {
+                    format!("Decision #{id} wasn’t saved. Check local storage and retry.")
+                }
+                _ => format!("Decision on #{id} wasn’t saved. {error}"),
             });
             return;
         }

@@ -68,6 +68,8 @@ impl TaskPanel {
             && self.wide_board();
         let heading = wide && board;
         let inspect = wide && self.inspects_revision();
+        let header =
+            !heading && (width < px(480.) || (!board && !inspect) || self.saving_with_run());
         let panel = v_flex()
             .id("project-tasks")
             .debug_selector(|| "project-tasks".into())
@@ -95,12 +97,7 @@ impl TaskPanel {
             .overflow_hidden()
             .text_size(px(if wide { 16. } else { 13. }))
             .when(heading, |v| v.child(self.board_heading(cx)))
-            .when(
-                (!wide && (!board || width < px(480.)))
-                    || (!board && !inspect)
-                    || (self.saving_with_run() && !heading),
-                |v| v.child(self.header(compact, cx)),
-            )
+            .when(header, |v| v.child(self.header(compact, cx)))
             .when(show_layout && !heading, |panel| {
                 panel.child(self.layout_bar(compact, width, inspect, cx))
             })
@@ -562,7 +559,8 @@ impl TaskPanel {
                 v_flex()
                     .w_full()
                     .min_w_0()
-                    .p(px(20.))
+                    .px(px(20.))
+                    .py(px(if self.editing_feedback { 6. } else { 20. }))
                     .gap(px(19.))
                     .when(self.board.is_some() && self.selected.is_none(), |body| {
                         body.child(

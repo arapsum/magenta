@@ -394,8 +394,13 @@ impl TaskPanel {
             |main, window, cx| {
                 if let Some(panel) = &mut main.project_tasks {
                     panel.stop();
-                    if panel.editing_feedback && panel.saving.is_none() {
+                    if panel.editing_feedback
+                        && panel.confirmation.is_none()
+                        && panel.saving.is_none()
+                    {
                         panel.input.focus_handle(cx).focus(window, cx);
+                    } else {
+                        panel.focus.focus(window, cx);
                     }
                     cx.notify();
                 }

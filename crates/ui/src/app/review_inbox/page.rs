@@ -63,28 +63,26 @@ impl MainView {
     pub(in crate::app) fn pending_plans(
         &self,
     ) -> impl Iterator<Item = (&std::path::Path, &ProjectTask)> {
-        let live = self
-            .project_tasks
-            .as_ref()
-            .and_then(project_tasks::TaskPanel::inbox_tasks);
-        live.into_iter()
-            .flat_map(|(root, tasks)| {
+        let panel = self.project_tasks.as_ref();
+        panel
+            .and_then(project_tasks::TaskPanel::inbox_tasks)
+            .into_iter()
+            .flat_map(move |(root, tasks)| {
                 tasks
                     .iter()
-                    .filter(|t| {
-                        t.stage() == Stage::NeedsDecision
-                            && self
-                                .project_tasks
-                                .as_ref()
-                                .is_none_or(|panel| !panel.outdated(t))
+                    .filter(move |task| {
+                        task.stage() == Stage::NeedsDecision
+                            && panel.is_none_or(|p| !p.outdated(task))
                     })
-                    .map(move |t| (root, t))
+                    .map(move |task| (root, task))
             })
             .chain(
                 self.review_inbox
                     .iter()
                     .flat_map(|inbox| &inbox.plans)
-                    .filter(move |(root, _)| live.is_none_or(|(path, _)| path != root))
+                    .filter(move |(root, saved)| {
+                        panel.is_none_or(|p| p.show_saved_plan(root, saved))
+                    })
                     .map(|(root, task)| (root.as_path(), task)),
             )
     }

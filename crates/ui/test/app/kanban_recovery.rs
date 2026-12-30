@@ -53,6 +53,26 @@ fn check_draft(v: &mut VisualTestContext, enabled: bool) {
     });
 }
 
+fn stop_from_keyboard(v: &mut VisualTestContext) {
+    for _ in 0..12 {
+        if v.update(|w, _| w.find_by_label("Stop task #3").focused()) == Some(true) {
+            break;
+        }
+        v.simulate_keystrokes("shift-tab");
+        v.run_until_parked();
+    }
+    v.update(|w, _| assert_eq!(w.find_by_label("Stop task #3").focused(), Some(true)));
+    // GPUI buttons activate when Enter is released.
+    let keystroke = gpui_kit::Keystroke::parse("enter").unwrap();
+    v.simulate_event(gpui_kit::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    v.simulate_event(gpui_kit::KeyUpEvent { keystroke });
+    v.run_until_parked();
+}
+
 fn review_while_editing(cx: &mut TestAppContext, finish: Finish) {
     let ports = connected();
     seed(&ports);
@@ -87,23 +107,7 @@ fn review_while_editing(cx: &mut TestAppContext, finish: Finish) {
                 "{id}"
             );
         }
-        for _ in 0..12 {
-            if v.update(|w, _| w.find_by_label("Stop task #3").focused()) == Some(true) {
-                break;
-            }
-            v.simulate_keystrokes("shift-tab");
-            v.run_until_parked();
-        }
-        v.update(|w, _| assert_eq!(w.find_by_label("Stop task #3").focused(), Some(true)));
-        // GPUI buttons activate when Enter is released.
-        let keystroke = gpui_kit::Keystroke::parse("enter").unwrap();
-        v.simulate_event(gpui_kit::KeyDownEvent {
-            keystroke: keystroke.clone(),
-            is_held: false,
-            prefer_character_input: false,
-        });
-        v.simulate_event(gpui_kit::KeyUpEvent { keystroke });
-        v.run_until_parked();
+        stop_from_keyboard(&mut v);
         assert!(sender.is_closed());
     } else {
         let board = TaskStore::load(&*ports, root).unwrap();
@@ -456,6 +460,15 @@ fn deleted_plan_offers_copy_and_discard_without_retry(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn decision_conflict_leaves_no_outdated_inbox_item(cx: &mut TestAppContext) {
+    check_external_decision(cx, false);
+}
+
+#[gpui_kit::test]
+fn inbox_uses_the_replacement_revision_once(cx: &mut TestAppContext) {
+    check_external_decision(cx, true);
+}
+
+fn check_external_decision(cx: &mut TestAppContext, replace: bool) {
     let ports = connected();
     seed(&ports);
     let (sender, stream) = mpsc::unbounded();
@@ -480,19 +493,78 @@ fn decision_conflict_leaves_no_outdated_inbox_item(cx: &mut TestAppContext) {
     click(&mut v, "task-feedback");
     v.simulate_input("Keep this draft");
     v.run_until_parked();
+
     let root = Path::new("/test-project");
-    let board = TaskStore::load(&*ports, root).unwrap();
-    TaskStore::update(
-        &*ports,
-        root,
-        Change::Append(board.tasks()[1].version(), Step::Approve),
-    )
-    .unwrap();
+    let mut board = TaskStore::load(&*ports, root).unwrap();
+    let task = &board.tasks()[1];
+    let changes = if replace {
+        vec![
+            Step::RequestChanges("External changes".into()),
+            task.steps()[0].clone(),
+            task.steps()[1].clone(),
+        ]
+    } else {
+        vec![Step::Approve]
+    };
+    for step in changes {
+        board = TaskStore::update(
+            &*ports,
+            root,
+            Change::Append(board.tasks()[1].version(), step),
+        )
+        .unwrap();
+    }
     click(&mut v, "task-save");
     click(&mut v, "task-stop");
     assert!(sender.is_closed());
     check_draft(&mut v, false);
+    view.read_with(cx, |main, _| assert!(main.pending_plans().next().is_none()));
+    v.update(|w, cx| view.update(cx, |main, cx| main.open_review_inbox(w, cx)));
+    v.run_until_parked();
     view.read_with(cx, |main, _| {
-        assert!(main.pending_plans().next().is_none());
+        assert!(main.review_inbox.is_some());
+        let versions = main
+            .pending_plans()
+            .map(|(_, p)| p.version())
+            .collect::<Vec<_>>();
+        let want = replace.then(|| board.tasks()[1].version());
+        assert_eq!(versions, want.as_slice());
     });
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    check_draft(&mut v, false);
+}
+
+#[gpui_kit::test]
+fn stopping_during_feedback_confirmation_keeps_escape_in_the_dialog(cx: &mut TestAppContext) {
+    stop_during_confirmation(cx, false);
+}
+
+#[gpui_kit::test]
+fn stopping_during_feedback_confirmation_with_the_keyboard(cx: &mut TestAppContext) {
+    stop_during_confirmation(cx, true);
+}
+
+fn stop_during_confirmation(cx: &mut TestAppContext, keyboard: bool) {
+    let ports = connected();
+    seed(&ports);
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let mut v = open_review(cx, &ports);
+    v.simulate_resize(size(px(420.), px(680.)));
+    v.run_until_parked();
+    click(&mut v, "task-feedback");
+    v.simulate_input("Keep this draft");
+    v.run_until_parked();
+    click(&mut v, "task-cancel-feedback");
+    assert!(v.debug_bounds("task-confirm").is_some());
+    if keyboard {
+        stop_from_keyboard(&mut v);
+    } else {
+        click(&mut v, "task-stop");
+    }
+    assert!(sender.is_closed());
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    check_draft(&mut v, true);
 }
