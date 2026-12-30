@@ -157,7 +157,7 @@ impl TaskPanel {
                         |column, task| column.child(self.toolbar(task, compact, cx)),
                     )
                     .child(self.body(focus, cx))
-                    .when_some(self.error.as_ref(), |column, error| {
+                    .when_some(self.visible_error(), |column, error| {
                         column.child(Self::task_error(error, cx))
                     })
                     .child(self.task_footer(show_list, cx)),

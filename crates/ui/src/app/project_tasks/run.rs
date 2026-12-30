@@ -55,6 +55,10 @@ impl AgentRun {
         matches!(self.answer.status, Status::Interrupted(_))
     }
 
+    pub(super) fn plan_conflict(&self) -> bool {
+        self.planning && self.unsaved() && self.write_error == Some(BoardError::Conflict)
+    }
+
     pub(super) fn pending_review(&self) -> bool {
         !self.planning && self.unsaved()
     }

@@ -319,7 +319,7 @@ impl TaskPanel {
                             .map(|label| {
                                 if let Some(id) = self.saving_review() {
                                     label.child(Self::review_progress(id, cx))
-                                } else if let Some(id) = self.unsaved_review() {
+                                } else if let Some(id) = self.pending_result() {
                                     label.child(format!("Resolve review #{id} first"))
                                 } else if feedback && !self.accepts_feedback() {
                                     label.child("Plan changed")
@@ -336,14 +336,7 @@ impl TaskPanel {
                             self.saving.is_none(),
                             cx,
                             |main, window, cx| {
-                                if let Some(panel) = &mut main.project_tasks {
-                                    panel.editing_feedback = false;
-                                    panel
-                                        .input
-                                        .update(cx, |input, cx| input.set_value("", window, cx));
-                                    panel.focus.focus(window, cx);
-                                    cx.notify();
-                                }
+                                main.task_intent(Intent::DiscardFeedback, false, window, cx);
                             },
                         ))
                     })
@@ -391,7 +384,7 @@ impl TaskPanel {
             |main, window, cx| {
                 if let Some(panel) = &mut main.project_tasks {
                     panel.stop();
-                    if panel.editing_feedback {
+                    if panel.editing_feedback && panel.saving.is_none() {
                         panel.input.focus_handle(cx).focus(window, cx);
                     }
                     cx.notify();
@@ -462,6 +455,27 @@ impl TaskPanel {
         if let Some(id) = self.saving_review() {
             return Self::review_progress(id, cx).into_any_element();
         }
+        if self.saving.is_some()
+            && let Some(run) = self.run.as_ref().filter(|r| r.active())
+        {
+            // A local decision can be waiting for disk while another task streams.
+            return actions()
+                .child(
+                    div()
+                        .id("task-progress")
+                        .role(Role::Status)
+                        .flex_1()
+                        .min_w(px(96.))
+                        .child(format!(
+                            "Saving #{} · Running #{}",
+                            self.selected.unwrap_or_default(),
+                            run.id
+                        )),
+                )
+                .child(Self::background_button(cx))
+                .child(self.stop_button(cx))
+                .into_any_element();
+        }
         if self.saving.is_some() {
             return div()
                 .id("task-progress")
@@ -524,7 +538,7 @@ impl TaskPanel {
                 }
                 return running;
             }
-            if let Some(controls) = self.failed_review_controls(cx) {
+            if let Some(controls) = self.pending_result_controls(cx) {
                 return controls;
             }
             if run.unsaved() {

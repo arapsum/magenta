@@ -115,7 +115,7 @@ impl MainView {
             "Task changed"
         } else if task.is_none() {
             "Task draft"
-        } else if panel.error.is_some() {
+        } else if panel.visible_error().is_some() {
             "Needs attention"
         } else if panel.saving.is_some() {
             "Saving…"
@@ -213,13 +213,12 @@ impl TaskPanel {
         cx: &mut Context<'_, MainView>,
     ) {
         let version = self.selected_task().map(ProjectTask::version);
-        if board
+        if !board
             .tasks()
             .iter()
             .any(|task| Some(task.version()) == version)
         {
-            self.board = Some(board);
-        } else {
+            self.stale_plan = self.selected_task().cloned();
             self.conflict = version;
             let message = if self.editing_feedback {
                 "Plan changed. Copy your feedback before returning to the board."
@@ -228,12 +227,17 @@ impl TaskPanel {
             };
             self.error = Some(message.into());
         }
+        self.board = Some(board);
         self.run = None;
         cx.notify();
     }
 }
 
 impl TaskPanel {
+    pub(super) fn visible_error(&self) -> Option<&String> {
+        self.error.as_ref().or(self.decision_error.as_ref())
+    }
+
     pub(super) fn save_error(
         &mut self,
         error: BoardError,
@@ -243,7 +247,7 @@ impl TaskPanel {
         // A completed review may be queued behind a decision about a
         // different task. Only the attempted write owns this failure.
         if decision && let Some(id) = self.selected {
-            self.error = Some(if error == BoardError::Conflict {
+            self.decision_error = Some(if error == BoardError::Conflict {
                 self.conflict = revision;
                 format!("Task #{id} changed. Your decision wasn’t saved.")
             } else {
@@ -255,7 +259,10 @@ impl TaskPanel {
             run.cancel_handoff();
             run.write_error = Some(error);
         }
-        self.error = Some(match self.unsaved_review() {
+        self.error = Some(match self.pending_result() {
+            Some(id) if self.run.as_ref().is_some_and(AgentRun::plan_conflict) => {
+                format!("Task #{id} changed. Its plan couldn’t be saved.")
+            }
             Some(id) if error == BoardError::Conflict => {
                 format!("Task #{id} changed. Its review couldn’t be saved.")
             }
@@ -264,26 +271,26 @@ impl TaskPanel {
         });
     }
 
-    pub(super) fn unsaved_review(&self) -> Option<u64> {
+    pub(super) fn pending_result(&self) -> Option<u64> {
         self.run
             .as_ref()
-            .filter(|r| r.pending_review())
+            .filter(|r| r.pending_review() || r.plan_conflict())
             .map(|r| r.id)
     }
 
     // A confirmation opened before the background write failed cannot
     // authorise throwing away both the review and an unrelated draft.
-    pub(super) fn resolve_review(
+    pub(super) fn resolve_result(
         &mut self,
         intent: Intent,
         confirmed: bool,
         window: &mut Window,
         cx: &mut Context<'_, MainView>,
     ) -> bool {
-        let Some(id) = self.unsaved_review() else {
+        let Some(id) = self.pending_result() else {
             return false;
         };
-        let discard = Intent::DiscardReview(id);
+        let discard = Intent::DiscardResult(id);
         // Back without a draft only changes the view. Reselecting a
         // card, closing or switching layout can drop the pending run.
         if !self.editing_feedback && !confirmed && intent == Intent::Board {
@@ -293,8 +300,22 @@ impl TaskPanel {
             if self.run.as_ref().is_some_and(|r| r.write_error.is_some()) {
                 self.error = None;
             }
+            // The discarded result may belong to a task removed on disk.
+            // Reload it before offering to start new work on that task.
+            let stale = self.run_selected()
+                && self
+                    .run
+                    .as_ref()
+                    .is_some_and(|run| run.write_error == Some(BoardError::Conflict));
             self.run = None;
-            self.cancel_confirmation(window, cx);
+            if stale {
+                self.view.page = Page::Board;
+                self.confirmation = None;
+                self.focus_board(window, cx);
+                cx.notify();
+            } else {
+                self.cancel_confirmation(window, cx);
+            }
         } else {
             self.confirmation = Some(discard);
             self.focus.focus(window, cx);

@@ -81,10 +81,14 @@ impl TaskPanel {
         if let Some(run) = self.run.as_ref().filter(|r| r.owns(task)) {
             if run.unsaved() {
                 return (
-                    if self.saving.is_some() {
+                    if run.write_error == Some(BoardError::Conflict) {
+                        "Changed · Copy or discard"
+                    } else if self.saving.is_some() {
                         "Saving…"
-                    } else {
+                    } else if run.write_error.is_some() {
                         "Retry save"
+                    } else {
+                        "Waiting to save"
                     }
                     .into(),
                     None,

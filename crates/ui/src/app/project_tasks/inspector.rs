@@ -14,7 +14,7 @@ impl TaskPanel {
             && self.confirmation.is_none()
             && !self.run_selected()
             && (self.saving.is_none() || self.saving_review().is_some())
-            && (self.error.is_none() || self.unsaved_review().is_some())
+            && (self.visible_error().is_none() || self.pending_result().is_some())
             && self
                 .selected_task()
                 .is_some_and(|t| t.stage() == Stage::NeedsDecision)

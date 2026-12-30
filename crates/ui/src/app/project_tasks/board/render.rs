@@ -130,9 +130,9 @@ impl TaskPanel {
         }
         if full_plan && let Some(id) = self.saving_review() {
             row = row.child(Self::review_progress(id, cx));
-        } else if full_plan && let Some(actions) = self.failed_review_controls(cx) {
+        } else if full_plan && let Some(actions) = self.pending_result_controls(cx) {
             row = row
-                .when_some(self.error.as_ref(), |v, error| {
+                .when_some(self.visible_error(), |v, error| {
                     v.child(Self::task_error(error, cx))
                 })
                 .child(actions);
@@ -510,7 +510,7 @@ impl TaskPanel {
                     }),
             })
             .when_some(
-                self.error.as_ref().or(self.view.refresh_error.as_ref()),
+                self.visible_error().or(self.view.refresh_error.as_ref()),
                 |body, error| body.child(Self::task_error(error, cx)),
             )
             .when(footer, |body| body.child(self.task_footer(false, cx)))

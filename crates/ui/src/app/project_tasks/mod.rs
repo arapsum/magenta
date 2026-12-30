@@ -44,7 +44,8 @@ enum Intent {
     Delete,
     New,
     Select(u64),
-    DiscardReview(u64),
+    DiscardResult(u64),
+    DiscardFeedback,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -87,6 +88,9 @@ pub(super) struct TaskPanel {
     preview: Option<handoff::Preview>,
     error: Option<String>,
     conflict: Option<TaskVersion>,
+    // Keep the displayed revision stable without hiding newer Inbox decisions.
+    stale_plan: Option<ProjectTask>,
+    decision_error: Option<String>,
 }
 
 impl TaskPanel {
@@ -112,6 +116,9 @@ impl TaskPanel {
     }
     fn selected_task(&self) -> Option<&ProjectTask> {
         let id = self.selected?;
+        if let Some(plan) = self.stale_plan.as_ref().filter(|task| task.id() == id) {
+            return Some(plan);
+        }
         self.board
             .as_ref()?
             .tasks()
@@ -168,6 +175,8 @@ impl TaskPanel {
         self.preview = None;
         self.editing_feedback = false;
         self.selected = id;
+        self.stale_plan = None;
+        self.decision_error = None;
         self.error = None;
         if !self.run.as_ref().is_some_and(AgentRun::active) {
             self.run = None;
@@ -407,6 +416,8 @@ impl MainView {
             saving: None,
             editing_feedback: false,
             conflict: None,
+            stale_plan: None,
+            decision_error: None,
             confirmation: None,
             preview: None,
             error: None,
@@ -469,6 +480,9 @@ impl MainView {
         let store = self.task_store.clone();
         // A read started before this write cannot supersede its result.
         panel.view.refresh = None;
+        if separate_decision {
+            panel.decision_error = None;
+        }
         panel.error = None;
         let write = cx.spawn_in(window, async move |view, window| {
             let result = window
@@ -550,13 +564,22 @@ impl MainView {
             panel.cancel_confirmation(window, cx);
             return;
         }
+        if intent == Intent::DiscardFeedback {
+            panel.cancel_feedback(confirmed, window, cx);
+            return;
+        }
         // Looking at a running task must never re-select it. select() clears
         // the pending answer and its handoff to the next agent.
         if panel.saving.is_some()
             || !panel.allows(intent)
             || matches!(intent, Intent::Select(id) if !panel.contains_task(id))
-            || panel.resolve_review(intent, confirmed, window, cx)
         {
+            return;
+        }
+        if panel.resolve_result(intent, confirmed, window, cx) {
+            if panel.run.is_none() {
+                self.refresh_task_board(window, cx);
+            }
             return;
         }
         panel.confirmation = None;
@@ -579,7 +602,7 @@ impl MainView {
             return;
         }
         match intent {
-            Intent::DiscardReview(_) => {}
+            Intent::DiscardResult(_) | Intent::DiscardFeedback => {}
             Intent::Close => {
                 let focus = panel.return_focus.clone();
                 self.project_tasks = None;
@@ -593,8 +616,12 @@ impl MainView {
             Intent::Board => {
                 self.board_projects.insert(panel.origin.1.clone());
                 panel.view.page = Page::Board;
-                if confirmed || panel.editing_feedback {
-                    panel.select(panel.selected, window, cx);
+                if confirmed || panel.editing_feedback || panel.stale_plan.is_some() {
+                    panel.select(
+                        panel.selected.filter(|id| panel.contains_task(*id)),
+                        window,
+                        cx,
+                    );
                 } else {
                     panel.focus_board(window, cx);
                 }
@@ -606,30 +633,7 @@ impl MainView {
                 panel.view.page = Page::List;
                 panel.select(panel.view.cursor.or(panel.selected), window, cx);
             }
-            Intent::Select(id) => {
-                if panel.view.page == Page::Board {
-                    let size = window.viewport_size();
-                    if size.width >= px(1430.)
-                        && size.height >= px(790.)
-                        && panel
-                            .board
-                            .iter()
-                            .flat_map(TaskBoard::tasks)
-                            .any(|t| t.id() == id && t.stage() == Stage::NeedsDecision)
-                    {
-                        panel.view.inspect = true;
-                        panel.select(Some(id), window, cx);
-                        return;
-                    }
-                    panel.view.page = Page::Detail;
-                    if panel.selected == Some(id) {
-                        panel.focus.focus(window, cx);
-                        cx.notify();
-                        return;
-                    }
-                }
-                panel.select(Some(id), window, cx);
-            }
+            Intent::Select(id) => panel.open_card(id, window, cx),
             Intent::New => {
                 if panel.view.page == Page::Board {
                     panel.view.page = Page::Detail;

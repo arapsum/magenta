@@ -58,7 +58,7 @@ fn review_while_editing(cx: &mut TestAppContext, finish: Finish) {
     seed(&ports);
     let (sender, stream) = mpsc::unbounded();
     ports.streams.lock().push_back(Box::pin(stream));
-    let (window, _) = setup_files(cx, &ports);
+    let (window, view) = setup_files(cx, &ports);
     let mut v = VisualTestContext::from_window(window.into(), cx);
     v.simulate_resize(size(px(420.), px(680.)));
     v.run_until_parked();
@@ -130,6 +130,15 @@ fn review_while_editing(cx: &mut TestAppContext, finish: Finish) {
         v.run_until_parked();
         assert!(v.debug_bounds("task-error").is_some());
         check_draft(&mut v, false);
+        if finish == Finish::DraftChanged {
+            view.read_with(cx, |main, _| {
+                let pending = main
+                    .pending_plans()
+                    .map(|(_, t)| t.id())
+                    .collect::<Vec<_>>();
+                assert_eq!(pending, [3]);
+            });
+        }
         recover(&mut v, &ports, finish);
     }
     assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
@@ -182,7 +191,7 @@ fn recover(v: &mut VisualTestContext, ports: &TestPorts, finish: Finish) {
         Finish::DraftChanged => {
             click(v, "task-save");
             check_draft(v, false);
-            click(v, "task-cancel-feedback");
+            discard_feedback(v);
             assert!(v.update(|w, _| w.find("task-approve").disabled().unwrap_or(false)));
         }
         Finish::Stop => unreachable!(),
@@ -317,7 +326,18 @@ fn open_review(cx: &mut TestAppContext, ports: &Arc<TestPorts>) -> VisualTestCon
 }
 
 fn cancel_and_reselect(v: &mut VisualTestContext) {
-    click(v, "task-cancel-feedback");
+    click(v, "task-discard-review");
+    let keep = v.debug_bounds("task-cancel").unwrap().center();
+    // A second click in the same spot must not erase the restored draft.
+    for _ in 0..2 {
+        v.simulate_click(keep, gpui_kit::Modifiers::default());
+        v.run_until_parked();
+    }
+    if v.debug_bounds("task-confirm").is_some() {
+        click(v, "task-cancel");
+    }
+    check_draft(v, false);
+    discard_feedback(v);
     click(v, "task-back-board");
     click(v, "task-close");
     assert!(v.debug_bounds("task-confirm-review").is_some());
@@ -333,4 +353,93 @@ fn cancel_and_reselect(v: &mut VisualTestContext) {
         click(v, "task-cancel");
         assert!(v.debug_bounds("task-retry-save").is_some());
     }
+}
+
+fn discard_feedback(v: &mut VisualTestContext) {
+    click(v, "task-cancel-feedback");
+    assert!(v.debug_bounds("task-confirm-review").is_none());
+    click(v, "task-confirm");
+}
+
+#[gpui_kit::test]
+fn successful_review_keeps_a_failed_feedback_save_visible(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let mut v = open_review(cx, &ports);
+    click(&mut v, "task-feedback");
+    v.simulate_input("Keep this draft");
+    v.run_until_parked();
+    ports.fail_task_save.store(true, Ordering::SeqCst);
+    click(&mut v, "task-save");
+    assert!(v.debug_bounds("task-error").is_some());
+    ports.fail_task_save.store(false, Ordering::SeqCst);
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Ready to review".into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    v.run_until_parked();
+    assert!(v.debug_bounds("task-error").is_some());
+    assert_eq!(
+        TaskStore::load(&*ports, Path::new("/test-project"))
+            .unwrap()
+            .tasks()[2]
+            .stage(),
+        Stage::NeedsDecision
+    );
+    click(&mut v, "task-save");
+    assert!(v.debug_bounds("task-error").is_none());
+    assert_eq!(
+        TaskStore::load(&*ports, Path::new("/test-project"))
+            .unwrap()
+            .tasks()[1]
+            .stage(),
+        Stage::NeedsPlan
+    );
+}
+
+#[gpui_kit::test]
+fn deleted_plan_offers_copy_and_discard_without_retry(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, _) = setup_files(cx, &ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    v.simulate_resize(size(px(420.), px(680.)));
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-menu");
+    v.simulate_keystrokes("down enter");
+    v.run_until_parked();
+    click(&mut v, "kanban-card-4");
+    click(&mut v, "task-run");
+    let root = Path::new("/test-project");
+    let board = TaskStore::load(&*ports, root).unwrap();
+    TaskStore::update(&*ports, root, Change::Delete(board.tasks()[3].version())).unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Draft plan".into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    v.run_until_parked();
+    assert!(v.debug_bounds("task-error").is_some());
+    assert!(v.debug_bounds("task-retry-save").is_none());
+    v.update(|w, _| assert!(w.find_by_label("Copy unsaved plan #4").visible()));
+    click(&mut v, "task-discard-review");
+    click(&mut v, "task-confirm");
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+    assert!(v.debug_bounds("task-kanban").is_some());
+    assert!(v.debug_bounds("kanban-card-4").is_none());
+    assert_eq!(TaskStore::load(&*ports, root).unwrap().tasks().len(), 3);
 }

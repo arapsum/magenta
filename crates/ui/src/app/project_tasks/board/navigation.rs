@@ -1,6 +1,36 @@
 use super::*;
 
 impl TaskPanel {
+    pub(in crate::app::project_tasks) fn open_card(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
+    ) {
+        if self.view.page == Page::Board {
+            let size = window.viewport_size();
+            if size.width >= px(1430.)
+                && size.height >= px(790.)
+                && self
+                    .board
+                    .iter()
+                    .flat_map(TaskBoard::tasks)
+                    .any(|t| t.id() == id && t.stage() == Stage::NeedsDecision)
+            {
+                self.view.inspect = true;
+                self.select(Some(id), window, cx);
+                return;
+            }
+            self.view.page = Page::Detail;
+            if self.selected == Some(id) {
+                self.focus.focus(window, cx);
+                cx.notify();
+                return;
+            }
+        }
+        self.select(Some(id), window, cx);
+    }
+
     pub(in crate::app) fn focus_page(&self, window: &mut Window, cx: &mut App) {
         if self.on_board() && self.view.cursor.is_some() {
             self.view.focus.focus(window, cx);

@@ -20,13 +20,39 @@ impl TaskPanel {
             .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
     }
 
+    pub(super) fn cancel_feedback(
+        &mut self,
+        confirmed: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
+    ) {
+        if !self.editing_feedback || self.saving.is_some() {
+            return;
+        }
+        if !confirmed && !self.input.read(cx).value().is_empty() {
+            self.confirmation = Some(Intent::DiscardFeedback);
+        } else if !confirmed || self.confirmation == Some(Intent::DiscardFeedback) {
+            self.confirmation = None;
+            self.editing_feedback = false;
+            self.decision_error = None;
+            self.input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn confirmation(&self, intent: Intent, cx: &Context<'_, MainView>) -> AnyElement {
+        let plan = self.run.as_ref().is_some_and(AgentRun::plan_conflict);
         let (message, label) = match intent {
             Intent::Delete => (
                 "Delete this task and all its revisions?".to_owned(),
                 "Delete task",
             ),
-            Intent::DiscardReview(id) => (
+            Intent::DiscardResult(id) if plan => {
+                (format!("Discard unsaved plan #{id}?"), "Discard plan")
+            }
+            Intent::DiscardResult(id) => (
                 if self.editing_feedback {
                     format!("Discard unsaved review #{id}? Your feedback stays open.")
                 } else {
@@ -45,13 +71,18 @@ impl TaskPanel {
             _ => ("Discard unsaved work on this task?".to_owned(), "Discard"),
         };
         actions()
-            .when(matches!(intent, Intent::DiscardReview(_)), |v| {
+            .when(matches!(intent, Intent::DiscardResult(_)), |v| {
                 v.debug_selector(|| "task-confirm-review".into())
             })
             .child(div().flex_1().min_w(px(140.)).child(message))
             .child(button(
                 "task-cancel",
-                "Cancel",
+                match intent {
+                    Intent::DiscardResult(_) if plan => "Keep plan",
+                    Intent::DiscardResult(_) => "Keep review",
+                    Intent::DiscardFeedback => "Keep feedback",
+                    _ => "Cancel",
+                },
                 false,
                 true,
                 cx,
@@ -86,13 +117,19 @@ impl TaskPanel {
                     .into_any_element(),
             );
         }
-        self.failed_review_controls(cx)
+        self.pending_result_controls(cx)
     }
 
-    pub(super) fn failed_review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
-        let id = self.unsaved_review()?;
+    pub(super) fn pending_result_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
+        let id = self.pending_result()?;
         let view = cx.weak_entity();
-        let error = self.run.as_ref()?.write_error;
+        let run = self.run.as_ref()?;
+        let error = run.write_error;
+        let (title, kind) = if run.plan_conflict() {
+            ("Plan", "plan")
+        } else {
+            ("Review", "review")
+        };
         let retry = if error.is_some() { "Retry" } else { "Save" };
         Some(
             h_flex()
@@ -101,7 +138,7 @@ impl TaskPanel {
                     div()
                         .font_medium()
                         .text_size(px(13.))
-                        .child(format!("Review #{id}")),
+                        .child(format!("{title} #{id}")),
                 )
                 .child(
                     gpui_kit::component::clipboard::Clipboard::new("copy-other-review")
@@ -109,7 +146,7 @@ impl TaskPanel {
                             view.read_with(cx, |main, _| {
                                 main.project_tasks
                                     .as_ref()
-                                    .filter(|panel| panel.unsaved_review() == Some(id))
+                                    .filter(|panel| panel.pending_result() == Some(id))
                                     .and_then(|panel| panel.run.as_ref())
                                     .map(|run| SharedString::from(run.answer.text.clone()))
                             })
@@ -117,8 +154,8 @@ impl TaskPanel {
                             .flatten()
                             .unwrap_or_default()
                         })
-                        .accessibility_label(format!("Copy unsaved review #{id}"))
-                        .tooltip(format!("Copy unsaved review #{id}")),
+                        .accessibility_label(format!("Copy unsaved {kind} #{id}"))
+                        .tooltip(format!("Copy unsaved {kind} #{id}")),
                 )
                 .when(error != Some(BoardError::Conflict), |row| {
                     row.child(named_button(
@@ -145,12 +182,12 @@ impl TaskPanel {
                 .child(named_button(
                     "task-discard-review",
                     "Discard…",
-                    format!("Discard review #{id}").into(),
+                    format!("Discard {kind} #{id}").into(),
                     false,
                     true,
                     cx,
                     move |main, window, cx| {
-                        main.task_intent(Intent::DiscardReview(id), false, window, cx);
+                        main.task_intent(Intent::DiscardResult(id), false, window, cx);
                     },
                 ))
                 .into_any_element(),
