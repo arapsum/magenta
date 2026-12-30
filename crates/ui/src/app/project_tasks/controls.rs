@@ -14,11 +14,24 @@ pub(super) fn button(
     cx: &Context<'_, MainView>,
     action: impl Fn(&mut MainView, &mut Window, &mut Context<'_, MainView>) + 'static,
 ) -> AnyElement {
+    named_button(id, label, label.into(), primary, enabled, cx, action)
+}
+
+fn named_button(
+    id: &'static str,
+    label: &'static str,
+    name: SharedString,
+    primary: bool,
+    enabled: bool,
+    cx: &Context<'_, MainView>,
+    action: impl Fn(&mut MainView, &mut Window, &mut Context<'_, MainView>) + 'static,
+) -> AnyElement {
     let button = Button::new(id)
         .small()
         .label(label)
         .debug_selector(move || id.into())
         .accessibility_id(id)
+        .accessibility_label(name)
         .when(primary, Button::primary)
         .when(!primary, Button::outline)
         .disabled(!enabled)
@@ -283,11 +296,42 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn decision(cx: &Context<'_, MainView>) -> AnyElement {
+    pub(super) fn stop_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        let name = self.running_task().map_or_else(
+            || "Stop".into(),
+            |t| format!("Stop task #{}", t.id()).into(),
+        );
+        named_button("task-stop", "Stop", name, false, true, cx, |main, _, cx| {
+            if let Some(panel) = &mut main.project_tasks {
+                panel.stop();
+                cx.notify();
+            }
+        })
+    }
+
+    pub(super) fn decision_label(&self, action: &'static str) -> SharedString {
+        self.selected.map_or_else(
+            || action.into(),
+            |id| format!("{action}, task #{id}, revision {}", self.revision + 1).into(),
+        )
+    }
+
+    fn decision(&self, cx: &Context<'_, MainView>) -> AnyElement {
         actions()
-            .child(button(
+            .when_some(self.selected.filter(|_| self.header_run()), |row, id| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_medium()
+                        .child(format!("#{id}")),
+                )
+            })
+            .child(named_button(
                 "task-feedback",
                 "Request changes",
+                self.decision_label("Request changes"),
                 false,
                 true,
                 cx,
@@ -299,9 +343,10 @@ impl TaskPanel {
                     }
                 },
             ))
-            .child(button(
+            .child(named_button(
                 "task-approve",
                 "Approve plan",
+                self.decision_label("Approve plan"),
                 true,
                 true,
                 cx,
@@ -374,25 +419,13 @@ impl TaskPanel {
                         cx,
                         MainView::minimize_task,
                     ))
-                    .child(button(
-                        "task-stop",
-                        "Stop",
-                        false,
-                        true,
-                        cx,
-                        |main, _, cx| {
-                            if let Some(panel) = &mut main.project_tasks {
-                                panel.stop();
-                                cx.notify();
-                            }
-                        },
-                    ))
+                    .child(self.stop_button(cx))
                     .into_any_element();
                 if !self.on_board() && self.accepts_feedback() {
                     return v_flex()
                         .gap(px(8.))
                         .child(running)
-                        .child(Self::decision(cx))
+                        .child(self.decision(cx))
                         .into_any_element();
                 }
                 return running;
@@ -430,7 +463,7 @@ impl TaskPanel {
         match task.stage() {
             Stage::NeedsPlan | Stage::NeedsReview => self.launch(task, cx),
             Stage::NeedsDecision if self.editing_feedback => self.save_input(cx),
-            Stage::NeedsDecision => Self::decision(cx),
+            Stage::NeedsDecision => self.decision(cx),
             Stage::Approved => Self::approved(cx),
         }
     }

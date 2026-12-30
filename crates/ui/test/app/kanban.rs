@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::test::TestQueryExt as _;
 use magenta_core::project_tasks::{Contribution, Step};
 
 fn open(visual: &mut VisualTestContext) {
@@ -129,19 +130,8 @@ fn kanban_expands_from_the_last_stage_without_clipping_the_first(cx: &mut TestAp
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
 }
 
-#[gpui_kit::test]
-fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppContext) {
-    let ports = connected();
-    seed(&ports);
-    let (window, _) = setup_files(cx, &ports);
-    let mut visual = VisualTestContext::from_window(window.into(), cx);
-    visual.simulate_resize(size(px(1280.), px(830.)));
-    visual.run_until_parked();
-    open(&mut visual);
-    click(&mut visual, "task-board");
-    click(&mut visual, "kanban-later");
-    click(&mut visual, "kanban-card-2");
-    for width in [559., 560., 717., 779., 780.] {
+fn check_detail_header(visual: &mut VisualTestContext, running: bool) {
+    for width in [560., 559., 420., 344., 559., 560., 717., 833., 834.] {
         visual.simulate_resize(size(px(width), px(680.)));
         visual.run_until_parked();
         let back = visual.debug_bounds("task-back-board").unwrap();
@@ -154,8 +144,88 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
         .filter_map(|id| visual.debug_bounds(id))
         .collect::<Vec<_>>();
         assert_eq!(names.len(), 1, "project labels at {width} px");
-        assert!(names[0].left() >= back.right() && names[0].right() <= px(width));
+        let panel = visual.debug_bounds("project-tasks").unwrap();
+        assert!(names[0].left() >= back.right() && names[0].size.width > px(0.));
+        assert!(names[0].right() <= panel.right());
+        let run = visual.debug_bounds("task-running-indicator");
+        assert_eq!(run.is_some(), running);
+        if let Some(status) = run {
+            assert!(status.left() >= names[0].right());
+            assert!(status.right() <= panel.right());
+            visual.update(|w, _| {
+                for label in [
+                    "Stop task #3",
+                    "Request changes, task #2, revision 1",
+                    "Approve plan, task #2, revision 1",
+                ] {
+                    w.find_by_label(label);
+                }
+            });
+        }
     }
+}
+
+#[gpui_kit::test]
+fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    open(&mut visual);
+    click(&mut visual, "task-menu");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    click(&mut visual, "kanban-card-3");
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-back-board");
+    click(&mut visual, "kanban-card-2");
+    check_detail_header(&mut visual, true);
+    visual.simulate_resize(size(px(559.), px(680.)));
+    visual.run_until_parked();
+    for label in [
+        "Stop task #3",
+        "Request changes, task #2, revision 1",
+        "Approve plan, task #2, revision 1",
+    ] {
+        for _ in 0..24 {
+            if visual.update(|w, _| w.find_by_label(label).focused()) == Some(true) {
+                break;
+            }
+            visual.simulate_keystrokes("tab");
+            visual.run_until_parked();
+        }
+        assert_eq!(
+            visual.update(|w, _| w.find_by_label(label).focused()),
+            Some(true),
+            "{label}"
+        );
+    }
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("task-kanban").is_some());
+    assert!(!sender.is_closed());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+    click(&mut visual, "task-stop");
+    assert!(sender.is_closed());
+}
+
+#[gpui_kit::test]
+fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(1280.), px(830.)));
+    visual.run_until_parked();
+    open(&mut visual);
+    click(&mut visual, "task-board");
+    click(&mut visual, "kanban-later");
+    click(&mut visual, "kanban-card-2");
+    check_detail_header(&mut visual, false);
     visual.simulate_resize(size(px(420.), px(680.)));
     visual.run_until_parked();
     click(&mut visual, "task-back-board");

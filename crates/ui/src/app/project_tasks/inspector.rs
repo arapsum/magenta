@@ -97,19 +97,7 @@ impl TaskPanel {
                     cx,
                     MainView::minimize_task,
                 ))
-                .child(controls::button(
-                    "task-stop",
-                    "Stop",
-                    false,
-                    true,
-                    cx,
-                    |m, _, cx| {
-                        if let Some(p) = &mut m.project_tasks {
-                            p.stop();
-                            cx.notify();
-                        }
-                    },
-                ))
+                .child(self.stop_button(cx))
             })
             .child(
                 h_flex()
@@ -146,6 +134,7 @@ impl TaskPanel {
             })
             .debug_selector(|| "task-feedback".into())
             .label("Request changes")
+            .accessibility_label(self.decision_label("Request changes"))
             .h(px(44.))
             .flex_1()
             .on_click(cx.listener(move |m, _, w, cx| {
@@ -164,6 +153,7 @@ impl TaskPanel {
             .debug_selector(|| "task-approve".into())
             .primary()
             .label("Approve plan")
+            .accessibility_label(self.decision_label("Approve plan"))
             .h(px(44.))
             .flex_1()
             .on_click(cx.listener(move |m, _, w, cx| {

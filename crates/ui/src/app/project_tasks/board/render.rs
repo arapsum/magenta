@@ -55,6 +55,22 @@ impl TaskPanel {
         tabbable_button(button, enabled)
     }
 
+    fn detail_project(&self, width: Pixels) -> impl IntoElement {
+        // Keep one shrinkable label while another task runs. The full
+        // project name remains available to assistive technology.
+        let name = self.project_label();
+        div()
+            .id("task-detail-project")
+            .debug_selector(|| "task-detail-project".into())
+            .role(Role::Label)
+            .aria_value(name.clone())
+            .max_w(width * 0.32)
+            .min_w_0()
+            .truncate()
+            .font_semibold()
+            .child(name)
+    }
+
     pub(in crate::app::project_tasks) fn layout_bar(
         &self,
         compact: bool,
@@ -80,19 +96,21 @@ impl TaskPanel {
             .border_b_1()
             .border_color(cx.theme().border);
         if back {
-            row = row.child(tabbable_button(
-                Button::new("task-back-board")
-                    .small()
-                    .ghost()
-                    .icon(IconName::ChevronLeft)
-                    .label("Back to board")
-                    .debug_selector(|| "task-back-board".into())
-                    .disabled(self.saving.is_some())
-                    .on_click(cx.listener(|main, _, window, cx| {
-                        main.task_intent(Intent::Board, false, window, cx);
-                    })),
-                self.saving.is_none(),
-            ));
+            row = row
+                .child(tabbable_button(
+                    Button::new("task-back-board")
+                        .small()
+                        .ghost()
+                        .icon(IconName::ChevronLeft)
+                        .label("Back to board")
+                        .debug_selector(|| "task-back-board".into())
+                        .disabled(self.saving.is_some())
+                        .on_click(cx.listener(|main, _, window, cx| {
+                            main.task_intent(Intent::Board, false, window, cx);
+                        })),
+                    self.saving.is_none(),
+                ))
+                .child(self.detail_project(width));
         } else if !compact || width >= px(480.) {
             row = row.child(
                 h_flex()
@@ -105,30 +123,21 @@ impl TaskPanel {
                     .child(self.layout_button(true, cx)),
             );
         }
-        let detail_label = back && width >= px(560.);
-        if detail_label {
-            row = row.child(
-                div()
-                    .debug_selector(|| "task-detail-project".into())
-                    .max_w(width * 0.32)
-                    .min_w_0()
-                    .truncate()
-                    .font_semibold()
-                    .child(self.project_label()),
-            );
-        }
         if back
             && self.header_run()
             && let Some(task) = self.running_task()
         {
             row = row.child(
                 div()
-                    .min_w_0()
-                    .truncate()
+                    .id("task-running-indicator")
+                    .debug_selector(|| "task-running-indicator".into())
+                    .role(Role::Label)
+                    .aria_value(format!("Running task #{}", task.id()))
+                    .flex_none()
                     .text_color(cx.theme().info)
                     .child(format!("Running #{}", task.id())),
             );
-        } else if compact && !detail_label {
+        } else if compact && !back {
             row = row.child(
                 div()
                     .debug_selector(|| "task-compact-project".into())
