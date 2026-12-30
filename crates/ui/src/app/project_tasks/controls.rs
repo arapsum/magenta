@@ -19,7 +19,7 @@ pub(super) fn button(
 
 pub(super) fn named_button(
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     name: SharedString,
     primary: bool,
     enabled: bool,
@@ -244,6 +244,12 @@ impl TaskPanel {
     }
 
     fn launch(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+        if self.outdated(task) {
+            return div()
+                .text_color(cx.theme().warning)
+                .child("Task changed. Reopen the board to reload.")
+                .into_any_element();
+        }
         let review = task.stage() == Stage::NeedsReview;
         let label = if review {
             "Run review"
@@ -376,7 +382,11 @@ impl TaskPanel {
             .map_or_else(|| "Stop".into(), |id| format!("Stop task #{id}").into());
         named_button(
             "task-stop",
-            "Stop",
+            if self.separate_run_controls() {
+                format!("Stop #{}", self.running_id().unwrap_or_default()).into()
+            } else {
+                SharedString::from("Stop")
+            },
             name,
             false,
             true,
@@ -455,25 +465,13 @@ impl TaskPanel {
         if let Some(id) = self.saving_review() {
             return Self::review_progress(id, cx).into_any_element();
         }
-        if self.saving.is_some()
-            && let Some(run) = self.run.as_ref().filter(|r| r.active())
+        if self.saving_with_run()
+            && let Some(id) = self.selected
         {
-            // A local decision can be waiting for disk while another task streams.
-            return actions()
-                .child(
-                    div()
-                        .id("task-progress")
-                        .role(Role::Status)
-                        .flex_1()
-                        .min_w(px(96.))
-                        .child(format!(
-                            "Saving #{} · Running #{}",
-                            self.selected.unwrap_or_default(),
-                            run.id
-                        )),
-                )
-                .child(Self::background_button(cx))
-                .child(self.stop_button(cx))
+            return div()
+                .id("task-progress")
+                .role(Role::Status)
+                .child(format!("Saving decision on task #{id}…"))
                 .into_any_element();
         }
         if self.saving.is_some() {
@@ -526,8 +524,10 @@ impl TaskPanel {
                             .flex_1()
                             .child(status),
                     )
-                    .child(Self::background_button(cx))
-                    .child(self.stop_button(cx))
+                    .when(!self.separate_run_controls(), |row| {
+                        row.child(Self::background_button(cx))
+                            .child(self.stop_button(cx))
+                    })
                     .into_any_element();
                 if !self.on_board() && self.accepts_feedback() {
                     return v_flex()

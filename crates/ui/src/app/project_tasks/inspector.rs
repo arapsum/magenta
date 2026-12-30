@@ -79,7 +79,7 @@ impl TaskPanel {
                     )),
             )
             .child(div().flex_1())
-            .when(self.header_run(), |bar| {
+            .when(self.header_run() || self.saving_with_run(), |bar| {
                 let number = self.running_id().unwrap_or_default();
                 bar.child(
                     div()

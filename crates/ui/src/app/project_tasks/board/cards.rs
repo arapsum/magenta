@@ -98,6 +98,9 @@ impl TaskPanel {
                 return ("Paused · Open to retry".into(), None);
             }
         }
+        if self.outdated(task) {
+            return ("Task changed · Reload board".into(), None);
+        }
         match task.stage() {
             Stage::Approved => delivery(task.queue()),
             Stage::NeedsDecision => ("Review complete".into(), None),
@@ -134,6 +137,8 @@ impl TaskPanel {
             .aria_label(label)
             .aria_description(if enabled {
                 "Open task details"
+            } else if self.outdated(task) {
+                "This version changed. Reopen the board to reload."
             } else {
                 "Finish the active task first"
             })

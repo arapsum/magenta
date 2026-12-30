@@ -436,10 +436,63 @@ fn deleted_plan_offers_copy_and_discard_without_retry(cx: &mut TestAppContext) {
     assert!(v.debug_bounds("task-error").is_some());
     assert!(v.debug_bounds("task-retry-save").is_none());
     v.update(|w, _| assert!(w.find_by_label("Copy unsaved plan #4").visible()));
+    ports.fail_task_load.store(true, Ordering::SeqCst);
     click(&mut v, "task-discard-review");
     click(&mut v, "task-confirm");
-    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
     assert!(v.debug_bounds("task-kanban").is_some());
+    v.simulate_keystrokes("enter");
+    v.run_until_parked();
+    if v.debug_bounds("task-run").is_some() {
+        click(&mut v, "task-run");
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+    assert!(v.debug_bounds("task-run").is_none());
+    ports.fail_task_load.store(false, Ordering::SeqCst);
+    click(&mut v, "task-close");
+    open(&mut v);
     assert!(v.debug_bounds("kanban-card-4").is_none());
     assert_eq!(TaskStore::load(&*ports, root).unwrap().tasks().len(), 3);
+}
+
+#[gpui_kit::test]
+fn decision_conflict_leaves_no_outdated_inbox_item(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, view) = setup_files(cx, &ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    v.simulate_resize(size(px(420.), px(680.)));
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-menu");
+    v.simulate_keystrokes("down enter");
+    v.run_until_parked();
+    click(&mut v, "kanban-card-3");
+    click(&mut v, "task-run");
+    click(&mut v, "task-back-board");
+    click(&mut v, "kanban-card-2");
+    let stop = v.debug_bounds("task-stop").unwrap();
+    click(&mut v, "task-feedback");
+    click(&mut v, "task-cancel-feedback");
+    assert!(v.debug_bounds("task-confirm").is_none());
+    assert_eq!(v.debug_bounds("task-stop"), Some(stop));
+    click(&mut v, "task-feedback");
+    v.simulate_input("Keep this draft");
+    v.run_until_parked();
+    let root = Path::new("/test-project");
+    let board = TaskStore::load(&*ports, root).unwrap();
+    TaskStore::update(
+        &*ports,
+        root,
+        Change::Append(board.tasks()[1].version(), Step::Approve),
+    )
+    .unwrap();
+    click(&mut v, "task-save");
+    click(&mut v, "task-stop");
+    assert!(sender.is_closed());
+    check_draft(&mut v, false);
+    view.read_with(cx, |main, _| {
+        assert!(main.pending_plans().next().is_none());
+    });
 }

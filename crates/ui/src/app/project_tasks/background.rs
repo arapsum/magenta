@@ -219,7 +219,7 @@ impl TaskPanel {
             .any(|task| Some(task.version()) == version)
         {
             self.stale_plan = self.selected_task().cloned();
-            self.conflict = version;
+            self.mark_outdated(version);
             let message = if self.editing_feedback {
                 "Plan changed. Copy your feedback before returning to the board."
             } else {
@@ -238,6 +238,15 @@ impl TaskPanel {
         self.error.as_ref().or(self.decision_error.as_ref())
     }
 
+    // A failed reload must never make a rejected revision actionable again.
+    fn mark_outdated(&mut self, version: Option<TaskVersion>) {
+        if let Some(version) = version
+            && !self.conflicts.contains(&version)
+        {
+            self.conflicts.push(version);
+        }
+    }
+
     pub(super) fn save_error(
         &mut self,
         error: BoardError,
@@ -246,9 +255,11 @@ impl TaskPanel {
     ) {
         // A completed review may be queued behind a decision about a
         // different task. Only the attempted write owns this failure.
+        if error == BoardError::Conflict {
+            self.mark_outdated(revision);
+        }
         if decision && let Some(id) = self.selected {
             self.decision_error = Some(if error == BoardError::Conflict {
-                self.conflict = revision;
                 format!("Task #{id} changed. Your decision wasn’t saved.")
             } else {
                 format!("Decision on #{id} wasn’t saved. {error}")

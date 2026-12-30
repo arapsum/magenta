@@ -96,7 +96,9 @@ impl TaskPanel {
             .text_size(px(if wide { 16. } else { 13. }))
             .when(heading, |v| v.child(self.board_heading(cx)))
             .when(
-                (!wide && (!board || width < px(480.))) || (!board && !inspect),
+                (!wide && (!board || width < px(480.)))
+                    || (!board && !inspect)
+                    || (self.saving_with_run() && !heading),
                 |v| v.child(self.header(compact, cx)),
             )
             .when(show_layout && !heading, |panel| {

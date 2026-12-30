@@ -103,12 +103,18 @@ impl TaskPanel {
             .into_any_element()
     }
 
+    // A second click on a decision must never hit Stop as the footer changes.
+    pub(super) fn separate_run_controls(&self) -> bool {
+        !self.run_selected() && (!self.on_board() || self.saving.is_some())
+    }
+
+    pub(super) fn saving_with_run(&self) -> bool {
+        self.saving.is_some() && self.run.as_ref().is_some_and(AgentRun::active)
+    }
+
     pub(super) fn review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
-        if !self.editing_feedback || self.confirmation.is_some() || self.saving.is_some() {
-            return None;
-        }
         let run = self.run.as_ref()?;
-        if run.active() {
+        if run.active() && self.separate_run_controls() {
             return Some(
                 h_flex()
                     .gap(px(6.))
@@ -116,6 +122,9 @@ impl TaskPanel {
                     .child(self.stop_button(cx))
                     .into_any_element(),
             );
+        }
+        if !self.editing_feedback || self.confirmation.is_some() || self.saving.is_some() {
+            return None;
         }
         self.pending_result_controls(cx)
     }

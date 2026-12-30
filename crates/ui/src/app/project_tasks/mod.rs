@@ -87,13 +87,17 @@ pub(super) struct TaskPanel {
     confirmation: Option<Intent>,
     preview: Option<handoff::Preview>,
     error: Option<String>,
-    conflict: Option<TaskVersion>,
+    conflicts: Vec<TaskVersion>,
     // Keep the displayed revision stable without hiding newer Inbox decisions.
     stale_plan: Option<ProjectTask>,
     decision_error: Option<String>,
 }
 
 impl TaskPanel {
+    pub(in crate::app) fn outdated(&self, task: &ProjectTask) -> bool {
+        self.conflicts.contains(&task.version())
+    }
+
     pub(in crate::app) fn inbox_tasks(&self) -> Option<(&std::path::Path, &[ProjectTask])> {
         Some((&self.origin.1, self.board.as_ref()?.tasks()))
     }
@@ -104,7 +108,10 @@ impl TaskPanel {
 
     fn matches_link(&self, link: PlanLink) -> bool {
         self.board.iter().flat_map(TaskBoard::tasks).any(|t| {
-            t.id() == link.id && t.version() == link.version && t.stage() == Stage::NeedsDecision
+            t.id() == link.id
+                && t.version() == link.version
+                && t.stage() == Stage::NeedsDecision
+                && !self.outdated(t)
         })
     }
 
@@ -231,9 +238,9 @@ impl TaskPanel {
                 .run
                 .as_ref()
                 .is_none_or(|r| r.reviewing() || (!r.active() && !r.unsaved()))
-            && self.selected_task().is_some_and(|task| {
-                task.stage() == Stage::NeedsDecision && Some(task.version()) != self.conflict
-            })
+            && self
+                .selected_task()
+                .is_some_and(|task| task.stage() == Stage::NeedsDecision && !self.outdated(task))
             && self.revision == self.latest()
     }
 
@@ -415,7 +422,7 @@ impl MainView {
             run: None,
             saving: None,
             editing_feedback: false,
-            conflict: None,
+            conflicts: Vec::new(),
             stale_plan: None,
             decision_error: None,
             confirmation: None,

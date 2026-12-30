@@ -75,6 +75,7 @@ struct TestPorts {
     notes: Mutex<Vec<WorkingNote>>,
     task_boards: Mutex<std::collections::HashMap<std::path::PathBuf, project_tasks::TaskBoard>>,
     fail_task_save: AtomicBool,
+    fail_task_load: AtomicBool,
     fail_prompt_load: AtomicBool,
     fail_prompt_save: AtomicBool,
     summaries: Mutex<Vec<ConversationSummary>>,

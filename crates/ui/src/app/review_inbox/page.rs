@@ -71,7 +71,13 @@ impl MainView {
             .flat_map(|(root, tasks)| {
                 tasks
                     .iter()
-                    .filter(|t| t.stage() == Stage::NeedsDecision)
+                    .filter(|t| {
+                        t.stage() == Stage::NeedsDecision
+                            && self
+                                .project_tasks
+                                .as_ref()
+                                .is_none_or(|panel| !panel.outdated(t))
+                    })
                     .map(move |t| (root, t))
             })
             .chain(

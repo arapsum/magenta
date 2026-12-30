@@ -107,6 +107,9 @@ impl TaskPanel {
         let Some(task) = self.selected_task() else {
             return Err("Select a task.");
         };
+        if self.outdated(task) {
+            return Err("This task changed. Reload the board before starting work.");
+        }
         let prompt = assignment(task).ok_or("This task is waiting for you.")?;
         let planning = task.stage() == Stage::NeedsPlan;
         let agents = self

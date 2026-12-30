@@ -71,6 +71,16 @@ impl TaskPanel {
     }
 
     pub(super) fn allows(&self, intent: Intent) -> bool {
+        if let Intent::Select(id) = intent
+            && !self.conflicts.is_empty()
+            && self
+                .board
+                .iter()
+                .flat_map(TaskBoard::tasks)
+                .any(|t| t.id() == id && self.outdated(t))
+        {
+            return false;
+        }
         if self.busy() {
             return intent == Intent::Board
                 || (self.on_board()

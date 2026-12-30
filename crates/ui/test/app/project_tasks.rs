@@ -11,6 +11,9 @@ use std::path::Path;
 
 impl TaskStore for TestPorts {
     fn load(&self, project: &Path) -> Result<TaskBoard, BoardError> {
+        if self.fail_task_load.load(Ordering::SeqCst) {
+            return Err(BoardError::Read);
+        }
         Ok(self
             .task_boards
             .lock()
