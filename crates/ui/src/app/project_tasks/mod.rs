@@ -79,7 +79,7 @@ pub(super) struct TaskPanel {
     scroll: ScrollHandle,
     agents: Option<[GenerationConfig; 2]>,
     run: Option<AgentRun>,
-    saving: Option<Task<()>>,
+    saving: Option<background::PendingSave>,
     editing_feedback: bool,
     confirmation: Option<Intent>,
     preview: Option<handoff::Preview>,
@@ -180,28 +180,6 @@ impl TaskPanel {
         } else {
             self.focus.focus(window, cx);
         }
-    }
-
-    // A reviewer may finish while the user reads or edits another plan.
-    // Preserve its position, focus and draft only against the same version.
-    fn finish_background_review(&mut self, board: TaskBoard, cx: &mut Context<'_, MainView>) {
-        let version = self.selected_task().map(ProjectTask::version);
-        if board
-            .tasks()
-            .iter()
-            .any(|task| Some(task.version()) == version)
-        {
-            self.board = Some(board);
-        } else {
-            let message = if self.editing_feedback {
-                "The plan changed. Copy your feedback before reloading the task."
-            } else {
-                "The plan changed. Reload the task to read the latest version."
-            };
-            self.error = Some(message.into());
-        }
-        self.run = None;
-        cx.notify();
     }
 
     fn busy(&self) -> bool {
@@ -481,7 +459,7 @@ impl MainView {
         // A read started before this write cannot supersede its result.
         panel.view.refresh = None;
         panel.error = None;
-        panel.saving = Some(cx.spawn_in(window, async move |view, window| {
+        let write = cx.spawn_in(window, async move |view, window| {
             let result = window
                 .background_executor()
                 .spawn(async move {
@@ -548,7 +526,8 @@ impl MainView {
                 }
                 cx.notify();
             });
-        }));
+        });
+        panel.track_save(write, preserve_selection);
         cx.notify();
     }
 

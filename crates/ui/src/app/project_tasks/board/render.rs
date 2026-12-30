@@ -124,7 +124,9 @@ impl TaskPanel {
                     .child(self.layout_button(true, cx)),
             );
         }
-        if back
+        if full_plan && let Some(id) = self.saving_review() {
+            row = row.child(Self::review_progress(id, cx));
+        } else if back
             && self.header_run()
             && let Some(task) = self.running_task()
         {

@@ -179,3 +179,50 @@ impl MainView {
         )
     }
 }
+
+pub(super) struct PendingSave {
+    _write: Task<()>,
+    other_review: Option<u64>,
+}
+
+impl TaskPanel {
+    pub(super) fn track_save(&mut self, write: Task<()>, preserve_selection: bool) {
+        self.saving = Some(PendingSave {
+            _write: write,
+            other_review: self
+                .running_task()
+                .filter(|_| preserve_selection)
+                .map(ProjectTask::id),
+        });
+    }
+
+    pub(super) fn saving_review(&self) -> Option<u64> {
+        self.saving.as_ref()?.other_review
+    }
+
+    // A reviewer may finish while the user reads or edits another plan.
+    // Preserve its position, focus and draft only against the same version.
+    pub(super) fn finish_background_review(
+        &mut self,
+        board: TaskBoard,
+        cx: &mut Context<'_, MainView>,
+    ) {
+        let version = self.selected_task().map(ProjectTask::version);
+        if board
+            .tasks()
+            .iter()
+            .any(|task| Some(task.version()) == version)
+        {
+            self.board = Some(board);
+        } else {
+            let message = if self.editing_feedback {
+                "The plan changed. Copy your feedback before reloading the task."
+            } else {
+                "The plan changed. Reload the task to read the latest version."
+            };
+            self.error = Some(message.into());
+        }
+        self.run = None;
+        cx.notify();
+    }
+}

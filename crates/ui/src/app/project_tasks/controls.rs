@@ -124,7 +124,9 @@ impl TaskPanel {
                         .disabled(
                             self.confirmation.is_some()
                                 || (self.busy()
-                                    && !(self.editing_feedback && self.accepts_feedback())),
+                                    && !(self.editing_feedback
+                                        && (self.accepts_feedback()
+                                            || self.saving_review().is_some()))),
                         )
                         .aria_label(label)
                         .rounded(visual::CONTROL_RADIUS)
@@ -327,14 +329,20 @@ impl TaskPanel {
                             .min_w(px(100.))
                             .text_size(px(12.))
                             .text_color(cx.theme().muted_foreground)
-                            .child("Saves locally · No requests"),
+                            .map(|label| {
+                                if let Some(id) = self.saving_review() {
+                                    label.child(Self::review_progress(id, cx))
+                                } else {
+                                    label.child("Saves locally · No requests")
+                                }
+                            }),
                     )
                     .when(feedback, |row| {
                         row.child(button(
                             "task-cancel-feedback",
                             "Cancel",
                             false,
-                            true,
+                            self.saving.is_none(),
                             cx,
                             |main, window, cx| {
                                 if let Some(panel) = &mut main.project_tasks {
@@ -434,7 +442,18 @@ impl TaskPanel {
             .into_any_element()
     }
 
+    pub(super) fn review_progress(id: u64, cx: &App) -> impl IntoElement {
+        div()
+            .id("task-saving-review")
+            .role(Role::Status)
+            .text_color(cx.theme().muted_foreground)
+            .child(format!("Saving review #{id}…"))
+    }
+
     fn storage_status(&self, cx: &Context<'_, MainView>) -> AnyElement {
+        if let Some(id) = self.saving_review() {
+            return Self::review_progress(id, cx).into_any_element();
+        }
         if self.saving.is_some() {
             return div()
                 .id("task-progress")
@@ -461,6 +480,9 @@ impl TaskPanel {
     pub(super) fn footer(&self, cx: &Context<'_, MainView>) -> AnyElement {
         if let Some(intent) = self.confirmation {
             return Self::confirmation(intent, cx);
+        }
+        if self.editing_feedback && self.saving_review().is_some() {
+            return self.save_input(cx);
         }
         if self.saving.is_some() || self.board.is_none() {
             return self.storage_status(cx);

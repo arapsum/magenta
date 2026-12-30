@@ -13,7 +13,7 @@ impl TaskPanel {
             && !self.editing_feedback
             && self.confirmation.is_none()
             && !self.run_selected()
-            && self.saving.is_none()
+            && (self.saving.is_none() || self.saving_review().is_some())
             && self.error.is_none()
             && self
                 .selected_task()
@@ -114,13 +114,14 @@ impl TaskPanel {
             && self.inspects_revision()
     }
 
-    fn plan_actions(&self, version: TaskVersion, cx: &Context<'_, MainView>) -> AnyElement {
+    fn plan_actions(&self, task: &ProjectTask, cx: &Context<'_, MainView>) -> AnyElement {
+        let version = task.version();
         let approve = self.origin.1.clone();
         let feedback = approve.clone();
-        let edit_available = self.accepts_feedback();
+        let available = self.accepts_feedback();
         let edit = Button::new("task-feedback")
-            .disabled(!edit_available)
-            .tooltip(if edit_available {
+            .disabled(!available)
+            .tooltip(if available {
                 "Request changes to this revision"
             } else {
                 "Finish the current review before editing feedback"
@@ -143,6 +144,7 @@ impl TaskPanel {
                 }
             }));
         let save = Button::new("task-approve")
+            .disabled(!available)
             .debug_selector(|| "task-approve".into())
             .primary()
             .label("Approve plan")
@@ -152,7 +154,7 @@ impl TaskPanel {
             .on_click(cx.listener(move |m, _, w, cx| {
                 if m.project_tasks
                     .as_ref()
-                    .is_some_and(|p| p.revision == p.latest() && p.with_revision(version, &approve))
+                    .is_some_and(|p| p.accepts_feedback() && p.with_revision(version, &approve))
                 {
                     m.approve_task(w, cx);
                 }
@@ -163,7 +165,12 @@ impl TaskPanel {
             .child(
                 div()
                     .font_semibold()
-                    .child(format!("Approve revision {}?", self.revision + 1)),
+                    .debug_selector(|| "task-approval-target".into())
+                    .child(format!(
+                        "Approve task #{}, revision {}?",
+                        task.id(),
+                        self.revision + 1
+                    )),
             )
             .child(
                 div()
@@ -174,8 +181,8 @@ impl TaskPanel {
             .child(
                 h_flex()
                     .gap(px(12.))
-                    .child(tabbable_button(edit, edit_available).raised(true))
-                    .child(tabbable_button(save, true).raised(true)),
+                    .child(tabbable_button(edit, available).raised(true))
+                    .child(tabbable_button(save, available).raised(true)),
             )
             .into_any_element()
     }
@@ -373,7 +380,7 @@ impl TaskPanel {
                     .child(details.to_owned()),
             );
         }
-        let right = self.plan_sidebar(prior, version, inline, cx);
+        let right = self.plan_sidebar(prior, task, inline, cx);
         left = left.child(self.plan_steps(task, prior, &plan.text, inline, cx));
         h_flex()
             .id("task-review-inspector")
@@ -397,7 +404,7 @@ impl TaskPanel {
     fn plan_sidebar(
         &self,
         prior: Option<&Step>,
-        version: TaskVersion,
+        task: &ProjectTask,
         inline: bool,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
@@ -438,7 +445,13 @@ impl TaskPanel {
                     "Revision {revision}    ·    {}",
                     previous.generation.model.0
                 )))
-                .child(previous.text.clone())
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .line_height(px(22.))
+                        .text_color(cx.theme().secondary_foreground)
+                        .child(previous.text.clone()),
+                )
                 .child(div().h(px(1.)).bg(cx.theme().border));
         }
         if let Some(review) = &self.review {
@@ -463,7 +476,7 @@ impl TaskPanel {
             cx,
         ));
         if self.revision == self.latest() {
-            right = right.child(self.plan_actions(version, cx));
+            right = right.child(self.plan_actions(task, cx));
         }
         right.into_any_element()
     }
@@ -581,14 +594,7 @@ pub(in crate::app) fn plan_markdown(text: &str) -> std::borrow::Cow<'_, str> {
         return text.into();
     }
     let mut display = steps.replace('\n', "\n\n");
-    if example.contains('\n')
-        && example.lines().all(|row| {
-            row.starts_with(char::is_alphanumeric)
-                && row
-                    .split_once("  ")
-                    .is_some_and(|(_, value)| !value.trim().is_empty())
-        })
-    {
+    if example.contains('\n') && http_examples(example) {
         display.push_str("\n\n**Proposed regression test** · Not run");
         for row in example.lines() {
             display.push_str("\n\n");
@@ -598,6 +604,31 @@ pub(in crate::app) fn plan_markdown(text: &str) -> std::borrow::Cow<'_, str> {
         display.push_str(&text[steps.len()..]);
     }
     display.into()
+}
+
+// Match a sequence of HTTP requests with expected status codes, optionally
+// preceded by the initial state. Ordinary paragraphs can contain aligned
+// spaces too, including inside multiline emphasis and code.
+fn http_examples(example: &str) -> bool {
+    let mut rows = example.lines().peekable();
+    if rows.peek().is_some_and(|row| row.starts_with("Before  ")) {
+        rows.next();
+    }
+    rows.peek().is_some()
+        && rows.all(|row| {
+            let Some((method, rest)) = row.split_once(" /") else {
+                return false;
+            };
+            matches!(
+                method,
+                "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS"
+            ) && rest.rsplit_once("  Expect ").is_some_and(|(_, status)| {
+                status.len() == 3
+                    && status
+                        .parse::<u16>()
+                        .is_ok_and(|code| (100..600).contains(&code))
+            })
+        })
 }
 
 fn numbered_steps(steps: &str) -> bool {

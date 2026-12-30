@@ -7,7 +7,11 @@ fn kanban_plan_paragraphs_preserve_unstructured_markdown_and_the_test_body() {
     let first = "01    Read — Check `id`.";
     let next = "02    Write — Apply **both** changes.";
     let test = "\n## Proposed regression test\n```js\nx()\ny()\n```";
-    for tail in ["", test] {
+    for tail in [
+        "",
+        test,
+        "\n## Proposed regression test\nWe **start  here\nand end  here**",
+    ] {
         let input = format!("{first}\n{next}{tail}");
         assert_eq!(
             crate::app::project_tasks::plan_markdown(&input),
@@ -295,6 +299,8 @@ fn kanban_pages_both_review_columns_independently(cx: &mut TestAppContext) {
     }
     assert!(visual.debug_bounds("task-review-inspector").is_some());
     let approve = visual.debug_bounds("task-approve").unwrap();
+    let target = visual.debug_bounds("task-approval-target").unwrap();
+    assert!(target.bottom() < approve.top());
     let title = |v: &mut VisualTestContext, key| v.debug_bounds(key).unwrap().top();
     let plan = title(&mut visual, "task-plan-heading");
     let review = title(&mut visual, "task-review-heading");
@@ -311,6 +317,7 @@ fn kanban_pages_both_review_columns_independently(cx: &mut TestAppContext) {
         visual.simulate_keystrokes("end");
         visual.run_until_parked();
         assert!(title(&mut visual, id) < page);
+        assert_eq!(visual.debug_bounds("task-approval-target"), Some(target));
         assert_eq!(visual.debug_bounds("task-approve"), Some(approve));
         if name == "Task plan" {
             assert_eq!(title(&mut visual, "task-review-heading"), review);
