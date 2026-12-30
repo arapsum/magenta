@@ -41,7 +41,6 @@ fn copy_obsolete_feedback(cx: &mut TestAppContext, failed: bool) {
         click(&mut v, "task-save");
         ports.fail_task_save.store(false, Ordering::SeqCst);
         assert!(v.debug_bounds("task-error").is_some());
-        click(&mut v, "task-input");
     }
     let board = external_decision(&ports, root, !failed);
     v.simulate_keystrokes(if cfg!(target_os = "macos") {
@@ -53,6 +52,19 @@ fn copy_obsolete_feedback(cx: &mut TestAppContext, failed: bool) {
     assert_eq!(v.debug_bounds("inbox-plan-0").is_some(), !failed);
     v.simulate_keystrokes("escape");
     v.run_until_parked();
+    if failed {
+        // Saving deliberately moves focus to the panel. Tab back without
+        // a pointer, even though the task can no longer accept feedback.
+        for _ in 0..24 {
+            if v.update(|w, _| w.find_by_label("Feedback, task #2, revision 1").focused())
+                == Some(true)
+            {
+                break;
+            }
+            v.simulate_keystrokes("tab");
+            v.run_until_parked();
+        }
+    }
     check_draft(&mut v, false);
     v.update(|w, _| {
         let input = w.find_by_label("Feedback, task #2, revision 1");
@@ -193,6 +205,20 @@ fn inbox_retires_the_board_inspector_and_chat_link(cx: &mut TestAppContext) {
     for id in ["review-plan", "chat-task-link"] {
         assert!(v.debug_bounds(id).is_some(), "missing before change {id}");
     }
+    for _ in 0..24 {
+        if v.update(|w, _| w.find("review-plan").focused()) == Some(true) {
+            break;
+        }
+        v.simulate_keystrokes("tab");
+        v.run_until_parked();
+    }
+    v.update(|w, _| assert_eq!(w.find("review-plan").focused(), Some(true)));
+    // Closing an unchanged inbox returns to the actual inspector button.
+    v.update(|w, cx| view.update(cx, |m, cx| m.open_review_inbox(w, cx)));
+    v.run_until_parked();
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    v.update(|w, _| assert_eq!(w.find("review-plan").focused(), Some(true)));
     let root = Path::new("/test-project");
     let board = external_decision(&ports, root, false);
     v.update(|w, cx| view.update(cx, |m, cx| m.open_review_inbox(w, cx)));
@@ -207,8 +233,28 @@ fn inbox_retires_the_board_inspector_and_chat_link(cx: &mut TestAppContext) {
     ] {
         assert!(v.debug_bounds(id).is_none(), "stale {id}");
     }
+    v.update(|w, _| assert_eq!(w.find(("kanban-card", 2_u64)).focused(), Some(true)));
+    v.simulate_keystrokes("left");
+    v.run_until_parked();
+    v.update(|w, _| assert_eq!(w.find(("kanban-card", 3_u64)).focused(), Some(true)));
+    v.simulate_keystrokes("right enter");
+    v.run_until_parked();
+    click(&mut v, "kanban-card-2");
+    v.run_until_parked();
+    v.update(|w, _| {
+        let card = w.find(("kanban-card", 2_u64));
+        assert_eq!(card.role(), Some(gpui_kit::Role::Group));
+        assert!(card.label().unwrap().contains("Reopen board"));
+    });
     click(&mut v, "dock-expand");
     assert!(v.debug_bounds("task-full-plan").is_none());
+    click(&mut v, "task-close");
+    open(&mut v);
+    v.update(|w, _| {
+        let card = w.find(("kanban-card", 2_u64));
+        assert_eq!(card.role(), Some(gpui_kit::Role::Button));
+        assert!(card.label().unwrap().contains("Plan approved"));
+    });
     assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
     assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
 }

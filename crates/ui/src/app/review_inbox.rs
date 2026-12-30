@@ -42,6 +42,7 @@ pub(super) struct ReviewInbox {
     selected: Option<ReviewTarget>,
     resolved: bool,
     return_focus: Option<FocusHandle>,
+    board_fallback: Option<FocusHandle>,
     question: Option<question::QuestionReply>,
 }
 
@@ -149,6 +150,9 @@ impl MainView {
         let entry_focus = cx.focus_handle().tab_stop(true);
         let initial_target = self.initial_review_target(window);
         let return_focus = window.focused(cx);
+        let board_fallback = self
+            .visible_task_board()
+            .and_then(|p| p.inbox_fallback(window, cx));
         entry_focus.focus(window, cx);
         self.review_inbox = Some(ReviewInbox {
             focus,
@@ -163,6 +167,7 @@ impl MainView {
             selected: None,
             resolved: false,
             return_focus,
+            board_fallback,
             question: None,
         });
         self.load_inbox_plans(window, cx);
@@ -186,9 +191,15 @@ impl MainView {
         cx: &mut Context<'_, Self>,
     ) {
         if let Some(inbox) = self.review_inbox.take() {
+            // A version change can remove the button that opened Inbox.
+            // Restore the card only if that board is still in this window.
+            let present = |focus: &FocusHandle| self.focus_handle.contains(focus, window);
             inbox
                 .return_focus
-                .unwrap_or_else(|| self.focus_handle.clone())
+                .as_ref()
+                .filter(|focus| inbox.board_fallback.is_none() || present(focus))
+                .or_else(|| inbox.board_fallback.as_ref().filter(|focus| present(focus)))
+                .unwrap_or(&self.focus_handle)
                 .focus(window, cx);
             cx.notify();
         }

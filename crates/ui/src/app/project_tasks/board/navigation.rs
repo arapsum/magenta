@@ -31,6 +31,13 @@ impl TaskPanel {
         self.select(Some(id), window, cx);
     }
 
+    // Inbox may retire the inspector that owned focus. Keep a fallback
+    // only for callers inside this board, never for the adjacent chat.
+    pub(in crate::app) fn inbox_fallback(&self, window: &Window, cx: &App) -> Option<FocusHandle> {
+        (self.on_board() && self.view.cursor.is_some() && self.focus.contains_focused(window, cx))
+            .then(|| self.view.focus.clone())
+    }
+
     pub(in crate::app) fn focus_page(&self, window: &mut Window, cx: &mut App) {
         if self.on_board() && self.view.cursor.is_some() {
             self.view.focus.focus(window, cx);

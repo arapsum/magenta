@@ -1,5 +1,8 @@
 use super::*;
-use gpui_kit::component::{box_shadow, tooltip::Tooltip};
+use gpui_kit::{
+    base::TestSupportExt as _,
+    component::{box_shadow, tooltip::Tooltip},
+};
 use magenta_core::task_queue::{Queue, State, TestOutcome};
 
 #[cfg(test)]
@@ -102,7 +105,7 @@ impl TaskPanel {
             let label = if self.blocks_close(cx) {
                 "Task changed"
             } else {
-                "Task changed · Reload board"
+                "Changed · Reopen board"
             };
             return (label.into(), None);
         }
@@ -138,14 +141,17 @@ impl TaskPanel {
         v_flex()
             .id(("kanban-card", id))
             .debug_selector(move || format!("kanban-card-{id}"))
-            .role(Role::Button)
+            .test_support()
+            // A blocked card remains a stop for the board's arrow keys,
+            // but does not offer a button action.
+            .role(if enabled { Role::Button } else { Role::Group })
             .aria_label(label)
             .aria_description(if enabled {
                 "Open task details"
             } else if self.outdated(task) && !self.blocks_close(cx) {
-                "This version changed. Reopen the board to reload."
+                "Unavailable. Reopen the board to reload this task."
             } else {
-                "Finish the active task first"
+                "Unavailable until the active task finishes"
             })
             .flex_none()
             .min_w_0()
