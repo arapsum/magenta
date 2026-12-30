@@ -26,6 +26,7 @@ impl TaskPanel {
             .or_else(|| board.tasks().last().map(ProjectTask::id));
         self.board = Some(board);
         if self.selected_task().map(ProjectTask::version) != previous {
+            self.decision_error = None;
             self.set_revision(self.latest(), cx);
         }
         self.reveal_card(cursor);

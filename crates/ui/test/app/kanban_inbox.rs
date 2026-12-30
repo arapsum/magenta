@@ -16,6 +16,15 @@ fn inbox_failed_discovery_is_not_empty_success(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn inbox_preserves_feedback_copy_while_another_review_runs(cx: &mut TestAppContext) {
+    copy_obsolete_feedback(cx, false);
+}
+
+#[gpui_kit::test]
+fn inbox_replaces_retry_with_copy_after_failed_feedback(cx: &mut TestAppContext) {
+    copy_obsolete_feedback(cx, true);
+}
+
+fn copy_obsolete_feedback(cx: &mut TestAppContext, failed: bool) {
     let ports = connected();
     seed(&ports);
     let (sender, stream) = mpsc::unbounded();
@@ -27,20 +36,33 @@ fn inbox_preserves_feedback_copy_while_another_review_runs(cx: &mut TestAppConte
     v.simulate_input("Keep this draft");
     v.run_until_parked();
     let root = Path::new("/test-project");
-    let board = external_decision(&ports, root, true);
+    if failed {
+        ports.fail_task_save.store(true, Ordering::SeqCst);
+        click(&mut v, "task-save");
+        ports.fail_task_save.store(false, Ordering::SeqCst);
+        assert!(v.debug_bounds("task-error").is_some());
+        click(&mut v, "task-input");
+    }
+    let board = external_decision(&ports, root, !failed);
     v.simulate_keystrokes(if cfg!(target_os = "macos") {
         "cmd-shift-i"
     } else {
         "ctrl-shift-i"
     });
     v.run_until_parked();
-    assert!(v.debug_bounds("inbox-plan-0").is_some());
+    assert_eq!(v.debug_bounds("inbox-plan-0").is_some(), !failed);
     v.simulate_keystrokes("escape");
     v.run_until_parked();
     check_draft(&mut v, false);
     v.update(|w, _| {
         let input = w.find_by_label("Feedback, task #2, revision 1");
         assert_ne!(input.disabled(), Some(true));
+        if failed {
+            assert_eq!(
+                w.find("task-error").label(),
+                Some("Plan changed. Copy your unsaved feedback before leaving.")
+            );
+        }
     });
     v.simulate_keystrokes(if cfg!(target_os = "macos") {
         "cmd-a cmd-c"
@@ -151,4 +173,42 @@ fn inbox_external_approval_during_a_run_refreshes_the_board(cx: &mut TestAppCont
         TaskStore::load(&*ports, root).unwrap().tasks()[2].stage(),
         Stage::NeedsDecision
     );
+}
+
+#[gpui_kit::test]
+fn inbox_retires_the_board_inspector_and_chat_link(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed(&ports);
+    let (window, view) = setup_files(cx, &ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    view.update(cx, |main, _| {
+        main.tab.id = Some(magenta_core::ConversationId(1));
+    });
+    v.simulate_resize(size(px(1600.), px(900.)));
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-board");
+    v.simulate_keystrokes("right right enter");
+    v.run_until_parked();
+    for id in ["review-plan", "chat-task-link"] {
+        assert!(v.debug_bounds(id).is_some(), "missing before change {id}");
+    }
+    let root = Path::new("/test-project");
+    let board = external_decision(&ports, root, false);
+    v.update(|w, cx| view.update(cx, |m, cx| m.open_review_inbox(w, cx)));
+    v.run_until_parked();
+    v.simulate_keystrokes("escape");
+    v.run_until_parked();
+    for id in [
+        "review-plan",
+        "chat-task-link",
+        "task-full-plan",
+        "task-approve",
+    ] {
+        assert!(v.debug_bounds(id).is_none(), "stale {id}");
+    }
+    click(&mut v, "dock-expand");
+    assert!(v.debug_bounds("task-full-plan").is_none());
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+    assert_eq!(TaskStore::load(&*ports, root).unwrap(), board);
 }

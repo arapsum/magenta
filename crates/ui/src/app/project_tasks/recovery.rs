@@ -4,6 +4,22 @@ use super::*;
 use gpui_kit::component::tooltip::Tooltip;
 
 impl TaskPanel {
+    pub(super) fn task_error(error: &str, cx: &App) -> impl IntoElement {
+        use gpui_kit::base::TestSupportExt as _;
+        let message: SharedString = error.to_owned().into();
+        div()
+            .id("task-error")
+            .debug_selector(|| "task-error".into())
+            .aria_label(message.clone())
+            .test_support()
+            .role(Role::Alert)
+            .flex_none()
+            .px(px(18.))
+            .py(px(6.))
+            .text_color(cx.theme().danger)
+            .child(message)
+    }
+
     pub(super) fn interruption(run: &AgentRun, cx: &App) -> impl IntoElement {
         let label = format!(
             "Review #{} paused. {} Return to the board to retry.",

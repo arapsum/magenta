@@ -232,29 +232,29 @@ impl TaskPanel {
 
 impl TaskPanel {
     pub(super) fn visible_error(&self) -> Option<&str> {
-        // A discovery notice belongs to a displayed version, unlike a
-        // failed write which must stay visible until resolved.
-        self.error
-            .as_deref()
-            .or(self.decision_error.as_deref())
-            .or_else(|| {
-                if self.conflicts.is_empty()
-                    || !self.selected_task().is_some_and(|task| self.outdated(task))
-                {
-                    return None;
-                }
-                if self.editing_feedback {
-                    Some(Self::STALE_FEEDBACK)
-                } else if self.busy() {
-                    Some("Plan changed. Waiting for the current review.")
-                } else if self.view.page == Page::Detail {
-                    Some("Plan changed. Return to the board to reload.")
-                } else if self.on_board() {
-                    None
-                } else {
-                    Some("Plan changed. Reopen project tasks to reload.")
-                }
-            })
+        if let Some(error) = self.error.as_deref() {
+            return Some(error);
+        }
+        // Retry applies only to the displayed version. A retired plan can
+        // still have unsaved feedback, but can no longer receive a write.
+        if self.conflicts.is_empty()
+            || !self.selected_task().is_some_and(|task| self.outdated(task))
+        {
+            return self.decision_error.as_deref();
+        }
+        if self.editing_feedback {
+            Some(Self::STALE_FEEDBACK)
+        } else if self.decision_error.is_some() {
+            Some("Plan changed. Your decision wasn’t saved.")
+        } else if self.busy() {
+            Some("Plan changed. Waiting for the current review.")
+        } else if self.view.page == Page::Detail {
+            Some("Plan changed. Return to the board to reload.")
+        } else if self.on_board() {
+            None
+        } else {
+            Some("Plan changed. Reopen project tasks to reload.")
+        }
     }
 
     // A failed reload must never make a rejected revision actionable again.
@@ -293,8 +293,7 @@ impl TaskPanel {
         }
     }
 
-    const STALE_FEEDBACK: &'static str =
-        "Plan changed. Copy your feedback before returning to the board.";
+    const STALE_FEEDBACK: &'static str = "Plan changed. Copy your unsaved feedback before leaving.";
 
     pub(super) fn plan_blocker(
         &self,

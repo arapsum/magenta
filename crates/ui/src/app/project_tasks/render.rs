@@ -164,18 +164,6 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    pub(super) fn task_error(error: &str, cx: &App) -> impl IntoElement {
-        div()
-            .id("task-error")
-            .debug_selector(|| "task-error".into())
-            .role(Role::Alert)
-            .flex_none()
-            .px(px(18.))
-            .py(px(6.))
-            .text_color(cx.theme().danger)
-            .child(error.to_owned())
-    }
-
     pub(super) fn task_footer(&self, show_list: bool, cx: &Context<'_, MainView>) -> AnyElement {
         v_flex()
             .flex_none()

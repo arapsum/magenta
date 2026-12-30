@@ -17,7 +17,7 @@ impl TaskPanel {
             && (self.visible_error().is_none() || self.pending_result().is_some())
             && self
                 .selected_task()
-                .is_some_and(|t| t.stage() == Stage::NeedsDecision)
+                .is_some_and(|t| t.stage() == Stage::NeedsDecision && !self.outdated(t))
     }
     pub(super) fn header_run(&self) -> bool {
         self.wide_board()
