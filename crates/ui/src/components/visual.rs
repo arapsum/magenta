@@ -8,6 +8,17 @@ use gpui_kit::{
     Styled as _, Window, div, linear_color_stop, linear_gradient, px,
 };
 
+/// GPUI positions popovers inside this frame. Floating Linux windows reserve
+/// part of the viewport for shadows, except along tiled edges.
+pub fn content_bounds(window: &Window) -> gpui_kit::Bounds<gpui_kit::Pixels> {
+    let insets = gpui_kit::component::window_paddings(window);
+    let size = window.viewport_size();
+    gpui_kit::Bounds::from_corners(
+        gpui_kit::point(insets.left, insets.top),
+        gpui_kit::point(size.width - insets.right, size.height - insets.bottom),
+    )
+}
+
 #[derive(IntoElement)]
 pub struct TabbableButton {
     button: Button,

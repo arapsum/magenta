@@ -175,15 +175,15 @@ impl PromptComposer {
         cx: &Context<'_, PopoverState>,
     ) -> AnyElement {
         let popover = cx.entity();
-        let viewport = window.viewport_size();
-        let width = (viewport.width - px(28.)).min(px(440.));
+        let frame = visual::content_bounds(window);
+        let width = (frame.size.width - px(28.)).min(px(440.));
         let picker = &self.model_picker;
         // Reserve both popover insets above the actual draft. A fixed
         // window breakpoint can reveal more detail over the first line.
-        let room = picker.surface_top.get() - px(16.);
+        let room = picker.surface_top.get() - frame.top() - px(16.);
         let short = room < px(420.);
-        let tall = room >= px(556.) && viewport.height >= px(780.) && width >= px(440.);
-        let height = (viewport.height - px(32.))
+        let tall = room >= px(556.) && frame.size.height >= px(780.) && width >= px(440.);
+        let height = (frame.size.height - px(32.))
             .min(room.max(px(360.)))
             .min(px(if tall { 556. } else { 420. }));
         let preview = picker

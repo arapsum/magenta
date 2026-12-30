@@ -69,8 +69,15 @@ fn long_catalog_keeps_new_models_reachable_and_selectable(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn compact_search_shows_both_matches_and_cancel_keeps_the_current_model(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
-    for height in [480., 560.] {
-        let window = cx.open_window(size(px(374.), px(height)), PromptComposer::new);
+    for (width, height) in [
+        (344., 480.),
+        (374., 480.),
+        (374., 519.),
+        (374., 520.),
+        (374., 560.),
+        (452., 560.),
+    ] {
+        let window = cx.open_window(size(px(width), px(height)), PromptComposer::new);
         window
             .update(cx, |composer, window, cx| {
                 let first = model("terra", EffortLevel::Low);
@@ -105,8 +112,11 @@ fn compact_search_shows_both_matches_and_cancel_keeps_the_current_model(cx: &mut
                 );
             })
             .unwrap();
+        let picker = visual.debug_bounds("prompt-model-picker-surface").unwrap();
+        assert!(picker.left() >= px(8.) && picker.right() <= px(width - 8.));
         for id in ["model-cancel", "model-confirm"] {
             let bounds = visual.debug_bounds(id).unwrap();
+            assert!(bounds.left() >= picker.left() && bounds.right() <= picker.right());
             assert!(bounds.top() >= px(0.) && bounds.bottom() <= px(height));
         }
         visual.simulate_keystrokes("escape");
