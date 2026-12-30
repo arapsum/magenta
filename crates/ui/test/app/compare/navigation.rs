@@ -397,7 +397,7 @@ fn check_question_copy(visual: &mut VisualTestContext, cx: &TestAppContext, ques
     status(visual, ready);
     click(visual, "compare-focus-0");
     click(visual, "compare-copy-question");
-    tab_to(visual, "Copy code from reply A");
+    tab_to(visual, "Copy code block 1 from reply A");
     visual.update(|w, cx| w.press("enter", cx));
     visual.run_until_parked();
     assert_eq!(
@@ -489,4 +489,63 @@ fn select_third_high(visual: &mut VisualTestContext) {
     click(visual, "compare-effort-0");
     visual.simulate_keystrokes("down enter");
     visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn comparison_code_actions_keep_distinct_names_and_expiring_feedback(cx: &mut TestAppContext) {
+    let ports = connected();
+    complete_reply(
+        &ports,
+        "First\n\n```rust\nlet a = 1;\n```\n\nSecond\n\n```rust\nlet b = 2;\n```".into(),
+    );
+    complete_reply(&ports, "Reply B".into());
+    let (mut visual, _) = open_comparison(cx, ports.clone(), 1100., 900.);
+    visual.update(|w, _| w.activate_window());
+    click(&mut visual, "compare-start");
+    let first = "Copy code block 1 from reply A";
+    let second = "Copy code block 2 from reply A";
+    let check = |visual: &mut VisualTestContext, active: Option<&str>| {
+        visual.update(|w, _| {
+            for label in [first, second] {
+                assert_eq!(
+                    w.find_by_label(label).description() == Some("Copied"),
+                    active == Some(label)
+                );
+            }
+        });
+    };
+    let copy = |visual: &mut VisualTestContext, label: &str, expected: &str| {
+        visual.update(|w, cx| {
+            assert_eq!(w.find_by_label(label).focused(), Some(true));
+            w.press("enter", cx);
+        });
+        visual.run_until_parked();
+        assert_eq!(
+            cx.read_from_clipboard().unwrap().text().unwrap().trim_end(),
+            expected
+        );
+        check(visual, Some(label));
+    };
+    let advance = |visual: &VisualTestContext, millis| {
+        visual
+            .background_executor
+            .advance_clock(std::time::Duration::from_millis(millis));
+        visual.run_until_parked();
+    };
+    check(&mut visual, None);
+    tab_to(&mut visual, first);
+    copy(&mut visual, first, "let a = 1;");
+    advance(&visual, 700);
+    visual.simulate_keystrokes("tab");
+    visual.run_until_parked();
+    copy(&mut visual, second, "let b = 2;");
+    advance(&visual, 600);
+    visual.simulate_keystrokes("shift-tab");
+    visual.run_until_parked();
+    copy(&mut visual, first, "let a = 1;");
+    advance(&visual, 1500);
+    check(&mut visual, Some(first));
+    advance(&visual, 600);
+    check(&mut visual, None);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 2);
 }

@@ -590,14 +590,24 @@ impl Round {
     ) -> TextView {
         let main = cx.weak_entity();
         let copied = self.copied();
+        // This non-virtualized TextView visits the fences in document order.
+        // Layout can revisit a block before paint. Reuse its ordinal then.
+        let starts = parking_lot::Mutex::new(Vec::new());
         markdown.render(cx).code_block_actions(move |block, _, _| {
             let offset = block.span.map_or(0, |span| span.start);
+            let ordinal = {
+                let mut starts = starts.lock();
+                starts.binary_search(&offset).unwrap_or_else(|index| {
+                    starts.insert(index, offset);
+                    index
+                })
+            } + 1;
             let target = Target::Code(side, offset);
             let view = main.clone();
             let code = block.code();
             let button = copy_button(
                 (["comparison-code-a", "comparison-code-b"][side], offset),
-                ["Copy code from reply A", "Copy code from reply B"][side],
+                format!("Copy code block {ordinal} from reply {}", SIDES[side]),
                 copied == Some(target),
             )
             .on_click(move |_, _, cx| {
@@ -611,7 +621,8 @@ impl Round {
     }
 }
 
-fn copy_button(id: (&'static str, usize), label: &'static str, copied: bool) -> Button {
+fn copy_button(id: (&'static str, usize), label: impl Into<SharedString>, copied: bool) -> Button {
+    let label = label.into();
     Button::new(id)
         .icon(if copied {
             IconName::Check
@@ -620,7 +631,11 @@ fn copy_button(id: (&'static str, usize), label: &'static str, copied: bool) -> 
         })
         .ghost()
         .xsmall()
-        .tooltip(if copied { "Copied" } else { label })
+        .tooltip(if copied {
+            "Copied".into()
+        } else {
+            label.clone()
+        })
         .accessibility_label(label)
 }
 
