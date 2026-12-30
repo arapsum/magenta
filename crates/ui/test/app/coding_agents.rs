@@ -522,3 +522,144 @@ fn coding_agent_recovers_unsent_text_after_exit(cx: &mut TestAppContext) {
         assert!(!view.read_with(cx, |main, _| main.coding_agents.visible()));
     }
 }
+
+fn hono_checkout(ports: &TestPorts) {
+    use magenta_core::{RepositoryChange, RepositoryChangeKind};
+
+    ports.checkout_changes.lock().push(RepositoryChange {
+        path: "src/app.js".into(),
+        original_path: None,
+        unstaged: Some(RepositoryChangeKind::Modified),
+        staged: None,
+    });
+    *ports.checkout_patch.lock() =
+        "--- a/src/app.js\n+++ b/src/app.js\n@@ -1 +1 @@\n-const x = 0;\n+const x = 1;\n".into();
+    *ports.file_content.lock() = Some("const x = 1;\n".into());
+    ports.project_paths.lock().push_back(Box::pin(async {
+        Ok(WorkspaceFiles {
+            paths: vec!["src/app.js".into()],
+            incomplete: false,
+        })
+    }));
+}
+
+fn review_pending_command(
+    cx: &mut TestAppContext,
+    view: &Entity<MainView>,
+    visual: &mut VisualTestContext,
+) {
+    visual.simulate_keystrokes("f8");
+    visual.run_until_parked();
+    click(visual, "agent-decline");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, _| {
+            main.test_agent_output().as_deref() == Some("Skipped the test.")
+        })
+    });
+    assert!(!view.read_with(cx, |main, _| main.has_attention()));
+    click(visual, "agent-changes");
+    wait(cx, |_| visual.debug_bounds("agent-Unstaged-0").is_some());
+    click(visual, "agent-Unstaged-0");
+    wait(cx, |_| visual.debug_bounds("agent-diff").is_some());
+    click(visual, "agent-return");
+    click(visual, "agents-hide");
+}
+
+#[gpui_kit::test]
+fn project_and_tab_drafts_survive_agent_review_tasks_and_configuration(cx: &mut TestAppContext) {
+    let ports = super::temporary::connected();
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("hono-crud");
+    std::fs::create_dir(&root).unwrap();
+    hono_checkout(&ports);
+    let (window, view) = setup_with_projects_at(cx, ports.clone(), size(px(1520.), px(892.)));
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    cx.executor().allow_parking();
+    visual.run_until_parked();
+    let composer = visual.update(|w, cx| {
+        w.activate_window();
+        view.update(cx, |main, cx| {
+            let project = main.project_for_history(root.clone(), cx);
+            main.set_project(Some(project), w, cx);
+            main.focus_conversation_input(w, cx);
+            main.tab.composer.clone()
+        })
+    });
+    let check_draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |main, app| {
+            assert_eq!(main.tab.composer, composer);
+            assert_eq!(
+                composer.read(app).prompt_text(app),
+                "Test empty Hono titles"
+            );
+        });
+    };
+    visual.run_until_parked();
+    visual.simulate_input("Test empty Hono titles");
+    visual.run_until_parked();
+    check_draft(cx);
+    visual.update(|w, cx| {
+        view.update(cx, |main, cx| main.review_test_agent(&root, false, w, cx));
+    });
+    visual.run_until_parked();
+    click(&mut visual, "agent-confirm");
+    wait(cx, |cx| {
+        view.read_with(cx, |main, _| {
+            main.coding_agents.rows().any(|s| s.status == "Ready")
+        })
+    });
+    click(&mut visual, "agent-send");
+    wait(cx, |cx| view.read_with(cx, |main, _| main.has_attention()));
+    click(&mut visual, "agents-hide");
+    visual.update(|w, cx| view.update(cx, |main, cx| main.new_tab(false, w, cx)));
+    visual.run_until_parked();
+    visual.simulate_input("Only in tab two");
+    visual.run_until_parked();
+    let second = view.read_with(cx, |main, _| main.tab.composer.clone());
+    assert_ne!(second, composer);
+    assert!(visual.debug_bounds("agent-restore").is_some());
+    visual.simulate_keystrokes("ctrl-tab");
+    visual.run_until_parked();
+    check_draft(cx);
+    review_pending_command(cx, &view, &mut visual);
+    check_draft(cx);
+
+    visual.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-p"
+    } else {
+        "ctrl-p"
+    });
+    visual.simulate_input("app.js");
+    visual.run_until_parked();
+    click(&mut visual, "finder-file-0");
+    assert_eq!(*ports.opened_files.lock(), ["src/app.js"]);
+    click(&mut visual, "workbench-changes");
+    click(&mut visual, "workbench-files");
+    check_draft(cx);
+    click(&mut visual, "workbench-project-tasks");
+    visual.simulate_input("Review blank titles");
+    visual.run_until_parked();
+    click(&mut visual, "task-save");
+    assert_eq!(
+        ports.task_boards.lock()[&root].tasks()[0].brief(),
+        "Review blank titles"
+    );
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    check_draft(cx);
+
+    click(&mut visual, "sidebar-configuration");
+    click(&mut visual, "config-providers");
+    click(&mut visual, "config-provider-anthropic");
+    assert_eq!(ports.settings.lock().chat_backend, ChatBackend::Anthropic);
+    click(&mut visual, "config-back");
+    check_draft(cx);
+    assert_eq!(
+        second.read_with(
+            cx,
+            crate::components::prompt_input::PromptComposer::prompt_text
+        ),
+        "Only in tab two"
+    );
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
