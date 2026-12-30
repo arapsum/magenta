@@ -181,13 +181,8 @@ impl TaskPanel {
     }
 
     fn header(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
-        let name = self
-            .origin
-            .1
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        // Detail already identifies the project next to Back to board.
+        let show_project = self.preview.is_some() || (!compact && self.view.page != Page::Detail);
         h_flex()
             .items_center()
             .gap(px(if compact { 4. } else { 10. }))
@@ -217,8 +212,10 @@ impl TaskPanel {
                     .when(!compact, |label| {
                         label.text_color(cx.theme().muted_foreground)
                     })
-                    .when(!compact || self.preview.is_some(), |label| {
-                        label.child(name)
+                    .when(show_project, |label| {
+                        label
+                            .debug_selector(|| "task-header-project".into())
+                            .child(self.project_label())
                     }),
             )
             .when(self.preview.is_none(), |row| {

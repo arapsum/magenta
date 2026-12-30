@@ -105,18 +105,19 @@ impl TaskPanel {
                     .child(self.layout_button(true, cx)),
             );
         }
-        if back && width >= px(560.) {
-            let name = self.project_label();
+        let detail_label = back && width >= px(560.);
+        if detail_label {
             row = row.child(
                 div()
+                    .debug_selector(|| "task-detail-project".into())
                     .max_w(width * 0.32)
                     .min_w_0()
                     .truncate()
                     .font_semibold()
-                    .child(name),
+                    .child(self.project_label()),
             );
         }
-        if self.view.page == Page::Detail
+        if back
             && self.header_run()
             && let Some(task) = self.running_task()
         {
@@ -127,16 +128,15 @@ impl TaskPanel {
                     .text_color(cx.theme().info)
                     .child(format!("Running #{}", task.id())),
             );
-        } else if compact {
+        } else if compact && !detail_label {
             row = row.child(
-                div().flex_1().min_w_0().truncate().font_medium().child(
-                    self.origin
-                        .1
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                ),
+                div()
+                    .debug_selector(|| "task-compact-project".into())
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_medium()
+                    .child(self.project_label()),
             );
         }
         row.when(!back, |row| {

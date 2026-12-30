@@ -141,6 +141,21 @@ fn kanban_stacks_cards_and_keeps_the_selected_task_on_resize(cx: &mut TestAppCon
     click(&mut visual, "task-board");
     click(&mut visual, "kanban-later");
     click(&mut visual, "kanban-card-2");
+    for width in [559., 560., 717., 779., 780.] {
+        visual.simulate_resize(size(px(width), px(680.)));
+        visual.run_until_parked();
+        let back = visual.debug_bounds("task-back-board").unwrap();
+        let names = [
+            "task-detail-project",
+            "task-compact-project",
+            "task-header-project",
+        ]
+        .into_iter()
+        .filter_map(|id| visual.debug_bounds(id))
+        .collect::<Vec<_>>();
+        assert_eq!(names.len(), 1, "project labels at {width} px");
+        assert!(names[0].left() >= back.right() && names[0].right() <= px(width));
+    }
     visual.simulate_resize(size(px(420.), px(680.)));
     visual.run_until_parked();
     click(&mut visual, "task-back-board");
