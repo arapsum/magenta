@@ -42,51 +42,70 @@ fn named_button(
 }
 
 impl TaskPanel {
+    // Keep the active column's focus when both fold into one reading area.
+    pub(super) fn detail_focus(&self, window: &Window) -> &FocusHandle {
+        if self.review_reading.is_focused(window) {
+            &self.review_reading
+        } else {
+            &self.reading
+        }
+    }
+
     pub(super) fn detail_keys(
         &self,
         panel: gpui_kit::Stateful<gpui_kit::Div>,
+        split: bool,
     ) -> gpui_kit::Stateful<gpui_kit::Div> {
         if self.selected.is_none() || self.preview.is_some() || self.confirmation.is_some() {
             return panel;
         }
         let focus = self.focus.clone();
         let reading = self.reading.clone();
-        let scroll = self.scroll.clone();
+        let reviewer = self.review_reading.clone();
+        let plan = self.scroll.clone();
+        let feedback = split.then(|| self.review_scroll.clone());
         panel.on_key_down(move |event, window, cx| {
-            if focus.is_focused(window) || reading.is_focused(window) {
-                let before = scroll.offset();
-                visual::page_scroll(event, &scroll, cx);
-                if scroll.offset() != before {
-                    window.refresh();
-                }
+            let scroll = if reviewer.is_focused(window) {
+                feedback.as_ref().unwrap_or(&plan)
+            } else if focus.is_focused(window) || reading.is_focused(window) {
+                &plan
+            } else {
+                return;
+            };
+            let before = scroll.offset();
+            visual::page_scroll(event, scroll, cx);
+            if scroll.offset() != before {
+                window.refresh();
             }
         })
     }
 
     pub(super) fn reading_area(
-        &self,
         area: gpui_kit::Stateful<gpui_kit::Div>,
+        label: &'static str,
+        scroll: &ScrollHandle,
+        focus: &FocusHandle,
         cx: &App,
     ) -> impl IntoElement {
         use gpui_kit::base::TestSupportExt as _;
         use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 
         let ring = cx.theme().ring;
-        let scroll = self.scroll.clone();
         area.role(Role::Group)
-            .aria_label("Task details")
+            .aria_label(label)
+            .track_scroll(scroll)
+            .overflow_y_scroll()
             .border_1()
             .border_color(cx.theme().transparent)
             .focus_visible(move |style| style.border_color(ring))
             .child(
-                div().absolute().inset_0().child(
-                    Scrollbar::vertical(&scroll)
-                        .id("task-detail-scrollbar")
-                        .mode(ScrollbarMode::Always),
-                ),
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(Scrollbar::vertical(scroll).mode(ScrollbarMode::Always)),
             )
             .test_support()
-            .track_focus(&self.reading)
+            .track_focus(focus)
     }
 
     pub(super) fn editor(&self, cx: &App) -> impl IntoElement {

@@ -51,7 +51,7 @@ impl TaskPanel {
     pub(in crate::app) fn render(
         &self,
         width: Pixels,
-        height: Pixels,
+        window: &Window,
         cx: &Context<'_, MainView>,
     ) -> AnyElement {
         let compact = width < px(780.);
@@ -63,7 +63,9 @@ impl TaskPanel {
         let show_layout = self.board.is_some()
             && self.preview.is_none()
             && (width >= px(480.) || board || self.view.page == Page::Detail);
-        let wide = width >= px(1260.) && height >= px(790.) && self.wide_board();
+        let wide = width >= px(1260.)
+            && MainView::content_size(window).height >= px(790.)
+            && self.wide_board();
         let heading = wide && board;
         let inspect = wide && self.inspects_revision();
         let panel = v_flex()
@@ -71,7 +73,7 @@ impl TaskPanel {
             .debug_selector(|| "project-tasks".into())
             .track_focus(&self.focus)
             .key_context("ProjectTasks")
-            .when(!inspect && !board, |panel| self.detail_keys(panel))
+            .when(inspect || !board, |panel| self.detail_keys(panel, inspect))
             .on_action(cx.listener(|main, _: &DismissTasks, window, cx| {
                 let intent = if main
                     .project_tasks
@@ -125,12 +127,18 @@ impl TaskPanel {
                     && width >= px(562.)
                     && self.preview.is_none()
                     && self.view.page == Page::List;
-                self.detail(list, compact, cx)
+                self.detail(list, compact, self.detail_focus(window), cx)
             });
         panel.into_any_element()
     }
 
-    fn detail(&self, show_list: bool, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
+    fn detail(
+        &self,
+        show_list: bool,
+        compact: bool,
+        focus: &FocusHandle,
+        cx: &Context<'_, MainView>,
+    ) -> AnyElement {
         h_flex()
             .items_stretch()
             .flex_1()
@@ -146,7 +154,7 @@ impl TaskPanel {
                         self.selected_task().filter(|_| self.preview.is_none()),
                         |column, task| column.child(self.toolbar(task, compact, cx)),
                     )
-                    .child(self.body(cx))
+                    .child(self.body(focus, cx))
                     .when_some(self.error.as_ref(), |column, error| {
                         column.child(Self::task_error(error, cx))
                     })
@@ -533,18 +541,16 @@ impl TaskPanel {
         .into_any_element()
     }
 
-    fn body(&self, cx: &Context<'_, MainView>) -> AnyElement {
+    fn body(&self, focus: &FocusHandle, cx: &Context<'_, MainView>) -> AnyElement {
         if let Some(preview) = &self.preview {
             return preview.body(cx);
         }
         div()
             .id("task-body")
-            .track_scroll(&self.scroll)
             .flex_1()
             .min_h_0()
             .min_w_0()
             .w_full()
-            .overflow_y_scroll()
             .child(
                 v_flex()
                     .w_full()
@@ -570,9 +576,13 @@ impl TaskPanel {
             )
             .map(|area| {
                 if self.selected.is_some() && self.confirmation.is_none() {
-                    self.reading_area(area, cx).into_any_element()
+                    Self::reading_area(area, "Task details", &self.scroll, focus, cx)
+                        .into_any_element()
                 } else {
-                    area.vertical_scrollbar(&self.scroll).into_any_element()
+                    area.track_scroll(&self.scroll)
+                        .overflow_y_scroll()
+                        .vertical_scrollbar(&self.scroll)
+                        .into_any_element()
                 }
             })
     }

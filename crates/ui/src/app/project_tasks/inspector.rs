@@ -338,11 +338,11 @@ impl TaskPanel {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .overflow_y_scrollbar()
             .p(px(if inline { 18. } else { 34. }))
             .gap(px(if inline { 14. } else { 20. }))
             .child(
                 h_flex()
+                    .debug_selector(|| "task-plan-heading".into())
                     .items_center()
                     .gap(px(16.))
                     .child(
@@ -384,7 +384,13 @@ impl TaskPanel {
             .when(!inline, |v| v.flex_1().min_h_0())
             .border_t_1()
             .border_color(cx.theme().border)
-            .child(left)
+            .child(Self::reading_area(
+                left.id("task-plan"),
+                "Task plan",
+                &self.scroll,
+                &self.reading,
+                cx,
+            ))
             .child(right)
             .into_any_element()
     }
@@ -405,18 +411,13 @@ impl TaskPanel {
             .bg(cx.theme().sidebar)
             .border_l_1()
             .border_color(cx.theme().border);
-        let mut feedback = v_flex()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scrollbar()
-            .gap(px(16.))
-            .px(px(12.))
-            .child(
-                div()
-                    .font_semibold()
-                    .text_size(px(21.))
-                    .child("Reviewer feedback"),
-            );
+        let mut feedback = v_flex().flex_1().min_h_0().gap(px(16.)).px(px(12.)).child(
+            div()
+                .debug_selector(|| "task-review-heading".into())
+                .font_semibold()
+                .text_size(px(21.))
+                .child("Reviewer feedback"),
+        );
         if !inline && self.latest() > 0 {
             feedback = feedback.child(
                 h_flex()
@@ -454,7 +455,13 @@ impl TaskPanel {
                 ))
                 .child(review.render(cx));
         }
-        right = right.child(feedback);
+        right = right.child(Self::reading_area(
+            feedback.id("review-feedback"),
+            "Reviewer feedback",
+            &self.review_scroll,
+            &self.review_reading,
+            cx,
+        ));
         if self.revision == self.latest() {
             right = right.child(self.plan_actions(version, cx));
         }
@@ -566,16 +573,30 @@ fn plan_sections(text: &str) -> Option<(&str, &str)> {
 }
 
 // Compact details use Markdown, which joins adjacent lines into a paragraph.
-// Separate only the structured steps understood by the full plan inspector.
+// Keep aligned example rows together with their outcomes. Leave other
+// Markdown (including fenced examples) to the usual renderer.
 pub(in crate::app) fn plan_markdown(text: &str) -> std::borrow::Cow<'_, str> {
-    let steps = text
-        .split_once(TEST_HEADING)
-        .map_or(text, |(steps, _)| steps);
-    if !steps.contains('\n') || !numbered_steps(steps) {
+    let (steps, example) = text.split_once(TEST_HEADING).unwrap_or((text, ""));
+    if !numbered_steps(steps) {
         return text.into();
     }
     let mut display = steps.replace('\n', "\n\n");
-    display.push_str(&text[steps.len()..]);
+    if example.contains('\n')
+        && example.lines().all(|row| {
+            row.starts_with(char::is_alphanumeric)
+                && row
+                    .split_once("  ")
+                    .is_some_and(|(_, value)| !value.trim().is_empty())
+        })
+    {
+        display.push_str("\n\n**Proposed regression test** · Not run");
+        for row in example.lines() {
+            display.push_str("\n\n");
+            display.push_str(row);
+        }
+    } else {
+        display.push_str(&text[steps.len()..]);
+    }
     display.into()
 }
 

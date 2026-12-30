@@ -14,6 +14,14 @@ fn kanban_plan_paragraphs_preserve_unstructured_markdown_and_the_test_body() {
             format!("{first}\n\n{next}{tail}")
         );
     }
+    let cases = "POST /notes  Expect 201\nGET /notes   Expect 200";
+    let input = format!("{first}\n## Proposed regression test\n{cases}");
+    assert_eq!(
+        crate::app::project_tasks::plan_markdown(&input),
+        format!(
+            "{first}\n\n**Proposed regression test** · Not run\n\nPOST /notes  Expect 201\n\nGET /notes   Expect 200"
+        )
+    );
     for input in [
         "a\nb",
         "01    Step — one\n03    Step — three",
@@ -208,6 +216,122 @@ fn check_task_paging(visual: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
+fn kanban_keeps_reading_position_when_another_review_finishes(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed_with_text(&ports, &"Inspect every change.\n\n".repeat(26));
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    open(&mut visual);
+    click(&mut visual, "task-menu");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    click(&mut visual, "kanban-card-3");
+    click(&mut visual, "task-run");
+    click(&mut visual, "task-back-board");
+    click(&mut visual, "kanban-card-2");
+    focus_part(&mut visual, "Task details");
+    let top = visual.debug_bounds("task-brief-title").unwrap().top();
+    visual.simulate_keystrokes("pagedown");
+    visual.run_until_parked();
+    let before = visual.debug_bounds("task-brief-title").unwrap().top();
+    assert!(before < top);
+    sender
+        .unbounded_send(Ok(GenerationEvent::TextDelta("Review complete".into())))
+        .unwrap();
+    sender
+        .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+            FinishReason::Stop,
+            None,
+        ))))
+        .unwrap();
+    visual.run_until_parked();
+    let board = TaskStore::load(&*ports, Path::new("/test-project")).unwrap();
+    assert_eq!(board.tasks()[2].stage(), Stage::NeedsDecision);
+    assert_eq!(
+        visual.debug_bounds("task-brief-title").unwrap().top(),
+        before
+    );
+    visual.update(|w, _| {
+        assert_eq!(w.find_by_label("Task details").focused(), Some(true));
+        assert!(
+            w.find_by_label("Approve plan, task #2, revision 1")
+                .visible()
+        );
+    });
+}
+
+fn focus_part(visual: &mut VisualTestContext, label: &str) {
+    for _ in 0..24 {
+        if visual.update(|w, _| w.find_by_label(label).focused()) == Some(true) {
+            return;
+        }
+        visual.simulate_keystrokes("tab");
+        visual.run_until_parked();
+    }
+    panic!("Tab did not reach {label}");
+}
+
+#[gpui_kit::test]
+fn kanban_pages_both_review_columns_independently(cx: &mut TestAppContext) {
+    let ports = connected();
+    seed_with_text(&ports, &"One more review line.\n\n".repeat(48));
+    let (window, _) = setup_files(cx, &ports);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(420.), px(680.)));
+    visual.run_until_parked();
+    open(&mut visual);
+    click(&mut visual, "task-menu");
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    click(&mut visual, "kanban-card-2");
+    visual.simulate_resize(size(px(1600.), px(790.)));
+    visual.run_until_parked();
+    if visual.debug_bounds("project-tasks").unwrap().size.width < px(1260.) {
+        click(&mut visual, "dock-expand");
+    }
+    assert!(visual.debug_bounds("task-review-inspector").is_some());
+    let approve = visual.debug_bounds("task-approve").unwrap();
+    let title = |v: &mut VisualTestContext, key| v.debug_bounds(key).unwrap().top();
+    let plan = title(&mut visual, "task-plan-heading");
+    let review = title(&mut visual, "task-review-heading");
+    for (name, id) in [
+        ("Task plan", "task-plan-heading"),
+        ("Reviewer feedback", "task-review-heading"),
+    ] {
+        focus_part(&mut visual, name);
+        let start = title(&mut visual, id);
+        visual.simulate_keystrokes("pagedown");
+        visual.run_until_parked();
+        let page = title(&mut visual, id);
+        assert!(page < start);
+        visual.simulate_keystrokes("end");
+        visual.run_until_parked();
+        assert!(title(&mut visual, id) < page);
+        assert_eq!(visual.debug_bounds("task-approve"), Some(approve));
+        if name == "Task plan" {
+            assert_eq!(title(&mut visual, "task-review-heading"), review);
+        } else {
+            assert_eq!(title(&mut visual, "task-plan-heading"), plan);
+        }
+        visual.simulate_keystrokes("home");
+        visual.run_until_parked();
+        assert_eq!(title(&mut visual, id), start);
+    }
+    visual.simulate_resize(size(px(559.), px(680.)));
+    visual.run_until_parked();
+    assert_eq!(
+        visual.update(|w, _| w.find_by_label("Task details").focused()),
+        Some(true)
+    );
+    check_task_paging(&mut visual);
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 0);
+}
+
+#[gpui_kit::test]
 fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut TestAppContext) {
     let ports = connected();
     seed_with_text(&ports, &"Inspect every change.\n\n".repeat(12));
@@ -234,18 +358,7 @@ fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut Test
         "Request changes, task #2, revision 1",
         "Approve plan, task #2, revision 1",
     ] {
-        for _ in 0..24 {
-            if visual.update(|w, _| w.find_by_label(label).focused()) == Some(true) {
-                break;
-            }
-            visual.simulate_keystrokes("tab");
-            visual.run_until_parked();
-        }
-        assert_eq!(
-            visual.update(|w, _| w.find_by_label(label).focused()),
-            Some(true),
-            "{label}"
-        );
+        focus_part(&mut visual, label);
         if label == "Task details" {
             check_task_paging(&mut visual);
         }

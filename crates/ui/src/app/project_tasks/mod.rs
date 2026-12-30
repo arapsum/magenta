@@ -65,6 +65,8 @@ pub(super) struct TaskPanel {
     placement: Placement,
     focus: FocusHandle,
     reading: FocusHandle,
+    review_reading: FocusHandle,
+    review_scroll: ScrollHandle,
     return_focus: Option<FocusHandle>,
     input: Entity<TextareaState>,
     _subscription: Subscription,
@@ -152,6 +154,7 @@ impl TaskPanel {
         };
         self.plan = plan;
         self.scroll = ScrollHandle::new();
+        self.review_scroll = ScrollHandle::new();
         cx.notify();
     }
 
@@ -179,8 +182,8 @@ impl TaskPanel {
         }
     }
 
-    // A reviewer may finish while a different revision owns the text field.
-    // Keep that draft bound to the version the user saw, even on stale storage.
+    // A reviewer may finish while the user reads or edits another plan.
+    // Preserve its position, focus and draft only against the same version.
     fn finish_background_review(&mut self, board: TaskBoard, cx: &mut Context<'_, MainView>) {
         let version = self.selected_task().map(ProjectTask::version);
         if board
@@ -190,8 +193,12 @@ impl TaskPanel {
         {
             self.board = Some(board);
         } else {
-            self.error =
-                Some("The plan changed. Copy your feedback before reloading the task.".into());
+            let message = if self.editing_feedback {
+                "The plan changed. Copy your feedback before reloading the task."
+            } else {
+                "The plan changed. Reload the task to read the latest version."
+            };
+            self.error = Some(message.into());
         }
         self.run = None;
         cx.notify();
@@ -400,6 +407,8 @@ impl MainView {
             placement: Placement::Docked,
             focus,
             reading: cx.focus_handle().tab_stop(true),
+            review_reading: cx.focus_handle().tab_stop(true),
+            review_scroll: ScrollHandle::new(),
             return_focus,
             input,
             _subscription: subscription,
@@ -457,7 +466,7 @@ impl MainView {
         else {
             return;
         };
-        let preserve_feedback = (panel.editing_feedback || panel.revision != panel.latest())
+        let preserve_selection = panel.selected.is_some()
             && !panel.run_selected()
             && matches!(change, Some(Change::Append(_, Step::Review(_))));
         let imported = match &change {
@@ -486,8 +495,8 @@ impl MainView {
                 panel.saving = None;
                 match result {
                     Ok(board) => {
-                        if preserve_feedback {
-                            panel.finish_background_review(board,cx);
+                        if preserve_selection {
+                            panel.finish_background_review(board, cx);
                             return;
                         }
                         let target = panel.selection_after_save(&board,imported.as_deref(),select_latest);
