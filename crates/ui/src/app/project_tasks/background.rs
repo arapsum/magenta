@@ -208,6 +208,13 @@ impl TaskPanel {
         board: TaskBoard,
         cx: &mut Context<'_, MainView>,
     ) {
+        // A board can take the new card immediately. Preserve the old
+        // revision only while someone is reading or editing its details.
+        if self.on_board() && !self.editing_feedback {
+            self.run = None;
+            self.reconcile(board, cx);
+            return;
+        }
         let version = self.selected_task().map(ProjectTask::version);
         if !board
             .tasks()
@@ -216,12 +223,6 @@ impl TaskPanel {
         {
             self.stale_plan = self.selected_task().cloned();
             self.mark_outdated(version);
-            let message = if self.editing_feedback {
-                Self::STALE_FEEDBACK
-            } else {
-                "Plan changed. Return to the board to reload."
-            };
-            self.error = Some(message.into());
         }
         self.board = Some(board);
         self.run = None;
@@ -230,8 +231,30 @@ impl TaskPanel {
 }
 
 impl TaskPanel {
-    pub(super) fn visible_error(&self) -> Option<&String> {
-        self.error.as_ref().or(self.decision_error.as_ref())
+    pub(super) fn visible_error(&self) -> Option<&str> {
+        // A discovery notice belongs to a displayed version, unlike a
+        // failed write which must stay visible until resolved.
+        self.error
+            .as_deref()
+            .or(self.decision_error.as_deref())
+            .or_else(|| {
+                if self.conflicts.is_empty()
+                    || !self.selected_task().is_some_and(|task| self.outdated(task))
+                {
+                    return None;
+                }
+                if self.editing_feedback {
+                    Some(Self::STALE_FEEDBACK)
+                } else if self.busy() {
+                    Some("Plan changed. Waiting for the current review.")
+                } else if self.view.page == Page::Detail {
+                    Some("Plan changed. Return to the board to reload.")
+                } else if self.on_board() {
+                    None
+                } else {
+                    Some("Plan changed. Reopen project tasks to reload.")
+                }
+            })
     }
 
     // A failed reload must never make a rejected revision actionable again.
@@ -267,16 +290,6 @@ impl TaskPanel {
         }
         for version in versions.into_values() {
             self.mark_outdated(Some(version));
-        }
-        if self.selected_task().is_some_and(|task| self.outdated(task)) {
-            let message = if self.editing_feedback {
-                Self::STALE_FEEDBACK
-            } else if self.view.page == Page::Detail {
-                "Plan changed. Return to the board to reload."
-            } else {
-                "Plan changed. Reopen project tasks to reload."
-            };
-            self.decision_error = Some(message.into());
         }
     }
 

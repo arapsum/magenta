@@ -7,7 +7,11 @@ impl TaskPanel {
         self.on_board() && !self.minimized() && self.run.is_none() && self.can_share(cx)
     }
 
-    fn reconcile(&mut self, board: TaskBoard, cx: &mut Context<'_, MainView>) {
+    pub(in crate::app::project_tasks) fn reconcile(
+        &mut self,
+        board: TaskBoard,
+        cx: &mut Context<'_, MainView>,
+    ) {
         if self.board.as_ref() == Some(&board) {
             return;
         }

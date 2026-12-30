@@ -99,7 +99,12 @@ impl TaskPanel {
             }
         }
         if self.outdated(task) {
-            return ("Task changed · Reload board".into(), None);
+            let label = if self.blocks_close(cx) {
+                "Task changed"
+            } else {
+                "Task changed · Reload board"
+            };
+            return (label.into(), None);
         }
         match task.stage() {
             Stage::Approved => delivery(task.queue()),
@@ -137,7 +142,7 @@ impl TaskPanel {
             .aria_label(label)
             .aria_description(if enabled {
                 "Open task details"
-            } else if self.outdated(task) {
+            } else if self.outdated(task) && !self.blocks_close(cx) {
                 "This version changed. Reopen the board to reload."
             } else {
                 "Finish the active task first"
@@ -234,6 +239,7 @@ impl TaskPanel {
                     .gap(px(5.))
                     .text_size(meta)
                     .text_color(theme.muted_foreground)
+                    .when(self.outdated(task), |v| v.text_color(theme.warning))
                     .when(active, |v| {
                         v.items_center()
                             .font_medium()

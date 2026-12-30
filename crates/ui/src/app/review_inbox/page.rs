@@ -34,7 +34,7 @@ impl MainView {
                 .background_executor()
                 .spawn(async move {
                     let mut plans = Vec::new();
-                    let mut errors = 0;
+                    let mut errors = std::collections::HashSet::new();
                     let mut obsolete = None;
                     for root in roots {
                         if let Ok(board) = store.load(&root) {
@@ -56,7 +56,7 @@ impl MainView {
                                     .map(|t| (root.clone(), t.clone())),
                             );
                         } else {
-                            errors += 1;
+                            errors.insert(root);
                         }
                     }
                     (plans, errors, obsolete)
@@ -72,7 +72,7 @@ impl MainView {
                         i.track_plan(root, task.id(), cx);
                     }
                     i.plans = plans;
-                    i.plan_errors = errors;
+                    i.failed_boards = errors;
                     i.loading_plans = None;
                     cx.notify();
                 }
@@ -126,7 +126,7 @@ impl MainView {
         if self
             .review_inbox
             .as_ref()
-            .is_some_and(|i| i.plan_errors > 0)
+            .is_some_and(|i| !i.failed_boards.is_empty())
         {
             let warning = "Some project plans could not be read. Reopen the inbox to retry.";
             options.push(
@@ -345,16 +345,26 @@ impl MainView {
         let project = project.to_string_lossy();
         let title = task.brief().lines().next().unwrap_or_default().to_owned();
         let revision = task.steps().len() / 3 + 1;
-        let label = format!("Task plan · {project} · #{id} · revision {revision}   {title}");
-        let ready = self
-            .review_inbox
-            .as_ref()
-            .is_some_and(|inbox| inbox.loading_plans.is_none());
+        let inbox = self.review_inbox.as_ref();
+        let ready = inbox.is_some_and(|i| i.can_open_plan(path));
+        let failed = inbox.is_some_and(|i| i.failed_boards.contains(path));
+        let color = if failed {
+            cx.theme().warning
+        } else {
+            cx.theme().blue
+        };
         let status = if ready {
             let task = if compact { "" } else { "Task " };
             format!("Review plan · {task}#{id} · v{revision}")
+        } else if failed {
+            format!("Plan #{id} unavailable")
         } else {
             format!("Checking plan #{id}…")
+        };
+        let label = if ready {
+            format!("Task plan · {project} · #{id} · revision {revision}   {title}")
+        } else {
+            format!("{status} · {project} · {title}")
         };
         let b = Button::new(("inbox-plan", index))
             .disabled(!ready)
@@ -365,7 +375,7 @@ impl MainView {
                 if ready
                     && m.review_inbox
                         .as_ref()
-                        .is_some_and(|i| i.loading_plans.is_none())
+                        .is_some_and(|i| i.can_open_plan(&root))
                 {
                     m.close_review_inbox(w, cx);
                     m.open_inbox_plan(&root, project_tasks::PlanLink { id, version }, w, cx);
@@ -374,7 +384,7 @@ impl MainView {
         let b = if compact {
             Self::compact_review_row(
                 b,
-                (Glyph::ListTodo, cx.theme().blue),
+                (Glyph::ListTodo, color),
                 title,
                 project.to_string(),
                 status,
@@ -392,7 +402,7 @@ impl MainView {
                         div()
                             .w_full()
                             .truncate()
-                            .text_color(cx.theme().blue)
+                            .text_color(color)
                             .child(format!("Task plan   ·   {project}")),
                     )
                     .child(

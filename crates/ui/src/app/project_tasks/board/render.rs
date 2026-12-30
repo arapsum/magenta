@@ -503,7 +503,7 @@ impl TaskPanel {
                     }),
             })
             .when_some(
-                self.visible_error().or(self.view.refresh_error.as_ref()),
+                self.visible_error().or(self.view.refresh_error.as_deref()),
                 |body, error| body.child(Self::task_error(error, cx)),
             )
             .when(footer, |body| body.child(self.task_footer(false, cx)))

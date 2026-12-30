@@ -37,7 +37,7 @@ pub(super) struct ReviewInbox {
     plan_focus: HashMap<std::path::PathBuf, HashMap<u64, FocusHandle>>,
     plans: Vec<(std::path::PathBuf, magenta_core::project_tasks::ProjectTask)>,
     loading_plans: Option<gpui_kit::Task<()>>,
-    plan_errors: usize,
+    failed_boards: std::collections::HashSet<std::path::PathBuf>,
     initial_target: Option<ReviewTarget>,
     selected: Option<ReviewTarget>,
     resolved: bool,
@@ -46,6 +46,10 @@ pub(super) struct ReviewInbox {
 }
 
 impl ReviewInbox {
+    fn can_open_plan(&self, root: &std::path::Path) -> bool {
+        self.loading_plans.is_none() && !self.failed_boards.contains(root)
+    }
+
     fn track_plan(&mut self, root: &std::path::Path, id: u64, cx: &gpui_kit::App) {
         let by_id = if let Some(handles) = self.plan_focus.get_mut(root) {
             handles
@@ -155,7 +159,7 @@ impl MainView {
             initial_target,
             plans: Vec::new(),
             loading_plans: None,
-            plan_errors: 0,
+            failed_boards: std::collections::HashSet::new(),
             selected: None,
             resolved: false,
             return_focus,
@@ -301,7 +305,7 @@ impl MainView {
                         && unavailable_projects.is_empty()
                         && self.pending_plans().next().is_none()
                         && inbox.loading_plans.is_none()
-                        && inbox.plan_errors == 0,
+                        && inbox.failed_boards.is_empty(),
                     |this| this.child(self.empty_review_inbox(cx)),
                 )
                 .when(!unavailable_projects.is_empty(), |this| {
@@ -401,7 +405,7 @@ impl MainView {
                     } else {
                         0
                     };
-                (count > 0 || (attention && inbox.plan_errors > 0)).then(|| {
+                (count > 0 || (attention && !inbox.failed_boards.is_empty())).then(|| {
                     let label = if attention {
                         "Needs attention"
                     } else {
