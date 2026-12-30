@@ -71,6 +71,22 @@ impl TaskPanel {
             .child(name)
     }
 
+    fn back_to_board(&self, cx: &Context<'_, MainView>) -> impl IntoElement {
+        tabbable_button(
+            Button::new("task-back-board")
+                .small()
+                .ghost()
+                .icon(IconName::ChevronLeft)
+                .label("Back to board")
+                .debug_selector(|| "task-back-board".into())
+                .disabled(self.saving.is_some())
+                .on_click(cx.listener(|main, _, window, cx| {
+                    main.task_intent(Intent::Board, false, window, cx);
+                })),
+            self.saving.is_none(),
+        )
+    }
+
     pub(in crate::app::project_tasks) fn layout_bar(
         &self,
         compact: bool,
@@ -98,19 +114,7 @@ impl TaskPanel {
             .border_color(cx.theme().border);
         if back {
             row = row
-                .child(tabbable_button(
-                    Button::new("task-back-board")
-                        .small()
-                        .ghost()
-                        .icon(IconName::ChevronLeft)
-                        .label("Back to board")
-                        .debug_selector(|| "task-back-board".into())
-                        .disabled(self.saving.is_some())
-                        .on_click(cx.listener(|main, _, window, cx| {
-                            main.task_intent(Intent::Board, false, window, cx);
-                        })),
-                    self.saving.is_none(),
-                ))
+                .child(self.back_to_board(cx))
                 .child(self.detail_project(width));
         } else if !compact || width >= px(480.) {
             row = row.child(
@@ -126,9 +130,22 @@ impl TaskPanel {
         }
         if full_plan && let Some(id) = self.saving_review() {
             row = row.child(Self::review_progress(id, cx));
+        } else if full_plan && let Some(actions) = self.failed_review_controls(cx) {
+            row = row
+                .when_some(self.error.as_ref(), |v, error| {
+                    v.child(Self::task_error(error, cx))
+                })
+                .child(actions);
+        } else if back
+            && let Some(run) = self
+                .run
+                .as_ref()
+                .filter(|run| run.interrupted() && !self.run_selected())
+        {
+            row = row.child(Self::interruption(run, cx));
         } else if back
             && self.header_run()
-            && let Some(task) = self.running_task()
+            && let Some(id) = self.running_id()
         {
             row = row
                 .child(
@@ -136,10 +153,10 @@ impl TaskPanel {
                         .id("task-running-indicator")
                         .debug_selector(|| "task-running-indicator".into())
                         .role(Role::Label)
-                        .aria_value(format!("Running task #{}", task.id()))
+                        .aria_value(format!("Running task #{id}"))
                         .flex_none()
                         .text_color(cx.theme().info)
-                        .child(format!("Running #{}", task.id())),
+                        .child(format!("Running #{id}")),
                 )
                 .when(full_plan, |row| {
                     row.child(Self::background_button(cx))

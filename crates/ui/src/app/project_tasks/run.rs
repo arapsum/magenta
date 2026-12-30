@@ -20,6 +20,8 @@ pub(super) fn configuration(model: &ModelDescriptor, preferred: &EffortLevel) ->
 pub(super) struct AgentRun {
     request: Rc<()>,
     version: TaskVersion,
+    pub(super) id: u64,
+    pub(super) write_error: Option<BoardError>,
     generation: GenerationConfig,
     planning: bool,
     handoff: bool,
@@ -47,6 +49,14 @@ impl AgentRun {
 
     pub(super) const fn cancel_handoff(&mut self) {
         self.handoff = false;
+    }
+
+    pub(super) const fn interrupted(&self) -> bool {
+        matches!(self.answer.status, Status::Interrupted(_))
+    }
+
+    pub(super) fn pending_review(&self) -> bool {
+        !self.planning && self.unsaved()
     }
 
     fn change(&self) -> Change {
@@ -142,6 +152,7 @@ impl MainView {
         else {
             return;
         };
+        let Some(id) = panel.selected else { return };
         let prepared = panel.prepare_run(handoff, self, cx);
         let Some(panel) = &mut self.project_tasks else {
             return;
@@ -172,6 +183,7 @@ impl MainView {
                     let Some(panel) = &mut main.project_tasks else {
                         return false;
                     };
+                    let follow = panel.run_selected();
                     let Some(run) = panel
                         .run
                         .as_mut()
@@ -180,21 +192,10 @@ impl MainView {
                         return false;
                     };
                     let keep_reading = run.answer.accept(event, cx);
-                    if panel.scroll.max_offset().y + panel.scroll.offset().y <= px(2.) {
+                    if follow && panel.scroll.max_offset().y + panel.scroll.offset().y <= px(2.) {
                         panel.scroll.scroll_to_bottom();
                     }
-                    if !keep_reading
-                        && !run.unsaved()
-                        && !panel.editing_feedback
-                        && !panel.run_selected()
-                    {
-                        // A failed response still owns the retry action. Selecting
-                        // normally would clear the completed run and its diagnostic.
-                        panel.selected = panel.running_task().map(ProjectTask::id);
-                        panel.view.inspect = false;
-                        panel.view.page = Page::Detail;
-                        panel.set_revision(panel.latest(), cx);
-                    } else if !keep_reading && panel.run.as_ref().is_some_and(AgentRun::unsaved) {
+                    if !keep_reading && run.unsaved() {
                         main.save_contribution(window, cx);
                     }
                     cx.notify();
@@ -209,6 +210,8 @@ impl MainView {
         panel.run = Some(AgentRun {
             request,
             version,
+            id,
+            write_error: None,
             planning,
             handoff: planning,
             answer: Answer::new(generation.model.0.clone(), task),
@@ -227,6 +230,7 @@ impl MainView {
             .as_ref()
             .and_then(|panel| panel.run.as_ref())
             && run.unsaved()
+            && run.write_error != Some(BoardError::Conflict)
         {
             self.persist_tasks(Some(run.change()), window, cx);
         }

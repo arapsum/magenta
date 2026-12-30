@@ -41,10 +41,15 @@ fn check_draft(v: &mut VisualTestContext, enabled: bool) {
     }
     v.update(|w, cx| {
         w.render_frame(cx);
-        let input = w.find_by_label("What should change?");
+        let input = w.find_by_label("Feedback, task #2, revision 1");
         assert_eq!(input.value(), Some("Keep this draft"));
         assert_eq!(input.focused(), Some(true));
-        assert_eq!(w.find("task-save").disabled().unwrap_or(false), !enabled);
+        assert_eq!(
+            w.find_by_label("Save feedback, task #2, revision 1")
+                .disabled()
+                .unwrap_or(false),
+            !enabled
+        );
     });
 }
 
@@ -181,5 +186,151 @@ fn recover(v: &mut VisualTestContext, ports: &TestPorts, finish: Finish) {
             assert!(v.update(|w, _| w.find("task-approve").disabled().unwrap_or(false)));
         }
         Finish::Stop => unreachable!(),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WhileReading {
+    Interrupted,
+    Retry,
+    Reselect,
+    Removed,
+}
+
+#[gpui_kit::test]
+fn review_interruption_preserves_the_reading_position(cx: &mut TestAppContext) {
+    background_result(cx, WhileReading::Interrupted);
+}
+#[gpui_kit::test]
+fn review_save_failure_preserves_the_reading_position(cx: &mut TestAppContext) {
+    background_result(cx, WhileReading::Retry);
+}
+#[gpui_kit::test]
+fn review_survives_reselection_after_feedback_is_cancelled(cx: &mut TestAppContext) {
+    background_result(cx, WhileReading::Reselect);
+}
+#[gpui_kit::test]
+fn review_keeps_its_identity_when_another_writer_deletes_the_owner(cx: &mut TestAppContext) {
+    background_result(cx, WhileReading::Removed);
+}
+
+fn background_result(cx: &mut TestAppContext, mode: WhileReading) {
+    let ports = connected();
+    seed_with_text(
+        &ports,
+        &"A paragraph about the proposed change.\n\n".repeat(28),
+    );
+    let (sender, stream) = mpsc::unbounded();
+    ports.streams.lock().push_back(Box::pin(stream));
+    let mut v = open_review(cx, &ports);
+    let reading = matches!(mode, WhileReading::Retry | WhileReading::Interrupted);
+    let root = Path::new("/test-project");
+    if reading {
+        focus_part(&mut v, "Reviewer feedback");
+        v.simulate_keystrokes("end");
+    } else {
+        click(&mut v, "task-feedback");
+        v.simulate_input("Keep this draft");
+    }
+    v.run_until_parked();
+    let heading = v.debug_bounds("task-review-heading");
+    if mode == WhileReading::Removed {
+        let board = TaskStore::load(&*ports, root).unwrap();
+        TaskStore::update(&*ports, root, Change::Delete(board.tasks()[2].version())).unwrap();
+        click(&mut v, "task-save");
+        assert_eq!(
+            TaskStore::load(&*ports, root).unwrap().tasks()[1].stage(),
+            Stage::NeedsPlan
+        );
+    }
+    if mode == WhileReading::Interrupted {
+        drop(sender);
+    } else {
+        ports
+            .fail_task_save
+            .store(mode != WhileReading::Removed, Ordering::SeqCst);
+        sender
+            .unbounded_send(Ok(GenerationEvent::TextDelta("Review three".into())))
+            .unwrap();
+        sender
+            .unbounded_send(Ok(GenerationEvent::Completed(GenerationOutcome::new(
+                FinishReason::Stop,
+                None,
+            ))))
+            .unwrap();
+    }
+    v.run_until_parked();
+    if reading {
+        assert!(heading.is_some());
+        assert_eq!(heading, v.debug_bounds("task-review-heading"));
+        v.update(|w, _| assert_eq!(w.find_by_label("Reviewer feedback").focused(), Some(true)));
+    }
+    if mode == WhileReading::Interrupted {
+        assert!(v.debug_bounds("task-interrupted").is_some());
+        click(&mut v, "task-back-board");
+        click(&mut v, "kanban-card-3");
+        assert!(v.debug_bounds("task-run").is_some());
+    } else {
+        if mode == WhileReading::Reselect {
+            cancel_and_reselect(&mut v);
+        }
+        v.update(|w, _| {
+            for label in ["Copy unsaved review #3", "Discard review #3"] {
+                assert!(w.find_by_label(label).visible());
+            }
+        });
+        assert_eq!(
+            v.debug_bounds("task-retry-save").is_some(),
+            mode != WhileReading::Removed
+        );
+        if mode != WhileReading::Removed {
+            ports.fail_task_save.store(false, Ordering::SeqCst);
+            click(&mut v, "task-retry-save");
+            assert_eq!(
+                TaskStore::load(&*ports, root).unwrap().tasks()[2].stage(),
+                Stage::NeedsDecision
+            );
+        }
+    }
+    assert_eq!(ports.requests.load(Ordering::SeqCst), 1);
+}
+
+fn open_review(cx: &mut TestAppContext, ports: &Arc<TestPorts>) -> VisualTestContext {
+    let (window, _) = setup_files(cx, ports);
+    let mut v = VisualTestContext::from_window(window.into(), cx);
+    v.simulate_resize(size(px(420.), px(680.)));
+    v.run_until_parked();
+    open(&mut v);
+    click(&mut v, "task-menu");
+    v.simulate_keystrokes("down enter");
+    v.run_until_parked();
+    click(&mut v, "kanban-card-3");
+    click(&mut v, "task-run");
+    click(&mut v, "task-back-board");
+    click(&mut v, "kanban-card-2");
+    v.simulate_resize(size(px(1600.), px(900.)));
+    v.run_until_parked();
+    if v.debug_bounds("project-tasks").unwrap().size.width < px(1260.) {
+        click(&mut v, "dock-expand");
+    }
+    v
+}
+
+fn cancel_and_reselect(v: &mut VisualTestContext) {
+    click(v, "task-cancel-feedback");
+    click(v, "task-back-board");
+    click(v, "task-close");
+    assert!(v.debug_bounds("task-confirm-review").is_some());
+    click(v, "task-cancel");
+    for keyboard in [false, true] {
+        if keyboard {
+            v.simulate_keystrokes("enter");
+            v.run_until_parked();
+        } else {
+            click(v, "kanban-card-2");
+        }
+        assert!(v.debug_bounds("task-confirm-review").is_some());
+        click(v, "task-cancel");
+        assert!(v.debug_bounds("task-retry-save").is_some());
     }
 }

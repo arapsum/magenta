@@ -100,14 +100,20 @@ impl MainView {
             .project_tasks
             .as_ref()
             .filter(|panel| panel.minimized() && panel.placement != Placement::Parked)?;
-        let task = panel.running_task().or_else(|| panel.selected_task());
+        let task = if panel.run.is_some() {
+            panel.running_task()
+        } else {
+            panel.selected_task()
+        };
         let name = panel
             .origin
             .1
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
-        let label = if task.is_none() {
+        let label = if panel.run.is_some() && task.is_none() {
+            "Task changed"
+        } else if task.is_none() {
             "Task draft"
         } else if panel.error.is_some() {
             "Needs attention"
@@ -130,6 +136,8 @@ impl MainView {
                 "Close the task in {} to open this project’s tasks.",
                 panel.origin.1.display()
             )
+        } else if let Some(id) = panel.running_id().filter(|_| task.is_none()) {
+            format!("{name}  /  Task #{id}")
         } else {
             format!(
                 "{name}  /  {}",
@@ -189,10 +197,7 @@ impl TaskPanel {
     pub(super) fn track_save(&mut self, write: Task<()>, preserve_selection: bool) {
         self.saving = Some(PendingSave {
             _write: write,
-            other_review: self
-                .running_task()
-                .filter(|_| preserve_selection)
-                .map(ProjectTask::id),
+            other_review: self.running_id().filter(|_| preserve_selection),
         });
     }
 
@@ -233,38 +238,37 @@ impl TaskPanel {
         &mut self,
         error: BoardError,
         revision: Option<TaskVersion>,
-        separate_decision: bool,
-        cx: &mut Context<'_, MainView>,
+        decision: bool,
     ) {
-        let conflict = error == BoardError::Conflict;
-        if conflict {
-            self.conflict = revision;
+        // A completed review may be queued behind a decision about a
+        // different task. Only the attempted write owns this failure.
+        if decision && let Some(id) = self.selected {
+            self.error = Some(if error == BoardError::Conflict {
+                self.conflict = revision;
+                format!("Task #{id} changed. Your decision wasn’t saved.")
+            } else {
+                format!("Decision on #{id} wasn’t saved. {error}")
+            });
+            return;
         }
-        let other = self.unsaved_review();
-        if !separate_decision
-            && !self.editing_feedback
-            && self.run.is_some()
-            && !self.run_selected()
-        {
-            self.selected = self.running_task().map(ProjectTask::id);
-            self.set_revision(self.latest(), cx);
-            self.view.inspect = false;
+        if let Some(run) = &mut self.run {
+            run.cancel_handoff();
+            run.write_error = Some(error);
         }
-        self.error = Some(match other {
-            Some(id) if conflict => format!("Task #{id} changed. Its review couldn’t be saved."),
+        self.error = Some(match self.unsaved_review() {
+            Some(id) if error == BoardError::Conflict => {
+                format!("Task #{id} changed. Its review couldn’t be saved.")
+            }
             Some(id) => format!("Review #{id} wasn’t saved. Check local storage."),
             None => error.to_string(),
         });
-        if let Some(run) = &mut self.run {
-            run.cancel_handoff();
-        }
     }
 
     pub(super) fn unsaved_review(&self) -> Option<u64> {
-        self.run.as_ref().filter(|r| r.unsaved())?;
-        self.running_task()
-            .filter(|t| Some(t.id()) != self.selected)
-            .map(ProjectTask::id)
+        self.run
+            .as_ref()
+            .filter(|r| r.pending_review())
+            .map(|r| r.id)
     }
 
     // A confirmation opened before the background write failed cannot
@@ -280,11 +284,15 @@ impl TaskPanel {
             return false;
         };
         let discard = Intent::DiscardReview(id);
-        if !self.editing_feedback && intent != discard {
+        // Back without a draft only changes the view. Reselecting a
+        // card, closing or switching layout can drop the pending run.
+        if !self.editing_feedback && !confirmed && intent == Intent::Board {
             return false;
         }
         if confirmed && intent == discard && self.confirmation == Some(discard) {
-            self.error = None;
+            if self.run.as_ref().is_some_and(|r| r.write_error.is_some()) {
+                self.error = None;
+            }
             self.run = None;
             self.cancel_confirmation(window, cx);
         } else {

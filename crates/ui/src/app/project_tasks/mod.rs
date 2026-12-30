@@ -7,6 +7,7 @@ mod handoff;
 pub(super) use handoff::packet_contents;
 mod inspector;
 pub(super) use inspector::plan_markdown;
+mod recovery;
 mod render;
 mod run;
 
@@ -126,9 +127,12 @@ impl TaskPanel {
             .iter()
             .find(|task| run.owns(task))
     }
+    fn running_id(&self) -> Option<u64> {
+        self.run.as_ref().map(|run| run.id)
+    }
+
     fn run_selected(&self) -> bool {
-        self.running_task()
-            .is_some_and(|t| Some(t.id()) == self.selected)
+        self.selected.is_some() && self.running_id() == self.selected
     }
     fn latest(&self) -> usize {
         self.selected_task().map_or(0, |task| {
@@ -520,7 +524,7 @@ impl MainView {
                         }
                     }
                     Err(error) => {
-                        panel.save_error(error, revision, separate_decision, cx);
+                        panel.save_error(error, revision, separate_decision);
                     }
                 }
                 cx.notify();

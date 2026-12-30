@@ -14,7 +14,7 @@ impl TaskPanel {
             && self.confirmation.is_none()
             && !self.run_selected()
             && (self.saving.is_none() || self.saving_review().is_some())
-            && self.error.is_none()
+            && (self.error.is_none() || self.unsaved_review().is_some())
             && self
                 .selected_task()
                 .is_some_and(|t| t.stage() == Stage::NeedsDecision)
@@ -23,7 +23,6 @@ impl TaskPanel {
         self.wide_board()
             && self.saving.is_none()
             && self.run.as_ref().is_some_and(AgentRun::active)
-            && self.running_task().is_some()
     }
 
     pub(super) fn board_heading(&self, cx: &Context<'_, MainView>) -> AnyElement {
@@ -81,7 +80,7 @@ impl TaskPanel {
             )
             .child(div().flex_1())
             .when(self.header_run(), |bar| {
-                let number = self.running_task().map_or(0, ProjectTask::id);
+                let number = self.running_id().unwrap_or_default();
                 bar.child(
                     div()
                         .id("task-progress")

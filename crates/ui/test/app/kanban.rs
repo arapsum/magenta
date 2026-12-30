@@ -384,7 +384,7 @@ fn kanban_keeps_decisions_separate_from_a_different_running_review(cx: &mut Test
     visual.simulate_input(" and body");
     visual.run_until_parked();
     visual.update(|w, _| {
-        let input = w.find_by_label("What should change?");
+        let input = w.find_by_label("Feedback, task #2, revision 1");
         assert_eq!(input.focused(), Some(true));
         assert_eq!(input.value(), Some("Check status and body"));
     });

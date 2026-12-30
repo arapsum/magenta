@@ -17,7 +17,7 @@ pub(super) fn button(
     named_button(id, label, label.into(), primary, enabled, cx, action)
 }
 
-fn named_button(
+pub(super) fn named_button(
     id: &'static str,
     label: &'static str,
     name: SharedString,
@@ -110,18 +110,14 @@ impl TaskPanel {
 
     pub(super) fn editor(&self, cx: &App) -> impl IntoElement {
         let label = if self.editing_feedback {
-            "What should change?"
+            self.decision_label("Feedback")
         } else {
-            "Task brief"
+            "Task brief".into()
         };
         v_flex()
             .w_full()
             .gap(px(8.))
-            .child(div().font_medium().child(if self.editing_feedback {
-                self.decision_label("Feedback")
-            } else {
-                label.into()
-            }))
+            .child(div().font_medium().child(label.clone()))
             .child(
                 div()
                     .debug_selector(|| "task-input".into())
@@ -297,47 +293,6 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn confirmation(&self, intent: Intent, cx: &Context<'_, MainView>) -> AnyElement {
-        let (message, label) = match intent {
-            Intent::Delete => (
-                "Delete this task and all its revisions?".to_owned(),
-                "Delete task",
-            ),
-            Intent::DiscardReview(id) => (
-                if self.editing_feedback {
-                    format!("Discard unsaved review #{id}? Your feedback stays open.")
-                } else {
-                    format!("Discard unsaved review #{id}?")
-                },
-                "Discard review",
-            ),
-            _ => ("Discard unsaved work on this task?".to_owned(), "Discard"),
-        };
-        actions()
-            .child(div().flex_1().min_w(px(140.)).child(message))
-            .child(button(
-                "task-cancel",
-                "Cancel",
-                false,
-                true,
-                cx,
-                |main, window, cx| {
-                    main.task_intent(Intent::Close, false, window, cx);
-                },
-            ))
-            .child(button(
-                "task-confirm",
-                label,
-                true,
-                true,
-                cx,
-                move |main, window, cx| {
-                    main.task_intent(intent, true, window, cx);
-                },
-            ))
-            .into_any_element()
-    }
-
     fn save_input(&self, cx: &Context<'_, MainView>) -> AnyElement {
         let feedback = self.editing_feedback;
         let value = self.input.read(cx).value();
@@ -392,9 +347,14 @@ impl TaskPanel {
                             },
                         ))
                     })
-                    .child(button(
+                    .child(named_button(
                         "task-save",
                         label,
+                        if feedback {
+                            self.decision_label(label)
+                        } else {
+                            label.into()
+                        },
                         true,
                         enabled,
                         cx,
@@ -418,10 +378,9 @@ impl TaskPanel {
     }
 
     pub(super) fn stop_button(&self, cx: &Context<'_, MainView>) -> AnyElement {
-        let name = self.running_task().map_or_else(
-            || "Stop".into(),
-            |t| format!("Stop task #{}", t.id()).into(),
-        );
+        let name = self
+            .running_id()
+            .map_or_else(|| "Stop".into(), |id| format!("Stop task #{id}").into());
         named_button(
             "task-stop",
             "Stop",
@@ -491,82 +450,6 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    pub(super) fn review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
-        if !self.editing_feedback || self.confirmation.is_some() || self.saving.is_some() {
-            return None;
-        }
-        let run = self.run.as_ref()?;
-        if run.active() {
-            return Some(
-                h_flex()
-                    .gap(px(6.))
-                    .child(Self::background_button(cx))
-                    .child(self.stop_button(cx))
-                    .into_any_element(),
-            );
-        }
-        self.failed_review_controls(cx)
-    }
-
-    fn failed_review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
-        let id = self.unsaved_review()?;
-        let view = cx.weak_entity();
-        let stale = self
-            .running_task()
-            .is_some_and(|task| Some(task.version()) == self.conflict);
-        Some(
-            h_flex()
-                .gap(px(6.))
-                .child(
-                    gpui_kit::component::clipboard::Clipboard::new("copy-other-review")
-                        .value_fn(move |_, cx| {
-                            view.read_with(cx, |main, _| {
-                                main.project_tasks
-                                    .as_ref()
-                                    .filter(|panel| panel.unsaved_review() == Some(id))
-                                    .and_then(|panel| panel.run.as_ref())
-                                    .map(|run| SharedString::from(run.answer.text.clone()))
-                            })
-                            .ok()
-                            .flatten()
-                            .unwrap_or_default()
-                        })
-                        .accessibility_label(format!("Copy unsaved review #{id}"))
-                        .tooltip(format!("Copy unsaved review #{id}")),
-                )
-                .when(!stale, |row| {
-                    row.child(named_button(
-                        "task-retry-save",
-                        "Retry save",
-                        format!("Retry save for review #{id}").into(),
-                        false,
-                        true,
-                        cx,
-                        |main, window, cx| {
-                            if let Some(panel) =
-                                main.project_tasks.as_ref().filter(|p| p.editing_feedback)
-                            {
-                                panel.input.focus_handle(cx).focus(window, cx);
-                            }
-                            main.save_contribution(window, cx);
-                        },
-                    ))
-                })
-                .child(named_button(
-                    "task-discard-review",
-                    "Discard review",
-                    format!("Discard review #{id}").into(),
-                    false,
-                    true,
-                    cx,
-                    move |main, window, cx| {
-                        main.task_intent(Intent::DiscardReview(id), false, window, cx);
-                    },
-                ))
-                .into_any_element(),
-        )
-    }
-
     pub(super) fn review_progress(id: u64, cx: &App) -> impl IntoElement {
         div()
             .id("task-saving-review")
@@ -620,10 +503,7 @@ impl TaskPanel {
         }
         if let Some(run) = &self.run {
             if run.active() {
-                let status = self.running_task().map_or_else(
-                    || run.answer.status.label().to_owned(),
-                    |t| format!("#{} · {}", t.id(), run.answer.status.label()),
-                );
+                let status = format!("#{} · {}", run.id, run.answer.status.label());
                 let running = actions()
                     .child(
                         div()
@@ -733,7 +613,7 @@ impl TaskPanel {
     }
 }
 
-fn actions() -> gpui_kit::Div {
+pub(super) fn actions() -> gpui_kit::Div {
     h_flex()
         .w_full()
         .items_center()
