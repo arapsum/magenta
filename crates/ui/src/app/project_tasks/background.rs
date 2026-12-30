@@ -215,14 +215,83 @@ impl TaskPanel {
         {
             self.board = Some(board);
         } else {
+            self.conflict = version;
             let message = if self.editing_feedback {
-                "The plan changed. Copy your feedback before reloading the task."
+                "Plan changed. Copy your feedback before returning to the board."
             } else {
-                "The plan changed. Reload the task to read the latest version."
+                "Plan changed. Return to the board to reload."
             };
             self.error = Some(message.into());
         }
         self.run = None;
         cx.notify();
+    }
+}
+
+impl TaskPanel {
+    pub(super) fn save_error(
+        &mut self,
+        error: BoardError,
+        revision: Option<TaskVersion>,
+        separate_decision: bool,
+        cx: &mut Context<'_, MainView>,
+    ) {
+        let conflict = error == BoardError::Conflict;
+        if conflict {
+            self.conflict = revision;
+        }
+        let other = self.unsaved_review();
+        if !separate_decision
+            && !self.editing_feedback
+            && self.run.is_some()
+            && !self.run_selected()
+        {
+            self.selected = self.running_task().map(ProjectTask::id);
+            self.set_revision(self.latest(), cx);
+            self.view.inspect = false;
+        }
+        self.error = Some(match other {
+            Some(id) if conflict => format!("Task #{id} changed. Its review couldn’t be saved."),
+            Some(id) => format!("Review #{id} wasn’t saved. Check local storage."),
+            None => error.to_string(),
+        });
+        if let Some(run) = &mut self.run {
+            run.cancel_handoff();
+        }
+    }
+
+    pub(super) fn unsaved_review(&self) -> Option<u64> {
+        self.run.as_ref().filter(|r| r.unsaved())?;
+        self.running_task()
+            .filter(|t| Some(t.id()) != self.selected)
+            .map(ProjectTask::id)
+    }
+
+    // A confirmation opened before the background write failed cannot
+    // authorise throwing away both the review and an unrelated draft.
+    pub(super) fn resolve_review(
+        &mut self,
+        intent: Intent,
+        confirmed: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, MainView>,
+    ) -> bool {
+        let Some(id) = self.unsaved_review() else {
+            return false;
+        };
+        let discard = Intent::DiscardReview(id);
+        if !self.editing_feedback && intent != discard {
+            return false;
+        }
+        if confirmed && intent == discard && self.confirmation == Some(discard) {
+            self.error = None;
+            self.run = None;
+            self.cancel_confirmation(window, cx);
+        } else {
+            self.confirmation = Some(discard);
+            self.focus.focus(window, cx);
+            cx.notify();
+        }
+        true
     }
 }

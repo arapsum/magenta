@@ -1,4 +1,6 @@
 use super::*;
+#[path = "kanban_recovery.rs"]
+mod recovery;
 use gpui_kit::test::TestQueryExt as _;
 use magenta_core::project_tasks::{Contribution, Step};
 

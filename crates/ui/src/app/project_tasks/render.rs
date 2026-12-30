@@ -151,7 +151,9 @@ impl TaskPanel {
                     .min_w_0()
                     .h_full()
                     .when_some(
-                        self.selected_task().filter(|_| self.preview.is_none()),
+                        self.selected_task().filter(|_| {
+                            self.preview.is_none() && !(compact && self.editing_feedback)
+                        }),
                         |column, task| column.child(self.toolbar(task, compact, cx)),
                     )
                     .child(self.body(focus, cx))
@@ -180,7 +182,7 @@ impl TaskPanel {
             .flex_none()
             .w_full()
             .px(px(18.))
-            .py(px(14.))
+            .py(px(if self.editing_feedback { 8. } else { 14. }))
             .border_t_1()
             .border_color(cx.theme().border)
             .rounded_br(px(13.))
@@ -191,6 +193,8 @@ impl TaskPanel {
     }
 
     fn header(&self, compact: bool, cx: &Context<'_, MainView>) -> AnyElement {
+        let review = self.review_controls(cx);
+        let actions = self.preview.is_none() && review.is_none();
         // Detail already identifies the project next to Back to board.
         let show_project = self.preview.is_some() || (!compact && self.view.page != Page::Detail);
         h_flex()
@@ -228,7 +232,8 @@ impl TaskPanel {
                             .child(self.project_label())
                     }),
             )
-            .when(self.preview.is_none(), |row| {
+            .children(review)
+            .when(actions, |row| {
                 row.child(controls::button(
                     "task-room",
                     if compact { "Room" } else { "Project room" },
@@ -246,7 +251,7 @@ impl TaskPanel {
                     |main, window, cx| main.preview_packet(true, window, cx),
                 ))
             })
-            .when(compact && self.preview.is_none(), |row| {
+            .when(compact && actions, |row| {
                 row.child(self.task_menu(cx)).child(self.new_button(cx))
             })
             .child(self.close_button(cx))

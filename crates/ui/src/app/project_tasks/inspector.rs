@@ -342,9 +342,8 @@ impl TaskPanel {
                 }
             }));
         let mut left = v_flex()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
+            .w_full()
+            .flex_none()
             .p(px(if inline { 18. } else { 34. }))
             .gap(px(if inline { 14. } else { 20. }))
             .child(
@@ -392,7 +391,12 @@ impl TaskPanel {
             .border_t_1()
             .border_color(cx.theme().border)
             .child(Self::reading_area(
-                left.id("task-plan"),
+                div()
+                    .id("task-plan")
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .child(left),
                 "Task plan",
                 &self.scroll,
                 &self.reading,

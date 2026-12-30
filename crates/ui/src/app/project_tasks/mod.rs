@@ -19,7 +19,7 @@ use gpui_kit::{App, ScrollHandle, component::input::TextareaState};
 use magenta_application::project_tasks::{assignment, handoff_markdown, implementation_draft};
 use magenta_core::{
     GenerationConfig,
-    project_tasks::{Change, ProjectTask, Stage, Step, TaskBoard},
+    project_tasks::{BoardError, Change, ProjectTask, Stage, Step, TaskBoard, TaskVersion},
 };
 use run::AgentRun;
 
@@ -43,6 +43,7 @@ enum Intent {
     Delete,
     New,
     Select(u64),
+    DiscardReview(u64),
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -84,6 +85,7 @@ pub(super) struct TaskPanel {
     confirmation: Option<Intent>,
     preview: Option<handoff::Preview>,
     error: Option<String>,
+    conflict: Option<TaskVersion>,
 }
 
 impl TaskPanel {
@@ -216,9 +218,9 @@ impl TaskPanel {
                 .run
                 .as_ref()
                 .is_none_or(|r| r.reviewing() || (!r.active() && !r.unsaved()))
-            && self
-                .selected_task()
-                .is_some_and(|task| task.stage() == Stage::NeedsDecision)
+            && self.selected_task().is_some_and(|task| {
+                task.stage() == Stage::NeedsDecision && Some(task.version()) != self.conflict
+            })
             && self.revision == self.latest()
     }
 
@@ -400,6 +402,7 @@ impl MainView {
             run: None,
             saving: None,
             editing_feedback: false,
+            conflict: None,
             confirmation: None,
             preview: None,
             error: None,
@@ -443,6 +446,10 @@ impl MainView {
             .filter(|panel| !panel.busy() || (separate_decision && panel.accepts_feedback()))
         else {
             return;
+        };
+        let revision = match &change {
+            Some(Change::Append(version, _)) => Some(*version),
+            _ => None,
         };
         let preserve_selection = panel.selected.is_some()
             && !panel.run_selected()
@@ -513,15 +520,7 @@ impl MainView {
                         }
                     }
                     Err(error) => {
-                        if !separate_decision && !panel.editing_feedback && panel.run.is_some() && !panel.run_selected() {
-                            panel.selected = panel.running_task().map(ProjectTask::id);
-                            panel.set_revision(panel.latest(), cx);
-                            panel.view.inspect = false;
-                        }
-                        panel.error = Some(error.to_string());
-                        if let Some(run) = &mut panel.run {
-                            run.cancel_handoff();
-                        }
+                        panel.save_error(error, revision, separate_decision, cx);
                     }
                 }
                 cx.notify();
@@ -549,11 +548,10 @@ impl MainView {
         }
         // Looking at a running task must never re-select it. select() clears
         // the pending answer and its handoff to the next agent.
-        if panel.saving.is_some() || !panel.allows(intent) {
-            return;
-        }
-        if let Intent::Select(id) = intent
-            && !panel.contains_task(id)
+        if panel.saving.is_some()
+            || !panel.allows(intent)
+            || matches!(intent, Intent::Select(id) if !panel.contains_task(id))
+            || panel.resolve_review(intent, confirmed, window, cx)
         {
             return;
         }
@@ -577,6 +575,7 @@ impl MainView {
             return;
         }
         match intent {
+            Intent::DiscardReview(_) => {}
             Intent::Close => {
                 let focus = panel.return_focus.clone();
                 self.project_tasks = None;
@@ -665,8 +664,7 @@ impl MainView {
             return;
         };
         if let Some(task) = panel.selected_task()
-            && task.stage() == Stage::NeedsDecision
-            && panel.revision == panel.latest()
+            && panel.accepts_feedback()
             && !panel.dirty(cx)
         {
             self.persist_tasks(

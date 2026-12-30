@@ -117,25 +117,47 @@ impl TaskPanel {
         v_flex()
             .w_full()
             .gap(px(8.))
-            .child(div().font_medium().child(label))
+            .child(div().font_medium().child(if self.editing_feedback {
+                self.decision_label("Feedback")
+            } else {
+                label.into()
+            }))
             .child(
-                div().debug_selector(|| "task-input".into()).child(
-                    Textarea::new(&self.input)
-                        .disabled(
-                            self.confirmation.is_some()
-                                || (self.busy()
-                                    && !(self.editing_feedback
-                                        && (self.accepts_feedback()
-                                            || self.saving_review().is_some()))),
-                        )
-                        .aria_label(label)
-                        .rounded(visual::CONTROL_RADIUS)
-                        .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
-                        .shadow(visual::well_shadow(cx))
-                        .w_full()
-                        .text_size(px(14.))
-                        .line_height(px(21.)),
-                ),
+                div()
+                    .debug_selector(|| "task-input".into())
+                    .when(self.editing_feedback, |field| {
+                        field
+                            .capture_action(
+                                |_: &gpui_kit::component::input::IndentInline, w, cx| {
+                                    cx.stop_propagation();
+                                    w.focus_next(cx);
+                                },
+                            )
+                            .capture_action(
+                                |_: &gpui_kit::component::input::OutdentInline, w, cx| {
+                                    cx.stop_propagation();
+                                    w.focus_prev(cx);
+                                },
+                            )
+                    })
+                    .child(
+                        Textarea::new(&self.input)
+                            .when(self.editing_feedback, |input| input.h(px(78.)))
+                            .disabled(
+                                self.confirmation.is_some()
+                                    || (self.busy()
+                                        && !(self.editing_feedback
+                                            && (self.accepts_feedback()
+                                                || self.saving_review().is_some()))),
+                            )
+                            .aria_label(label)
+                            .rounded(visual::CONTROL_RADIUS)
+                            .bg(visual::surface(visual::SurfaceLevel::Recessed, cx))
+                            .shadow(visual::well_shadow(cx))
+                            .w_full()
+                            .text_size(px(14.))
+                            .line_height(px(21.)),
+                    ),
             )
             .when(self.input.read(cx).value().len() > 32 * 1024, |editor| {
                 editor.child(
@@ -275,11 +297,21 @@ impl TaskPanel {
             .into_any_element()
     }
 
-    fn confirmation(intent: Intent, cx: &Context<'_, MainView>) -> AnyElement {
-        let (message, label) = if intent == Intent::Delete {
-            ("Delete this task and all its revisions?", "Delete task")
-        } else {
-            ("Discard unsaved work on this task?", "Discard")
+    fn confirmation(&self, intent: Intent, cx: &Context<'_, MainView>) -> AnyElement {
+        let (message, label) = match intent {
+            Intent::Delete => (
+                "Delete this task and all its revisions?".to_owned(),
+                "Delete task",
+            ),
+            Intent::DiscardReview(id) => (
+                if self.editing_feedback {
+                    format!("Discard unsaved review #{id}? Your feedback stays open.")
+                } else {
+                    format!("Discard unsaved review #{id}?")
+                },
+                "Discard review",
+            ),
+            _ => ("Discard unsaved work on this task?".to_owned(), "Discard"),
         };
         actions()
             .child(div().flex_1().min_w(px(140.)).child(message))
@@ -332,6 +364,10 @@ impl TaskPanel {
                             .map(|label| {
                                 if let Some(id) = self.saving_review() {
                                     label.child(Self::review_progress(id, cx))
+                                } else if let Some(id) = self.unsaved_review() {
+                                    label.child(format!("Resolve review #{id} first"))
+                                } else if feedback && !self.accepts_feedback() {
+                                    label.child("Plan changed")
                                 } else {
                                     label.child("Saves locally · No requests")
                                 }
@@ -386,12 +422,23 @@ impl TaskPanel {
             || "Stop".into(),
             |t| format!("Stop task #{}", t.id()).into(),
         );
-        named_button("task-stop", "Stop", name, false, true, cx, |main, _, cx| {
-            if let Some(panel) = &mut main.project_tasks {
-                panel.stop();
-                cx.notify();
-            }
-        })
+        named_button(
+            "task-stop",
+            "Stop",
+            name,
+            false,
+            true,
+            cx,
+            |main, window, cx| {
+                if let Some(panel) = &mut main.project_tasks {
+                    panel.stop();
+                    if panel.editing_feedback {
+                        panel.input.focus_handle(cx).focus(window, cx);
+                    }
+                    cx.notify();
+                }
+            },
+        )
     }
 
     pub(super) fn decision_label(&self, action: &'static str) -> SharedString {
@@ -418,10 +465,12 @@ impl TaskPanel {
                 "Request changes",
                 self.decision_label("Request changes"),
                 false,
-                true,
+                self.accepts_feedback(),
                 cx,
                 |main, window, cx| {
-                    if let Some(panel) = &mut main.project_tasks {
+                    if let Some(panel) =
+                        main.project_tasks.as_mut().filter(|p| p.accepts_feedback())
+                    {
                         panel.editing_feedback = true;
                         panel.input.focus_handle(cx).focus(window, cx);
                         cx.notify();
@@ -433,13 +482,89 @@ impl TaskPanel {
                 "Approve plan",
                 self.decision_label("Approve plan"),
                 true,
-                true,
+                self.accepts_feedback(),
                 cx,
                 |main, window, cx| {
                     main.approve_task(window, cx);
                 },
             ))
             .into_any_element()
+    }
+
+    pub(super) fn review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
+        if !self.editing_feedback || self.confirmation.is_some() || self.saving.is_some() {
+            return None;
+        }
+        let run = self.run.as_ref()?;
+        if run.active() {
+            return Some(
+                h_flex()
+                    .gap(px(6.))
+                    .child(Self::background_button(cx))
+                    .child(self.stop_button(cx))
+                    .into_any_element(),
+            );
+        }
+        self.failed_review_controls(cx)
+    }
+
+    fn failed_review_controls(&self, cx: &Context<'_, MainView>) -> Option<AnyElement> {
+        let id = self.unsaved_review()?;
+        let view = cx.weak_entity();
+        let stale = self
+            .running_task()
+            .is_some_and(|task| Some(task.version()) == self.conflict);
+        Some(
+            h_flex()
+                .gap(px(6.))
+                .child(
+                    gpui_kit::component::clipboard::Clipboard::new("copy-other-review")
+                        .value_fn(move |_, cx| {
+                            view.read_with(cx, |main, _| {
+                                main.project_tasks
+                                    .as_ref()
+                                    .filter(|panel| panel.unsaved_review() == Some(id))
+                                    .and_then(|panel| panel.run.as_ref())
+                                    .map(|run| SharedString::from(run.answer.text.clone()))
+                            })
+                            .ok()
+                            .flatten()
+                            .unwrap_or_default()
+                        })
+                        .accessibility_label(format!("Copy unsaved review #{id}"))
+                        .tooltip(format!("Copy unsaved review #{id}")),
+                )
+                .when(!stale, |row| {
+                    row.child(named_button(
+                        "task-retry-save",
+                        "Retry save",
+                        format!("Retry save for review #{id}").into(),
+                        false,
+                        true,
+                        cx,
+                        |main, window, cx| {
+                            if let Some(panel) =
+                                main.project_tasks.as_ref().filter(|p| p.editing_feedback)
+                            {
+                                panel.input.focus_handle(cx).focus(window, cx);
+                            }
+                            main.save_contribution(window, cx);
+                        },
+                    ))
+                })
+                .child(named_button(
+                    "task-discard-review",
+                    "Discard review",
+                    format!("Discard review #{id}").into(),
+                    false,
+                    true,
+                    cx,
+                    move |main, window, cx| {
+                        main.task_intent(Intent::DiscardReview(id), false, window, cx);
+                    },
+                ))
+                .into_any_element(),
+        )
     }
 
     pub(super) fn review_progress(id: u64, cx: &App) -> impl IntoElement {
@@ -479,7 +604,7 @@ impl TaskPanel {
 
     pub(super) fn footer(&self, cx: &Context<'_, MainView>) -> AnyElement {
         if let Some(intent) = self.confirmation {
-            return Self::confirmation(intent, cx);
+            return self.confirmation(intent, cx);
         }
         if self.editing_feedback && self.saving_review().is_some() {
             return self.save_input(cx);
@@ -490,10 +615,7 @@ impl TaskPanel {
         if let Some(preview) = &self.preview {
             return preview.footer(cx);
         }
-        if self.editing_feedback
-            && !self.run_selected()
-            && self.run.as_ref().is_none_or(|r| !r.unsaved())
-        {
+        if self.editing_feedback && !self.run_selected() {
             return self.save_input(cx);
         }
         if let Some(run) = &self.run {
@@ -521,6 +643,9 @@ impl TaskPanel {
                         .into_any_element();
                 }
                 return running;
+            }
+            if let Some(controls) = self.failed_review_controls(cx) {
+                return controls;
             }
             if run.unsaved() {
                 return button(
