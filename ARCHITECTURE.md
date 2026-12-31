@@ -133,9 +133,10 @@ host request must go through the same authorization and revision checks.
 | Presentation and wiring | `ui` owns layout, focus and drafts. `desktop` connects the local implementations. The application owns managed run lifetimes independently of visible windows. |
 
 The current interactive terminal can keep using the CLI library directly.
-For managed runs, place a small adapter between the application and the
-CLI library. It reports structured events keyed by run ID. Terminal text
-cannot authorize work or mark a check as passed.
+The [delegation contract](docs/delegation-contract.md) proposes qualifying
+the built-in agent first. A managed CLI adapter would have to meet the
+same isolation and recovery tests. Terminal text cannot authorize work
+or mark a check as passed.
 
 ## Execution contract
 
