@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Magenta · Review a delegated change</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --canvas: #f6f7ff; --paper: #fff; --rail: #eaf0ff; --edge: #d6dbe6;
+    --ink: #151925; --muted: #505c74; --tint: #f8e8f0; --rose: #922553;
+    --primary: #bf116a; --label: #fff; --pass: #057352; --fail: #bb3a53;
+    --warn: #875307; --ring: #5a0033;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: #101218; --paper: #1c1f26; --rail: #191c25; --edge: #393d49;
+      --ink: #f5f6fc; --muted: #b9c1d2; --tint: #382438; --rose: #ffc6e1;
+      --primary: #ff78b7; --label: #260d1b; --pass: #74e2ba; --fail: #ff95a7;
+      --warn: #f5cc85; --ring: #ffb1d7;
+    }
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; color: var(--ink); background: var(--canvas); font: 15px/1.55 Inter, system-ui, sans-serif }
+  header, .brand, .row, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
+  header { min-height: 56px; background: var(--paper); border-bottom: 1px solid var(--edge); padding: 12px 24px }
+  .brand { width: 198px; font-size: 17px; letter-spacing: -.5px }
+  .mark { margin: 0 7px; width: 6px; height: 20px; background: var(--primary); border-radius: 2px;
+    box-shadow: 8px 0 var(--primary), -8px 0 var(--primary); transform: skew(-16deg) }
+  header small { margin-left: auto }
+  small, .meta, nav h2 { font-size: 13px; color: var(--muted) }
+  .layout { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100vh - 56px) }
+  nav { background: var(--rail); padding: 30px 14px; border-right: 1px solid var(--edge) }
+  nav h2 { margin: 0 12px 10px }
+  nav a { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 12px; border-radius: 7px; font-size: 14px }
+  nav a span { color: var(--muted); font: 12px monospace }
+  nav p { margin: 25px 12px 0; border-top: 1px solid var(--edge); padding-top: 16px; line-height: 1.4 }
+  a { color: inherit; text-decoration: none }
+  a:hover, summary:hover { text-decoration: underline }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
+  body:not(:has(section:target)) [href="#brief"].step,
+  body:has(#brief:target) .step[href="#brief"], body:has(#running:target) .step[href="#running"],
+  body:has(#failed:target) .step[href="#failed"], body:has(#retry:target) .step[href="#retry"],
+  body:has(#share:target, #review:target) .step[href="#share"], body:has(#applied:target) .step[href="#applied"],
+  body:has(#done:target) .step[href="#done"], body:has(#stale:target) .step[href="#stale"],
+  body:has(#interrupted:target) .step[href="#interrupted"] { background: var(--tint); color: var(--rose); font-weight: 650 }
+  main { width: min(100%, 1120px); margin: 0 auto; padding: clamp(24px, 5vw, 76px) clamp(18px, 4vw, 58px); overflow-wrap: anywhere }
+  h1 { margin: 4px 0 26px; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.25; letter-spacing: -.8px }
+  h2 { font-size: 20px; line-height: 1.35; margin: 0 0 12px; letter-spacing: -.3px }
+  h3 { font-size: 15px; margin: 24px 0 8px }
+  p { margin: 0 0 14px }
+  p:last-child { margin-bottom: 0 }
+  section { display: none; scroll-margin-top: 330px; gap: 28px; grid-template-columns: minmax(0, 1.3fr) minmax(290px, 1fr); align-items: start }
+  section:target, main:not(:has(section:target)) #brief { display: grid }
+  article { padding: 10px 0 }
+  aside, .sheet { background: var(--paper); border: 1px solid var(--edge); border-radius: 12px }
+  aside { padding: 22px }
+  .sheet { padding: 6px 16px; margin: 12px 0 18px }
+  .row { justify-content: space-between; gap: 6px 14px; padding: 12px 0; font-size: 14px }
+  .row + .row { border-top: 1px solid var(--edge) }
+  code, pre { font: .92em/1.55 ui-monospace, monospace }
+  pre { white-space: pre-wrap; padding: 10px 0; margin: 0 }
+  .pass { color: var(--pass) }
+  .fail { color: var(--fail) }
+  .warn { color: var(--warn) }
+  .tag { display: block; color: var(--rose); font-size: 13px; font-weight: 650; margin-bottom: 6px }
+  summary { color: var(--rose); font-size: 14px; cursor: pointer; padding: 8px 0 }
+  .actions { margin-top: 18px; gap: 10px }
+  .actions a { padding: 8px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--edge); border-radius: 7px }
+  .actions .primary { background: var(--primary); color: var(--label); border-color: transparent }
+  @media(max-width: 970px) {
+    .layout { display: block }
+    nav { padding: 10px 15px; display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--edge) }
+    nav h2, nav p { display: none }
+    nav a { padding: 5px 10px; gap: 8px }
+    .brand { width: auto }
+    header { padding: 12px 18px; gap: 6px 18px }
+  }
+  @media(max-width: 740px) {
+    nav { padding: 6px 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+    nav a { font-size: 13px; text-align: center; justify-content: center; padding: 2px; min-height: 34px }
+    nav a span { display: none }
+    main { padding-top: 22px }
+    section { grid-template-columns: minmax(0, 1fr); gap: 14px }
+    header small { margin: 0; width: 100% }
+    h1 { margin-bottom: 12px }
+    aside { padding: 16px }
+  }
+</style>
+</head>
+<body>
+<header>
+  <strong class="brand"><span class="mark" aria-hidden="true"></span>Magenta</strong>
+  <strong>hono-crud</strong><span class="meta">/</span> Kanban
+  <small>Design preview · Sample data · No actions run</small>
+</header>
+<div class="layout">
+<nav aria-label="Walkthrough scenes">
+  <h2>Walkthrough</h2>
+  <a class="step" href="#brief"><span>01</span>Brief</a>
+  <a class="step" href="#running"><span>02</span>Agent at work</a>
+  <a class="step" href="#failed"><span>03</span>Failed check</a>
+  <a class="step" href="#retry"><span>04</span>Try again</a>
+  <a class="step" href="#share"><span>05</span>Review change</a>
+  <a class="step" href="#applied"><span>06</span>Verify commit</a>
+  <a class="step" href="#done"><span>07</span>Integrated</a>
+  <h2 style="margin-top:28px">What if…</h2>
+  <a class="step" href="#interrupted">App closes</a>
+  <a class="step" href="#stale">Target moves</a>
+  <p><small>Choose a scene or follow the task. The examples stay in this page.</small></p>
+</nav>
+<main>
+  <div class="meta">Task #12 &nbsp; / &nbsp; Brief revision 1 &nbsp; · &nbsp; Local project</div>
+  <h1>Add a limit to GET /tasks</h1>
+  <section id="brief" aria-label="Review delegation">
+    <article>
+      <span class="tag">Brief</span>
+      <h2>Keep existing clients working</h2>
+      <p>Accept an optional limit. Return the first matching tasks in their original order. Reject zero. Leave requests without a limit unchanged.</p>
+      <h3>Checks with three tasks</h3>
+      <div class="sheet">
+        <div class="row"><code>GET /tasks</code><span>200 · a, b, c</span></div>
+        <div class="row"><code>GET /tasks?limit=2</code><span>200 · a, b</span></div>
+        <div class="row"><code>GET /tasks?limit=0</code><span>400</span></div>
+      </div>
+      <details><summary>When to use Plan &amp; review</summary>
+        <p>If the expected behavior is unclear, ask for a plan and independent critique first. This example goes straight from the brief to delegation.</p>
+      </details>
+    </article>
+    <aside>
+      <span class="tag">Managed · Built-in agent</span>
+      <h2>Review delegation</h2>
+      <div class="row">Base <code>main · 61ad804</code></div>
+      <div class="row">Separate checkout <code>hono-crud-12</code></div>
+      <div class="row">Required checks <strong>3</strong></div>
+      <p class="meta">OpenAI receives the brief and relevant project code. Allow ordinary edits in the separate checkout for this attempt. The three checks run offline. Integration waits for you.</p>
+      <div class="actions"><a class="primary" href="#running">Approve and delegate</a></div>
+    </aside>
+  </section>
+  <section id="running" aria-label="Agent working">
+    <article>
+      <span class="tag">Attempt 1 · Running</span>
+      <h2>Implementing the brief</h2>
+      <div class="sheet">
+        <div class="row">Separate checkout prepared <code>hono-crud-12</code></div>
+        <div class="row">Reading the route <code>src/app.js</code></div>
+        <div class="row">Updating request validation <strong>In progress</strong></div>
+      </div>
+      <p>Closing this pane leaves the agent running in Magenta. Return from the task or Session board.</p>
+    </article>
+    <aside>
+      <h2>Nothing to approve yet</h2>
+      <p>The target is still <code>main · 61ad804</code>. Verification starts when the agent submits a change.</p>
+      <div class="actions"><a class="primary" href="#failed">See check results</a><a href="#interrupted">Simulate restart</a></div>
+    </aside>
+  </section>
+  <section id="failed" aria-label="Failed check">
+    <article>
+      <span class="tag">Attempt 1 · Candidate 8c05bf2</span>
+      <h2 class="fail">2 of 3 checks passed</h2>
+      <div class="sheet">
+        <div class="row"><code>GET /tasks</code><strong class="pass">Passed</strong></div>
+        <div class="row"><code>GET /tasks?limit=2</code><strong class="pass">Passed</strong></div>
+        <div class="row"><code>GET /tasks?limit=0</code><strong class="fail">Failed</strong></div>
+      </div>
+      <p><strong>Expected 400. Received 200.</strong> The endpoint accepted zero and returned an empty list.</p>
+      <details><summary>Agent report</summary><p>“The limit is implemented and ready to use.”</p></details>
+    </article>
+    <aside>
+      <h2>Integration blocked</h2>
+      <p>Zero must be rejected. Return the observation with the original brief and repeat all three checks on a fresh candidate.</p>
+      <div class="actions"><a class="primary" href="#retry">Review retry</a></div>
+    </aside>
+  </section>
+  <section id="retry" aria-label="Review a retry">
+    <article>
+      <span class="tag">New attempt · Same approved brief</span>
+      <h2>Return the failing case</h2>
+      <p>Keep the default response and limit behavior. Return HTTP 400 when the limit is zero.</p>
+      <p class="meta">Attempt 1 and its failing observation stay in the task history. The previous worker has stopped.</p>
+      <div class="actions"><a href="#failed">Inspect failure</a></div>
+    </article>
+    <aside>
+      <span class="tag">Managed · Built-in agent</span>
+      <h2>Authorize attempt 2</h2>
+      <p>Continue from <code>8c05bf2</code> in <code>hono-crud-12</code>. Compare the result against <code>main · 61ad804</code>.</p>
+      <p class="meta">Send the brief, feedback and relevant code to OpenAI. Allow ordinary edits here and rerun the three offline checks.</p>
+      <div class="actions"><a class="primary" href="#share">Start and see result</a></div>
+    </aside>
+  </section>
+  <section id="share" aria-label="Preview a shared revision">
+    <article>
+      <span class="tag">Attempt 2 · Candidate f31b20d</span>
+      <h2 class="pass">3 of 3 checks passed</h2>
+      <div class="sheet">
+        <div class="row"><code>GET /tasks</code><span>200 · a, b, c</span></div>
+        <div class="row"><code>GET /tasks?limit=2</code><span>200 · a, b</span></div>
+        <div class="row"><code>GET /tasks?limit=0</code><span>400</span></div>
+      </div>
+      <h3>Selected lines to share from src/app.js</h3>
+      <div class="sheet"><pre>+ if (!Number.isInteger(n) || n &lt; 1) {
++   return c.json({ error: 'Invalid limit' }, 400)
++ }</pre></div>
+    </article>
+    <aside>
+      <span class="tag">Optional review · Project room</span>
+      <h2>Share with Maya?</h2>
+      <p>Maya is the only other member of this room. She’ll see the selected lines, file name and revision. Your chat, check logs and local folder remain private.</p>
+      <p class="meta">This example invites feedback. You can decide on a passing change without a reviewer.</p>
+      <div class="actions"><a class="primary" href="#review">Share and see feedback</a></div>
+    </aside>
+  </section>
+  <section id="review" aria-label="Review candidate and open feedback">
+    <article>
+      <span class="tag">Attempt 2 · Candidate f31b20d</span>
+      <h2>Review change</h2>
+      <div class="sheet">
+        <div class="row"><code>src/app.js</code><small>1 file changed</small></div>
+        <pre><span class="fail">- return c.json([...items.values()])</span>
+<span class="pass">+ const tasks = [...items.values()]
++ const limit = c.req.query('limit')
++ if (limit === undefined) return c.json(tasks)
++ const n = Number(limit)
++ if (!Number.isInteger(n) || n &lt; 1) {
++   return c.json({ error: 'Invalid limit' }, 400)
++ }
++ return c.json(tasks.slice(0, n))</span></pre>
+      </div>
+      <strong class="pass">3 of 3 checks passed</strong>
+      <details><summary>Inspect observed results</summary>
+        <p>Default returned 200 with a, b, c. Limit 2 returned 200 with a, b. Limit 0 returned 400.</p>
+      </details>
+    </article>
+    <aside>
+      <span class="tag">Shared revision · Reviewer Maya</span>
+      <h2>1 open finding</h2>
+      <p>“Can we document the 400 response in the README?”</p>
+      <p class="meta">This stays open if you proceed. Apply the reviewed patch to the local working tree at <code>main · 61ad804</code>. You commit separately.</p>
+      <div class="actions"><a class="primary" href="#applied">Approve and apply</a><a href="#stale">Simulate target change</a></div>
+    </aside>
+  </section>
+  <section id="applied" aria-label="Pending project commit">
+    <article>
+      <span class="tag">Applied · 0 of 1 integrated</span>
+      <h2>Waiting for the project commit</h2>
+      <p>The patch from <code>f31b20d</code> is in the working tree. Review and stage the changes, then commit them on <code>main</code>.</p>
+      <p class="meta">Dependents remain blocked. The review finding is still open.</p>
+    </article>
+    <aside>
+      <h2>Confirm after committing</h2>
+      <p>In this example the owner commits the reviewed files as <code>845da90</code>. Magenta can now check the committed result.</p>
+      <div class="actions"><a class="primary" href="#done">Verify example commit</a></div>
+    </aside>
+  </section>
+  <section id="done" aria-label="Verified project commit">
+    <article>
+      <span class="tag">Task #12 · 1 of 1 integrated</span>
+      <h2 class="pass">Change verified on main</h2>
+      <p>Commit <code>845da90</code> contains the reviewed change from <code>f31b20d</code>. Dependent work can now start.</p>
+      <div class="sheet">
+        <div class="row">Attempt 1 <span class="fail">Failed · 2 of 3</span></div>
+        <div class="row">Attempt 2 <span class="pass">Passed · 3 of 3</span></div>
+        <div class="row">Reviewer feedback <strong>1 open</strong></div>
+      </div>
+    </article>
+    <aside>
+      <h2>Still open</h2>
+      <p>Maya’s documentation suggestion remains attached to the reviewed revision.</p>
+      <div class="actions"><a href="#brief">Restart example</a></div>
+    </aside>
+  </section>
+  <section id="interrupted" aria-label="Interrupted attempt">
+    <article>
+      <span class="tag">Review inbox · Attempt 1</span>
+      <h2 class="warn">Worker status unknown</h2>
+      <p>Magenta closed during implementation. The last saved step was reading <code>src/app.js</code>. The checkout <code>hono-crud-12</code> still exists.</p>
+    </article>
+    <aside>
+      <h2>Inspect before retrying</h2>
+      <p>Check the worker and files first. No new attempt can start while another process might be writing.</p>
+      <div class="actions"><a href="#running">Back to example</a></div>
+    </aside>
+  </section>
+  <section id="stale" aria-label="Target changed during review">
+    <article>
+      <span class="tag">Attempt 2 · Candidate f31b20d</span>
+      <h2 class="warn">The target moved</h2>
+      <p>The checks used <code>61ad804</code> as the base. Another change moved <code>main</code> to <code>09aa320</code>. No patch was applied.</p>
+    </article>
+    <aside>
+      <h2>Fresh review required</h2>
+      <p>Prepare a candidate on the updated base and run the checks again. The earlier evidence remains in history.</p>
+      <div class="actions"><a href="#brief">Restart example</a></div>
+    </aside>
+  </section>
+</main>
+</div>
+</body>
+</html>
