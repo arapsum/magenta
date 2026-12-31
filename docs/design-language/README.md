@@ -17,6 +17,10 @@ no server or build. The navigation above the window and the example
 switches below it belong to the guide. The workspace illustrates one
 layout for the next design review. The angular mark is provisional.
 
+Use the [workspace comparison](compare.html) to try **Session**, **Review**
+and **Board** with one task. The [owner walkthrough](studies.md) includes
+screenshots, the trade-offs and four short trials.
+
 | Page | Try it |
 | --- | --- |
 | [Workspace](index.html#workspace) | Open `src/app.test.js`, then follow Maya’s link to line 17. Use Escape to return. Compare the [failed check](index.html?case=correction) and [interrupted run](index.html?case=recovery). |

@@ -10,7 +10,9 @@ On GitHub, open the local checkout to use the HTML. No server or build is needed
 
 The [proposed design language](../design-language/README.md) includes a
 [live workspace](../design-language/index.html) with the session beside
-the change. Compare it with the [earlier two-file review](direction.html).
+the change. The [interactive layout studies](../design-language/compare.html)
+apply those rules to a session, a code review and a project board.
+Compare them with the [earlier two-file review](direction.html).
 The [short guide](direction.md) explains how to test the same change
 in split view and full page.
 
@@ -125,6 +127,10 @@ preview narrows the application frame while keeping the study controls
 outside it. Resize the whole browser to test very short or narrow windows.
 
 ## Review record
+
+**Workspace choice pending.** Use the [owner walkthrough](../design-language/studies.md)
+to compare Session, Review and Board. Record which view should open first,
+which activity needs more space and where returning to the task broke down.
 
 Test without explaining the navigation. Record the first wrong turn, the
 words the participant expected to see, the consequence and the smallest
