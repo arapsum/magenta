@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' https://ghostex.dev https://images.zed.dev https://cdn.dribbble.com https://webassets.linear.app https://i.pinimg.com https://mir-s3-cdn-cf.behance.net https://resources.jetbrains.com https://github.com https://reviu.dev https://raw.githubusercontent.com https://github-production-user-asset-6210df.s3.amazonaws.com; base-uri 'none'; form-action 'none'">
+  <title>Workspace references · Magenta</title>
+  <link rel="stylesheet" href="references.css">
+</head>
+<body id="top">
+<header>
+  <div class="row">
+    <strong><i aria-hidden="true"></i> Magenta <span>/</span> Interface research</strong>
+    <a href="index.html">Compare layouts A, B and C →</a>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <p class="kicker">Milestone 0 &nbsp; / &nbsp; hono-crud &nbsp; / &nbsp; #12</p>
+    <h1>What deserves the most space?</h1>
+    <p>Compare six decisions for the same Hono task. Select an image to enlarge it, its title for the source or the link above each pair to try Magenta’s wireframe.</p>
+  </div>
+  <nav aria-label="Jump to a comparison">
+    <a href="#workspace"><span>01</span> Workspace</a>
+    <a href="#brief"><span>02</span> Delegation</a>
+    <a href="#board"><span>03</span> Board</a>
+    <a href="#checks"><span>04</span> Checks</a>
+    <a href="#review"><span>05</span> Review</a>
+    <a href="#return"><span>06</span> Return</a>
+  </nav>
+
+  <section id="workspace">
+    <div class="row">
+      <h2><span>01</span>What should stay open while an agent works?</h2>
+      <a href="workspace.html#working">Inspect the running task →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://ghostex.dev/docs/_astro/window-tour.0cNcxkMs.webp" aria-label="Open Ghostex image at full size">
+          <img loading="lazy" src="https://ghostex.dev/docs/_astro/window-tour.0cNcxkMs.webp" alt="Projects and sessions on the left, cart conversation in the middle and an open Changes view on the right.">
+        </a>
+        <figcaption>
+          <h3><a href="https://ghostex.dev/docs/basics/the-window">Ghostex</a> <small>Window tour</small></h3>
+          <p>The conversation, branch and diff stay visible together. Changes has its own tab on the right. A terminal session can switch between <a href="https://ghostex.dev/docs/basics/chat">chat and terminal views</a>.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="https://images.zed.dev/blog/parallel-agents/full-screen.webp" aria-label="Open Zed image at full size">
+          <img loading="lazy" src="https://images.zed.dev/blog/parallel-agents/full-screen.webp" alt="A project-grouped list of threads beside one expanded agent conversation.">
+        </a>
+        <figcaption>
+          <h3><a href="https://zed.dev/blog/parallel-agents">Zed</a> <small>Parallel agents</small></h3>
+          <p>The thread list remains visible when the agent takes the main area. In the <a href="https://images.zed.dev/blog/parallel-agents/layout.webp">editing layout</a>, code and files appear to its right.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Give the conversation the full center. Open its task beside it for decisions. Keep the same session and draft when the owner closes the task.</p>
+      <p><b>Walkthrough</b> Close the task and select <strong>Agent asks</strong>. Can you find the question and return to the same checkout?</p>
+    </div>
+  </section>
+
+  <section id="brief">
+    <div class="row">
+      <h2><span>02</span>What does the owner actually approve?</h2>
+      <a href="workspace.html#scope">Inspect the approval →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://cdn.dribbble.com/userupload/45500370/file/still-5ad48b6c396ff2a3dc50c5b84b0bbe5c.png" aria-label="Open Codient image at full size">
+          <img loading="lazy" src="https://cdn.dribbble.com/userupload/45500370/file/still-5ad48b6c396ff2a3dc50c5b84b0bbe5c.png" alt="A prompt sits over a selected header, between a file explorer and an assistant panel.">
+        </a>
+        <figcaption>
+          <h3><a href="https://dribbble.com/shots/26708953-Developer-Tools-AI-Assistant-Code-editor-software-design">Codient</a> <small>Dribbble · Musemind concept</small></h3>
+          <p>The prompt names the selected header. Both the overlay and the assistant offer an apply action. That ambiguity is worth watching for in our brief. See the <a href="https://www.behance.net/gallery/236598105/Codient-AI-Code-Editor-Developer-tool">Behance project</a>.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="https://webassets.linear.app/images/ornj730p/production/e264d86874df344c2506c7ee7e419b4884c497cf-3600x1516.png?auto=format&amp;dpr=2&amp;q=95&amp;w=1440" aria-label="Open Linear image at full size">
+          <img loading="lazy" src="https://webassets.linear.app/images/ornj730p/production/e264d86874df344c2506c7ee7e419b4884c497cf-3600x1516.png?auto=format&amp;dpr=2&amp;q=95&amp;w=1440" alt="In Progress appears above a human assignee connected to a coding agent.">
+        </a>
+        <figcaption>
+          <h3><a href="https://linear.app/docs/assigning-issues">Linear</a> <small>Assignment and delegation</small></h3>
+          <p>A short connecting line places the agent beneath the assignee. The person retains ownership while the delegate works.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Show the selected request, editable checks, checkout and named delegate together. Keep one approval action there. State who may apply the result to the project.</p>
+      <p><b>Walkthrough</b> Can you tell whether approving the brief also authorizes a change to main?</p>
+    </div>
+  </section>
+
+  <section id="board">
+    <div class="row">
+      <h2><span>03</span>How do you inspect a task without losing the queue?</h2>
+      <a href="workspace.html#board">Switch List and Board →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://i.pinimg.com/736x/ab/d5/d6/abd5d6a7565bd006ec9b064c70bbc4ba.jpg" aria-label="Open Auction queue image at full size">
+          <img loading="lazy" src="https://i.pinimg.com/736x/ab/d5/d6/abd5d6a7565bd006ec9b064c70bbc4ba.jpg" alt="An auction list with filters and a dark detail pane headed by the selected item’s ID.">
+        </a>
+        <figcaption>
+          <h3><a href="https://www.pinterest.com/pin/353673376973390778/">Auction queue</a> <small>Pinterest · List and detail</small></h3>
+          <p>The auction ID sits above the detail tabs. Other rows and filters remain visible. Compare the <a href="https://www.pinterest.com/pin/796081671601496117/">three alternate views</a> in <a href="https://guide.pinterest.com/design/dashboard-with-tiles/">Pinterest’s dashboard guide</a>.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="https://mir-s3-cdn-cf.behance.net/project_modules/fs/31d9f5146032943.62a90b5607ef2.jpg" aria-label="Open Kanban board image at full size">
+          <img loading="lazy" src="https://mir-s3-cdn-cf.behance.net/project_modules/fs/31d9f5146032943.62a90b5607ef2.jpg" alt="Four columns with counts, compact priority labels, task titles and assignee avatars.">
+        </a>
+        <figcaption>
+          <h3><a href="https://www.behance.net/gallery/146032943/Kanban-Board-UIUX-Design">Kanban board</a> <small>Behance · Şuheda Akhançer</small></h3>
+          <p>Four counted columns share a grid. Each card puts priority above the title. For Magenta, use that first line for a blocker or delivery state. Compare <a href="https://framesxdesign.com/figma-components/kanban-ui">Frames X’s responsive Figma board</a>.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Keep the same task selected across List and Board. When only one pane fits, name the return destination and restore the selected row.</p>
+      <p><b>Walkthrough</b> Open #12, press Escape, then switch from Board to List. How quickly can you pick up the same task?</p>
+    </div>
+  </section>
+
+  <section id="checks">
+    <div class="row">
+      <h2><span>04</span>Can a failed check outweigh a confident answer?</h2>
+      <a href="workspace.html#correction">Inspect the failed check →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://resources.jetbrains.com/help/img/idea/2026.3/ij_testFailStringAssertEquals.png" aria-label="Open IntelliJ IDEA image at full size">
+          <img loading="lazy" src="https://resources.jetbrains.com/help/img/idea/2026.3/ij_testFailStringAssertEquals.png" alt="An assertion comparison with Expected 4 on the left and Actual 5 on the right.">
+        </a>
+        <figcaption>
+          <h3><a href="https://www.jetbrains.com/help/idea/viewing-and-exploring-test-results.html">IntelliJ IDEA</a> <small>Test results</small></h3>
+          <p>Two labels and aligned values identify the mismatch. The reader can check it without reading an execution log.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="correction.png" aria-label="Open Magenta image at full size">
+          <img loading="lazy" src="correction.png" alt="The agent reports that the route is ready, while a failed HTTP assertion appears in the task panel.">
+        </a>
+        <figcaption>
+          <h3><a href="workspace.html#correction">Magenta</a> <small>Existing study · Layout C</small></h3>
+          <p>The claim and the evidence are already visible together. The HTTP mismatch sits below two passes and competes with the correction counter.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Lead with <strong>GET /tasks?limit=0</strong> and <strong>Expected 400 · Received 200</strong>. Put the one permitted correction next to that result. Keep the first report when the rerun finishes.</p>
+      <p><b>Walkthrough</b> Could someone distinguish an observed failure from an unavailable test runner without reading the transcript?</p>
+    </div>
+  </section>
+
+  <section id="review">
+    <div class="row">
+      <h2><span>05</span>When should the diff get more room?</h2>
+      <a href="workspace.html#feedback">Review Maya’s finding →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://github.com/user-attachments/assets/89e04066-69de-473d-9aab-88b9ca3e3b7b" aria-label="Open MonoCode image at full size">
+          <img loading="lazy" src="https://github.com/user-attachments/assets/89e04066-69de-473d-9aab-88b9ca3e3b7b" alt="A session list, a conversation, a Rust editor and a Git changes list under one tab strip.">
+        </a>
+        <figcaption>
+          <h3><a href="https://github.com/hardbeat920/monocode#readme">MonoCode</a> <small>Session and editor</small></h3>
+          <p>Conversation, code and Git status can all stay open. At this density, a long source line has to compete with three other columns.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="https://reviu.dev/_astro/hero_light.vBiibT6__dy40Q.png" aria-label="Open Reviu image at full size">
+          <img loading="lazy" src="https://reviu.dev/_astro/hero_light.vBiibT6__dy40Q.png" alt="Branches and sessions sit beside a conversation and a line-numbered test diff.">
+        </a>
+        <figcaption>
+          <h3><a href="https://reviu.dev/">Reviu</a> <small>Local code review</small></h3>
+          <p>The agent’s response and file changes share the window. The review workflow supports comments on individual lines before committing.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Let the owner expand the diff. Keep the target revision, check result and unresolved findings beside the decision. Give private notes and shared comments distinct actions.</p>
+      <p><b>Walkthrough</b> With one finding open, can you name who sees the comment, who decides and which files would change?</p>
+    </div>
+  </section>
+
+  <section id="return">
+    <div class="row">
+      <h2><span>06</span>What brings the owner back to a blocked task?</h2>
+      <a href="workspace.html#recovery">Inspect interrupted work →</a>
+    </div>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="https://webassets.linear.app/images/ornj730p/production/b442b340278740de70919c868dce1afca4335fe7-3600x2080.png?auto=format&amp;dpr=2&amp;q=95&amp;w=1440" aria-label="Open Linear image at full size">
+          <img loading="lazy" src="https://webassets.linear.app/images/ornj730p/production/b442b340278740de70919c868dce1afca4335fe7-3600x2080.png?auto=format&amp;dpr=2&amp;q=95&amp;w=1440" alt="Inbox rows show issue identifiers, reasons, times and status icons under Priority and Other.">
+        </a>
+        <figcaption>
+          <h3><a href="https://linear.app/docs/inbox">Linear</a> <small>Inbox</small></h3>
+          <p>The issue title has its own line. A shorter line explains why this update reached the reader. That distinction is useful when several tasks need attention.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="https://raw.githubusercontent.com/microsoft/vscode-figma-toolkit/main/resources/step-6.png" aria-label="Open VS Code Toolkit image at full size">
+          <img loading="lazy" src="https://raw.githubusercontent.com/microsoft/vscode-figma-toolkit/main/resources/step-6.png" alt="A Figma component instance offers Default, Disabled, Focus and Hover variants.">
+        </a>
+        <figcaption>
+          <h3><a href="https://github.com/microsoft/vscode-figma-toolkit#6-swapping-states">VS Code Toolkit</a> <small>Microsoft · Figma</small></h3>
+          <p>In the <a href="https://aka.ms/vscode-figma">Figma toolkit</a>, a component has a distinct focus variant. A recovery screen needs a drawing of the focused action as well as a disabled state for unavailable operations.</p>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="trial">
+      <p><b>Design to test</b> Write the reason in the inbox row. Open the saved attempt with focus on <strong>Inspect checkout</strong>. If the previous worker’s state is unknown, explain why starting again is unavailable.</p>
+      <p><b>Walkthrough</b> Using only the keyboard, can you inspect the checkout and return to your unsent draft without resubmitting work?</p>
+    </div>
+  </section>
+
+  <aside>
+    <h2>Other directions worth comparing</h2>
+    <ul>
+      <li><strong>A permanent editor.</strong> The concepts for <a href="https://www.behance.net/gallery/225403703/Vibe-Coding-Prompt-AI-Agent-for-Developer-UI-UX">Vibe Coder on Behance</a> and <a href="https://dribbble.com/shots/27734264-Kern-Agentic-IDE-Code-Editor">Kern on Dribbble</a> combine files, terminal and assistance. Try that density when editing is the main job. Check how much space remains for a private chat.</li>
+      <li><strong>Several visible runs.</strong> <a href="https://cursor.com/changelog/3-1">Cursor’s tiled layout</a> helps compare agents. Start with a single visible run and a queue. Test tiles if the owner repeatedly switches between two outputs.</li>
+      <li><strong>A review before sharing.</strong> <a href="https://dribbble.com/shots/27826266-Wake-Coding-Agent-Footprint-Review-Developer-UI">Wake’s footprint concept</a> calls attention to tool access. <a href="https://developers.openai.com/codex/app/review/">Codex review</a> separates investigation from posting. Give the owner a short record of agent activity and an exact preview of what Maya will see.</li>
+      <li><strong>One delegation control.</strong> Compare <a href="https://www.figma.com/community/file/854767373644076713">Primer Web in Figma</a> with GitHub’s <a href="https://primer.style/product/scenario-patterns/delegate/">delegation guidance</a>. Keep a simple assignment inline. Use the existing task panel when the owner needs to edit several checks.</li>
+    </ul>
+  </aside>
+</main>
+<footer>
+  <div class="row">
+    <p>Source images belong to their creators. This study uses published screenshots, concept descriptions and toolkit previews. The Magenta proposals still need a walkthrough with the owner.</p>
+    <a href="#top">Back to top ↑</a>
+  </div>
+</footer>
+</body>
+</html>
