@@ -25,10 +25,11 @@ and a unique request ID. The UI cannot supply its own privileges.
 
 | Operation | Required input and authority | Durable outcome or refusal |
 | --- | --- | --- |
+| Suggest checks · S1 | Use the selected request and readable test definitions in the chosen project. | Show editable suggestions with their sources. Discovery runs no tests and approves no work. |
 | Save brief · S1 | Owner selects a project and reviews the exact text and checks. | Create a revision and optional local source link. Saving never invokes a model. |
 | Plan or critique · S2 | Owner chooses assisted planning and its inputs. | Save each complete response against the requested revision before advancing. A stale or cancelled response cannot advance the board. |
 | Approve revision · S2 | Owner reviews the brief and checks, plus the critique if using assisted planning. | Save the decision. No checkout or process is created by approval alone. |
-| Delegate · S2, S3 | Owner confirms the approved revision, item, agent, base, destination, check definitions and limits. Verify prerequisites and runtime availability. | Save the reservation and run ID together. Revalidate the checkout before launch. On a conflict return the current item with no launch. |
+| Delegate · S2, S3 | Owner confirms the approved revision, item, agent, base, destination, check definitions and limits including one correction. Verify prerequisites and runtime availability. | Save the delegation, reservation and initial run ID together. Revalidate the checkout before launch. On a conflict return the current item with no launch. |
 | Answer or stop · S3, S7 | Owner names the live run and question or issues Stop. | Consume a question once. An answer supplies text only. Revoke pending requests on stop and confirm shutdown before freeing the checkout. |
 | Submit candidate · S4 | Active worker on the current claim finishes writing. | The application freezes the change and records the candidate commit. Reject a late submission, missing checkout or empty change. |
 | Report check · S4 | The trusted check runner supplies the run, candidate, approved check ID and observed outcome. | Record the matching observation once. Conflicting reports require inspection. Free text and manual test records cannot satisfy a managed check. |
@@ -39,9 +40,24 @@ and a unique request ID. The UI cannot supply its own privileges.
 **Retry rule.** Check current access first. For a repeated request by the
 same actor on the same project, return the prior receipt when its inputs
 match. Reject reuse of the ID with different inputs. Validate new requests
-against the current version under the write lock. An explicit retry of a
-failed run is a new request and a new attempt. Saving the same result again
-after a lost acknowledgement must never start a second attempt.
+against the current version under the write lock. Retrying a save after a
+lost acknowledgement cannot create a new attempt or reset the correction
+allowance.
+
+## From a request to confirmed checks
+
+Show which suggestions come from the request and which reuse an existing
+test, with its relative path and test name. Let the owner inspect the
+input and expected observation, edit or remove suggestions and add missing
+cases. Never assume an inferred behavior has an existing test. If no
+matching tests are available, explain the gap and keep the brief editable.
+
+Each required check must map to a runnable, reviewable definition before
+delegation. For example, an HTTP request and expected response can use an
+existing in-process test harness. Show any unmapped case and let the owner
+resolve it. Never silently drop a check. Owner confirmation fixes the
+definitions to the revision. A later change to the brief, check definition
+or referenced test invalidates the affected confirmation.
 
 ## Execution and trust boundaries
 
@@ -66,6 +82,26 @@ after a lost acknowledgement must never start a second attempt.
    enforce the limits, record **Unavailable**. Never enable a general shell
    or substitute a direct terminal. The Hono example can exercise requests
    in process.
+
+## One correction per delegation
+
+Only a completed first check run with an observed failure can trigger
+automatic correction. Verify the writer has stopped, the claim, target
+and inputs are unchanged, and the same agent can address the failure
+within the remaining authorized time, tools and access. If any condition
+is uncertain, pause. A stop request, restart, unavailable runner, missing
+observation, timeout or infrastructure error cannot authorize a correction.
+
+Persist the first report, consumption of the allowance and the new run
+reservation together before launching. Key the correction to the original
+delegation and failed run. Concurrent or replayed failure notifications
+must return the same reservation. Recheck the stop flag before launch.
+On interrupted dispatch, reconcile instead of launching again.
+
+Give the agent the failed expectations and relevant observations. Keep the
+check definitions fixed. Verify a new candidate with the full suite, even
+if only one check failed. A second failure keeps integration blocked and
+opens an owner decision. No automatic third run is possible.
 
 ## Integration decision
 

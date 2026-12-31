@@ -15,9 +15,9 @@ gone? Prove that before connecting a real worker.
 | Order | Deliverable | Depends on | Exit demonstration |
 | --- | --- | --- | --- |
 | 1 | Recover one delegated attempt | Existing board and queue | Restart Magenta during a scripted assignment, identify the exact task, attempt and checkout, and launch zero workers during recovery. |
-| 2 | Approve a brief with or without planning | 1 | Create a task from a selection. Take the short path with zero planning requests. In a second trial, interrupt assisted review and retry only the missing critique. |
+| 2 | Approve a brief with or without planning | 1 | Create a task from a selection. Edit and confirm suggested checks with zero planning requests. In a second trial, interrupt assisted review and retry only the missing critique. |
 | 3 | Isolate changes and observe checks | 1 | Run the Hono case in a disposable checkout. Detect the false success report. Reject unavailable isolation and prove that a test edit cannot replace an approved check. |
-| 4 | Complete one real change locally | 2 and 3 | Qualify one managed agent. Approve a fresh attempt, rerun the checks and verify the owner's project commit. Prove a moved target prevents apply. |
+| 4 | Complete one real change locally | 2 and 3 | Qualify one managed agent. Observe one automatic correction and a full rerun, then verify the owner's project commit. Prove a second failure pauses work and a moved target prevents apply. |
 | 5 | Review with another person and coordinate concurrent work | 4 | Share a selected revision. Integrate with one open suggestion, preserve the discussion and verify access after revocation. Repeat with two independent items and a dependent item. |
 | 6 | Qualify the release candidate | 1–5 | Pass the scenario and quality checks below on the same candidate. Record remaining limitations and rehearse rollback. |
 
@@ -35,8 +35,8 @@ checkout to inspect, even if the CLI no longer has session history.
 1. Use two temporary repositories with the same folder name and local task
    number. Seed an approved task in each. Record both initial Git states.
 2. Persist the original project binding, task revision, item version,
-   claim, attempt and request receipt. Start one scripted worker in the
-   first checkout. Submit the same request twice.
+   claim, delegation, attempt and request receipt. Start one scripted
+   worker in the first checkout. Submit the same request twice.
 3. Close the view, change the selected project and interrupt the app.
    Restart with the last worker status unknown. Reopen from the inbox.
 4. Assert one total launch, zero launches after restart, unchanged target
@@ -57,11 +57,11 @@ does not establish the proposed behavior.
 
 | Scenario | Verification on the release candidate | Starting point |
 | --- | --- | --- |
-| S1 · Intent | Compare the saved brief byte for byte with reviewed text. Assert that unrelated private content is absent and cancellation preserves the draft. | [Task UI](../crates/ui/test/app/project_tasks.rs) |
+| S1 · Intent | Suggest checks from the request and existing tests, edit an expectation and compare the saved definitions with the confirmed set. Verify the no-matching-test case. Assert unrelated content is absent and cancellation preserves the draft. | [Task UI](../crates/ui/test/app/project_tasks.rs) |
 | S2 · Authorization | Record call counts on the short and assisted paths. Reject stale versions, duplicate launches and consent inherited from an import. | [Assignments](../crates/application/test/project_tasks.rs), [task persistence](../crates/storage/test/project_tasks.rs) |
 | S3 · Separation | Record both checkout identities and before/after target HEAD, index and tracked files. Stop one agent. The other continues and both remain outside the target. | [Queue](../crates/application/test/task_queue.rs), [worktrees](../crates/workspace/test/worktrees.rs) |
-| S4 · Proof | Save two candidate IDs with observed outcomes of 2/3 then 3/3. Test skipped, missing, cancelled and mismatched reports. None may count as a pass. | [Delivery status](../crates/ui/test/app/kanban_delivery.rs), [queue rules](../crates/core/test/task_queue.rs) |
-| S5 · Review | With separate owner and reviewer profiles, compare shared content to the preview, revoke access and attempt a fresh read. Confirm open feedback survives integration. | [Project rooms](../crates/ui/test/app/project_rooms.rs) |
+| S4 · Proof | Deliver the first 2/3 report concurrently and replay it. Verify one correction, distinct candidates and a fresh 3/3 report. Repeat with a second failure and assert zero further launches. Skipped, missing, cancelled and mismatched reports can trigger neither a correction nor a pass. | [Delivery status](../crates/ui/test/app/kanban_delivery.rs), [queue rules](../crates/core/test/task_queue.rs) |
+| S5 · Review | Finish privately and assert zero room publications. With separate owner and reviewer profiles, compare shared content to the preview, revoke access and attempt a fresh read. Confirm open feedback survives integration. | [Project rooms](../crates/ui/test/app/project_rooms.rs) |
 | S6 · Integration | Change the target between review and apply. Assert zero target writes. Restore a valid review with passing checks, apply once, commit separately and verify before unlocking dependents. | [Integration](../crates/application/test/task_queue.rs) |
 | S7 · Recovery | Interrupt at each save, launch, check, apply and commit boundary. Reopen with the last confirmed state and zero silent repeats. Test a failed save after a successful effect. | [Recovery](../crates/application/test/recovery.rs), [inbox](../crates/ui/test/app/review_inbox.rs) |
 

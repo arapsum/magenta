@@ -43,7 +43,7 @@ that worked on it.
 
 | Stable test | Reuse from the current source | Boundary to complete |
 | --- | --- | --- |
-| S1 · Intent | [Conversations](crates/core/src/conversation.rs) can attach a folder. [Tasks](crates/core/src/project_tasks.rs) have a brief and versioned steps. | Capture reviewed text and an optional local source reference. A chat can change folders, so its current folder cannot determine an existing task's project. |
+| S1 · Intent | [Conversations](crates/core/src/conversation.rs) can attach a folder. [Tasks](crates/core/src/project_tasks.rs) have a brief and versioned steps. | Suggest editable checks from the request and selected project's tests. Bind confirmed checks to the saved revision independently of the chat's current folder. |
 | S2 · Delegation | The [planner and reviewer](crates/application/src/project_tasks.rs) exchange text. The [launcher](crates/ui/src/app/coding_agents/launcher.rs) rechecks a build claim. | Carry the approved revision and item through launch. The [live session](crates/ui/src/app/coding_agents/session.rs) and [resume shortcut](crates/agents/src/library.rs) lack that assignment identity. |
 | S3 · Separation | [Queue transitions](crates/core/src/task_queue.rs) reserve work. [Worktree setup](crates/application/src/task_queue/worktrees.rs) can recover a reservation. | A separate directory keeps edits apart. Enforcing a write boundary requires a restricted worker. [Interactive CLIs](docs/threat-model.md#user-launched-coding-agents) can access the original checkout. |
 | S4 · Proof | A queue review pins a commit and stores one owner-entered test result. [Desktop wiring](crates/desktop/src/main.rs) disables built-in shell execution. | Run approved checks on a known candidate. Distinguish observed exits, human reports and agent statements. |
@@ -66,13 +66,15 @@ erDiagram
     Item ||--o{ Claim : has
 ```
 
-The claim ties a particular checkout to its attempts. Only the current
-claim can submit a result for review.
+The claim ties a particular checkout to its attempts. The delegation
+records exactly what the owner permitted there. Only the current claim
+can submit a result for review.
 
 ```mermaid
 erDiagram
     direction LR
-    Claim ||--o{ Run : tracks
+    Claim ||--o{ Delegation : scopes
+    Delegation ||--|{ Run : authorizes
     Run ||--o| Result : produces
     Result ||--o{ Check : records
     Result ||--o{ Finding : receives
@@ -88,7 +90,8 @@ together. The execution contract below defines when transitions are legal.
 | Task and revision | The project and local task ID identify the task. Each immutable revision fixes the brief, required checks and any plan and critique. An owner decision names the exact revision. A portable task ID identifies shared content only. |
 | Work item | Use one implicit item for a single change. For a split task, each item has its own version, instructions, checks and prerequisites in the same revision. Reject cycles and claims with unfinished prerequisites. |
 | Claim | A reservation identifies one item version, starting commit, checkout and branch. Only one claim can be active for an item. No two active claims can own the same checkout or branch. Reclaiming retires the claim ID. |
-| Run | An attempt has its own ID, claim, authorized inputs, agent, status and limits. Only one worker may write through the claim at a time. Retrying after a terminal outcome creates a new run. |
+| Delegation | One owner authorization fixes the claim, revision, agent, inputs, checks and limits. Its ID covers the initial run and at most one linked correction. Both share the original limits. |
+| Run | An attempt has its own ID, delegation, status and evidence. A correction also identifies the failed run. Only one worker may write through the claim at a time. |
 | Result and checks | One submitted candidate fixes the base, tip and diff. Each check observation identifies its definition, candidate, outcome and source. A failed candidate remains inspectable. A new attempt cannot reuse an earlier pass. |
 | Finding | A room, publication ID, candidate and thread identify a review discussion. Findings retain their original source lines and resolution state. Older feedback stays separate from current findings. |
 | Integration | An owner decision names the result, target branch and expected target commit. An item can record at most one verified integration. Git supplies the actual project commit. |
@@ -108,7 +111,7 @@ Changing focus cannot redirect a decision.
 | Change | What survives | What must be renewed |
 | --- | --- | --- |
 | Edit the brief, selected plan or required checks | The task ID, past revisions, decisions and results | Create a new revision. Old approvals and pending launches cannot apply. Stop or reconcile an active attempt before replacing its assignment. |
-| Return a candidate for fixes to the same requirements | The approved revision, item and eligible claim | Start a new authorized run and collect fresh evidence. Preserve the rejected result. |
+| Correct a failed check within scope | The approved revision, item, eligible claim and remaining limits | Consume the delegation's one correction and start a distinct run linked to the first. Preserve both results. Further attempts require an owner decision. |
 | Reclaim a checkout | The old branch, files and history | Retire the claim after verifying the worker has stopped. A late reply cannot update the replacement claim. |
 | Replace a candidate or move the target | Prior evidence, findings and their original commit references | Revalidate the proposed change against the new base, rerun checks and request fresh integration approval. |
 | Add or reopen a finding | The candidate and check results | Refresh the owner's view of outstanding findings. Reviewers have no veto. Integration leaves findings open. |
@@ -162,9 +165,9 @@ the owner has reviewed the revision and execution scope. Both paths
 require separate owner approval for integration.
 
 The scope names the agent, work item, base commit, checkout, permitted
-operations, required checks and limits. A new agent or wider access needs
-a new decision. A worker cannot expand its own grant through a message,
-repository instruction or handoff.
+operations, confirmed checks, one correction and shared limits. A new
+agent or wider access needs a new decision. A worker cannot expand its
+own grant through a message, repository instruction or handoff.
 
 ### 2. Execute and verify
 
@@ -193,6 +196,11 @@ These are **run** states. A reviewable run leaves the **item** waiting
 for the owner's decision. A failed or interrupted run keeps its evidence
 and checkout. Verify that the old worker can no longer write before
 reusing or reclaiming that checkout.
+
+An observed check failure ends the first run. Only the application can
+reserve [one correction](docs/delegation-contract.md#one-correction-per-delegation)
+under the same delegation. The correction has its own terminal state.
+If it fails, surface both reports in the inbox and wait for the owner.
 
 - Reserve the item and record the attempt before starting a process.
   A repeated submission with the same request ID returns the existing

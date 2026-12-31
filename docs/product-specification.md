@@ -48,7 +48,9 @@ votes on a change.
 | --- | --- | --- |
 | Primary user | A developer coordinating agents and inviting teammates to review. | Chosen |
 | Planning | A short brief and checks are sufficient. A planner and independent critique are optional. | Chosen |
+| Preparing checks | Suggest checks from the request and existing tests. The owner can edit, remove or add checks and confirms the final set. | Chosen |
 | Delegation | Once authorized, implement and check the approved work in a separate checkout. Wait for the owner before integration. | Chosen |
+| Failed checks | Allow one correction within the original authorization. Rerun every required check on the new candidate. If it still fails, pause for the owner. | Chosen |
 | Teammate review | Show open findings and leave the integration decision with the task owner. No reviewer sign-off is required. | Chosen |
 | Continuity | Ultimately, shared reviews and authorized work continue on a persistent host while the desktop is closed. | Chosen destination |
 | First stable release | Save progress locally. On return, show the last reliable state and offer explicit recovery. | Proposed first step toward the host |
@@ -80,16 +82,18 @@ Suppose the owner of `hono-crud` wants an optional `limit` on `GET /tasks`.
    part of that discussion into a task. Existing requests must keep working,
    `limit=2` must return the first two tasks and `limit=0` must return 400.
    Private conversation history stays out of the brief.
-2. **Agree on the work.** The owner checks the brief and the three cases
-   below. For this small change they skip planning. If the requirements
-   are unclear, they can request a plan and independent critique first.
+2. **Agree on the work.** Magenta finds an existing test for the default
+   response and suggests two limit cases from the request. The owner
+   specifies HTTP 400 for zero and confirms all three checks. They skip
+   planning, which remains available for less familiar work.
 3. **Delegate once.** The owner sees the chosen revision, agent, starting
    commit, separate checkout, permissions and checks. They authorize
    implementation and verification. They can keep working on another task.
-4. **Come back to evidence.** The task shows the diff, exact revision,
-   results of the three checks and any questions. If a check failed,
-   the owner sees the failure and can return the work for revision.
-5. **Invite a reviewer.** A teammate sees the selected change and suggests
+4. **Come back to evidence.** A required check fails. The agent corrects
+   the implementation once, then Magenta reruns all three checks. The task
+   shows both candidates and their observations.
+5. **Choose whether to share.** The owner can review privately. In this
+   example they invite a teammate who sees the selected change and suggests
    documenting the error response. A replacement revision keeps the
    earlier discussion attributable to the code it addressed.
 6. **Decide.** All required checks pass. The owner sees the open finding,
@@ -110,6 +114,8 @@ tasks in order, with IDs `a`, `b` and `c`. Start each check from that state.
 For the failure trial, the last request returns 200 even though the agent
 says the work is complete. Integration must stay unavailable. A second
 attempt fixes it. The old result must still explain why it was rejected.
+Repeat with a second failure. The task must ask the owner what to do,
+with no third attempt until they explicitly authorize new work.
 
 ## What the developer sees
 
@@ -136,10 +142,10 @@ capabilities to reuse. They do not imply the complete test passes today.
 
 | ID | Requirement and observable pass condition | Alpha references |
 | --- | --- | --- |
-| S1 | **Capture intent.** Start a private question without a project. Create a task from selected text. Inspect the saved brief and verify that Magenta added no unrelated messages, files or account details. | FR-01–04, FR-06, FR-21 |
-| S2 | **Control delegation.** Approve a brief and checks with zero planning requests. Repeat with a plan, critique and revision. On both paths, approval alone starts no work, stale approvals fail and duplicate confirmation starts at most one attempt. | FR-07–08, FR-10–12 |
+| S1 | **Capture intent.** Turn selected chat text into a brief. Select the project, inspect the source of each suggested check and edit one expectation. Only the confirmed checks and reviewed text enter the assignment. Exclude unrelated messages, files and account details. | FR-01–04, FR-06, FR-21 |
+| S2 | **Control delegation.** Approve a brief and checks with zero planning requests. Repeat with a plan, critique and revision. On both paths, approval alone starts no work, stale approvals fail and duplicate confirmation starts at most one initial attempt. | FR-07–08, FR-10–12 |
 | S3 | **Keep work separate.** Delegate two independent items in the same repository. Each has a distinct checkout. Stopping one leaves the other usable. The original checkout and branch remain unchanged during execution. | FR-09, FR-14 |
-| S4 | **Show proof.** A successful agent message alongside a failing check must show a failure. The developer can inspect the exact change, which checks ran, their results and which were skipped. Replacing the change invalidates the old evidence for approval. | FR-15–16 |
+| S4 | **Show proof.** A required check failure overrides an agent's success report. Allow one in-scope correction, rerun the full confirmed set and preserve both reports. A second failure pauses for the owner. Only evidence for the current candidate can enable approval. | FR-15–16 |
 | S5 | **Share deliberately.** A reviewer can comment on the shared revision, cannot integrate or see private work, and loses access to future revisions after revocation. The owner sees open findings and may proceed with passing checks. Integration never resolves findings implicitly. | FR-17–18 |
 | S6 | **Keep the owner in control.** Refuse integration without owner approval for the reviewed candidate and target. Move the target and try an old approval. No patch is applied. Only a verified project commit releases dependent items. | FR-09, FR-15–16 |
 | S7 | **Recover without repeating work.** Interrupt planning, execution, verification and integration in separate trials. On restart, return to the right task, show the last confirmed step and any uncertainty, and never silently rerun a tool or reapply a patch. | FR-13, FR-20 |

@@ -27,11 +27,11 @@ explain why and offer the current task or the source view.
 
 | Scenario | Entry and primary action | Recovery or alternative |
 | --- | --- | --- |
-| S1 · Capture | **Create task** from a selection or **New task** on the board → review project, brief and checks → **Save brief**. | Cancel returns to the original selection and draft. In an empty folder, keep the saved brief and explain the Git prerequisite. |
-| S2 · Authorize | **Brief → Review delegation** shows the exact inputs, worker, permissions and destination. **Approve and delegate** starts once. | **Plan & review** is optional. **Approve only** saves the decision. Review without confirmation sends nothing. |
+| S1 · Capture | **Create task** from a selection or **New task** on the board → review suggestions from the request and existing tests → edit and confirm checks → **Save brief**. | Show the source of each suggestion and flag missing test coverage. Cancel preserves the draft. In an empty folder, keep the brief and explain the Git prerequisite. |
+| S2 · Authorize | **Brief → Review delegation** shows the inputs, worker, permissions, destination and one permitted correction. **Approve and delegate** starts once. | **Plan & review** is optional. **Approve only** saves the decision. Review without confirmation sends nothing. |
 | S3 · Monitor | A running card shows the agent, checkout and current step. **View session** follows live work. | **Stop** shows which attempt will stop. Closing the pane preserves the run. Blocked items name the unfinished prerequisite. |
-| S4 · Verify | A failed result leads with the failed check, expected output, actual output and candidate. **Review retry** previews another attempt. | The old report stays readable. Missing checks say **Unavailable** and cannot appear as passed. |
-| S5 · Discuss | On the result, **Share revision** previews the exact excerpt and audience. **Review findings** opens line discussions. | Show current open findings beside the decision. Group older findings by their original revision. Revocation stops future access. |
+| S4 · Verify | Lead with the failed check, expected output, actual output and candidate. Show **Correcting · 1 of 1** when the agent is fixing it. Rerun all confirmed checks. | Preserve both reports. On another failure, show **Needs your decision** and pause. Missing checks say **Unavailable**. |
+| S5 · Discuss | **Review privately** opens the result without publishing. **Share revision** previews the exact excerpt and audience. **Review findings** opens line discussions. | Show current open findings beside the decision. Group older findings by their original revision. Revocation stops future access. |
 | S6 · Integrate | **Review change** shows diff, checks, open findings and target. **Approve and apply** changes local files. **Verify commit** follows a separate commit. | A moved target disables apply and offers a fresh review path. A patch awaiting commit stays visible. Never show an integrated count for an unverified patch. |
 | S7 · Recover | **Review inbox → Interrupted work** shows the last saved step and what is known about the checkout. | Inspect first. Offer a new attempt only once the prior writer is gone. Unknown apply status leads to Git inspection. |
 
@@ -61,9 +61,11 @@ conversation imply that the task is integrated.
 
 ## Review with a developer
 
-Without coaching, ask them to find why a check failed, say which folder
-changed, identify whether a teammate's open comment blocks approval and
-show how to tell whether the project actually contains the patch. Then
-switch projects halfway through a decision and try the same tasks using
-only the keyboard. Record the first wrong turn and any unexpected side
-effect against the relevant scenario above.
+Without coaching, ask them to identify the existing test, edit a proposed
+check and explain when the agent will stop. Have them find why a check
+failed, say which folder changed, finish privately and then repeat with
+a teammate's open comment. Can they tell who can approve the change and
+whether the project actually contains the patch? Then switch projects
+halfway through a decision and try the same tasks using only the keyboard.
+Record the first wrong turn and any unexpected side effect against the
+relevant scenario above.
