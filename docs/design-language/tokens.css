@@ -1,0 +1,112 @@
+/* Magenta desktop design language · 0.1
+   Reference roles for the proposed workspace. Rem values use a 16 px base.
+   Both themes provide the same roles. Only this file assigns colours. */
+:root {
+  --ui: Inter, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --meta: 500 .75rem/1rem var(--ui);
+  --control: 500 .8125rem/1.125rem var(--ui);
+  --row: 450 .875rem/1.25rem var(--ui);
+  --prose: 400 .9375rem/1.5rem var(--ui);
+  --heading: 620 1.0625rem/1.5rem var(--ui);
+  --title: 650 1.375rem/1.75rem var(--ui);
+  --code: 400 .8125rem/1.25rem var(--mono);
+
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-small: .3125rem;
+  --radius-control: .5rem;
+  --radius-surface: .75rem;
+  --radius-window: 1rem;
+  --glyph: 1rem;
+  --stroke: 1.65;
+  --target: 1.75rem;
+  --row-height: 2rem;
+  --bar: 2.75rem;
+  --rail-width: 2.75rem;
+  --sidebar-width: 14rem;
+  --pane-min: 25rem;
+  --measure: 42rem;
+  --ring-width: 2px;
+
+  --feedback: 90ms;
+  --disclosure: 150ms;
+  --panel: 180ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+}
+
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f0f3f8;
+  --surface: #f9fbff;
+  --raised: #ffffff;
+  --chrome: #f2f5fa;
+  --hover: #e9eef6;
+  --selected: #e2edff;
+  --line: #dce2ec;
+  --edge: #c9d2e1;
+  --boundary: #78879c;
+  --ink: #111c2e;
+  --text: #25344a;
+  --muted: #4e6078;
+  --accent: #164fab;
+  --focus: #2263cf;
+  --primary: #215bd5;
+  --primary-hover: #1649b5;
+  --on-primary: #ffffff;
+  --positive: #106849;
+  --positive-surface: #e0f5eb;
+  --caution: #895206;
+  --caution-surface: #fff2d9;
+  --negative: #a33e20;
+  --negative-surface: #ffebe1;
+  --sky: #dfebff;
+  --sea: #dcf6f3;
+  --shadow: 0 1px 3px #1c365114, 0 12px 36px -12px #1c36512e;
+  --lift: 0 1px 2px #1c365111, 0 4px 12px -4px #1c36511a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b0f15;
+  --surface: #151b24;
+  --raised: #202834;
+  --chrome: #10161f;
+  --hover: #293442;
+  --selected: #1e395c;
+  --line: #2b3644;
+  --edge: #3b495a;
+  --boundary: #8192a7;
+  --ink: #f0f5fb;
+  --text: #d6e0ed;
+  --muted: #a4b3c8;
+  --accent: #94c4ff;
+  --focus: #80b7ff;
+  --primary: #91beff;
+  --primary-hover: #accfff;
+  --on-primary: #0b203e;
+  --positive: #7fddae;
+  --positive-surface: #12332c;
+  --caution: #ffcd7d;
+  --caution-surface: #372b1c;
+  --negative: #ffa584;
+  --negative-surface: #3b251e;
+  --sky: #182b46;
+  --sea: #103337;
+  --shadow: 0 1px 3px #0004, 0 12px 36px -12px #0009;
+  --lift: 0 1px 2px #0003, 0 4px 12px -4px #0004;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --feedback: 0ms; --disclosure: 0ms; --panel: 0ms }
+}
+:root[data-motion="reduced"] {
+  --feedback: 0ms;
+  --disclosure: 0ms;
+  --panel: 0ms;
+}
