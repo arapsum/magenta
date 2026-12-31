@@ -1,0 +1,101 @@
+* { box-sizing: border-box }
+:root {
+  --paper: #fff;
+  --ground: #f7f7f5;
+  --light: #f0f0ed;
+  --ink: #222323;
+  --text: #4d504f;
+  --hairline: #d5d6d2;
+  --stroke: #9b9e9b;
+}
+body { background: var(--paper); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; margin: 0 }
+header, header div, header b, .intro, .case, footer, h2 { display: flex; align-items: center; gap: 14px }
+header, footer, .intro { justify-content: space-between }
+header { border-bottom: 1px solid var(--hairline); font-size: 13px; padding: 16px 4vw }
+header b { font-size: 16px }
+header span, legend { color: var(--text) }
+.mark { display: inline-block; width: 4px; height: 17px; background: currentColor; transform: skew(-16deg); margin: 0 7px; box-shadow: 7px 0, -7px 0 }
+main { max-width: 1560px; margin: 0 auto; padding: clamp(26px,3vw,46px) 4vw 38px }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(27px,3vw,42px); letter-spacing: -.045em; line-height: 1.15; margin-bottom: 8px }
+h2 { font-size: clamp(17px,1.4vw,22px); line-height: 1.3; letter-spacing: -.02em; gap: 10px }
+p { color: var(--text); max-width: 66ch }
+fieldset { display: flex; border: 0; padding: 0; margin: 0; font-size: 14px }
+legend { padding: 0; margin-bottom: 7px; font-size: 13px }
+label { padding: 8px 13px; white-space: nowrap; cursor: pointer; border: 1px solid var(--stroke); position: relative }
+label:first-of-type { border-radius: 6px 0 0 6px }
+label:last-of-type { border-radius: 0 6px 6px 0 }
+label + label { margin-left: -1px }
+input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+label:hover { background: var(--light) }
+label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600 }
+label:has(:focus-visible), a:focus-visible { outline: 2px solid; outline-offset: 3px; outline-color: var(--ink) }
+.case { flex-wrap: wrap; gap: 5px 18px; border-block: 1px solid var(--hairline); padding: 14px 0; margin: 28px 0 }
+.case code { font-size: 13px }
+.case span { margin-left: auto; color: var(--text) }
+.layouts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(18px,2.4vw,38px) }
+em { font: 600 14px ui-monospace, monospace; border: 1px solid var(--stroke); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50% }
+section { display: flex; flex-flow: column }
+section > p { margin-bottom: 15px; font-size: 15px }
+.trade { margin-top: auto; padding-left: 12px; border-left: 2px solid var(--stroke); font-size: 14px }
+.frame {
+  margin: 18px 0; border: 1px solid var(--stroke); background: var(--paper); font-size: clamp(11px,.87vw,14px);
+  border-radius: 7px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-height: 23em; line-height: 1.45;
+}
+.frame > div { min-width: 0; padding: 1em }
+.frame > .chrome { grid-column: 1/-1; padding: .62em 1em; background: var(--ground); border-bottom: 1px solid var(--hairline); font-weight: 600 }
+.chrome span { font-weight: 900; letter-spacing: 1px; margin-right: .8em }
+.frame i { display: block; width: 90%; height: .44em; background: var(--hairline); margin: 1.15em 0; border-radius: 1px }
+.frame :not(.strip) > i:nth-of-type(even) { width: 65% }
+.frame p { margin: .72em 0; color: inherit }
+.rail, .queue, .strip { background: var(--ground); border-right: 1px solid var(--hairline) }
+.stream { grid-template-columns: 25% 1fr }
+.rail b { display: block; font-size: .94em }
+.talk, .detail, .dock { display: flex; flex-direction: column; gap: .58em }
+.bubble { margin-left: auto; background: var(--light); padding: .6em 1em; border-radius: 5px; max-width: 95% }
+.inline, .composer, .queue div { padding: .62em .8em; border: 1px solid var(--stroke); border-radius: 4px }
+.composer, .foot { margin-top: auto }
+.composer { color: var(--text); border-color: var(--hairline) }
+.page { grid-template-columns: 28% 1fr }
+.page .queue div { margin-inline: -.45em; padding: .5em; background: var(--paper) }
+.tabs { display: flex; gap: 1em; border-bottom: 1px solid var(--hairline); color: var(--text); font-size: .93em }
+.tabs span { padding: .4em 0 }
+.foot { padding: .46em; background: var(--ink); color: var(--paper); text-align: center; border-radius: 3px }
+.split { grid-template-columns: 9% 1fr 43% }
+.frame .strip { padding: .18em }
+.strip i { width: 1em; height: 1em; background: none; border: 1px solid var(--stroke); margin-inline: auto; border-radius: 3px }
+.dock { border-left: 1px solid var(--stroke); background: var(--ground) }
+.dock > b { padding-bottom: .55em; border-bottom: 1px solid var(--hairline) }
+main:not(:has(#brief:checked)) .brief, main:not(:has(#failed:checked)) .failed, main:not(:has(#review:checked)) .review { display: none }
+main:has(#brief:checked) .tabs span:first-child,
+main:has(#failed:checked) .tabs span:nth-child(3),
+main:has(#review:checked) .tabs span:last-child { color: var(--ink); box-shadow: 0 2px var(--ink); font-weight: 700 }
+footer { margin-top: 32px; padding: 24px; background: var(--ground); border-block: 1px solid var(--hairline) }
+footer h2 { font-size: 18px; margin-bottom: 6px }
+footer p { max-width: 83ch }
+@media(max-width: 1090px) {
+  .layouts { grid-template-columns: 1fr; gap: 30px }
+  section { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto auto 1fr; column-gap: 24px }
+  .frame { grid-column: 1; grid-row: 1/-1; margin: 0; font-size: clamp(11px,1.25vw,14px) }
+  section h2 { grid-column: 2; grid-row: 2; margin: 0 0 12px }
+  section > p, .trade { grid-column: 2 }
+  .case span { margin: 0; width: 100% }
+}
+@media(max-width: 780px) {
+  .intro, footer { flex-direction: column; align-items: start; gap: 20px }
+  main { max-width: 572px }
+  section { display: flex }
+  .frame { margin: 16px 0; font-size: clamp(11px,3vw,14px) }
+  header > span { display: none }
+  label { padding: 8px 11px }
+  section h2 { margin: 0 }
+  footer { padding: 18px }
+}
+@media(max-width: 370px) {
+  .frame > div { padding: .8em }
+  .tabs { gap: .66em }
+}
+@media print {
+  header, fieldset, .go { display: none }
+  section, footer { break-inside: avoid }
+}

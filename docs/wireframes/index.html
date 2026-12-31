@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Magenta · Three ways to organize a task</title>
+<link rel="stylesheet" href="study.css">
+</head>
+<body>
+<header>
+  <div><b><i class="mark" aria-hidden="true"></i>Magenta</b> <span> / </span> Milestone 0</div>
+  <span>Wireframes &nbsp; · &nbsp; 01</span>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <h1>Where should the task live?</h1>
+      <p>Follow the same change through three layouts. Each sketch shows what you can see without switching views.</p>
+    </div>
+    <fieldset>
+      <legend>Compare a moment</legend>
+      <label><input type="radio" name="moment" id="brief">Brief</label>
+      <label><input type="radio" name="moment" id="failed" checked>Failed check</label>
+      <label><input type="radio" name="moment" id="review">Review</label>
+    </fieldset>
+  </div>
+  <div class="case">
+    <code>hono-crud &nbsp; / &nbsp; #12</code>
+    <strong>Add a limit to GET /tasks</strong>
+    <span class="brief">Which check was suggested? What will the agent be allowed to do?</span>
+    <span class="failed">The agent says it’s done. Why is integration blocked?</span>
+    <span class="review">One finding is open. What enters main if you approve?</span>
+  </div>
+  <div class="layouts">
+    <section>
+      <h2><em>A</em> In the conversation</h2>
+      <div class="frame stream">
+        <div class="chrome"><span>///</span> hono-crud &nbsp; / &nbsp; Session</div>
+        <div class="rail"><b>Sessions</b><i></i><i></i><i></i><b>Chats</b><i></i><i></i></div>
+        <div class="talk">
+          <div class="bubble">Add a limit to GET /tasks</div>
+          <b>Agent</b>
+          <div class="brief">I found one existing test.</div>
+          <div class="failed">The route is ready.</div>
+          <div class="review">All three checks passed.</div>
+          <div class="inline">
+            <b class="brief">Proposed checks</b><b class="failed">2 of 3 passed</b><b class="review">Maya · 1 open</b>
+            <div class="brief">Set status for zero</div><div class="failed">Zero returned 200</div><div class="review">Document HTTP 400?</div>
+          </div>
+          <div class="composer">Write a message</div>
+        </div>
+      </div>
+      <p>A question becomes a task in the transcript. The next message pushes the decision further up the page.</p>
+      <div class="trade">
+        <span class="brief">Fast capture. Earlier messages sit beside the proposed brief.</span>
+        <span class="failed">Scroll back to find the checkout and the approved expectation.</span>
+        <span class="review">Open the diff separately to compare it with Maya’s comment.</span>
+      </div>
+    </section>
+    <section>
+      <h2><em>B</em> On a task page</h2>
+      <div class="frame page">
+        <div class="chrome"><span>///</span> hono-crud &nbsp; / &nbsp; Tasks</div>
+        <div class="queue"><b>Board</b><i></i><div>#12 &nbsp; Limit</div><i></i><i></i><i></i></div>
+        <div class="detail">
+          <b>#12 &nbsp; Add a limit</b>
+          <div class="tabs"><span>Brief</span><span>Run</span><span>Checks</span><span>Diff</span></div>
+          <div class="brief"><b>3 proposed checks</b><p>1 existing · 2 suggested</p><i></i><i></i>Zero &nbsp; [ Set status ]</div>
+          <div class="failed"><b>2 of 3 passed</b><p>GET /tasks?limit=0</p>Expected 400 · Got 200<i></i>Correcting · 1 of 1</div>
+          <div class="review"><b>src/app.js &nbsp; +8 −1</b><i></i><i></i><i></i>Maya · 1 open</div>
+          <div class="foot"><span class="brief">Save brief</span><span class="failed">View run</span><span class="review">Review on main</span></div>
+        </div>
+      </div>
+      <p>The board opens a full page for each task. Brief, activity, checks and diff take turns using the same space.</p>
+      <div class="trade">
+        <span class="brief">Space for a long plan. Return to the chat to check the request.</span>
+        <span class="failed">See the exact mismatch. Switch to Run for the agent’s account.</span>
+        <span class="review">Full-width code. Switch tabs to cross-check the test report.</span>
+      </div>
+    </section>
+    <section>
+      <h2><em>C</em> Beside the work</h2>
+      <div class="frame split">
+        <div class="chrome"><span>///</span> hono-crud &nbsp; / &nbsp; #12</div>
+        <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="talk">
+          <b class="brief">Conversation</b><b class="failed">Agent activity</b><b class="review">src/app.js</b>
+          <div class="brief"><div class="bubble">Add a limit to GET /tasks</div><i></i><i></i></div>
+          <div class="failed"><p>8c05bf2</p><i></i><i></i>The route is ready.</div>
+          <div class="review"><i></i><i></i><i></i><i></i><div class="inline">Maya · 1 open</div></div>
+          <div class="composer"><span class="brief">Draft</span><span class="failed">Session</span><span class="review">Back to chat</span></div>
+        </div>
+        <div class="dock">
+          <b>Task #12</b>
+          <div class="brief">1 existing test<i></i>2 suggested<i></i>Zero · Set status</div>
+          <div class="failed"><b>2 of 3 passed</b><p>Expected 400<br>Received 200</p>hono-crud-12</div>
+          <div class="review"><b>3 of 3 passed</b><p>1 open finding</p>Target · main</div>
+          <div class="foot"><span class="brief">Save brief</span><span class="failed">Correcting</span><span class="review">Review</span></div>
+        </div>
+      </div>
+      <p>The task holds the checks and decision in a dock. The center can switch from the conversation to the session or code.</p>
+      <div class="trade">
+        <span class="brief">Compare the exact selection and proposed checks side by side.</span>
+        <span class="failed">Compare the agent’s claim with the observed response in place.</span>
+        <span class="review">See code and decision together. Expand for a long diff.</span>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <div>
+      <h2>First choice to test &nbsp; / &nbsp; C</h2>
+      <p>Keep the task visible where you make a decision. Borrow B’s full page when space is tight. A simple question still gets the whole conversation view.</p>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
