@@ -1,5 +1,9 @@
 # Magenta · A workspace for reviewing agent work
 
+This earlier layout comparison shares a patch with the
+[new design language specimen](../design-language/index.html).
+Use the [design standard](../design-language/README.md) for new work.
+
 **Start in split view on a wide screen.** A developer returning to task #12
 can read the patch beside the three check results and Maya’s open finding.
 Give the code the full width on demand. Keep the file, review and decision

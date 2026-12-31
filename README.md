@@ -7,6 +7,9 @@ implementation and code review.
 
 - [Product specification](docs/product-specification.md) describes the
   proposed first stable release.
+- [Desktop design language](docs/design-language/README.md) sets out the
+  proposed visual and interaction rules. Open the [live guide](docs/design-language/index.html)
+  locally to see them in a workspace with sample data.
 - [Milestone 0 wireframes](docs/wireframes/README.md) compare three layouts.
   Open the [interactive prototype](docs/wireframes/workspace.html) locally
   in a browser or follow the [static walkthrough](docs/delegation-walkthrough.html).

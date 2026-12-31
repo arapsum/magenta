@@ -10,6 +10,30 @@ what. This document defines how the interface communicates it. Use
 [tokens.css](tokens.css) as the source of values for new studies. The
 [Alpha](../desktop-design.md) documents the shipping interface separately.
 
+## Inspect the standard
+
+Open the [interactive guide](index.html) from a local checkout. It needs
+no server or build. The navigation above the window and the example
+switches below it belong to the guide. The workspace illustrates one
+layout for the next design review. The angular mark is provisional.
+
+| Page | Try it |
+| --- | --- |
+| [Workspace](index.html#workspace) | Open `src/app.test.js`, then follow Maya’s link to line 17. Use Escape to return. Compare the [failed check](index.html?case=correction) and [interrupted run](index.html?case=recovery). |
+| [Foundations](index.html#foundations) | Switch themes to compare the actual colour values. Inspect the local type scale, gaps and corners. |
+| [Components](index.html#components) | Compare action emphasis, focus, selected rows, status labels and icon shapes. These are state samples. |
+| [Behaviour](index.html#behaviour) | Try the confirmation by keyboard and replay motion with and without reduced motion. |
+
+The specimen uses synthetic sessions and the same [two-file patch](../wireframes/patch.js)
+as the [earlier review study](../wireframes/direction.md). It holds drafts
+in memory. Reset or reload clears them. The log is read-only. Approvals
+are simulated. The page never contacts a provider, invokes Git or edits files.
+Native resizing, persistence and response times still need product tests.
+
+![Light workspace showing the project rail, sessions, agent reply, changes and Maya’s open finding](workspace-light.png)
+
+[View the dark preview](workspace-dark.png) or [open in dark mode](index.html?theme=dark).
+
 ## Decisions that carry across screens
 
 1. **Give the work the most space.** Keep a conversation, terminal or diff

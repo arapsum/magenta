@@ -5,6 +5,8 @@
 Compare [three layout sketches](wireframes/index.html) and try the
 [interactive workspace](wireframes/workspace.html) in a local browser.
 The [review guide](wireframes/README.md) lists the decisions to test.
+The [proposed desktop design language](design-language/README.md)
+shows how a session, a check report and a review share the window.
 The [static walkthrough](delegation-walkthrough.html) also works without
 scripts. The current application keeps its existing [desktop layout](desktop-design.md).
 

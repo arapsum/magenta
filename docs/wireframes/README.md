@@ -8,9 +8,11 @@ Open [the three layouts](index.html) in a local browser. Switch between
 with the same [Hono task](../product-specification.md#a-day-in-the-finished-product).
 On GitHub, open the local checkout to use the HTML. No server or build is needed.
 
-To compare the proposed visual direction, open the [two-file review](direction.html).
-The [short guide](direction.md) shows both themes and explains how to test
-the same change in split view and full page.
+The [proposed design language](../design-language/README.md) includes a
+[live workspace](../design-language/index.html) with the session beside
+the change. Compare it with the [earlier two-file review](direction.html).
+The [short guide](direction.md) explains how to test the same change
+in split view and full page.
 
 The [visual reference board](references.html) pairs six decisions with
 published examples and links back to the matching Hono screens. It loads
