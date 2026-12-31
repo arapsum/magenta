@@ -1,5 +1,10 @@
 # Roadmap to Magenta 0.1.0 Alpha
 
+This roadmap covers the experimental release. The
+[product specification](docs/product-specification.md) defines the proposed
+first stable experience and the longer-term goal for persistent collaboration.
+The feature comparisons below record how the current product evolved.
+
 Magenta's first public Alpha will be an explicitly experimental GitHub
 prerelease for technical Linux users. It will support Ubuntu 24.04 on Wayland
 and X11, use OpenAI as its sole production provider, and establish extensible

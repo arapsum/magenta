@@ -9,8 +9,10 @@ connects conversations, files, tasks, people and agent sessions. A developer
 can also start directly with a folder, a task or an installed coding agent.
 
 This document defines observable behavior in the current Alpha source.
-The [Alpha guide](alpha.md) covers release support and privacy. The
-[roadmap](../ROADMAP.md) tracks future work.
+Use the [product specification](product-specification.md) for the proposed
+stable release and its acceptance criteria. The [Alpha guide](alpha.md)
+covers support and privacy. The [roadmap](../ROADMAP.md) tracks Alpha
+qualification.
 
 ## Who makes decisions
 
