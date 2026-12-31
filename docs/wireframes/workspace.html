@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Magenta · Workspace wireframe</title>
+<link rel="stylesheet" href="workspace.css">
+<script src="model.js" defer></script>
+<script src="task.js" defer></script>
+<script src="views.js" defer></script>
+<script src="workspace.js" defer></script>
+</head>
+<body>
+<header class="study">
+  <a href="index.html">← Layouts</a>
+  <span class="sample">Wireframe C <span>· Offline sample</span></span>
+  <select id="example" aria-label="Load a fresh example">
+    <option value="">Jump to example…</option>
+    <optgroup label="Follow the task">
+      <option value="chat">Selected message</option>
+      <option value="brief">Edit suggested checks</option>
+      <option value="scope">Review delegation</option>
+      <option value="working">Agent working</option>
+      <option value="correction">Failed check</option>
+      <option value="result">New results</option>
+      <option value="feedback">Maya’s finding</option>
+      <option value="applied">Waiting for commit</option>
+      <option value="verified">Verified commit</option>
+    </optgroup>
+    <optgroup label="Test a boundary">
+      <option value="paused">Second failure</option>
+      <option value="unavailable">Runner unavailable</option>
+      <option value="stale">Target moved</option>
+      <option value="recovery">Restart and inspect</option>
+      <option value="empty">Empty project</option>
+      <option value="loading">Loading the board</option>
+      <option value="error">Board unavailable</option>
+    </optgroup>
+    <optgroup label="Explore the workspace">
+      <option value="overview">Project overview</option>
+      <option value="board">Expanded Kanban</option>
+      <option value="direct">Direct terminal</option>
+      <option value="config">Configuration</option>
+    </optgroup>
+  </select>
+  <button type="button" id="size" aria-pressed="false">360 px</button>
+  <button type="button" id="reset">Restart</button>
+</header>
+<div id="frame">
+  <div id="workspace"><noscript>Enable JavaScript to try this local wireframe, or <a href="../delegation-walkthrough.html">open the static walkthrough</a>.</noscript></div>
+  <div id="simulation" aria-label="Example events" role="group"></div>
+</div>
+<div id="status" role="status" class="visually-hidden"></div>
+</body>
+</html>

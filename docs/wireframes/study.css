@@ -73,6 +73,8 @@ main:has(#review:checked) .tabs span:last-child { color: var(--ink); box-shadow:
 footer { margin-top: 32px; padding: 24px; background: var(--ground); border-block: 1px solid var(--hairline) }
 footer h2 { font-size: 18px; margin-bottom: 6px }
 footer p { max-width: 83ch }
+.go { padding: 9px 14px; border-radius: 5px; background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 550; white-space: nowrap }
+.go:hover { text-decoration: underline }
 @media(max-width: 1090px) {
   .layouts { grid-template-columns: 1fr; gap: 30px }
   section { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto auto 1fr; column-gap: 24px }
@@ -86,7 +88,9 @@ footer p { max-width: 83ch }
   main { max-width: 572px }
   section { display: flex }
   .frame { margin: 16px 0; font-size: clamp(11px,3vw,14px) }
-  header > span { display: none }
+  header { gap: 6px }
+  header div { gap: 8px }
+  .go { padding: 8px 10px }
   label { padding: 8px 11px }
   section h2 { margin: 0 }
   footer { padding: 18px }

@@ -1,0 +1,177 @@
+/* Neutral surfaces keep the review on structure, reading order and actions. */
+:root {
+  color-scheme: light dark;
+  --base: #fff; --side: #f5f5f3; --field: #fafaf9; --edge: #dddedb;
+  --ink: #202221; --muted: #606461; --selected: #e5e6e3; --stroke: #a2a5a2;
+  --inverse: #252827; --inverse-ink: #fff; --frame: #e3e3e0;
+}
+@media(prefers-color-scheme: dark) {
+  :root {
+    --base: #1b1d1e; --side: #202223; --field: #252728; --edge: #3c3e3e;
+    --ink: #f0f1ef; --muted: #b4b8b6; --selected: #333637; --stroke: #7f8582;
+    --inverse: #e9eae8; --inverse-ink: #181a19; --frame: #101212;
+  }
+}
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--frame); color: var(--ink); font: 14px/1.5 system-ui,sans-serif }
+button, input, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); background: var(--base) }
+button, select, textarea { border: 1px solid var(--edge); border-radius: 5px }
+button, select { padding: 6px 10px; cursor: pointer; font: 550 13px/1.4 system-ui,sans-serif; min-height: 32px }
+button, .speaker, .reference, .study, .bar, .titlebar, .brand, .crumb, .actions, #simulation, .file-title, .check, .count {
+  display: flex; align-items: center; gap: 8px;
+}
+button { justify-content: center; overflow-wrap: anywhere }
+a { color: inherit; text-underline-offset: 3px }
+button:disabled { cursor: default; opacity: .5 }
+.quiet, .tool, .nav-item { background: transparent; border-color: transparent }
+.tool { padding: 5px; min-width: 32px; flex-shrink: 0 }
+.primary { color: var(--inverse-ink); background: var(--inverse); border-color: var(--inverse) }
+button:hover:not(:disabled,.primary), button[aria-pressed="true"], button[aria-current] { background: var(--selected) }
+button:hover:not(:disabled,.quiet,.nav-item) { border-color: var(--stroke) }
+.primary:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+[tabindex="-1"]:focus { outline: none }
+button:focus-visible { z-index: 1 }
+.visually-hidden { clip-path: inset(50%); white-space: nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden }
+svg { width: 17px; height: 17px; flex: none; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.mark { display: inline-block; background: currentColor; width: 4px; height: 16px; box-shadow: -6px 0, 6px 0; transform: skew(-16deg); margin: 0 9px 0 8px }
+.study { padding: 8px 16px; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--stroke); background: var(--side); font-size: 13px }
+.study a { font-weight: 600; text-decoration: none }
+.study a:hover { text-decoration: underline }
+.study select { max-width: 184px }
+.sample { color: var(--muted); margin-right: auto; border-left: 1px solid var(--edge); padding-left: 12px }
+#frame { container: viewport / inline-size; width: 100%; min-height: 0; flex: 1; align-self: center; display: flex; flex-direction: column; background: var(--base) }
+#frame.phone { width: min(360px,100%); outline: 1px solid var(--stroke) }
+#workspace, .panes, main, aside { display: flex; flex: 1; min-height: 0 }
+#workspace, main, aside, nav { flex-direction: column }
+.titlebar, .bar, .crumb, #simulation { flex: none; min-height: 48px; padding: 7px 16px; border-bottom: 1px solid var(--edge) }
+.titlebar { min-height: 52px; gap: 12px }
+.path { font-size: 13px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.brand { font-size: 16px; letter-spacing: -.4px; border-right: 1px solid var(--edge); padding-right: 20px; margin-right: 6px }
+.grow { flex: 1 }
+.count { border-radius: 4px; min-width: 19px; padding: 0 4px; height: 19px; justify-content: center; font-size: 11px; background: var(--inverse); color: var(--inverse-ink) }
+nav { overflow: auto; display: flex; width: clamp(220px,18vw,296px); min-height: 0; padding: 16px 12px; gap: 4px; background: var(--side); border-right: 1px solid var(--edge) }
+.nav-item { min-height: 36px; flex-shrink: 0; gap: 10px; text-align: left; justify-content: flex-start; font-weight: 450; color: var(--muted) }
+.nav-item[aria-current] { color: var(--ink); font-weight: 600 }
+.nav-item .count { margin-left: auto }
+.separator { border-bottom: 1px solid var(--edge); margin: 10px }
+.rail:not(.narrow) nav { width: 54px; padding: 10px 6px; gap: 9px }
+.rail:not(.narrow) nav :is(span,h4,.count) { display: none }
+.rail:not(.narrow) .nav-item { justify-content: center }
+.narrow nav { width: 100% }
+aside { container: dock / inline-size; border-left: 1px solid var(--edge); background: var(--field) }
+main { container: center / inline-size }
+main + aside { flex: 0 0 var(--dock-width,46%); min-width: 380px }
+main:has(+ aside) { min-width: 380px }
+.bar { padding: 6px 14px; gap: 5px }
+.tools, .crumb { background: var(--base) }
+.crumb { gap: 12px; color: var(--muted); font-size: 13px; padding-inline: 18px; min-height: 44px }
+.crumb > button:first-child { padding: 4px 6px }
+.crumb span:last-child { margin-left: auto }
+.scroll { min-height: 0; overflow: auto; flex: 1; padding: 24px; overflow-wrap: anywhere; scrollbar-width: thin }
+.reading { max-width: 720px; margin-inline: auto; padding-block: clamp(4px,3cqw,32px) 12px }
+.task { padding: 22px clamp(20px,5cqw,36px) 32px; width: min(100%,780px); margin-inline: auto }
+h1, h2, h3, h4, p { margin: 0; line-height: 1.35 }
+h1 { font-size: clamp(22px,4.6cqw,30px); letter-spacing: -.8px; margin-bottom: 16px }
+h2 { font-size: 21px; letter-spacing: -.5px; margin-bottom: 14px }
+h3 { font-size: 16px; margin: 22px 0 9px; letter-spacing: -.2px }
+h4, .overline { font-size: 11px; margin: 16px 10px 5px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: 1px }
+.overline { margin: 0 0 6px }
+p { line-height: 1.55; margin-block: 10px }
+.reading > p { font-size: 15px }
+small, .muted, .hint { color: var(--muted); font-size: 13px; font-weight: 400 }
+small { display: block }
+.tag { display: inline-flex; padding: 3px 8px; border: 1px solid var(--stroke); border-radius: 4px; margin: 0 0 4px; font-size: 13px; font-weight: 600 }
+code, pre { font: 13px/1.6 ui-monospace, monospace; overflow-wrap: anywhere }
+pre { white-space: pre-wrap }
+.actions { flex-wrap: wrap; margin-top: 16px }
+.turn { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 28px 0; text-align: right }
+.bubble { text-align: left; background: var(--side); border: 1px solid var(--edge); border-radius: 8px; padding: 12px 15px; font-size: 15px; max-width: 85%; margin-left: auto }
+.reference { flex-wrap: wrap; padding: 10px 0; margin: 16px 0; border-block: 1px solid var(--edge) }
+.composer { width: min(calc(100% - 40px),720px); margin: 10px auto 20px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 9px }
+.composer textarea { padding: 0; border: none; resize: none; background: transparent }
+.composer:focus-within { outline: 2px solid var(--ink) }
+.composer textarea:focus-visible { outline: 0 }
+textarea { resize: vertical; display: block; width: 100%; border-color: var(--stroke); padding: 10px; font-weight: 400; max-height: 45vh }
+.field { display: grid; font-weight: 600; gap: 7px; margin-top: 16px }
+.check { align-items: flex-start; margin: 14px 0; cursor: pointer }
+.check input { margin: 4px 0; flex: none }
+.checklist { border-block: 1px solid var(--edge); margin: 12px 0 }
+.checklist > div, dl div { display: flex; justify-content: space-between; align-items: center; gap: 5px 12px; padding: 11px 0; flex-wrap: wrap }
+.checklist > div + div, dl div + div { border-top: 1px solid var(--edge) }
+.checklist small { width: 100% }
+.checklist select { padding: 4px 7px; border-color: var(--stroke) }
+.checklist label, .checklist strong { font-size: 13px; font-weight: 600 }
+.mismatch { border-left: 3px solid var(--ink); padding-left: 12px !important; background: var(--selected); padding-right: 10px !important }
+.mismatch small { color: var(--ink); font-weight: 600 }
+dl { font-size: 13px; margin: 14px 0 }
+dl div { padding: 8px 0 }
+dt { color: var(--muted) }
+dd { margin: 0; font-weight: 600 }
+details { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 5px; background: var(--base) }
+summary { cursor: pointer; font-weight: 550 }
+summary:hover { text-decoration: underline }
+.callout, .patch { border: 1px solid var(--edge); border-radius: 6px; margin: 16px 0; background: var(--base) }
+.callout { padding: 14px; border-left: 3px solid var(--ink) }
+.callout p:last-child { margin-bottom: 0 }
+.file-title { padding: 10px 14px; border-bottom: 1px solid var(--edge); justify-content: space-between; flex-wrap: wrap; font-weight: 600 }
+.patch pre, .terminal { padding: 16px; margin: 0 }
+.patch del { display: block; text-decoration: line-through; color: var(--muted) }
+.patch ins { text-decoration: none }
+.terminal { background: var(--inverse); color: var(--inverse-ink); border-radius: 5px; margin-bottom: 14px }
+.log { border-left: 2px solid var(--stroke); padding-left: 14px }
+.jump { display: flex; width: 100%; justify-content: space-between; text-align: left; padding: 14px; font-size: 14px; margin: 8px 0 }
+.jump small { margin-top: 4px }
+.lanes { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0,1fr)) }
+.lane { border: 1px solid var(--edge); background: var(--side); border-radius: 6px; padding: 12px; min-height: 320px }
+.lane h3 { display: flex; justify-content: space-between; margin: 0; font-size: 14px }
+.ticket { display: grid; gap: 8px; background: var(--base); padding: 14px; border: 1px solid var(--edge); border-radius: 5px; text-align: left; margin: 10px 0 0; width: 100%; justify-content: stretch }
+.ticket summary { display: grid; gap: 8px }
+.ticket span { font-weight: 450; font-size: 13px; color: var(--muted) }
+.ticket b { font-size: 14px; overflow-wrap: anywhere }
+button.ticket { border-color: var(--stroke); border-left: 3px solid var(--ink) }
+.lanes.list { grid-template-columns: auto }
+.list .lane { min-height: 0 }
+.list .ticket, .list summary { gap: 4px }
+#simulation { min-height: 0; border-block: 1px solid var(--stroke) 0; flex-wrap: wrap; background: var(--side); justify-content: center; font-size: 13px }
+#simulation:empty { display: none }
+@container dock (max-width: 930px) {
+  .lanes { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .lane { min-height: 155px }
+}
+@container dock (max-width: 485px) {
+  .lanes { grid-template-columns: auto }
+  .lane { min-height: auto }
+  .tools { gap: 0; padding: 6px 5px }
+  .tools .quiet { padding: 6px 7px }
+  .scroll { padding: 16px }
+  .crumb { padding-inline: 12px }
+}
+@container center (max-width: 460px) {
+  .scroll { padding: 16px }
+  .bubble { max-width: 95% }
+  .bar { padding-inline: 8px }
+  .bar .quiet { padding-inline: 6px }
+}
+@container viewport (max-width: 640px) {
+  .titlebar { gap: 4px; padding: 6px }
+  .brand, #simulation span { display: none }
+  #simulation { font-size: 12px; padding: 6px; gap: 5px }
+  #simulation button { padding: 4px 6px; font-size: 12px }
+}
+@media(max-width: 670px) {
+  .study { padding: 6px 10px; gap: 6px }
+  #size, .sample span { display: none }
+  .study select { font-size: 12px; max-width: 146px }
+  .study button { font-size: 12px }
+}
+@media(max-width: 460px) {
+  .study { justify-content: space-between }
+  .sample { display: none }
+}
+@media(max-height: 590px) {
+  .composer { margin: 4px auto; padding: 6px 10px }
+  .composer textarea { height: 28px }
+  .study { padding-block: 3px }
+  .titlebar, .bar, .crumb { min-height: 38px; padding-block: 3px }
+}
