@@ -8,6 +8,12 @@ Open [the three layouts](index.html) in a local browser. Switch between
 with the same [Hono task](../product-specification.md#a-day-in-the-finished-product).
 On GitHub, open the local checkout to use the HTML. No server or build is needed.
 
+The [visual reference board](references.html) pairs six decisions with
+published examples and links back to the matching Hono screens. It loads
+images from their publishers. The sketches and prototype still work offline.
+For an unprompted walkthrough, let the participant try the task before
+showing them the comparisons.
+
 ![Wireframe C at 1460 pixels. The agent claims the route is ready while the task shows the observed HTTP 200 and the expected 400.](correction.png)
 
 ## What to test first
@@ -49,6 +55,39 @@ is high. Keeping both visible is worth testing. Use the entire center for
 ordinary conversations. If people repeatedly close the dock to read code,
 lose the originating task or miss a pending decision, test B as the default
 review view before refining the visual style.
+
+### What the references change
+
+[Jim Reed mapped the panels in LinkedIn’s engineering tools](https://www.behance.net/gallery/254256495/Agentic-AI-Chat)
+before choosing where the conversation should go. Applying that exercise
+to C exposed a conflict.
+
+**Reproduce it.** Start in [Maya’s review](workspace.html#feedback) and
+open **Changes**. At both 1440 and 360 px the diff is still available, but
+Maya’s finding and the owner’s decision have disappeared. **View task #12**
+followed by **Review change** restores them. This is a browser observation
+from the prototype. The effect on a developer’s decision is still untested.
+
+**First comparison for the next sketch.** Show the same multi-file patch
+in two layouts. In C, let Changes select a file within the current review.
+In B, give the diff the full page with a compact summary of the target,
+checks and open findings. Keep one place to approve. Ask the owner to
+inspect a second file, return to Maya’s comment and identify exactly what
+would change on main. Record a lost finding, wrong target or forced return
+to the transcript before comparing clicks. The current sample has one file.
+
+| Moment | Keep in view | What can give up space |
+| --- | --- | --- |
+| [Ordinary chat](references.html#workspace) | Current session and unsent draft | Close project tools until requested. |
+| [Delegate](references.html#brief) | Request, scope, owner, agent and checks | Replace the board with the brief. Keep the selected card for the return trip. |
+| [Scan the board](references.html#board) | Task ID, approval stage and any blocker | Save the full history for the selected task. |
+| [Inspect a failure](references.html#checks) | Expected 400, received 200 and remaining correction | Collapse passing checks and earlier tool calls. |
+| [Review code](references.html#review) | Patch, target, result and open findings | Let the transcript yield first. Compare B with C before choosing a default. |
+| [Return after interruption](references.html#return) | Reason, checkout and safe next action | Leave the old session folded until the owner opens it. |
+
+Portfolio work suggests arrangements. Product documentation describes
+behavior. The Figma examples use the authors’ published previews and
+guides. None of these sources settles the owner review below.
 
 ## Coverage of the proposed interface
 
