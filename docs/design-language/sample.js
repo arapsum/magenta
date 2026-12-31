@@ -35,7 +35,7 @@ function runLog(task) {
       "8c05bf2  Run approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  200  expected 400\n\n" +
       (successful(task)?"f31b20d  Rerun approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  400\n\n3 passed":"Correcting · 1 of 1")}</pre></div>`;
 }
-function diff({name, lines, first}, index, open) {
+function diff({name, lines, first}, index, open, tabbed = false) {
   let old = first, next = first;
   const rows = lines.map(line => {
     const add = line.startsWith("+"), remove = line.startsWith("-");
@@ -45,9 +45,12 @@ function diff({name, lines, first}, index, open) {
     return `<div class="source ${add?"insert":remove?"delete":""}" ${found?'id="marked" tabindex="-1"':""}>
       <span>${source}</span><span>${target}</span><span>${line[0]}</span><code>${syntax(line.slice(1))}</code></div>`;
   }).join("");
+  const hunk = `@@ -${first},${old-first} +${first},${next-first} @@`;
+  if (tabbed) return `<details id="file-${index}" class="diff" ${open?"open":""}>
+    <summary>${glyph("next")}<code>${hunk}</code>${totals(index)}</summary>${rows}</details>`;
   return `<details id="file-${index}" class="diff" ${open?"open":""}>
     <summary>${glyph("next")}${glyph("code")}src/${name}${totals(index)}</summary>
-    <div class="hunk">@@ -${first},${old-first} +${first},${next-first} @@</div>${rows}</details>`;
+    <div class="hunk">${hunk}</div>${rows}</details>`;
 }
 function report(task) {
   if (task.stage === "interrupted") return `<div class="report">

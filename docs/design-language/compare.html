@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Magenta · Workspace studies</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="specimen.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="compare.css">
+  <script defer src="../wireframes/model.js"></script>
+  <script defer src="../wireframes/patch.js"></script>
+  <script defer src="elements.js"></script>
+  <script defer src="sample.js"></script>
+  <script defer src="studies.js"></script>
+  <script defer src="compare.js"></script>
+</head>
+<body>
+  <header class="guide">
+    <a class="identity" href="index.html" title="Back to the design language" aria-label="Back to the design language">
+      <svg aria-hidden="true" viewBox="0 0 32 24" class="monogram">
+        <path d="M0 21 9 3h6l-9 18Zm10 0 9-18h5l8 18h-6l-5-11-5 11Z"/>
+      </svg>
+      <strong>Magenta</strong><span class="edition">Workspace studies</span><small>Offline</small>
+    </a>
+    <nav aria-label="Workspace layout">
+      <a href="#session"><i data-icon="chat"></i>Session</a>
+      <a href="#review"><i data-icon="changes"></i>Review</a>
+      <a href="#board"><i data-icon="board"></i>Board</a>
+    </nav>
+    <div class="switch" role="group" aria-label="Appearance">
+      <button data-theme-choice="light" aria-label="Light theme" title="Light theme"><i data-icon="sun"></i><span>Light</span></button>
+      <button data-theme-choice="dark" aria-label="Dark theme" title="Dark theme"><i data-icon="moon"></i><span>Dark</span></button>
+    </div>
+  </header>
+  <noscript>Enable JavaScript to compare layouts or read the <a href="studies.md">study notes</a>.</noscript>
+  <main>
+    <section id="workspace" aria-label="Offline prototype with simulated actions">
+      <div id="frame"><div id="desktop"></div></div>
+      <div class="study">
+        <span class="status"><i data-icon="lock"></i>Offline study · Simulated actions</span>
+        <div class="switch" role="group" aria-label="Sample moment for task 12">
+          <button data-case="feedback">Ready</button>
+          <button data-case="correction">Failed check</button>
+          <button data-case="recovery">Interrupted</button>
+        </div>
+        <div class="lineup">
+          <button id="compact" aria-pressed="false">360 px</button>
+          <button id="reset" aria-label="Reset all examples and drafts" title="Reset all examples and drafts"><i data-icon="retry"></i></button>
+        </div>
+      </div>
+      <div role="status" class="sr" id="news"></div>
+    </section>
+  </main>
+</body>
+</html>

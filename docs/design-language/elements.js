@@ -5,6 +5,11 @@ const root = document.documentElement;
 const theme = getComputedStyle(root);
 const token = name => theme.getPropertyValue("--" + name).trim();
 const paths = {
+  board: "M3 5h5v14H3ZM10 5h5v10h-5ZM17 5h4v7h-4Z",
+  folder: "M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 10h18",
+  eye: "M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  pin: "m10 3 11 11-3 1-3 1-2 4-9-9 4-2 1-3ZM8 16l-5 5",
+  list: "M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11",
   sidebar: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16",
   context: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",

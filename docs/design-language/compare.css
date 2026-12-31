@@ -1,0 +1,215 @@
+/* Study controls sit outside the proposed desktop. */
+.guide { flex: none }
+#workspace { min-height: min(22rem,100dvh - 5.25rem) }
+.guide .identity { display: flex; justify-self: start }
+.guide .identity small { display: none }
+@media (max-width: 56rem) {
+  .guide .identity small { display: inline }
+}
+@container guide (max-width: 17rem) {
+  .identity strong { display: none }
+}
+.guide nav a { display: flex; gap: var(--space-2); align-items: center; padding-inline: var(--space-1) }
+.guide a[aria-current] svg { color: var(--accent) }
+.guide a[aria-current] { font-weight: 620 }
+#desktop:is([data-layout="review"],[data-layout="board"]) { background: var(--surface) }
+#desktop > .rail { background: color-mix(in srgb,var(--chrome) 68%,transparent) }
+.rail .initial { background: var(--raised); border: 1px solid var(--edge); color: var(--text) }
+.rail button:first-child[aria-expanded=true] { color: var(--ink) }
+.inbox-link { margin: var(--space-2); color: var(--muted); justify-content: start }
+.account { min-height: 3.5rem }
+.show-inspector { color: var(--accent); background: var(--selected); white-space: nowrap; margin-left: auto }
+.show-inspector b { display: none; font: var(--meta); font-weight: 600 }
+.bar strong { flex: none }
+.bar { overflow-wrap: anywhere }
+.bar .fill, .bar > .clip { min-width: 0 }
+.chat-log .request { margin-bottom: var(--space-8) }
+.speaker .monogram { fill: var(--accent) }
+.chat-log .speaker { margin-block: var(--space-4) var(--space-3) }
+.chat-log .file-links { margin-top: var(--space-5) }
+.composer > div { align-items: center }
+.composer button { font: var(--meta); padding-inline: var(--space-1) }
+.blocks { display: flex; gap: 2px }
+.blocks i { width: .375rem; height: .75rem; border-radius: 1px; background: var(--positive) }
+.file-links button:first-child i:last-child { background: var(--negative) }
+.inline-error { padding: var(--space-3); margin-block: var(--space-4); border-radius: var(--radius-control); background: var(--negative-surface) }
+.run-log { background: var(--raised); padding: var(--space-5); margin-block: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control) }
+.inspect, .editor, .board, #panel { display: flex; min-height: 0; min-width: 0; flex-direction: column }
+.editor, .board, .inspect { container-type: inline-size }
+.inspect {
+  flex: 0 0 clamp(var(--pane-min),34cqw,32rem); background: var(--raised);
+  overflow-y: auto; scrollbar-width: thin;
+}
+.projects ~ .inspect { max-width: calc(100cqw - var(--rail-width) - var(--sidebar-width) - var(--pane-min)) }
+.inspect:only-child, .rail + .inspect { flex: 1 }
+.inspect .bar { padding-inline: var(--space-2); gap: var(--space-1); background: var(--surface) }
+.inspect .bar .fill { margin-left: auto }
+#panel { flex: 1 0 10rem }
+.inspect .thread { min-height: 0; background: var(--surface) }
+.summary { margin-inline: auto; max-width: var(--measure); padding: var(--space-6) var(--space-5); overflow-wrap: anywhere }
+.summary h2 { margin-block: var(--space-2); font: var(--title); letter-spacing: -.035em }
+.summary p { margin-block: var(--space-3); font: var(--row) }
+.checkout, .path { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); flex-wrap: wrap }
+.checkout code, .path code, .evidence .lineup code { font-size: .75rem; color: var(--muted) }
+.permission { border-block: 1px solid var(--line); padding-block: var(--space-2); margin-top: var(--space-5) }
+.permission summary { width: fit-content }
+.permission summary svg { color: var(--muted) }
+.evidence { padding-top: var(--space-5) }
+.evidence h3, .feedback h3 { font: var(--heading) }
+.evidence .lineup { margin-bottom: var(--space-3) }
+.observation { display: flex; align-items: center; gap: var(--space-2); min-height: var(--row-height); flex-wrap: wrap }
+.observation svg { color: var(--positive) }
+.observation code:last-child { color: var(--muted) }
+.history { color: var(--muted); margin: var(--space-2) 0 0 -.5rem; font: var(--meta) }
+.feedback { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--line) }
+.feedback .finding { padding: var(--space-4) 0 0 }
+.finding { scroll-margin-block: var(--space-3) }
+.feedback .finding small { color: var(--caution) }
+.feedback .finding p { margin: 0; font: var(--prose) }
+.owner, .inspect .confirm { flex: none; padding: var(--space-4); border-top: 1px solid var(--line); background: var(--surface) }
+.owner { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap }
+.owner > button:first-child { color: var(--muted); padding-inline: var(--space-1) }
+.owner.result { display: grid; gap: var(--space-1); outline-offset: -3px }
+.confirm .status { gap: var(--space-1) }
+
+/* Review puts the diff on opaque paper with a separate reading checklist. */
+.review-nav { background: var(--chrome) }
+.review-nav strong { display: flex; align-items: center; gap: var(--space-2); font: var(--control); font-weight: 620 }
+.scope, .outline { margin-inline: var(--space-3); padding: var(--space-5) var(--space-1); border-bottom: 1px solid var(--line) }
+.scope h3 { margin-block: var(--space-1) var(--space-2) }
+.outline:last-child { border-bottom: 0 }
+.progress { display: flex; gap: var(--space-1); margin-block: var(--space-3) var(--space-1) }
+.progress i { height: var(--space-1); background: var(--edge); flex: 1; border-radius: var(--radius-small) }
+.progress .seen { background: var(--positive) }
+.outline button { display: flex; width: calc(100% + 1rem); justify-content: start; margin-inline: -.5rem; min-height: var(--row-height) }
+.outline button:first-of-type { margin-top: var(--space-3) }
+.outline .status { margin-left: auto; gap: 3px; font: var(--meta); color: var(--muted) }
+.outline button:not([aria-current]) svg { color: var(--muted) }
+.editor, .board { flex: 1 }
+.editor { background: var(--raised) }
+.editor .bar { background: var(--surface) }
+.file-bar, .path { min-height: 2.5rem; padding-inline: var(--space-3); flex: none }
+.file-bar { display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: var(--space-1); justify-content: space-between }
+.file-bar [role="tab"] { font: var(--code); font-size: .75rem; padding-inline: var(--space-2) }
+.file-bar > button { margin-left: auto; font: var(--meta); color: var(--muted) }
+.file-bar > button[aria-pressed=true] { color: var(--positive) }
+.path { border-top: 1px solid var(--line); background: var(--surface) }
+.path button { font: var(--meta); color: var(--accent) }
+.patch { background: var(--raised) }
+.patch .source { line-height: 1.375rem }
+.patch .source code, .patch .source span { line-height: inherit }
+.patch summary code { color: var(--muted); font-size: .75rem }
+.patch #marked { background: var(--selected) }
+
+/* Board trades a permanently open tree for the project queue. */
+.board { background: linear-gradient(155deg,var(--surface) 18%,var(--chrome) 85%) }
+.board .bar strong { letter-spacing: -.02em }
+.board .scroll { display: flex; flex-direction: column; padding: var(--space-5) var(--space-4); gap: var(--space-5) }
+.board-controls { display: flex; align-items: center; padding-inline: var(--space-1) }
+.board-controls h1 { margin-bottom: var(--space-1) }
+.responsibility { display: flex; align-items: center; gap: var(--space-2); font: var(--control); margin-block: var(--space-4) }
+.responsibility svg { color: var(--accent) }
+.evidence .file-links { margin-top: 0 }
+.file-links button { border-radius: 0 }
+.file-links button:first-child { border-radius: var(--radius-control) var(--radius-control) 0 0 }
+.file-links button:last-child { border-radius: 0 0 var(--radius-control) var(--radius-control) }
+.evidence:has(.file-links) + .feedback { margin-top: var(--space-3) }
+.lanes { flex: 1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--space-3) }
+.lane {
+  display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
+  padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-surface);
+  background: color-mix(in srgb,var(--hover) 42%,transparent);
+}
+.lane h3 { font: var(--control); font-weight: 620; padding: var(--space-1); display: flex; gap: 6px; align-items: center }
+.lane h3 svg { color: var(--muted) }
+.lane:nth-child(2) h3 svg { color: var(--accent) }
+.lane:nth-child(3) h3 svg { color: var(--caution) }
+.lane:nth-child(4) h3 svg { color: var(--positive) }
+.ticket {
+  display: grid; justify-items: start; grid-template-columns: 1fr; gap: var(--space-1);
+  text-align: left; padding: var(--space-3); border-color: var(--line); background: var(--raised);
+  box-shadow: var(--lift); font: var(--row); overflow-wrap: anywhere;
+}
+.ticket .initial { width: 1.25rem; height: 1.25rem; font: var(--meta) }
+.ticket-id { width: 100%; display: flex; justify-content: space-between; align-items: center; color: var(--muted); margin-bottom: var(--space-1); font: var(--meta) }
+.ticket .synopsis { color: var(--muted); font: var(--control); font-weight: 400 }
+.ticket .status { display: flex; gap: var(--space-1); font: var(--meta) }
+.tagline { margin-top: var(--space-2); color: var(--muted) }
+.ticket:enabled:hover { border-color: var(--boundary); background: var(--raised) }
+.ticket[aria-current], .ticket[aria-current]:enabled:hover {
+  border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus),var(--lift); background: var(--raised);
+}
+.lanes.list { display: flex; flex-direction: column }
+.list .lane { border: 0; background: transparent; padding: 0 }
+.list .ticket { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding-block: var(--space-2) }
+.list .ticket-id { width: 3.5rem; margin: 0 }
+.list .tagline { margin: 0 0 0 auto }
+.list .synopsis { display: none }
+@container (max-width: 50rem) {
+  .board .scroll { padding: var(--space-4) var(--space-3) }
+  .lanes { gap: var(--space-2) }
+  .lane { padding: 6px }
+  .lane h3 { gap: var(--space-1) }
+  .ticket { padding: var(--space-2) }
+}
+@container (max-width: 45rem) {
+  .lanes { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .lane .synopsis { display: none }
+  .ticket-id { margin-bottom: 0 }
+  .tagline { margin-top: 0 }
+}
+@container (max-width: 31rem) {
+  .board .scroll { padding: var(--space-4) var(--space-3) }
+  .board-controls { padding: 0 }
+  .lanes { display: flex; flex-direction: column }
+  .lane .ticket { grid-template-columns: auto 1fr; align-items: center; gap: var(--space-1) var(--space-3); padding-block: var(--space-2) }
+  .ticket-id { width: 3.5rem; margin-bottom: 0 }
+  .tagline { grid-column: 2; margin-top: 0 }
+  .show-inspector span, .show-inspector svg:last-child { display: none }
+  .show-inspector b { display: inline }
+  .list .ticket-id .initial { display: none }
+  .list .ticket-id { width: auto }
+  .list .ticket { gap: var(--space-2); flex-wrap: nowrap }
+  .list .tagline { text-align: right }
+  .blocks { display: none }
+}
+@container (max-width: 27rem) {
+  .inspect .bar [role="tab"] svg, .file-bar > button span { display: none }
+  .summary { padding: var(--space-4) }
+  .summary h2 { font: var(--heading) }
+  .feedback, .evidence { padding-top: var(--space-4) }
+  .feedback, .permission { margin-top: var(--space-4) }
+  .file-bar { padding-inline: var(--space-2) }
+  .owner { padding: var(--space-3) }
+  .file-bar [role="tab"] { padding-inline: 6px }
+}
+@container (max-width: 23rem) {
+  .inspect .bar [role="tab"] { font: var(--meta); padding-inline: var(--space-1) }
+  .inspect .bar { gap: 2px }
+  .inspect .owner { padding-inline: var(--space-2) }
+  .owner button { font: var(--meta) }
+  .owner button svg { display: none }
+  .observation { gap: var(--space-1) }
+  .observation code { font-size: .75rem }
+  .file-bar [role="tab"] svg { display: none }
+}
+@media (max-width: 46rem) {
+  .guide { min-height: 5.25rem }
+  .guide nav { justify-content: center; gap: var(--space-5) }
+  .guide nav a { gap: var(--space-1) }
+  .study > .status { display: none }
+}
+@container guide (max-width: 22rem) {
+  .guide nav { display: flex; gap: var(--space-2); justify-content: space-evenly }
+  .guide nav svg { display: none }
+}
+@media (max-height: 51rem) {
+  [data-layout="board"] .summary { padding-block: var(--space-4) }
+  .responsibility { margin-block: var(--space-3) }
+  .permission { margin-top: var(--space-3) }
+  .evidence, .feedback, .feedback .finding { padding-top: var(--space-3) }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #desktop > .rail, .lane { background: var(--chrome) }
+  .board { background: var(--surface) }
+}
