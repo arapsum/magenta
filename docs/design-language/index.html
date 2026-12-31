@@ -7,7 +7,11 @@
   <title>Magenta · Design language</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="specimen.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script defer src="../wireframes/model.js"></script>
+  <script defer src="../wireframes/patch.js"></script>
   <script defer src="specimen.js"></script>
+  <script defer src="workspace.js"></script>
 </head>
 <body>
   <header class="guide">
@@ -18,6 +22,7 @@
       <strong>Magenta</strong> <span class="edition">Design language</span><small>0.1</small>
     </div>
     <nav aria-label="Design language">
+      <a href="#workspace">Workspace</a>
       <a href="#foundations">Foundations</a>
       <a href="#components">Components</a>
       <a href="#behaviour">Behaviour</a>
@@ -29,11 +34,27 @@
   </header>
   <noscript>Read the <a href="README.md">design standard</a> or enable JavaScript to inspect the examples.</noscript>
   <main>
-    <section id="foundations" class="plate" aria-labelledby="foundations-title">
+    <section id="workspace" aria-label="Interactive workspace specimen">
+      <div id="frame"><div id="desktop"></div></div>
+      <div class="study">
+        <span class="status"><i data-icon="lock"></i>Offline specimen · Sample data</span>
+        <div class="switch" role="group" aria-label="Example moment">
+          <button data-case="feedback">Review</button>
+          <button data-case="correction">Failed check</button>
+          <button data-case="recovery">Interrupted</button>
+        </div>
+        <div class="lineup">
+          <button id="compact" aria-pressed="false">360 px</button>
+          <button id="reset" aria-label="Reset example and drafts" title="Reset example and drafts"><i data-icon="retry"></i></button>
+        </div>
+      </div>
+      <div class="sr" role="status" id="news"></div>
+    </section>
+    <section id="foundations" class="plate" aria-labelledby="foundations-title" hidden>
       <div class="chapter"><h1 id="foundations-title">Foundations</h1><p>Switch themes to inspect the same roles on both surfaces.</p></div>
       <section class="entry">
         <div><h2>Colour</h2><p>Neutral surfaces carry the work. Blue identifies a link, keyboard focus or the principal action.</p>
-          <p>Green, ochre and rust pair with an icon and words. The colour always has a second cue.</p></div>
+          <p>Green, ochre and rust pair with an icon and words when they signal status.</p></div>
         <div id="palette"></div>
       </section>
       <section class="entry">

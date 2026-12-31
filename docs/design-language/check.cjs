@@ -26,8 +26,8 @@ function luminance(hex) {
 const pairs = [
   ['ink text muted accent', 'canvas surface raised chrome hover selected sky sea'],
   ['positive caution negative', 'surface raised chrome sky sea'],
-  ['positive ink text muted accent', 'positive-surface'],
-  ['negative ink text muted accent', 'negative-surface'],
+  ['positive ink text muted accent caution', 'positive-surface'],
+  ['negative ink text muted accent caution positive', 'negative-surface'],
   ['caution ink text muted', 'caution-surface'],
   ['on-primary', 'primary primary-hover'],
   ['focus boundary', 'canvas surface raised chrome hover selected sky sea', 3],

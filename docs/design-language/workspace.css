@@ -1,0 +1,205 @@
+/* One composition using the guide's roles. The strip outside the frame is study UI. */
+body:has(#workspace:not([hidden])) { display: flex; flex-direction: column; height: 100vh; height: 100dvh }
+body:has(#workspace:not([hidden])) main { display: flex; flex: 1; min-height: 0 }
+#workspace {
+  display: flex; flex-direction: column; align-items: center; width: 100%; min-height: 26rem;
+  padding: clamp(1rem, 3vh, 2rem) clamp(1rem, 2.5vw, 3rem) 0;
+  background: radial-gradient(ellipse at 8% 90%, var(--sky), transparent 60%),
+    radial-gradient(ellipse at 90% 24%,var(--sea),transparent 64%),var(--canvas);
+}
+#frame {
+  container-type: inline-size; width: 100%; max-width: min(100%,111rem); min-height: 0; flex: 1;
+  border-radius: var(--radius-window); overflow: hidden; box-shadow: 0 0 0 1px var(--edge),var(--shadow);
+}
+#frame.compact { max-width: min(100%,360px) }
+#desktop {
+  display: flex; height: 100%; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse 67% 83% at 14% 106%,var(--sky),transparent),
+              radial-gradient(ellipse 67% 83% at 68% 114%,var(--sea),transparent),var(--surface);
+}
+#desktop > * + * { border-left: 1px solid var(--line) }
+.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+.study {
+  flex: none; display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: var(--space-3);
+  padding: var(--space-3) 0; color: var(--muted); width: 100%; max-width: 111rem;
+}
+.study > .lineup { justify-self: end }
+.study .status { font: var(--meta) }
+.study .switch { background: color-mix(in srgb,var(--edge) 45%,transparent) }
+.study button[aria-pressed="true"] { color: var(--accent); background: var(--raised) }
+.fill { flex: 1 }
+.scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: var(--boundary) transparent; outline-offset: -2px }
+.bar {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--bar); flex: none;
+  padding-inline: var(--space-3); border-bottom: 1px solid var(--line); font: var(--control);
+}
+.bar .slash { color: var(--muted) }
+.icon-button { color: var(--muted); padding: var(--space-1); flex: none }
+.icon-button[aria-pressed="true"] { color: var(--accent); background: var(--selected) }
+.bar .icon-button + .icon-button { margin-left: -4px }
+.rail {
+  width: var(--rail-width); flex: none; display: flex; flex-direction: column; gap: var(--space-2);
+  align-items: center; padding-block: var(--space-2) var(--space-3); background: color-mix(in srgb,var(--chrome) 66%,transparent);
+}
+.rail svg { width: 1.125rem; height: 1.125rem }
+.rail a { margin-top: auto; color: var(--muted); display: grid; place-items: center; width: var(--target); height: var(--target) }
+.rail a:hover { color: var(--accent) }
+[data-pending] { position: relative }
+[data-pending]::after {
+  content: ""; position: absolute; width: 6px; height: 6px; right: 2px; top: 2px;
+  border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--surface);
+}
+.projects, .thread, .tools { display: flex; flex-direction: column; min-width: 0 }
+.projects { width: var(--sidebar-width); flex: none; background: color-mix(in srgb,var(--chrome) 40%,transparent) }
+.projects:last-child { flex: 1 }
+.tree { padding: var(--space-3) var(--space-2) }
+.tree p { font: var(--control); padding: var(--space-3); color: var(--muted) }
+.tree input { width: 100%; border-radius: var(--radius-control); padding: var(--space-2); border: 1px solid var(--boundary); background: var(--raised) }
+.tree .results { margin-top: var(--space-3) }
+.tree button { width: 100% }
+.tree .project-set + .project-set { margin-top: var(--space-4) }
+.project-set > button { font: var(--row); font-weight: 610; justify-content: flex-start; padding: var(--space-1) 2px; color: var(--ink); gap: 6px }
+.project-set > button svg { width: .875rem; color: var(--muted) }
+.project-set > button[aria-expanded="true"] svg, details[open] > summary svg:first-child { transform: rotate(90deg) }
+.tile, .initial { display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: var(--radius-small); font: var(--meta); font-weight: 650 }
+.tile { background: var(--primary); color: var(--on-primary) }
+.project-set:nth-child(2) .tile { background: var(--positive); color: var(--surface) }
+.project-set:nth-child(3) .tile { background: var(--caution); color: var(--surface) }
+.stats { margin-left: auto; display: inline-flex; gap: var(--space-1); font: var(--meta); font-variant-numeric: tabular-nums }
+.project-sessions { padding-left: var(--space-2); margin-top: var(--space-1) }
+.project-sessions > small { display: block; margin: var(--space-3) 0 var(--space-1) var(--space-2) }
+.session-row { margin-bottom: 2px; padding-inline: var(--space-2); gap: 6px }
+.session-row svg { color: var(--muted); width: .9375rem }
+.session-row[aria-current] svg { color: var(--accent) }
+.session-row small { display: flex; align-items: center; gap: 5px }
+.signal { width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.account { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); font: var(--control) }
+.initial { width: var(--target); height: var(--target); background: var(--selected); color: var(--accent); border-radius: 50% }
+.account .initial { color: var(--text); background: var(--raised); border: 1px solid var(--edge) }
+.account small { display: block }
+.thread { flex: 1 1 var(--pane-min); container-type: inline-size }
+.thread .bar { padding-left: var(--space-4) }
+.chat-log, .run-log, .composer { width: min(var(--measure),100% - 2.5rem); margin-inline: auto }
+.chat-log, .run-log { padding-block: var(--space-6); font: var(--prose); color: var(--ink); overflow-wrap: anywhere }
+.request {
+  width: fit-content; max-width: 83%; margin: 0 0 var(--space-6) auto; padding: var(--space-3) var(--space-4);
+  background: var(--raised); box-shadow: var(--lift); border: 1px solid var(--line);
+  border-radius: var(--radius-surface) var(--radius-surface) var(--space-1) var(--radius-surface);
+}
+summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; list-style: none; font: var(--control); min-height: var(--target) }
+summary::-webkit-details-marker { display: none }
+summary:hover { color: var(--accent) }
+summary svg:first-child { transition: transform var(--disclosure) var(--ease) }
+.activity, .report details { color: var(--muted) }
+.activity > div, .run-log pre { font: var(--code); margin-top: var(--space-2); color: var(--text); white-space: pre-wrap }
+.activity > div { border-left: 1px solid var(--edge); margin-left: var(--space-2); padding-left: var(--space-3) }
+.speaker { margin: var(--space-3) 0; display: flex; align-items: center; gap: var(--space-2); font: var(--control) }
+.speaker .monogram { width: 1.375rem; height: 1rem }
+.chat-log p + p { margin-top: var(--space-3) }
+.chat-log p code { background: var(--hover); border-radius: var(--radius-small); padding: 1px var(--space-1) }
+.file-links { margin-top: var(--space-4); border-radius: var(--radius-control); background: color-mix(in srgb,var(--raised) 63%,transparent); border: 1px solid var(--line) }
+.file-links button { font: var(--code); width: 100%; gap: var(--space-2); padding: var(--space-2) var(--space-3); color: var(--ink); justify-content: start }
+.file-links button + button { border-top: 1px solid var(--line) }
+.file-links button svg:first-child { color: var(--accent) }
+.file-links button svg:last-child { color: var(--muted) }
+.evidence-link { margin: var(--space-2) 0 0 -8px }
+.chat-log .task-link { margin-top: var(--space-5) }
+.task-link { display: flex; width: 100%; justify-content: flex-start; padding: 10px var(--space-3); border-color: var(--edge); background: color-mix(in srgb,var(--raised) 45%,transparent) }
+.task-link span { margin-left: auto }
+.composer {
+  flex: none; padding: var(--space-3); background: var(--raised); border-radius: var(--radius-surface);
+  border: 1px solid var(--boundary); box-shadow: var(--lift); margin-block: var(--space-3) var(--space-4);
+}
+.composer:focus-within { outline: var(--ring-width) solid var(--focus); outline-offset: 1px }
+.composer textarea { width: 100%; padding: 0; font: var(--row); resize: none; background: transparent; border: 0; outline: none; display: block }
+.composer textarea::placeholder { color: var(--muted); opacity: 1 }
+.composer > div { display: flex; margin-top: var(--space-3); color: var(--muted) }
+.composer .status { font: var(--meta); gap: var(--space-1) }
+.tools { flex: 0 0 clamp(var(--pane-min),40cqw,var(--measure)); container-type: inline-size; background: color-mix(in srgb,var(--raised) 42%,transparent); overflow: auto }
+.projects + .thread + .tools { max-width: calc(100cqw - var(--rail-width) - var(--sidebar-width) - var(--pane-min)) }
+.tools:only-child, :not(.thread) + .tools { flex: 1 }
+.tools .bar { padding-inline: var(--space-2); gap: var(--space-1) }
+[role="tablist"] { display: flex; gap: 2px }
+[role="tab"] { gap: 6px; color: var(--muted) }
+[role="tab"][aria-selected="true"] { background: var(--raised); border-color: var(--edge); color: var(--ink); box-shadow: var(--lift); font-weight: 600 }
+[role="tab"][aria-selected="true"] svg { color: var(--accent) }
+.branch { display: flex; align-items: center; flex: none; min-height: 2.5rem; gap: var(--space-2); padding-inline: var(--space-4); color: var(--muted); font: var(--code); border-bottom: 1px solid var(--line) }
+.tools > .scroll { flex: 1 0 10rem; background: var(--raised) }
+.diff summary { min-height: 2.25rem; padding-inline: var(--space-3); background: var(--chrome); border-bottom: 1px solid var(--line); outline-offset: -2px }
+.diff summary svg:nth-child(2) { color: var(--accent) }
+.diff + .diff { border-top: 1px solid var(--line) }
+.hunk { color: var(--muted); background: var(--surface); font: var(--code); font-size: .75rem; padding: var(--space-1) 0 var(--space-1) 5.625rem }
+.source {
+  display: grid; grid-template-columns: 2rem 2rem 1.5rem minmax(0,1fr); padding-right: var(--space-2);
+  color: var(--ink); font: var(--code); background: var(--raised); min-height: 1.25rem;
+}
+.source > span { text-align: right; color: var(--muted); font: var(--code); font-size: .75rem; user-select: none }
+.source > span:nth-child(3) { text-align: center }
+.source code { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2 }
+.insert { background: var(--positive-surface) }
+.delete { background: var(--negative-surface) }
+.insert span:nth-child(3), .str { color: var(--positive) }
+.delete span:nth-child(3) { color: var(--negative) }
+.kw { color: var(--accent); font-weight: 600 }
+.fn, .num { color: var(--caution) }
+#marked { box-shadow: inset 3px 0 var(--focus) }
+#marked span:nth-child(2) { font-weight: 700; color: var(--accent) }
+#marked:focus { outline: var(--ring-width) solid var(--focus); outline-offset: -2px }
+.review-end { border-top: 1px solid var(--edge); flex: none; background: var(--surface) }
+.finding { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-4); flex-wrap: wrap; align-items: center; font: var(--control) }
+.finding button { color: var(--accent); padding: 0; margin-left: auto; font: var(--code); font-size: .75rem; gap: 2px }
+.finding small { color: var(--accent) }
+.finding p { width: 100%; padding-left: 2.25rem; font: var(--row) }
+.review-end > .lineup, .confirm, .applied { border-top: 1px solid var(--line); padding: var(--space-3) var(--space-4); background: var(--raised) }
+.review-end > .lineup, .confirm .lineup { justify-content: space-between }
+.review-end > .lineup button:first-child { padding: 0; border: none }
+.confirm p { font: var(--control); margin-block: var(--space-2) var(--space-3) }
+.applied { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center }
+.report { margin-inline: auto; padding: var(--space-5); max-width: var(--measure) }
+.report h2, .report p, .report h3, .report details { margin-block: var(--space-3) }
+.report p { line-height: 1.6; overflow-wrap: anywhere }
+.failure { padding: var(--space-4); margin-block: var(--space-4); border-radius: var(--radius-control); background: var(--negative-surface) }
+.failure > div { margin-top: var(--space-3); display: grid; grid-template-columns: 1fr 1fr; font: var(--control) }
+.failure strong { display: block; font: var(--title); font-family: var(--mono); margin-top: var(--space-1) }
+
+@container (max-width: 28rem) {
+  .bar [role="tab"] { padding-inline: 6px; gap: 4px }
+  .bar [role="tab"] svg { width: .875rem }
+  .hunk { padding-left: 3.75rem }
+  .source { grid-template-columns: 2rem 1.5rem minmax(0,1fr) }
+  .source:not(.delete) > span:first-child, .delete > span:nth-child(2) { display: none }
+  .chat-log, .run-log, .composer { width: calc(100% - 1.5rem) }
+  .finding p { padding-left: 0 }
+  .request { max-width: 90% }
+}
+@container (max-width: 24rem) {
+  .bar [role="tab"] svg, .review-end .primary svg { display: none }
+  .bar [role="tablist"] { gap: 0 }
+  .finding, .review-end > .lineup, .branch, .bar { padding-inline: var(--space-2) }
+  .report { padding: var(--space-3) }
+  .review-end .button { padding-inline: var(--space-2) }
+}
+@media (max-width: 56rem) {
+  .study > .status { display: none }
+  .study { display: flex; justify-content: center }
+  #workspace { padding: var(--space-3) var(--space-3) 0 }
+}
+@media (max-width: 35rem) {
+  #workspace { padding: 0 }
+  #frame { border-radius: 0 }
+  #compact { display: none }
+  .study { padding: var(--space-2) 0; gap: 2px; flex-wrap: wrap }
+  .study button { font: var(--meta); padding: 4px 6px }
+}
+@media (max-height: 40rem) {
+  #workspace { padding-top: 0 }
+  .study { padding-block: var(--space-1) }
+  .composer { margin-block: var(--space-1) var(--space-2); padding: var(--space-2) }
+  .composer textarea { height: 1.5rem }
+  .composer > div { margin-top: var(--space-1) }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #desktop, #workspace { background: var(--surface) }
+  .rail, .projects { background: var(--chrome) }
+  .task-link, .file-links, .tools { background: var(--raised) }
+}

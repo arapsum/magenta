@@ -25,6 +25,8 @@ const paths = {
   lock: "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2m2 0V7a4 4 0 0 1 8 0v3m-4 5v2",
   retry: "M3 10a9 9 0 1 1 2 8M3 4v6h6",
   next: "m9 6 6 6-6 6",
+  fold: "m6 3 6 6 6-6M6 21l6-6 6 6",
+  unfold: "m6 9 6-6 6 6M6 15l6 6 6-6",
   back: "M20 12H4m7-7-7 7 7 7",
   close: "M6 6l12 12M6 18 18 6",
   plus: "M4 12h16M12 4v16",
@@ -133,6 +135,27 @@ function chapter() {
   }
   window.scrollTo(0,0);
 }
+
+// Icon-only controls have native pointer hints. Show the same name to keyboard users.
+const hint = document.createElement("span");
+hint.className = "key-hint";
+hint.hidden = true;
+hint.setAttribute("aria-hidden","true");
+document.body.append(hint);
+function showHint() {
+  const control = document.activeElement;
+  hint.hidden = true;
+  if (!control.matches("button[aria-label]:focus-visible, a[aria-label]:focus-visible") || control.innerText.trim()) return;
+  const box = control.getBoundingClientRect();
+  hint.textContent = control.getAttribute("aria-label");
+  hint.hidden = false;
+  hint.style.left = Math.max(8,Math.min(box.left,innerWidth-hint.offsetWidth-8))+"px";
+  hint.style.top = (box.bottom + 8 + hint.offsetHeight < innerHeight ? box.bottom + 8 : box.top-hint.offsetHeight-8)+"px";
+}
+document.addEventListener("focusin",()=>requestAnimationFrame(showHint));
+document.addEventListener("focusout",()=>{hint.hidden = true;});
+document.addEventListener("scroll",()=>{hint.hidden = true;},true);
+window.addEventListener("resize",()=>{hint.hidden = true;});
 
 catalogue();
 appearance(new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light");
