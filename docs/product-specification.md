@@ -4,7 +4,8 @@
 
 This is the proposed destination. The [functional requirements](functional-requirements.md)
 describe the current Alpha. The [release roadmap](../ROADMAP.md) covers
-qualification of that build.
+qualification of that build. The [architecture](../ARCHITECTURE.md)
+connects each proposed release test to the current code.
 
 ## The product
 

@@ -3,8 +3,14 @@
 Magenta is a desktop workspace where developers, teammates and AI agents
 work together on software. Start with a question, attach a project when
 you need its files, and take a task from a first idea through planning,
-implementation and code review. The [functional requirements](docs/functional-requirements.md)
-describe who can do what and which decisions stay with you.
+implementation and code review.
+
+- [Product specification](docs/product-specification.md) describes the
+  proposed first stable release through one developer's workflow.
+- [Architecture](ARCHITECTURE.md) maps that workflow to the current code
+  and explains how local work could move to a persistent host.
+- [Functional requirements](docs/functional-requirements.md) describe
+  what the current Alpha supports.
 
 The first Alpha candidate is **`0.1.0-alpha.1`** and is not yet released. Its
 support target is Ubuntu 24.04 on Wayland and X11. Read
