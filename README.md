@@ -1,8 +1,10 @@
 # Magenta
 
-Magenta is an experimental native AI chat and workspace client written in Rust
-with GPUI through [GPUI Kit](https://github.com/longbridge/gpui-kit). The workspace
-currently pins `gpui-kit` to `0.9.0`.
+Magenta is a desktop workspace where developers, teammates and AI agents
+work together on software. Start with a question, attach a project when
+you need its files, and take a task from a first idea through planning,
+implementation and code review. The [functional requirements](docs/functional-requirements.md)
+describe who can do what and which decisions stay with you.
 
 The first Alpha candidate is **`0.1.0-alpha.1`** and is not yet released. Its
 support target is Ubuntu 24.04 on Wayland and X11. Read
@@ -15,9 +17,9 @@ chats and files.
 
 ![Magenta conversation with structured Markdown, code, and the two-row composer](assets/magenta-conversation.png)
 
-It combines streaming conversations, local history, a Git-aware Changes panel,
-and an approval-controlled workspace agent in a native desktop window. Linux is
-the platform exercised by this repository. The production provider is OpenAI
+Magenta is experimental native Linux software written in Rust with GPUI
+through [GPUI Kit](https://github.com/longbridge/gpui-kit), pinned to
+`0.9.0`. The production provider is OpenAI
 through ChatGPT browser sign-in. [Provider settings](#choose-a-provider) also
 offer experimental chat with Claude or a local Ollama model.
 
