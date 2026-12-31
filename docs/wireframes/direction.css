@@ -109,7 +109,7 @@ header { grid-column: 1/-1; border-bottom: 1px solid var(--line); padding-right:
 .trail { min-width: 0; color: var(--dim); padding-left: 22px; font-size: 13px }
 .trail strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em }
 .project { color: var(--body); gap: 9px }
-.project span { margin: 0 4px; color: var(--dim) }
+.project .slash { margin: 0 4px; color: var(--dim) }
 .layout { margin-left: 14px; white-space: nowrap }
 nav {
   min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 0;
@@ -257,16 +257,18 @@ details[open] { padding-bottom: 14px }
   .review.wide { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto }
   .wide .inspector {
     display: grid; grid-template-columns: .85fr 1.3fr minmax(300px,1.25fr); gap: 0 20px;
+    grid-template-rows: auto 1fr;
     border: 0; border-top: 1px solid var(--rule); padding: 18px 22px; max-height: 48vh;
   }
   .wide .finding, .wide .decision, .wide .reports { padding: 0; border: 0; margin: 0 }
-  .wide .summary, .wide .finding { padding-right: 12px; border-right: 1px solid var(--line) }
-  .wide .sharing { display: none }
+  .wide .summary { grid-area: 1 / 1 / 3 / 2 }
+  .wide .summary, .wide .finding, .wide .sharing { padding-right: 12px; border-right: 1px solid var(--line) }
+  .wide .sharing { margin: 0; padding-top: 4px; font-size: 12px; gap: 6px }
   .wide .finding p { margin-top: 6px }
   .wide .author small { display: none }
   .wide .reports { margin-top: 8px }
   .wide .actions { gap: 4px }
-  .wide .decision { align-self: center }
+  .wide .decision { grid-area: 1 / 3 / 3 / 4; align-self: center }
 }
 @container (max-width: 919px) {
   #app:is(.rail,.tree) { --side: 96px; grid-template: 48px minmax(0,1fr) / minmax(0,1fr) }
