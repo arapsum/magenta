@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Magenta · Workspace direction</title>
+  <link rel="stylesheet" href="direction.css">
+  <script src="model.js" defer></script>
+  <script src="direction.js" defer></script>
+</head>
+<body>
+  <div id="canvas">
+    <div id="app"><noscript>Enable JavaScript for the interactive study or <a href="references.html">compare the references</a>.</noscript></div>
+  </div>
+  <footer id="study" aria-label="Design study controls">
+    <div class="study-id">Offline study <a href="references.html">References ↗</a></div>
+    <div role="group" aria-label="Sample moment" class="switch">
+      <button data-scene="chat">Chat</button>
+      <button data-scene="correction">Failed check</button>
+      <button data-scene="review">Review</button>
+    </div>
+    <div class="utilities">
+      <button id="size" aria-pressed="false" title="Preview at 360 pixels">360 px</button>
+      <button id="theme"></button>
+      <button id="reset" aria-label="Restart sample" title="Restart sample"></button>
+    </div>
+  </footer>
+  <div id="notice" role="status" class="sr"></div>
+</body>
+</html>
