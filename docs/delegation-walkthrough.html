@@ -39,11 +39,15 @@
   a { color: inherit; text-decoration: none }
   a:hover, summary:hover { text-decoration: underline }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
-  body:not(:has(section:target)) [href="#brief"].step,
-  body:has(#brief:target) .step[href="#brief"], body:has(#running:target) .step[href="#running"],
-  body:has(#failed:target) .step[href="#failed"], body:has(#retry:target) .step[href="#retry"],
-  body:has(#share:target, #review:target) .step[href="#share"], body:has(#applied:target) .step[href="#applied"],
-  body:has(#done:target) .step[href="#done"], body:has(#stale:target) .step[href="#stale"],
+  body:not(:has(main :target)) .step[href="#brief"],
+  body:has(#brief:target, #confirm:target) .step[href="#brief"],
+  body:has(#running:target) .step[href="#running"],
+  body:has(#failed:target) .step[href="#failed"],
+  body:has(#retry:target, #paused:target) .step[href="#retry"],
+  body:has(#share:target, #review:target, #private:target) .step[href="#share"],
+  body:has(#applied:target, #private-applied:target) .step[href="#applied"],
+  body:has(#done:target, #private-done:target) .step[href="#done"],
+  body:has(#stale:target) .step[href="#stale"],
   body:has(#interrupted:target) .step[href="#interrupted"] { background: var(--tint); color: var(--rose); font-weight: 650 }
   main { width: min(100%, 1120px); margin: 0 auto; padding: clamp(24px, 5vw, 76px) clamp(18px, 4vw, 58px); overflow-wrap: anywhere }
   h1 { margin: 4px 0 26px; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.25; letter-spacing: -.8px }
@@ -52,13 +56,16 @@
   p { margin: 0 0 14px }
   p:last-child { margin-bottom: 0 }
   section { display: none; scroll-margin-top: 330px; gap: 28px; grid-template-columns: minmax(0, 1.3fr) minmax(290px, 1fr); align-items: start }
-  section:target, main:not(:has(section:target)) #brief { display: grid }
-  article { padding: 10px 0 }
+  section:target, section:has(article:target), main:not(:has(:target)) #brief { display: grid }
+  article { padding: 10px 0; scroll-margin-top: 330px }
+  /* A second fragment reuses the check list or diff with a different owner decision. */
+  section:has(article:target) .initial, section:not(:has(article:target)) .alternate { display: none }
   aside, .sheet { background: var(--paper); border: 1px solid var(--edge); border-radius: 12px }
   aside { padding: 22px }
   .sheet { padding: 6px 16px; margin: 12px 0 18px }
   .row { justify-content: space-between; gap: 6px 14px; padding: 12px 0; font-size: 14px }
   .row + .row { border-top: 1px solid var(--edge) }
+  .row small { display: block; margin-top: 2px }
   code, pre { font: .92em/1.55 ui-monospace, monospace }
   pre { white-space: pre-wrap; padding: 10px 0; margin: 0 }
   .pass { color: var(--pass) }
@@ -101,7 +108,7 @@
   <a class="step" href="#brief"><span>01</span>Brief</a>
   <a class="step" href="#running"><span>02</span>Agent at work</a>
   <a class="step" href="#failed"><span>03</span>Failed check</a>
-  <a class="step" href="#retry"><span>04</span>Try again</a>
+  <a class="step" href="#retry"><span>04</span>Correction</a>
   <a class="step" href="#share"><span>05</span>Review change</a>
   <a class="step" href="#applied"><span>06</span>Verify commit</a>
   <a class="step" href="#done"><span>07</span>Integrated</a>
@@ -113,29 +120,49 @@
 <main>
   <div class="meta">Task #12 &nbsp; / &nbsp; Brief revision 1 &nbsp; · &nbsp; Local project</div>
   <h1>Add a limit to GET /tasks</h1>
-  <section id="brief" aria-label="Review delegation">
-    <article>
+  <section id="brief" aria-label="Prepare checks and review delegation">
+    <article id="confirm">
       <span class="tag">Brief</span>
       <h2>Keep existing clients working</h2>
       <p>Accept an optional limit. Return the first matching tasks in their original order. Reject zero. Leave requests without a limit unchanged.</p>
-      <h3>Checks with three tasks</h3>
+      <h3 class="initial">Suggested checks · Three tasks in order</h3>
+      <h3 class="alternate">Checks to confirm · Three tasks in order</h3>
       <div class="sheet">
-        <div class="row"><code>GET /tasks</code><span>200 · a, b, c</span></div>
-        <div class="row"><code>GET /tasks?limit=2</code><span>200 · a, b</span></div>
-        <div class="row"><code>GET /tasks?limit=0</code><span>400</span></div>
+        <div class="row">
+          <div><code>GET /tasks</code><small>src/app.test.js · Lists tasks in order</small></div>
+          <span>200 · a, b, c</span>
+        </div>
+        <div class="row">
+          <div><code>GET /tasks?limit=2</code><small>From your request</small></div>
+          <span>200 · a, b</span>
+        </div>
+        <div class="row">
+          <div><code>GET /tasks?limit=0</code><small>From your request</small></div>
+          <strong class="initial warn">Status needed</strong>
+          <strong class="alternate pass">400 · Edited</strong>
+        </div>
       </div>
       <details><summary>When to use Plan &amp; review</summary>
         <p>If the expected behavior is unclear, ask for a plan and independent critique first. This example goes straight from the brief to delegation.</p>
       </details>
     </article>
-    <aside>
+    <aside class="initial">
+      <span class="tag">Draft · 2 of 3 checks ready</span>
+      <h2>What should zero return?</h2>
+      <p>The existing test covers requests without a limit. Your brief says to reject zero, but leaves the HTTP status open.</p>
+      <p class="meta">In this example, set the expected response to 400 Bad Request. You’ll review all three checks before the agent starts.</p>
+      <div class="actions"><a class="primary" href="#confirm">Set expected status to 400</a></div>
+    </aside>
+    <aside class="alternate">
       <span class="tag">Managed · Built-in agent</span>
       <h2>Review delegation</h2>
       <div class="row">Base <code>main · 61ad804</code></div>
       <div class="row">Separate checkout <code>hono-crud-12</code></div>
-      <div class="row">Required checks <strong>3</strong></div>
-      <p class="meta">OpenAI receives the brief and relevant project code. Allow ordinary edits in the separate checkout for this attempt. The three checks run offline. Integration waits for you.</p>
-      <div class="actions"><a class="primary" href="#running">Approve and delegate</a></div>
+      <div class="row">Offline checks <strong>3 required</strong></div>
+      <div class="row">Automatic correction <strong>1 allowed</strong></div>
+      <p>Approval confirms all three checks. The agent has 10 minutes total, including one correction. If the rerun fails, work pauses.</p>
+      <p class="meta">OpenAI receives the brief, relevant code and any failed check details. Edits stay in the separate checkout. Integration waits for you.</p>
+      <div class="actions"><a class="primary" href="#running">Approve and delegate</a><a href="#brief">Undo edit</a></div>
     </aside>
   </section>
   <section id="running" aria-label="Agent working">
@@ -168,25 +195,50 @@
       <details><summary>Agent report</summary><p>“The limit is implemented and ready to use.”</p></details>
     </article>
     <aside>
+      <span class="tag">Correcting · 1 of 1</span>
       <h2>Integration blocked</h2>
-      <p>Zero must be rejected. Return the observation with the original brief and repeat all three checks on a fresh candidate.</p>
-      <div class="actions"><a class="primary" href="#retry">Review retry</a></div>
+      <p>The agent is fixing the zero case under your original approval. All three checks will run again on the new change.</p>
+      <p class="meta">If the check runner is unavailable or the fix needs more access, Magenta pauses immediately.</p>
+      <div class="actions"><a class="primary" href="#retry">Follow correction</a></div>
     </aside>
   </section>
-  <section id="retry" aria-label="Review a retry">
+  <section id="retry" aria-label="Automatic correction">
     <article>
-      <span class="tag">New attempt · Same approved brief</span>
-      <h2>Return the failing case</h2>
-      <p>Keep the default response and limit behavior. Return HTTP 400 when the limit is zero.</p>
-      <p class="meta">Attempt 1 and its failing observation stay in the task history. The previous worker has stopped.</p>
-      <div class="actions"><a href="#failed">Inspect failure</a></div>
+      <span class="tag">Attempt 2 · Correcting · 1 of 1</span>
+      <h2>Fixing the zero limit</h2>
+      <p>The built-in agent received the failed check. It’s updating the route to return HTTP 400 when the limit is zero.</p>
+      <div class="sheet">
+        <div class="row">Starting candidate <code>8c05bf2</code></div>
+        <div class="row">Same checkout <code>hono-crud-12</code></div>
+        <div class="row">Unchanged target <code>main · 61ad804</code></div>
+      </div>
+      <div class="actions"><a href="#failed">Inspect first report</a></div>
     </article>
     <aside>
-      <span class="tag">Managed · Built-in agent</span>
-      <h2>Authorize attempt 2</h2>
-      <p>Continue from <code>8c05bf2</code> in <code>hono-crud-12</code>. Compare the result against <code>main · 61ad804</code>.</p>
-      <p class="meta">Send the brief, feedback and relevant code to OpenAI. Allow ordinary edits here and rerun the three offline checks.</p>
-      <div class="actions"><a class="primary" href="#share">Start and see result</a></div>
+      <h2>All three checks will run again</h2>
+      <p>The agent has 6 of the original 10 minutes left and the same permissions. It can’t change your checks or start another attempt.</p>
+      <div class="actions"><a class="primary" href="#share">See new results</a><a href="#paused">Simulate another failure</a></div>
+    </aside>
+  </section>
+  <section id="paused" aria-label="Owner decision after a failed correction">
+    <article>
+      <span class="tag">Review inbox · Attempt 2 · Candidate 7df53a8</span>
+      <h2 class="fail">2 of 3 checks passed again</h2>
+      <div class="sheet">
+        <div class="row"><code>GET /tasks</code><span>200 · a, b, c</span></div>
+        <div class="row"><code>GET /tasks?limit=2</code><span>200 · a, b</span></div>
+        <div class="row"><code>GET /tasks?limit=0</code><strong class="fail">Expected 400 · Got 422</strong></div>
+      </div>
+      <p>The change now rejects zero, but it returns the wrong status.</p>
+      <details><summary>Inspect first report · 8c05bf2</summary>
+        <p>The default request returned 200 with a, b, c. Limit 2 returned 200 with a, b. Limit 0 returned 200 instead of 400.</p>
+      </details>
+    </article>
+    <aside>
+      <span class="tag">Paused · Integration blocked</span>
+      <h2>Needs your decision</h2>
+      <p>The agent has stopped. Both reports and the checkout are available for inspection. No further work starts without your approval.</p>
+      <div class="actions"><a href="#brief">Restart example</a></div>
     </aside>
   </section>
   <section id="share" aria-label="Preview a shared revision">
@@ -198,7 +250,10 @@
         <div class="row"><code>GET /tasks?limit=2</code><span>200 · a, b</span></div>
         <div class="row"><code>GET /tasks?limit=0</code><span>400</span></div>
       </div>
-      <h3>Selected lines to share from src/app.js</h3>
+      <details><summary>Compare with attempt 1 · 2 of 3 passed</summary>
+        <p>On <code>8c05bf2</code>, the first two checks passed. Zero returned 200 instead of 400.</p>
+      </details>
+      <h3>Optional excerpt from src/app.js</h3>
       <div class="sheet"><pre>+ if (!Number.isInteger(n) || n &lt; 1) {
 +   return c.json({ error: 'Invalid limit' }, 400)
 + }</pre></div>
@@ -207,12 +262,12 @@
       <span class="tag">Optional review · Project room</span>
       <h2>Share with Maya?</h2>
       <p>Maya is the only other member of this room. She’ll see the selected lines, file name and revision. Your chat, check logs and local folder remain private.</p>
-      <p class="meta">This example invites feedback. You can decide on a passing change without a reviewer.</p>
-      <div class="actions"><a class="primary" href="#review">Share and see feedback</a></div>
+      <p class="meta">You can also review the full change yourself. Nothing has been shared with the room.</p>
+      <div class="actions"><a class="primary" href="#private">Review privately</a><a href="#review">Share and see feedback</a></div>
     </aside>
   </section>
-  <section id="review" aria-label="Review candidate and open feedback">
-    <article>
+  <section id="review" aria-label="Review the change before applying">
+    <article id="private">
       <span class="tag">Attempt 2 · Candidate f31b20d</span>
       <h2>Review change</h2>
       <div class="sheet">
@@ -232,41 +287,58 @@
         <p>Default returned 200 with a, b, c. Limit 2 returned 200 with a, b. Limit 0 returned 400.</p>
       </details>
     </article>
-    <aside>
+    <aside class="initial">
       <span class="tag">Shared revision · Reviewer Maya</span>
       <h2>1 open finding</h2>
       <p>“Can we document the 400 response in the README?”</p>
       <p class="meta">This stays open if you proceed. Apply the reviewed patch to the local working tree at <code>main · 61ad804</code>. You commit separately.</p>
       <div class="actions"><a class="primary" href="#applied">Approve and apply</a><a href="#stale">Simulate target change</a></div>
     </aside>
+    <aside class="alternate">
+      <span class="tag">Private review</span>
+      <h2>Ready for your decision</h2>
+      <p>You’re reviewing the full change locally. No excerpt was published to the room.</p>
+      <p class="meta">Apply the reviewed patch to your working tree at <code>main · 61ad804</code>. You commit separately.</p>
+      <div class="actions"><a class="primary" href="#private-applied">Approve and apply</a><a href="#stale">Simulate target change</a></div>
+    </aside>
   </section>
   <section id="applied" aria-label="Pending project commit">
-    <article>
+    <article id="private-applied">
       <span class="tag">Applied · 0 of 1 integrated</span>
       <h2>Waiting for the project commit</h2>
       <p>The patch from <code>f31b20d</code> is in the working tree. Review and stage the changes, then commit them on <code>main</code>.</p>
-      <p class="meta">Dependents remain blocked. The review finding is still open.</p>
+      <p class="meta">Dependents remain blocked. <span class="initial">The review finding is still open.</span><span class="alternate">The review remains private.</span></p>
     </article>
     <aside>
       <h2>Confirm after committing</h2>
       <p>In this example the owner commits the reviewed files as <code>845da90</code>. Magenta can now check the committed result.</p>
-      <div class="actions"><a class="primary" href="#done">Verify example commit</a></div>
+      <div class="actions">
+        <a class="primary initial" href="#done">Verify example commit</a>
+        <a class="primary alternate" href="#private-done">Verify example commit</a>
+      </div>
     </aside>
   </section>
   <section id="done" aria-label="Verified project commit">
-    <article>
+    <article id="private-done">
       <span class="tag">Task #12 · 1 of 1 integrated</span>
       <h2 class="pass">Change verified on main</h2>
       <p>Commit <code>845da90</code> contains the reviewed change from <code>f31b20d</code>. Dependent work can now start.</p>
       <div class="sheet">
         <div class="row">Attempt 1 <span class="fail">Failed · 2 of 3</span></div>
         <div class="row">Attempt 2 <span class="pass">Passed · 3 of 3</span></div>
-        <div class="row">Reviewer feedback <strong>1 open</strong></div>
+        <div class="row initial">Reviewer feedback <strong>1 open</strong></div>
+        <div class="row alternate">Review <strong>Private</strong></div>
       </div>
     </article>
     <aside>
-      <h2>Still open</h2>
-      <p>Maya’s documentation suggestion remains attached to the reviewed revision.</p>
+      <div class="initial">
+        <h2>Still open</h2>
+        <p>Maya’s documentation suggestion remains attached to the reviewed revision.</p>
+      </div>
+      <div class="alternate">
+        <h2>Private review complete</h2>
+        <p>No change or finding was published to the room.</p>
+      </div>
       <div class="actions"><a href="#brief">Restart example</a></div>
     </aside>
   </section>
