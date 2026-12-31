@@ -8,6 +8,10 @@ Open [the three layouts](index.html) in a local browser. Switch between
 with the same [Hono task](../product-specification.md#a-day-in-the-finished-product).
 On GitHub, open the local checkout to use the HTML. No server or build is needed.
 
+To compare the proposed visual direction, open the [two-file review](direction.html).
+The [short guide](direction.md) shows both themes and explains how to test
+the same change in split view and full page.
+
 The [visual reference board](references.html) pairs six decisions with
 published examples and links back to the matching Hono screens. It loads
 images from their publishers. The sketches and prototype still work offline.
@@ -41,7 +45,7 @@ are for this study only. Everything between them represents the workspace.
 ### Comparing the layouts
 
 These are design predictions. The three sketches hold the project, request
-and outcome constant. Only C has a working click path.
+and outcome constant. C has a clickable walkthrough of the whole task.
 
 | Test | A · Conversation | B · Task page | C · Beside the work |
 | --- | --- | --- | --- |
@@ -68,13 +72,13 @@ Maya’s finding and the owner’s decision have disappeared. **View task #12**
 followed by **Review change** restores them. This is a browser observation
 from the prototype. The effect on a developer’s decision is still untested.
 
-**First comparison for the next sketch.** Show the same multi-file patch
-in two layouts. In C, let Changes select a file within the current review.
-In B, give the diff the full page with a compact summary of the target,
-checks and open findings. Keep one place to approve. Ask the owner to
-inspect a second file, return to Maya’s comment and identify exactly what
-would change on main. Record a lost finding, wrong target or forced return
-to the transcript before comparing clicks. The current sample has one file.
+**Compare the revised review.** The [two-file study](direction.html) puts
+C’s split view and B’s full page on the same patch. Use the upper-right
+switch at 920 px or wider. Ask the owner to inspect the tests, return to
+Maya’s comment and identify exactly what would change on `main`. Record
+a lost finding, wrong target or forced return to the transcript before
+comparing clicks. The original one-file walkthrough remains available
+above for comparison.
 
 | Moment | Keep in view | What can give up space |
 | --- | --- | --- |
