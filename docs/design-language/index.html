@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Magenta · Design language</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="specimen.css">
+  <script defer src="specimen.js"></script>
+</head>
+<body>
+  <header class="guide">
+    <div class="identity">
+      <svg aria-hidden="true" viewBox="0 0 32 24" class="monogram">
+        <path d="M0 21 9 3h6l-9 18Zm10 0 9-18h5l8 18h-6l-5-11-5 11Z"/>
+      </svg>
+      <strong>Magenta</strong> <span class="edition">Design language</span><small>0.1</small>
+    </div>
+    <nav aria-label="Design language">
+      <a href="#foundations">Foundations</a>
+      <a href="#components">Components</a>
+      <a href="#behaviour">Behaviour</a>
+    </nav>
+    <div class="switch" role="group" aria-label="Appearance">
+      <button data-theme-choice="light" aria-label="Light theme" aria-pressed="true"><i data-icon="sun"></i><span>Light</span></button>
+      <button data-theme-choice="dark" aria-label="Dark theme" aria-pressed="false"><i data-icon="moon"></i><span>Dark</span></button>
+    </div>
+  </header>
+  <noscript>Read the <a href="README.md">design standard</a> or enable JavaScript to inspect the examples.</noscript>
+  <main>
+    <section id="foundations" class="plate" aria-labelledby="foundations-title">
+      <div class="chapter"><h1 id="foundations-title">Foundations</h1><p>Switch themes to inspect the same roles on both surfaces.</p></div>
+      <section class="entry">
+        <div><h2>Colour</h2><p>Neutral surfaces carry the work. Blue identifies a link, keyboard focus or the principal action.</p>
+          <p>Green, ochre and rust pair with an icon and words. The colour always has a second cue.</p></div>
+        <div id="palette"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Typography</h2><p>Inter for the interface, JetBrains Mono for code. Local system fonts step in when needed.</p>
+        <p>Size, line height and weight appear alongside each example.</p></div>
+        <div id="types"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Spacing</h2><p>Four units keep labels and symbols close. Leave 16 inside a pane and up to 32 between sections.</p></div>
+        <div id="steps" class="rack"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Geometry</h2><p>Keep adjacent panes square. Give independent surfaces softer corners as they increase in size.</p></div>
+        <div id="corners" class="rack"></div>
+      </section>
+    </section>
+
+    <section id="components" class="plate" aria-labelledby="components-title" hidden>
+      <div class="chapter"><h1 id="components-title">Components</h1><p>Inspect the controls used to move work through a review.</p></div>
+      <section class="entry">
+        <div><h2>Actions</h2><p>Use one filled action per decision. Keep the operation explicit and give Cancel first focus in a confirmation.</p></div>
+        <div class="stack">
+          <div class="samples">
+            <div><span class="button primary">Review changes</span><small>Primary</small></div>
+            <div><span class="button">Cancel</span><small>Secondary</small></div>
+            <div><span class="button plain">Show details</span><small>Quiet</small></div>
+            <div><span class="button primary example-focus">Review changes</span><small>Keyboard focus</small></div>
+          </div>
+          <div class="lineup"><button class="button" disabled aria-describedby="reason">Apply changes</button><span id="reason">The agent is correcting a failed check.</span></div>
+        </div>
+      </section>
+      <section class="entry">
+        <div><h2>Session rows</h2><p>The title takes priority. A time or glyph fits the trailing slot. Hover, focus and selection stay distinct.</p></div>
+        <div id="rows" class="samples"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Status</h2><p>A short label names the object and its state. Successful checks and a verified commit are independent facts.</p></div>
+        <div id="states"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Symbols</h2><p>Use a 24-unit grid with rounded joins and a 1.65-unit stroke. Centre the 16 px glyph inside a target of at least 28 px.</p></div>
+        <div id="symbols"></div>
+      </section>
+    </section>
+
+    <section id="behaviour" class="plate" aria-labelledby="behaviour-title" hidden>
+      <div class="chapter"><h1 id="behaviour-title">Behaviour</h1><p>Try a reversible decision using the keyboard. These examples stay in memory.</p></div>
+      <section class="entry">
+        <div><h2>Focus and return</h2><p>Open the decision and press Escape. The focus ring returns to the initiating control.</p></div>
+        <div class="example">
+          <button class="button primary" id="try-confirm">Review the change</button>
+          <div id="confirmation" hidden>
+            <strong>Apply both files to local main?</strong>
+            <p>Maya’s finding stays open. You commit separately.</p>
+            <div class="lineup"><button class="button" id="cancel-example">Cancel</button><button class="button primary" id="apply-example">Apply 2 files</button></div>
+          </div>
+          <p id="feedback" role="status">Sample only. No files will change.</p>
+        </div>
+      </section>
+      <section class="entry">
+        <div><h2>Motion</h2><p>Animate a change of place or state once. The next input takes priority. System reduced motion always wins.</p></div>
+        <div class="stack">
+          <div class="lineup"><button class="button" id="play">Replay motion</button>
+            <label class="lineup"><input type="checkbox" id="reduce">Reduce motion</label>
+          </div>
+          <div id="timing"></div>
+        </div>
+      </section>
+      <section class="entry">
+        <div><h2>Keyboard</h2><p>Global commands respect the terminal’s input. The terminal bindings shown here apply in the native client.</p></div>
+        <div id="shortcuts"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Response</h2><p>Keep receipt separate from the result.</p></div>
+        <div class="stack">
+          <p><strong>Next paint</strong> · Acknowledge input locally. Aim for feedback within 100 ms.</p>
+          <p><strong>While waiting</strong> · Name the active checkout and the operation. Keep drafts editable.</p>
+          <p><strong>On interruption</strong> · Keep the last saved step. Inspect the checkout before another launch.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
