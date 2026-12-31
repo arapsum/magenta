@@ -6,9 +6,12 @@ you need its files, and take a task from a first idea through planning,
 implementation and code review.
 
 - [Product specification](docs/product-specification.md) describes the
-  proposed first stable release through one developer's workflow.
+  proposed first stable release. Open the [offline walkthrough](docs/delegation-walkthrough.html)
+  locally in a browser to follow a sample Hono change.
 - [Architecture](ARCHITECTURE.md) maps that workflow to the current code
   and explains how local work could move to a persistent host.
+- [Stable release plan](docs/stable-release.md) orders the proposed work
+  and identifies what each step must demonstrate.
 - [Functional requirements](docs/functional-requirements.md) describe
   what the current Alpha supports.
 

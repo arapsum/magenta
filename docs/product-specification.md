@@ -4,8 +4,15 @@
 
 This is the proposed destination. The [functional requirements](functional-requirements.md)
 describe the current Alpha. The [release roadmap](../ROADMAP.md) covers
-qualification of that build. The [architecture](../ARCHITECTURE.md)
-connects each proposed release test to the current code.
+qualification of that build.
+
+| Design question | Where to look |
+| --- | --- |
+| Who is this for, and what must work? | [People and scope](#people-and-responsibilities) and [seven release scenarios](#proposed-acceptance-criteria-for-the-local-release) |
+| What is the difference between a task, a session and a run? | [Domain model](../ARCHITECTURE.md#domain-model) |
+| Which component makes each decision? | [System architecture](../ARCHITECTURE.md) and [delegation contract](delegation-contract.md) |
+| Where does the developer go next? | [Workspace navigation](workspace-navigation.md) and [offline walkthrough](delegation-walkthrough.html) |
+| What do we build and verify first? | [Release plan](stable-release.md#first-implementation-issue) |
 
 ## The product
 

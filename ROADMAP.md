@@ -3,6 +3,8 @@
 This roadmap covers the experimental release. The
 [product specification](docs/product-specification.md) defines the proposed
 first stable experience and the longer-term goal for persistent collaboration.
+The [stable release plan](docs/stable-release.md) lists the work and
+evidence needed for that experience.
 The feature comparisons below record how the current product evolved.
 
 Magenta's first public Alpha will be an explicitly experimental GitHub
