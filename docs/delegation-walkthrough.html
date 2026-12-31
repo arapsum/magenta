@@ -8,17 +8,17 @@
 <style>
   :root {
     color-scheme: light dark;
-    --canvas: #f6f7ff; --paper: #fff; --rail: #eaf0ff; --edge: #d6dbe6;
-    --ink: #151925; --muted: #505c74; --tint: #f8e8f0; --rose: #922553;
-    --primary: #bf116a; --label: #fff; --pass: #057352; --fail: #bb3a53;
-    --warn: #875307; --ring: #5a0033;
+    --canvas: #f6f8fa; --paper: #fff; --rail: #edf1f6; --edge: #d6dbe6;
+    --ink: #151925; --muted: #505c74; --tint: #dae8f9; --accent: #185997;
+    --primary: #1b1b23; --label: #fff; --pass: #057352; --fail: #a53616;
+    --warn: #875307; --ring: #185997;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --canvas: #101218; --paper: #1c1f26; --rail: #191c25; --edge: #393d49;
-      --ink: #f5f6fc; --muted: #b9c1d2; --tint: #382438; --rose: #ffc6e1;
-      --primary: #ff78b7; --label: #260d1b; --pass: #74e2ba; --fail: #ff95a7;
-      --warn: #f5cc85; --ring: #ffb1d7;
+      --ink: #f5f6fc; --muted: #b9c1d2; --tint: #1e3349; --accent: #92c8ff;
+      --primary: #f2f2f4; --label: #131417; --pass: #74e2ba; --fail: #ffa081;
+      --warn: #f5cc85; --ring: #92c8ff;
     }
   }
   * { box-sizing: border-box }
@@ -48,7 +48,7 @@
   body:has(#applied:target, #private-applied:target) .step[href="#applied"],
   body:has(#done:target, #private-done:target) .step[href="#done"],
   body:has(#stale:target) .step[href="#stale"],
-  body:has(#interrupted:target) .step[href="#interrupted"] { background: var(--tint); color: var(--rose); font-weight: 650 }
+  body:has(#interrupted:target) .step[href="#interrupted"] { background: var(--tint); color: var(--accent); font-weight: 650 }
   main { width: min(100%, 1120px); margin: 0 auto; padding: clamp(24px, 5vw, 76px) clamp(18px, 4vw, 58px); overflow-wrap: anywhere }
   h1 { margin: 4px 0 26px; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.25; letter-spacing: -.8px }
   h2 { font-size: 20px; line-height: 1.35; margin: 0 0 12px; letter-spacing: -.3px }
@@ -71,8 +71,8 @@
   .pass { color: var(--pass) }
   .fail { color: var(--fail) }
   .warn { color: var(--warn) }
-  .tag { display: block; color: var(--rose); font-size: 13px; font-weight: 650; margin-bottom: 6px }
-  summary { color: var(--rose); font-size: 14px; cursor: pointer; padding: 8px 0 }
+  .tag { display: block; color: var(--accent); font-size: 13px; font-weight: 650; margin-bottom: 6px }
+  summary { color: var(--accent); font-size: 14px; cursor: pointer; padding: 8px 0 }
   .actions { margin-top: 18px; gap: 10px }
   .actions a { padding: 8px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--edge); border-radius: 7px }
   .actions .primary { background: var(--primary); color: var(--label); border-color: transparent }

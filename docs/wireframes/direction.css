@@ -11,21 +11,18 @@
   --ink: #f2f2f4;
   --body: #d1d2d9;
   --dim: #a0a2ae;
-  --accent: #ff91be;
-  --selected: #34232d;
-  --on-accent: #351122;
-  --ring: #ffb2d1;
+  --selected: #272a30;
+  --accent: #92c8ff;
+  --tint: #1e3349;
   --green: #7fd8ab;
-  --red: #ffa1a1;
+  --red: #ffa081;
   --amber: #edc07b;
   --insert: #122921;
-  --remove: #341f24;
-  --lavender: #d1bdff;
-  --lilac: #362e4a;
+  --remove: #35211b;
   --str: #98d8b2;
-  --num: #f4c58d;
-  --kw: #f8a9cc;
-  --fn: #b8c6ff;
+  --num: #ffb883;
+  --kw: #91cefa;
+  --fn: #ecda9a;
   --mono: "Geist Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 :root[data-theme="light"] {
@@ -40,21 +37,18 @@
   --ink: #1b1b23;
   --body: #393b47;
   --dim: #636572;
-  --accent: #af165b;
-  --selected: #fae8f1;
-  --on-accent: #fff;
-  --ring: #92104e;
+  --selected: #e5e8ed;
+  --accent: #185997;
+  --tint: #dfedfb;
   --green: #07694b;
-  --red: #a2283e;
+  --red: #a53616;
   --amber: #85500b;
   --insert: #e4f6ed;
-  --remove: #ffebef;
-  --lavender: #604591;
-  --lilac: #ebe4f9;
+  --remove: #ffede4;
   --str: #176143;
-  --num: #89450e;
-  --kw: #9a2459;
-  --fn: #4147a5;
+  --num: #953f0b;
+  --kw: #0e578d;
+  --fn: #70530a;
 }
 body {
   background: var(--line); color: var(--ink); font: 14px/1.5 Geist, system-ui, sans-serif;
@@ -71,11 +65,12 @@ button {
 button:hover { background: var(--hover); color: var(--ink) }
 a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--rule) }
 a:hover { color: var(--accent) }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px }
+::selection { background: var(--accent); color: var(--paper) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 button:focus-visible, summary:focus-visible, a:focus-visible { outline-offset: 2px }
 [tabindex="-1"]:focus { outline: none }
-button.primary { background: var(--accent); color: var(--on-accent); font-weight: 620 }
-button.primary:hover { box-shadow: inset 0 0 0 2px var(--ring) }
+button.primary { background: var(--ink); color: var(--paper); font-weight: 620 }
+button.primary:hover { background: var(--body) }
 button.outlined, .decision button:not(.primary) { background: var(--paper); border: 1px solid var(--rule) }
 button.outlined:hover, .decision button:not(.primary):hover { background: var(--hover) }
 h1,h2,h3,p { margin: 0 }
@@ -103,7 +98,7 @@ header { grid-column: 1/-1; border-bottom: 1px solid var(--line); padding-right:
 .brand { width: var(--side); flex: none; height: 100%; padding: 0 12px 0 18px; background: var(--nav); border-right: 1px solid var(--line) }
 .brand strong { font-size: 16px; letter-spacing: -.035em }
 .brand button { margin-left: auto; padding-inline: 8px; color: var(--dim) }
-.mark { display: inline-grid; place-items: center; border-radius: 6px; width: 22px; height: 22px; background: linear-gradient(145deg,#863cfa,#e33e96 64%,#ff7369); color: white }
+.mark { display: inline-grid; place-items: center; border-radius: 6px; width: 22px; height: 22px; background: var(--ink); color: var(--paper) }
 .mark svg { width: 19px; height: 19px; stroke-width: 2.3 }
 .mark circle { fill: currentColor; stroke: none }
 .trail { min-width: 0; color: var(--dim); padding-left: 22px; font-size: 13px }
@@ -118,9 +113,9 @@ nav {
 nav button { justify-content: start; min-height: 36px; padding: 8px 10px; font-size: 14px; font-weight: 450; gap: 11px; text-align: left }
 nav svg { color: var(--dim) }
 nav [aria-current], nav [aria-current]:hover { background: var(--selected); color: var(--ink); font-weight: 550 }
-nav [aria-current] svg, nav [aria-current] small { color: var(--accent) }
+nav [aria-current] svg, nav [aria-current] small { color: inherit }
 nav button small { margin-left: auto; font-variant-numeric: tabular-nums }
-nav [data-action="inbox"] small { background: var(--accent); color: var(--on-accent); min-width: 19px; padding-inline: 4px; text-align: center; border-radius: 6px; font-weight: 650 }
+nav [data-action="inbox"] small { background: var(--ink); color: var(--paper); min-width: 19px; padding-inline: 4px; text-align: center; border-radius: 6px; font-weight: 650 }
 .nav-heading, .eyebrow { font-weight: 550; font-size: 12px; color: var(--dim) }
 .nav-heading { margin: 20px 10px 5px }
 .nav-info { display: flex; flex-direction: column; flex: 1; border-top: 1px solid var(--line); padding-inline: 10px; margin-top: 14px; font-size: 13px }
@@ -128,8 +123,8 @@ nav [data-action="inbox"] small { background: var(--accent); color: var(--on-acc
 .nav-info .result { margin-top: 5px; font-size: 12px }
 .user { border-top: 1px solid var(--line); padding-block: 16px; margin-top: 22px; gap: 10px }
 .user small { display: block }
-.avatar { width: 28px; height: 28px; display: inline-grid; place-items: center; background: var(--lilac); color: var(--lavender); border-radius: 50%; font-weight: 600; font-size: 13px }
-.user .avatar { background: var(--selected); color: var(--accent); width: 32px; height: 32px }
+.avatar { width: 28px; height: 28px; display: inline-grid; place-items: center; background: var(--tint); color: var(--accent); border-radius: 50%; font-weight: 600; font-size: 13px }
+.user .avatar { background: var(--selected); color: var(--ink); width: 32px; height: 32px }
 .rail nav { padding: 12px 9px }
 .rail :is(.brand .mark, .brand strong, nav button span, .nav-info, .nav-heading) { display: none }
 .rail .brand, .rail nav button { padding: 0; justify-content: center; position: relative }
@@ -142,7 +137,7 @@ nav [data-action="inbox"] small { background: var(--accent); color: var(--on-acc
 .patch { display: grid; grid-template-rows: auto auto minmax(0,1fr); min-width: 0; min-height: 0 }
 .file-list { gap: 3px; border-bottom: 1px solid var(--line); padding: 0 12px; background: var(--panel) }
 .file-list button { border-radius: 0; height: 46px; gap: 9px; padding-inline: 12px; border-bottom: 2px solid transparent; color: var(--dim) }
-.file-list button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink) }
+.file-list button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink) }
 .file-list button:focus-visible { outline-offset: -3px }
 .js-logo { background: #f0d771; color: #222229; font: 750 9px/1 system-ui; width: 15px; height: 15px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 1px 1px 0; border-radius: 3px }
 .stats { display: flex; gap: 4px; font-size: 11px; margin-inline-start: 3px }
@@ -159,9 +154,9 @@ nav [data-action="inbox"] small { background: var(--accent); color: var(--on-acc
 .deletion { background: var(--remove) }
 .addition .sign { color: var(--green) }
 .deletion .sign { color: var(--red) }
-.line#anchor { box-shadow: inset 3px 0 var(--lavender) }
-.line#anchor .number:nth-child(2) { color: var(--lavender); font-weight: 650 }
-.line#anchor:focus { outline: 2px solid var(--lavender); outline-offset: -2px }
+.line#anchor { box-shadow: inset 3px 0 var(--accent) }
+.line#anchor .number:nth-child(2) { color: var(--accent); font-weight: 650 }
+.line#anchor:focus { outline: 2px solid var(--accent); outline-offset: -2px }
 .str { color: var(--str) }
 .kw { color: var(--kw) }
 .num { color: var(--num) }
@@ -190,9 +185,9 @@ details[open] { padding-bottom: 14px }
 .finding { padding-block: 22px; border-bottom: 1px solid var(--line) }
 .finding p { margin: 12px 0 4px; line-height: 1.6 }
 .author { gap: 8px }
-.open { color: var(--lavender); font-weight: 550; font-size: 12px; display: flex; gap: 6px; align-items: center }
+.open { color: var(--accent); font-weight: 550; font-size: 12px; display: flex; gap: 6px; align-items: center }
 .open::before { content: ""; height: 6px; width: 6px; border: 1.5px solid; border-radius: 50% }
-.jump { margin-left: -6px; padding: 6px; color: var(--lavender); font: 12px var(--mono) }
+.jump { margin-left: -6px; padding: 6px; color: var(--accent); font: 12px var(--mono) }
 .sharing { color: var(--dim); font-size: 13px; margin-block: 18px 24px; display: flex; align-items: baseline; gap: 9px }
 .sharing svg { align-self: start; margin-top: 2px; width: 14px }
 .decision { margin-top: auto; padding-block: 17px 22px; border-top: 1px solid var(--line) }
@@ -218,7 +213,7 @@ details[open] { padding-bottom: 14px }
 .example { display: grid; gap: 12px 22px; grid-template-columns: max-content 1fr; margin-bottom: 30px; padding: 18px 0; border-block: 1px solid var(--line) }
 .example code { font-size: 13px; color: var(--accent) }
 .draft { padding: 14px; margin-block: 12px 26px; border-radius: 13px; border: 1px solid var(--rule); background: var(--panel) }
-.draft:focus-within { outline: 2px solid var(--ring) }
+.draft:focus-within { outline: 2px solid var(--accent) }
 .draft textarea { display: block; width: 100%; outline: none; resize: none; margin-bottom: 10px; font-size: 15px }
 .draft textarea::placeholder { color: var(--dim) }
 .draft small { display: flex; align-items: center; gap: 6px }

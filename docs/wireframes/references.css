@@ -3,7 +3,7 @@
   --ink: #202123;
   --muted: #54565d;
   --rule: #dadad8;
-  --accent: #9a285d;
+  --accent: #185997;
   --paper: #f6f6f4;
 }
 body { margin: 0; color: var(--ink); font: 16px/1.52 system-ui, sans-serif }
@@ -14,7 +14,7 @@ header strong { display: flex; align-items: center; gap: 12px }
 header span { color: #949497; font-weight: normal }
 header i {
   height: 16px; width: 4px; margin-inline: 8px; transform: skew(-16deg); background: currentColor;
-  box-shadow: -7px 0, 7px 0; color: var(--accent);
+  box-shadow: -7px 0, 7px 0;
 }
 a { color: inherit; text-underline-offset: 3px; text-decoration-color: #aaa9ae }
 a:hover, a:focus-visible { color: var(--accent); text-decoration-color: currentColor }

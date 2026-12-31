@@ -13,7 +13,7 @@ No agent, repository or teammate is connected.
 ## One review, two layouts
 
 [Split view](direction.html#review) keeps the decision beside the code.
-The lavender line marker connects Maya’s request to the error response.
+The blue line marker connects Maya’s request to the error response.
 The owner can jump there from either changed file.
 
 ![Dark split review of app.js with the target branch, passing checks, one open finding and the owner’s actions on the right.](review-dark.png)
@@ -36,8 +36,8 @@ Below 720 px long lines wrap and the gutter shows one line number.
   failure requires an owner decision.
 - **[Review](direction.html#review)** uses neutral surfaces, fine dividers
   and a 52 px desktop header. Use 14 px for navigation, 15 px for prose
-  and 13.5 px monospace for code. Magenta marks the selection and primary
-  action. Text, icons and diff signs carry the meaning in both themes.
+  and 13.5 px monospace for code. Inverted text and surface colours mark
+  the primary action. Text, icons and diff signs work in both themes.
 
 ## Test the recommendation
 
