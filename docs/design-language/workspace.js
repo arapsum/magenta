@@ -2,16 +2,6 @@
 (() => {
   const frame = $("#frame");
   const desktop = $("#desktop");
-  const sessions = [
-    ["hono-crud","Limit task results","2m"],
-    ["hono-crud","API conventions","1h","What response shape do the routes use?","The routes return JSON. Errors carry a short message in the error field."],
-    ["hono-crud","Set up task routes","3h","Which routes are available?","Tasks support create, list, read, update and delete. The list keeps insertion order."],
-    ["hono-crud","Validate input","1d","Can the title be empty?","Reject a missing title or a string containing only spaces. Test both with an empty task list."],
-    ["orbit-web","Fix sign-in redirect","8m","Which URL should a successful sign-in restore?","Return to the original workspace and preserve its selected tab."],
-    ["orbit-web","Audit bundle size","2h","What should we measure first?","Start with the initial route. Compare the transferred JavaScript with the total parsed size."],
-    ["relay","Queue retry policy","1d","How do we prevent duplicate events?","Keep the event identifier stable between attempts. A repeated delivery can then return the earlier result."]
-  ];
-  const projectKeys = [...new Set(sessions.map(item => item[0]))];
   const drafts = new Map();
   const folded = new Set();
   const offsets = new Map();
@@ -24,18 +14,6 @@
   const needsOwner = () => pending(task);
   const announce = text => $("#news").textContent = text;
 
-  function button(action, icon, label, extra = "") {
-    return `<button class="icon-button" aria-label="${label}" title="${label}" data-do="${action}" ${extra}>${glyph(icon)}</button>`;
-  }
-  function totals(index) {
-    const list = index === undefined ? counts : [counts[index]];
-    const sum = key => list.reduce((n, count) => n + count[key], 0);
-    return `<span class="stats"><span class="positive">+${sum("added")}</span>
-      ${sum("removed") ? `<span class="negative">−${sum("removed")}</span>` : ""}</span>`;
-  }
-  function mark() {
-    return $(".monogram").outerHTML;
-  }
   function rail() {
     const navigation = overlay || (side ?? size === "wide");
     return `<nav class="rail" aria-label="Workspace">
@@ -97,19 +75,13 @@
       ${changeRows()}
       <button class="evidence-link" data-do="checks">${status("passed","All 3 checks passed","positive")}${glyph("next")}</button>`;
   }
-  function activity() {
-    const stopped = task.stage === "interrupted";
-    return `<details class="activity" ${trace?"open":""}>
-      <summary>${glyph("next")}${stopped ? "Interrupted" : hasPatch() ? "Worked for 1m 42s · 2 files" : "Attempt 1 · 2 files"}</summary>
-      <div>Read src/app.js${stopped ? "" : "<br>Edited the route and its tests<br>8c05bf2 · One check failed"}${hasPatch()?"<br>f31b20d · Reran all checks":""}</div></details>`;
-  }
   function conversation() {
     const [projectName,title,,prompt,reply] = sessions[current];
     const brief = current === 0;
     const open = size === "wide" || size === "pair";
     const body = `<div class="chat-log">
       <div class="request">${prompt || request}</div>
-      ${brief ? activity() : ""}
+      ${brief ? activity(task, trace) : ""}
       <div class="speaker">${mark()}<strong>${!brief ? "Magenta" : task.stage==="interrupted" ? "Saved activity" : "Built-in agent"}</strong>
         <small>${brief ? "Managed · #12" : "Private chat"}</small></div>
       ${brief ? managedReply() : `<p>${reply}</p>`}
@@ -122,7 +94,7 @@
         ${brief ? button("log",transcript?"chat":"terminal",transcript?"Return to conversation":"View read-only run log",`aria-pressed="${transcript}"`)
           +button("tools","context",showTools && open?"Hide project tools":"Show project tools",`aria-expanded="${showTools && open}"`) : ""}
       </div>
-      <div class="scroll" data-scroll="thread-${current}-${transcript}" tabindex="0">${brief && transcript ? runLog() : body}</div>
+      <div class="scroll" data-scroll="thread-${current}-${transcript}" tabindex="0">${brief && transcript ? runLog(task) : body}</div>
       <div class="composer">
         <textarea rows="2" id="draft" aria-label="Private draft for ${title}" placeholder="Draft a private follow-up…"></textarea>
         <div>${status("lock","Private draft")}<span class="fill"></span>${status("branch",brief?"hono-crud-12":projectName)}</div>
@@ -130,56 +102,6 @@
     </section>`;
   }
 
-  function runLog() {
-    return `<div class="run-log">
-      <small>Read-only run log · hono-crud-12</small>
-      <pre>${task.stage==="interrupted" ? "Read src/app.js\n\nLast saved event. Worker state unknown." :
-        "8c05bf2  Run approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  200  expected 400\n\n" +
-        (hasPatch()?"f31b20d  Rerun approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  400\n\n3 passed":"Correcting · 1 of 1")}</pre></div>`;
-  }
-function diff({name, lines, first}, index) {
-    let old = first, next = first;
-    const rows = lines.map(line => {
-      const add = line.startsWith("+"), remove = line.startsWith("-");
-      const source = add ? "" : old++;
-      const target = remove ? "" : next++;
-      const found = index === 0 && target === findingLine;
-      return `<div class="source ${add?"insert":remove?"delete":""}" ${found?'id="marked" tabindex="-1"':""}>
-        <span>${source}</span><span>${target}</span><span>${line[0]}</span><code>${syntax(line.slice(1))}</code></div>`;
-    }).join("");
-    return `<details id="file-${index}" class="diff" ${(index?secondFile:firstFile)?"open":""}>
-      <summary>${glyph("next")}${glyph("code")}src/${name}${totals(index)}</summary>
-      <div class="hunk">@@ -${first},${old-first} +${first},${next-first} @@</div>${rows}</details>`;
-  }
-  function report() {
-    if (task.stage === "interrupted") return `<div class="report">
-      ${status("pause","Worker status unknown","caution")}
-      <h2>Inspect the checkout</h2><p>The last saved event was reading <code>src/app.js</code> in <code>hono-crud-12</code>.</p>
-      <p>No check report is available. Check for an active writer before starting another attempt.</p>
-      <button class="button" data-do="inspect">${glyph("terminal")}View saved log</button></div>`;
-    const corrected = hasPatch();
-    return `<div class="report">
-      <small>Independent runner · ${corrected ? candidate(task) : "8c05bf2"}</small>
-      <h2>${corrected ? "All 3 checks passed" : "1 check failed"}</h2>
-      ${!corrected ? `<section class="failure"><code>GET /tasks?limit=0</code>
-        <div><div>Expected<strong>400</strong></div><div>Received<strong class="negative">200</strong></div></div></section>` : ""}
-      ${checks(task).map(([route, value],index) => index === 2 && !corrected ? "" :
-        row(status("passed", `<code>${route}</code>`,"positive"), value)).join("")}
-      ${corrected ? `<details><summary>${glyph("next")}Attempt 1 · 8c05bf2</summary>
-        <p>The zero case returned HTTP 200 instead of 400. The agent used its one correction.</p></details>` :
-        `<p>${status("retry","Correcting · 1 of 1","caution")}</p>
-         <p>If a check fails again the agent will pause. Applying changes is blocked.</p>`}
-    </div>`;
-  }
-  function brief() {
-    return `<div class="report"><small>Task #12 · Approved brief</small>
-      <h2>Limit task results</h2><p>${request}</p>
-      <h3>Approved checks</h3>
-      ${checks(task).map(([route,value])=>row(`<code>${route}</code>`,value)).join("")}
-      <h3>Permission</h3>
-      <p>The built-in agent can edit and test in <code>hono-crud-12</code>. One correction is allowed. Applying to <code>main</code> requires the owner.</p>
-    </div>`;
-  }
   function decision() {
     if (!hasPatch()) return "";
     let actions;
@@ -214,7 +136,7 @@ function diff({name, lines, first}, index) {
       <div class="branch">${glyph("branch")}hono-crud-12 ${glyph("arrow")} <strong>main</strong>
         ${tool === "Changes" ? totals() : ""}</div>
       <div class="scroll" role="tabpanel" id="tool-content" tabindex="0" aria-labelledby="tab-${tool}" data-scroll="${tool}">
-        ${tool==="Changes" ? files.map(diff).join("") : tool==="Checks" ? report() : brief()}
+        ${tool==="Changes" ? files.map((file,i) => diff(file,i,i ? secondFile : firstFile)).join("") : tool==="Checks" ? report(task) : brief(task)}
       </div>
       ${decision()}
     </section>`;

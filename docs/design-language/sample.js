@@ -1,0 +1,80 @@
+// Fixed sample data and views shared by the guide and workspace comparison.
+const sessions = [
+  ["hono-crud","Limit task results","2m"],
+  ["hono-crud","API conventions","1h","What response shape do the routes use?","The routes return JSON. Errors carry a short message in the error field."],
+  ["hono-crud","Set up task routes","3h","Which routes are available?","Tasks support create, list, read, update and delete. The list keeps insertion order."],
+  ["hono-crud","Validate input","1d","Can the title be empty?","Reject a missing title or a string containing only spaces. Test both with an empty task list."],
+  ["orbit-web","Fix sign-in redirect","8m","Which URL should a successful sign-in restore?","Return to the original workspace and preserve its selected tab."],
+  ["orbit-web","Audit bundle size","2h","What should we measure first?","Start with the initial route. Compare the transferred JavaScript with the total parsed size."],
+  ["relay","Queue retry policy","1d","How do we prevent duplicate events?","Keep the event identifier stable between attempts. A repeated delivery can then return the earlier result."]
+];
+const projectKeys = [...new Set(sessions.map(item => item[0]))];
+
+function button(action, icon, label, extra = "") {
+  return `<button class="icon-button" aria-label="${label}" title="${label}" data-do="${action}" ${extra}>${glyph(icon)}</button>`;
+}
+function totals(index) {
+  const list = index === undefined ? counts : [counts[index]];
+  const sum = key => list.reduce((n, count) => n + count[key], 0);
+  return `<span class="stats"><span class="positive">+${sum("added")}</span>
+    ${sum("removed") ? `<span class="negative">−${sum("removed")}</span>` : ""}</span>`;
+}
+function mark() {
+  return $(".monogram").outerHTML;
+}
+function activity(task, trace) {
+  const stopped = task.stage === "interrupted";
+  return `<details class="activity" ${trace?"open":""}>
+    <summary>${glyph("next")}${stopped ? "Interrupted" : successful(task) ? "Worked for 1m 42s · 2 files" : "Attempt 1 · 2 files"}</summary>
+    <div>Read src/app.js${stopped ? "" : "<br>Edited the route and its tests<br>8c05bf2 · One check failed"}${successful(task)?"<br>f31b20d · Reran all checks":""}</div></details>`;
+}
+function runLog(task) {
+  return `<div class="run-log">
+    <small>Read-only run log · hono-crud-12</small>
+    <pre>${task.stage==="interrupted" ? "Read src/app.js\n\nLast saved event. Worker state unknown." :
+      "8c05bf2  Run approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  200  expected 400\n\n" +
+      (successful(task)?"f31b20d  Rerun approved checks\n\nGET /tasks          200\nGET /tasks?limit=2  200\nGET /tasks?limit=0  400\n\n3 passed":"Correcting · 1 of 1")}</pre></div>`;
+}
+function diff({name, lines, first}, index, open) {
+  let old = first, next = first;
+  const rows = lines.map(line => {
+    const add = line.startsWith("+"), remove = line.startsWith("-");
+    const source = add ? "" : old++;
+    const target = remove ? "" : next++;
+    const found = index === 0 && target === findingLine;
+    return `<div class="source ${add?"insert":remove?"delete":""}" ${found?'id="marked" tabindex="-1"':""}>
+      <span>${source}</span><span>${target}</span><span>${line[0]}</span><code>${syntax(line.slice(1))}</code></div>`;
+  }).join("");
+  return `<details id="file-${index}" class="diff" ${open?"open":""}>
+    <summary>${glyph("next")}${glyph("code")}src/${name}${totals(index)}</summary>
+    <div class="hunk">@@ -${first},${old-first} +${first},${next-first} @@</div>${rows}</details>`;
+}
+function report(task) {
+  if (task.stage === "interrupted") return `<div class="report">
+    ${status("pause","Worker status unknown","caution")}
+    <h2>Inspect the checkout</h2><p>The last saved event was reading <code>src/app.js</code> in <code>hono-crud-12</code>.</p>
+    <p>No check report is available. Check for an active writer before starting another attempt.</p>
+    <button class="button" data-do="inspect">${glyph("terminal")}View saved log</button></div>`;
+  const corrected = successful(task);
+  return `<div class="report">
+    <small>Independent runner · ${corrected ? candidate(task) : "8c05bf2"}</small>
+    <h2>${corrected ? "All 3 checks passed" : "1 check failed"}</h2>
+    ${!corrected ? `<section class="failure"><code>GET /tasks?limit=0</code>
+      <div><div>Expected<strong>400</strong></div><div>Received<strong class="negative">200</strong></div></div></section>` : ""}
+    ${checks(task).map(([route, value],index) => index === 2 && !corrected ? "" :
+      row(status("passed", `<code>${route}</code>`,"positive"), value)).join("")}
+    ${corrected ? `<details><summary>${glyph("next")}Attempt 1 · 8c05bf2</summary>
+      <p>The zero case returned HTTP 200 instead of 400. The agent used its one correction.</p></details>` :
+      `<p>${status("retry","Correcting · 1 of 1","caution")}</p>
+       <p>If a check fails again the agent will pause. Applying changes is blocked.</p>`}
+  </div>`;
+}
+function brief(task) {
+  return `<div class="report"><small>Task #12 · Approved brief</small>
+    <h2>Limit task results</h2><p>${request}</p>
+    <h3>Approved checks</h3>
+    ${checks(task).map(([route,value])=>row(`<code>${route}</code>`,value)).join("")}
+    <h3>Permission</h3>
+    <p>The built-in agent can edit and test in <code>hono-crud-12</code>. One correction is allowed. Applying to <code>main</code> requires the owner.</p>
+  </div>`;
+}
