@@ -6,8 +6,10 @@ you need its files, and take a task from a first idea through planning,
 implementation and code review.
 
 - [Product specification](docs/product-specification.md) describes the
-  proposed first stable release. Open the [offline walkthrough](docs/delegation-walkthrough.html)
-  locally in a browser to follow a sample Hono change.
+  proposed first stable release.
+- [Milestone 0 wireframes](docs/wireframes/README.md) compare three layouts.
+  Open the [interactive prototype](docs/wireframes/workspace.html) locally
+  in a browser or follow the [static walkthrough](docs/delegation-walkthrough.html).
 - [Architecture](ARCHITECTURE.md) maps that workflow to the current code
   and explains how local work could move to a persistent host.
 - [Stable release plan](docs/stable-release.md) orders the proposed work

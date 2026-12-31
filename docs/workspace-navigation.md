@@ -2,9 +2,11 @@
 
 **Proposed information architecture for the local release.** Start at the
 [Hono example](product-specification.md#a-day-in-the-finished-product).
-Open the [design walkthrough](delegation-walkthrough.html) in a browser
-to inspect sample states. Its scene selector is a review aid. The actual
-workspace keeps the existing [desktop layout](desktop-design.md).
+Compare [three layout sketches](wireframes/index.html) and try the
+[interactive workspace](wireframes/workspace.html) in a local browser.
+The [review guide](wireframes/README.md) lists the decisions to test.
+The [static walkthrough](delegation-walkthrough.html) also works without
+scripts. The current application keeps its existing [desktop layout](desktop-design.md).
 
 ## Where work lives
 

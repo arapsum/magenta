@@ -8,13 +8,15 @@ the experimental build. Qualification of the stable release is pending.
 
 ## Delivery order
 
-Start with the riskiest assumption. Can Magenta reconnect a saved task
-to the right attempt and checkout after the window that launched it is
-gone? Prove that before connecting a real worker.
+First review the [workspace wireframes](wireframes/README.md) against the
+Hono example. Then test the riskiest implementation assumption. Can Magenta
+reconnect a saved task to the right attempt and checkout after the window
+that launched it is gone? Prove that before connecting a real worker.
 
 | Order | Deliverable | Depends on | Exit demonstration |
 | --- | --- | --- | --- |
-| 1 | Recover one delegated attempt | Existing board and queue | Restart Magenta during a scripted assignment, identify the exact task, attempt and checkout, and launch zero workers during recovery. |
+| 0 | Interface architecture and wireframes | Product decisions | Compare three layouts. Have the owner find a failed check, a private review and an interrupted task. Record the preferred layout and unresolved issues before implementation. |
+| 1 | Recover one delegated attempt | 0, existing board and queue | Restart Magenta during a scripted assignment, identify the exact task, attempt and checkout, and launch zero workers during recovery. |
 | 2 | Approve a brief with or without planning | 1 | Create a task from a selection. Edit and confirm suggested checks with zero planning requests. In a second trial, interrupt assisted review and retry only the missing critique. |
 | 3 | Isolate changes and observe checks | 1 | Run the Hono case in a disposable checkout. Detect the false success report. Reject unavailable isolation and prove that a test edit cannot replace an approved check. |
 | 4 | Complete one real change locally | 2 and 3 | Qualify one managed agent. Observe one automatic correction and a full rerun, then verify the owner's project commit. Prove a second failure pauses work and a moved target prevents apply. |

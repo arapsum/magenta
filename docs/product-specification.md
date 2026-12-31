@@ -11,7 +11,7 @@ qualification of that build.
 | Who is this for, and what must work? | [People and scope](#people-and-responsibilities) and [seven release scenarios](#proposed-acceptance-criteria-for-the-local-release) |
 | What is the difference between a task, a session and a run? | [Domain model](../ARCHITECTURE.md#domain-model) |
 | Which component makes each decision? | [System architecture](../ARCHITECTURE.md) and [delegation contract](delegation-contract.md) |
-| Where does the developer go next? | [Workspace navigation](workspace-navigation.md) and [offline walkthrough](delegation-walkthrough.html) |
+| Where does the developer go next? | [Workspace navigation](workspace-navigation.md), [wireframes](wireframes/README.md) and [offline walkthrough](delegation-walkthrough.html) |
 | What do we build and verify first? | [Release plan](stable-release.md#first-implementation-issue) |
 
 ## The product
