@@ -51,21 +51,72 @@ that worked on it.
 | S6 · Integration | [Git review](crates/workspace/src/repository/worktrees/integration.rs) checks the proposed patch and verifies the project commit. | Check evidence and owner authority against the same candidate and target. Reconcile interrupted application before retrying. |
 | S7 · Recovery | [Built-in reviews](crates/application/src/agent/recovery.rs) recover pending edits. [Session controls](crates/ui/src/app/runs/mod.rs) track live replies. | Recover a delegated attempt without a surviving tab, live process or transcript. |
 
-## What owns each fact
+## Domain model
+
+The following relationships apply to managed work. Each line starts at
+one parent. A task always has a revision. A run can end before it produces
+a candidate. Check observations and review findings can be numerous.
+
+```mermaid
+erDiagram
+    direction LR
+    Project ||--o{ Task : owns
+    Task ||--|{ Revision : records
+    Revision ||--o{ Item : defines
+    Item ||--o{ Claim : has
+```
+
+The claim ties a particular checkout to its attempts. Only the current
+claim can submit a result for review.
+
+```mermaid
+erDiagram
+    direction LR
+    Claim ||--o{ Run : tracks
+    Run ||--o| Result : produces
+    Result ||--o{ Check : records
+    Result ||--o{ Finding : receives
+    Result ||--o| Integration : enters
+```
+
+This is a model of facts and lifetimes. Storage can keep related records
+together. The execution contract below defines when transitions are legal.
 
 | Record | Identity and authority |
 | --- | --- |
 | Project | A stable project ID identifies the owner's project. Its local binding names a registered root and repository. Rebinding a moved checkout requires confirmation. A path or display name alone confers no authority. |
-| Task | A project, task ID and revision identify the brief, plan, critique and decision. The owner approves that revision. Portable task IDs identify shared content only. |
-| Work item | One approved task has one default item or several items with prerequisites. The item version and current claim determine who can work in its checkout. |
-| Run | A unique attempt belongs to one item and claim. It records the agent, approved scope, starting commit, allowed checks, status and optional session reference. A retry creates a new attempt. |
-| Result | The run produces a candidate commit, diff against its base and per-check evidence. Findings refer to a published revision. Results remain attributable when superseded. |
-| Integration | The owner accepts a specific result for a named target branch and commit. The recorded project commit proves completion. Git determines actual repository state. |
+| Task and revision | The project and local task ID identify the task. Each immutable revision fixes the brief, required checks and any plan and critique. An owner decision names the exact revision. A portable task ID identifies shared content only. |
+| Work item | Use one implicit item for a single change. For a split task, each item has its own version, instructions, checks and prerequisites in the same revision. Reject cycles and claims with unfinished prerequisites. |
+| Claim | A reservation identifies one item version, starting commit, checkout and branch. Only one claim can be active for an item. No two active claims can own the same checkout or branch. Reclaiming retires the claim ID. |
+| Run | An attempt has its own ID, claim, authorized inputs, agent, status and limits. Only one worker may write through the claim at a time. Retrying after a terminal outcome creates a new run. |
+| Result and checks | One submitted candidate fixes the base, tip and diff. Each check observation identifies its definition, candidate, outcome and source. A failed candidate remains inspectable. A new attempt cannot reuse an earlier pass. |
+| Finding | A room, publication ID, candidate and thread identify a review discussion. Findings retain their original source lines and resolution state. Older feedback stays separate from current findings. |
+| Integration | An owner decision names the result, target branch and expected target commit. An item can record at most one verified integration. Git supplies the actual project commit. |
+
+A **session** is a conversation or process through which someone can work.
+It may be used without a task. A run can link to a session, but a session ID
+alone cannot identify or resume an assignment. Deleting a source chat
+removes its navigation link and leaves the deliberately saved brief intact.
 
 The inbox, session list and board read these records. A pending action
 carries its origin, revision and request ID. The application validates all
 three when the owner responds, regardless of which view sent the answer.
 Changing focus cannot redirect a decision.
+
+### Rules for changing work
+
+| Change | What survives | What must be renewed |
+| --- | --- | --- |
+| Edit the brief, selected plan or required checks | The task ID, past revisions, decisions and results | Create a new revision. Old approvals and pending launches cannot apply. Stop or reconcile an active attempt before replacing its assignment. |
+| Return a candidate for fixes to the same requirements | The approved revision, item and eligible claim | Start a new authorized run and collect fresh evidence. Preserve the rejected result. |
+| Reclaim a checkout | The old branch, files and history | Retire the claim after verifying the worker has stopped. A late reply cannot update the replacement claim. |
+| Replace a candidate or move the target | Prior evidence, findings and their original commit references | Revalidate the proposed change against the new base, rerun checks and request fresh integration approval. |
+| Add or reopen a finding | The candidate and check results | Refresh the owner's view of outstanding findings. Reviewers have no veto. Integration leaves findings open. |
+
+An item becomes integrated only after the committed result is verified.
+The task is complete when its current revision has at least one item and
+every item is integrated. Revising requirements after delivery creates
+follow-up work and preserves the earlier delivery record.
 
 ## How this fits the existing code
 
@@ -90,11 +141,24 @@ cannot authorize work or mark a check as passed.
 
 ### 1. Agree on scope
 
-Preserve the existing plan stages of **To plan → Plan review → Your
-decision → Approved**. Requesting changes returns the brief and feedback
-to planning. Approval records agreement on a plan. **Delegate** authorizes
-execution. An explicit **Approve and delegate** action can combine the two
-when the owner has reviewed both the plan and the execution scope.
+Both paths lead to the same revision approval. For the proposed release,
+rename the first board column from **To plan** to **Brief**.
+
+| Path | Saved stages | Owner action |
+| --- | --- | --- |
+| Short brief | Brief → Approved | Confirm the brief and checks. No planner or critic request is made. |
+| Assisted planning | Brief → Plan review → Your decision → Approved | Ask for planning and critique. Accept that revision or return to Brief with feedback. Retry only a failed stage. |
+
+The current [task transitions](crates/core/src/project_tasks.rs) require
+a critique before approval. Add an explicit brief approval transition.
+Never invent a plan or synthetic critique for the short path. Once assisted
+planning starts, abandoning a pending proposal requires an explicit return
+to the brief. Late completions belong to the retired request.
+
+Approval records agreement on the revision. **Delegate** authorizes
+execution. **Approve and delegate** can combine those decisions when
+the owner has reviewed the revision and execution scope. Both paths
+require separate owner approval for integration.
 
 The scope names the agent, work item, base commit, checkout, permitted
 operations, required checks and limits. A new agent or wider access needs
@@ -150,8 +214,9 @@ reusing or reclaiming that checkout.
 Present the current diff, evidence, outstanding findings and target.
 Keep the reviewed source and target revisions fixed through approval.
 If either moved, refresh the proposed change and repeat the affected
-checks and review. A reviewer can request changes. Only the owner may
-authorize integration.
+checks and review. A reviewer can request changes. Open findings are
+visible and advisory. Failed or missing required checks block integration
+even when all reviewers agree. Only the owner may authorize integration.
 
 For the local release, retain the reviewed patch workflow. Record the
 decision before applying. The owner commits the result. Verify that the
