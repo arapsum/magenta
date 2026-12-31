@@ -47,6 +47,9 @@ svg { width: 17px; height: 17px; flex: none; stroke: currentColor; stroke-width:
 .titlebar, .bar, .crumb, #simulation { flex: none; min-height: 48px; padding: 7px 16px; border-bottom: 1px solid var(--edge) }
 .titlebar { min-height: 52px; gap: 12px }
 .path { font-size: 13px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.tabs { display: flex; gap: 5px }
+.tabs button { padding: 7px 14px; color: var(--muted) }
+.tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--edge) }
 .brand { font-size: 16px; letter-spacing: -.4px; border-right: 1px solid var(--edge); padding-right: 20px; margin-right: 6px }
 .grow { flex: 1 }
 .count { border-radius: 4px; min-width: 19px; padding: 0 4px; height: 19px; justify-content: center; font-size: 11px; background: var(--inverse); color: var(--inverse-ink) }
@@ -61,8 +64,11 @@ nav { overflow: auto; display: flex; width: clamp(220px,18vw,296px); min-height:
 .narrow nav { width: 100% }
 aside { container: dock / inline-size; border-left: 1px solid var(--edge); background: var(--field) }
 main { container: center / inline-size }
-main + aside { flex: 0 0 var(--dock-width,46%); min-width: 380px }
-main:has(+ aside) { min-width: 380px }
+.divider + aside { flex: 0 0 var(--dock-width,46%); min-width: 380px; border-left: 0 }
+main:has(+ .divider) { min-width: 380px }
+.divider { flex: 0 0 1px; position: relative; cursor: col-resize; touch-action: none; background: var(--edge); z-index: 2 }
+.divider::after { content: ""; position: absolute; inset: 0 -5px }
+.divider:is(:hover,:focus-visible,.dragging) { background: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
 .bar { padding: 6px 14px; gap: 5px }
 .tools, .crumb { background: var(--base) }
 .crumb { gap: 12px; color: var(--muted); font-size: 13px; padding-inline: 18px; min-height: 44px }
@@ -102,7 +108,7 @@ textarea { resize: vertical; display: block; width: 100%; border-color: var(--st
 .checklist small { width: 100% }
 .checklist select { padding: 4px 7px; border-color: var(--stroke) }
 .checklist label, .checklist strong { font-size: 13px; font-weight: 600 }
-.mismatch { border-left: 3px solid var(--ink); padding-left: 12px !important; background: var(--selected); padding-right: 10px !important }
+.checklist > .mismatch { border-left: 3px solid var(--ink); padding-inline: 12px; background: var(--selected) }
 .mismatch small { color: var(--ink); font-weight: 600 }
 dl { font-size: 13px; margin: 14px 0 }
 dl div { padding: 8px 0 }
@@ -133,7 +139,7 @@ button.ticket { border-color: var(--stroke); border-left: 3px solid var(--ink) }
 .lanes.list { grid-template-columns: auto }
 .list .lane { min-height: 0 }
 .list .ticket, .list summary { gap: 4px }
-#simulation { min-height: 0; border-block: 1px solid var(--stroke) 0; flex-wrap: wrap; background: var(--side); justify-content: center; font-size: 13px }
+#simulation { min-height: 0; border-top: 1px solid var(--stroke); border-bottom: 0; flex-wrap: wrap; background: var(--side); justify-content: center; font-size: 13px }
 #simulation:empty { display: none }
 @container dock (max-width: 930px) {
   .lanes { grid-template-columns: repeat(2,minmax(0,1fr)) }

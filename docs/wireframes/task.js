@@ -119,7 +119,7 @@ function monitor() {
     ${rows([["Agent", "Built-in · Managed"], ["Working in", "hono-crud-12"], ["Target unchanged", "main · 61ad804"],
       ["Remaining", correcting ? "6 of 10 min" : "9 of 10 min"]])}
     <details><summary>Approved brief and checks</summary><p>${esc(t.brief)}</p>${report("expected")}</details>
-    ${actions(button("agent", "View session", "", "activity"), button("confirmStop", "Stop…"))}`;
+    ${actions((onePane() || s.main !== "agent") && button("agent", "View session", "", "activity"), button("confirmStop", "Stop…"))}`;
 }
 function blocked() {
   const explanation = {
@@ -138,7 +138,7 @@ function blocked() {
     ${t.stage === "interrupted" ? (t.inspected ?
       `<div class="callout"><b>Checkout found · Writer unconfirmed</b><p>The original process may still be writing. Retry and reclaim remain blocked.</p></div>` :
       button("inspect", "Inspect checkout", "primary")) : ""}
-    ${actions(button("agent", "View session"), button("board", "Back to board"))}`;
+    ${actions((onePane() || s.main !== "agent") && button("agent", "View session"), button("board", "Back to board"))}`;
 }
 function excerpt() {
   return `if (!Number.isInteger(n) || n &lt; 1) {
@@ -173,7 +173,7 @@ function sharePreview() {
 function reviewDecision() {
   return `<p class="tag">${t.shared ? "Shared excerpt · Maya" : "Private review"}</p>
     ${onePane() ? diff() : ""}
-    ${report("passed")}
+    <details><summary>✓ All ${checks(t).length} checks passed · ${candidate(t)}</summary>${report("passed")}</details>
     ${t.shared ? finding() : "<p>No excerpt has been sent to a teammate.</p>"}
     ${rows([["Apply candidate", candidate(t)], ["Local target", "main · 61ad804"]])}
     <p>Apply this patch to your working tree. You commit separately.</p>

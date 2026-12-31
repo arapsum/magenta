@@ -5,7 +5,7 @@ const sample = document.querySelector("#example");
 const size = document.querySelector("#size");
 const statusLine = document.querySelector("#status");
 let t, s;
-let scrollPositions = new Map();
+const scrollPositions = new Map();
 const narrow = () => frame.clientWidth < 920;
 const onePane = () => Boolean(s.dock && (narrow() || s.expanded));
 
@@ -15,7 +15,7 @@ function loadExample(id) {
   s = {
     main: "chat", dock: "board", menu: false, expanded: false, origin: "chat", mode: "",
     list: false, terminal: false, settings: "agents", boardState: "",
-    draft: "", notes: "", personal: "", sandbox: ""
+    draft: "", notes: "", personal: "", sandbox: "", dockFraction: .5
   };
   if (id === "chat" && narrow()) s.dock = "";
   if (id === "brief" || id === "scope") {
@@ -64,6 +64,14 @@ function closeDock() {
   page(s.main === "diff" ? "agent" : s.main);
 }
 
+function projectTab() {
+  if (!s.projectView) return page("chat");
+  const { stage, ...view } = s.projectView;
+  Object.assign(s, view, { menu: false });
+  // An event in the background may have retired an old decision.
+  if (stage !== t.stage && s.dock === "task") openTask();
+}
+
 // Simulated external events sit outside the application frame. They are
 // deliberately separate from actions that the owner would actually take.
 function simulationButtons() {
@@ -96,6 +104,7 @@ function dispatch(action) {
     if (action === "save") focus = "scope";
   } else switch (action) {
     case "menu": s.menu = !s.menu; focus = "menu"; break;
+    case "projectTab": projectTab(); break;
     case "overview": case "personal": case "other": case "config": case "inbox":
       page(action); break;
     case "chat": page("chat"); focus = "draft"; break;
@@ -132,19 +141,25 @@ function rememberScroll() {
 }
 
 function render(focus, fresh = false) {
+  const { main, dock, mode, expanded, origin } = s;
+  if (["chat", "agent", "diff", "overview"].includes(main)) {
+    s.projectView = { main, dock, mode, expanded, origin, stage: t.stage };
+  }
   frame.classList.toggle("narrow", narrow());
   frame.classList.toggle("rail", frame.clientWidth < 1300);
   workspace.innerHTML = shell();
+  resizeDock();
   simulation.innerHTML = simulationButtons();
   for (const el of workspace.querySelectorAll("[data-scroll]")) el.scrollTop = scrollPositions.get(el.dataset.scroll) || 0;
-  const heading = workspace.querySelector("aside h2[tabindex], main h1[tabindex]");
+  const heading = workspace.querySelector("main h1[tabindex]");
   statusLine.textContent = [s.main, s.dock, t.stage === "none" ? "" : "Task 12 · " + labels[t.stage]].filter(Boolean).join(" · ");
   if (fresh) return;
   let destination;
   if (focus === "task") destination = workspace.querySelector(".ticket[data-act=task]");
   else if (focus) destination = workspace.querySelector(`[data-field="${focus}"], [data-act="${focus}"]`);
-  if (!destination) destination = workspace.querySelector("aside h2[tabindex]") || heading ||
-    workspace.querySelector("aside button, nav button, .titlebar button");
+  if (!destination) destination = workspace.querySelector("aside h2[tabindex]") ||
+    workspace.querySelector("aside .tools [aria-pressed=true]") ||
+    heading || workspace.querySelector("nav button, .titlebar button");
   if (destination) {
     destination.focus({ preventScroll: true });
     if (focus) destination.scrollIntoView({ block: "nearest" });
@@ -203,7 +218,7 @@ loadExample(currentExample());
 let layout = [narrow(), frame.clientWidth < 1300].join();
 new ResizeObserver(() => {
   const next = [narrow(), frame.clientWidth < 1300].join();
-  if (layout === next) return;
+  if (layout === next) return resizeDock();
   layout = next;
   const activeElement = document.activeElement;
   const keep = activeElement.dataset.field || activeElement.dataset.act;
@@ -212,3 +227,43 @@ new ResizeObserver(() => {
   s.menu = false;
   render(keep, external);
 }).observe(frame);
+// Use a common fraction for the split and clamp both sides after a resize.
+function resizeDock(requested) {
+  const divider = workspace.querySelector(".divider");
+  if (!divider) return;
+  const available = workspace.querySelector(".panes").clientWidth - (workspace.querySelector("nav")?.offsetWidth || 0) - 1;
+  const width = Math.round(Math.max(380, Math.min(available - 380, requested ?? available * s.dockFraction)));
+  if (requested !== undefined) s.dockFraction = width / available;
+  workspace.style.setProperty("--dock-width", width + "px");
+  divider.setAttribute("aria-valuemin", 380);
+  divider.setAttribute("aria-valuemax", available - 380);
+  divider.setAttribute("aria-valuenow", width);
+  divider.setAttribute("aria-valuetext", width + " pixels");
+}
+
+workspace.addEventListener("pointerdown", event => {
+  const divider = event.target.closest(".divider");
+  if (!divider || event.button !== 0) return;
+  divider.setPointerCapture(event.pointerId);
+  divider.classList.add("dragging");
+  divider.onpointermove = e => resizeDock(frame.getBoundingClientRect().right - e.clientX);
+  divider.onlostpointercapture = () => {
+    divider.classList.remove("dragging");
+    divider.onpointermove = null;
+  };
+});
+workspace.addEventListener("dblclick", event => {
+  if (event.target.matches(".divider")) {
+    s.dockFraction = .5;
+    resizeDock();
+  }
+});
+workspace.addEventListener("keydown", event => {
+  if (!event.target.matches(".divider")) return;
+  const width = Number(event.target.getAttribute("aria-valuenow"));
+  const target = { ArrowLeft: width + 32, ArrowRight: width - 32, Home: 380, End: frame.clientWidth }[event.key];
+  if (target !== undefined) {
+    event.preventDefault();
+    resizeDock(target);
+  }
+});

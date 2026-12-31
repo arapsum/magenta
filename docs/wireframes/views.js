@@ -59,9 +59,13 @@ function shell() {
   const compact = narrow();
   const count = pending(t) ? 1 : 0;
   const top = `<div class="titlebar">
-    ${tool("menu", s.menu ? "Close navigation" : "Toggle navigation", "menu")}
+    ${tool("menu", showMenuLabel(compact), "menu")}
     <b class="brand"><i class="mark"></i> Magenta</b>
-    <span class="path">${project ? "hono-crud / " : ""}${names[s.main]}</span>
+    ${compact ? `<span class="path">${project ? "hono-crud / " : ""}${names[s.main]}</span>` :
+      `<div class="tabs" role="group" aria-label="Open tabs">
+        ${group("projectTab", "Limit on GET /tasks", project && s.main !== "direct", "folder")}
+        ${group("personal","Rust memory layout",s.main === "personal","chat")}
+      </div>`}
     <div class="grow"></div>
     <button data-act="inbox" class="quiet" aria-label="Review inbox, ${count} pending" title="Review inbox (F8)">${icon("inbox")}${count ? '<b class="count">1</b>' : ""}</button>
     ${project ? tool("toggleDock", s.dock ? "Return to center" : "Open project dock", "right") : ""}
@@ -71,8 +75,14 @@ function shell() {
   return `${top}<div class="panes ${s.expanded ? "expanded" : ""}">
     ${showNav ? navigation() : ""}
     ${!onlyNav && !onePane() ? center() : ""}
+    ${!onePane() && s.dock && !onlyNav ? `<div class="divider" role="separator" tabindex="0"
+      aria-label="Project panel width" aria-orientation="vertical" title="Drag or use arrow keys to resize. Double-click to reset."></div>` : ""}
     ${!onlyNav && s.dock ? dock() : ""}
     </div>`;
+}
+
+function showMenuLabel(compact) {
+  return (compact ? s.menu : !s.menu) ? "Close navigation" : "Open navigation";
 }
 
 function dock() {
@@ -83,7 +93,8 @@ function dock() {
       ${[["files","Files"],["changes","Changes"],["board","Kanban"],["notes","Notes"]].map(([k,v]) => group(k,v,name===k)).join("")}
       <div class="grow"></div>
       ${!narrow() ? tool("expand", s.expanded ? "Restore split" : "Expand panel", s.expanded ? "shrink" : "expand") : ""}
-      ${tool("close", "Close project tools", "close")}
+      ${narrow() ? button("close", ["agent","direct","diff"].includes(s.main) ? "Session" : "Chat", "quiet","back") :
+        tool("close", "Close project tools", "close")}
     </div>
     ${pane[s.dock]()}</aside>`;
 }
@@ -91,7 +102,7 @@ function dock() {
 function board() {
   const header = `<div class="crumb"><b>hono-crud</b><div class="grow"></div>
     ${button("list", s.list ? "Board" : "List", "quiet")}
-    ${t.stage === "none" && !s.boardState ? button("capture", "New task", "primary") : ""}</div>`;
+    ${t.stage === "none" && !s.boardState ? button("capture", "Use chat request") : ""}</div>`;
   if (s.boardState) return header + `<div class="scroll empty">${s.boardState === "error" ?
     '<h2>Board unavailable</h2><p>The task store could not be read. Your last saved work stays untouched.</p>' + button("load", "Retry", "primary") :
     '<h2>Loading saved tasks…</h2><p>Waiting for the local project store. You can return to chat.</p>' + button("close", "Back to chat")}
@@ -178,18 +189,19 @@ function chat() {
   const exists = t.stage !== "none";
   return `<main>
     <div class="bar">${button("overview","hono-crud", "quiet", "folder")}<small> / Chat</small><div class="grow"></div>
-      ${button("board","Kanban","quiet","task")}</div>
+      ${!s.dock ? button("board","Kanban","quiet","task") : ""}</div>
     <div class="scroll" data-scroll="chat"><div class="reading">
       <div class="overline">Project conversation</div>
       <h1 tabindex="-1">Limit on GET /tasks</h1>
       <div class="turn"><small>You</small>
         <div class="bubble">${request}</div>
-        ${exists ? button("task","View task #12","","task") : button("capture","Create task","primary","task")}</div>
+        ${exists ? "" : button("capture","Create task","primary","task")}</div>
       <h3 class="speaker"><i class="mark"></i> Magenta</h3>
       <p>The route already returns tasks in insertion order. The current test covers the request without a limit.</p>
       <p>I’d keep that test, add a request for the first two tasks and check the response when the limit is zero.</p>
       <div class="reference">${icon("file")} <code>src/app.test.js</code><small>Lists tasks in order</small></div>
-      ${exists ? jump("task","#12 · Add a limit to GET /tasks",labels[t.stage]) : '<p class="hint">Create a task from your message to choose the checks. Your other messages and draft stay private.</p>'}
+      ${!exists ? '<p class="hint">Create a task from your message to choose the checks. Your other messages and draft stay private.</p>' :
+        s.dock === "task" ? "" : jump("task","#12 · Add a limit to GET /tasks",labels[t.stage])}
     </div></div>
     <div class="composer"><textarea rows="2" data-field="draft" placeholder="Keep a follow-up here…" aria-label="Private follow-up draft">${esc(s.draft)}</textarea>
       <small>Private draft · Excluded from task</small></div></main>`;
@@ -197,7 +209,7 @@ function chat() {
 function agent() {
   const reportReady = successful(t) || ["correcting","failed"].includes(t.stage);
   return `<main><div class="bar"><b>Built-in agent</b><small>Managed</small><div class="grow"></div>
-    ${button("task","Task #12","quiet","task")}</div>
+    ${s.dock === "task" ? "" : button("task","Task #12","quiet","task")}</div>
     <div class="scroll" data-scroll="session-${t.stage}"><div class="reading">
     <div class="overline">Session · hono-crud-12</div><h1 tabindex="-1">${labels[t.stage]}</h1>
     <div class="bubble">${esc(t.brief)}</div>
@@ -210,7 +222,7 @@ function agent() {
       <h3>Attempt 2 · One correction</h3>
       <p>${t.stage === "correcting" ? "Fixing validation. All confirmed checks will run again." :
         t.stage === "failed" ? "The rerun failed. Work is paused." : "All checks passed on " + candidate(t) + "."}</p>` : ""}
-    ${actions(button("task","Inspect task"), button("chat","Back to chat"))}
+    ${actions(button("chat","Back to chat"))}
     </div></div></main>`;
 }
 function direct() {
