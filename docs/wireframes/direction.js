@@ -285,14 +285,31 @@ const views = { review, chat: conversation, session, brief, inbox };
 let task, view, scene;
 let file = 0, full = false, expanded = false, confirming = "", draftValue = "";
 let sidebar = null;
-const offsets = [0, 0];
+const offsets = new Map();
+let selection;
+
+function scrollKey(element) {
+  if (element.matches(".code-scroll")) return "file-" + file;
+  if (element.matches(".inspector")) return view + "-inspector";
+  return view;
+}
+const scrollAreas = ".code-scroll, .review, .inspector, .scroll";
+function remember() {
+  for (const el of app.querySelectorAll(scrollAreas)) {
+    offsets.set(scrollKey(el), [el.scrollLeft, el.scrollTop]);
+  }
+  const input = app.querySelector("#draft");
+  if (input) selection = [input.selectionStart, input.selectionEnd, input.selectionDirection];
+  const report = app.querySelector(".reports");
+  if (report) expanded = report.open;
+}
 
 function selectScene(next) {
   scene = next;
   view = next === "correction" ? "session" : next;
   task = exampleTask(next === "correction" ? next : "feedback");
   file = 0;
-  offsets.fill(0);
+  offsets.clear();
   expanded = false;
   confirming = "";
   sidebar = null;
@@ -300,7 +317,7 @@ function selectScene(next) {
 function navigation() {
   const ready = task.stage !== "correcting";
   const row = (key, glyph, name, count = "") =>
-    `<button data-action="${key}" aria-label="${name}" title="${name}" ${view === key ? 'aria-current="page"' : ""}>
+    `<button data-action="${key}" aria-label="${name}${count ? ' (' + count + ')' : ''}" title="${name}" ${view === key ? 'aria-current="page"' : ""}>
       ${icon(glyph)}<span>${name}</span>${count ? `<small>${count}</small>` : ""}</button>`;
   return `<nav aria-label="Project workspace">
     ${row("inbox","inbox","Review inbox",task.stage === "passed" ? "1" : "")}
@@ -327,7 +344,7 @@ function header() {
     <div class="brand">${mark()}<strong>Magenta</strong>
       <button data-action="sidebar" title="${label}" aria-label="${label}" aria-expanded="${open}">${icon("sidebar")}</button>
     </div>
-    <div class="trail"><span class="project">${icon("folder")} hono-crud <span>/</span></span>
+    <div class="trail"><span class="project">${open ? icon("folder") : mark()} hono-crud <span class="slash">/</span></span>
       <span>#12</span> <strong>Add a limit to GET /tasks</strong>
     </div>
     <span class="grow"></span>
@@ -342,18 +359,26 @@ function paint(focus) {
   app.innerHTML = header() + (open || !narrow ? navigation() : "") +
     (open && narrow ? "" : views[view]());
   const input = document.querySelector("#draft");
-  if (input) input.value = draftValue;
-  const scroll = app.querySelector(".code-scroll");
-  if (scroll) scroll.scrollLeft = offsets[file];
+  if (input) {
+    input.value = draftValue;
+    if (selection) input.setSelectionRange(...selection);
+  }
+  for (const el of app.querySelectorAll(scrollAreas)) {
+    const position = offsets.get(scrollKey(el));
+    if (position) el.scrollTo(...position);
+  }
   for (const button of document.querySelectorAll("[data-scene]")) {
     button.setAttribute("aria-pressed", button.dataset.scene === scene);
   }
-  if (focus) app.querySelector(focus)?.focus({ preventScroll: true });
+  if (focus) {
+    const target = app.querySelector(focus) || app.querySelector('[data-action="sidebar"]');
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 }
 
 function activate(action) {
-  const scroll = app.querySelector(".code-scroll");
-  if (scroll) offsets[file] = scroll.scrollLeft;
+  remember();
   let focus = action;
   if (Object.hasOwn(views, action)) {
     view = action;
@@ -391,9 +416,9 @@ function activate(action) {
   }
   paint(focus ? `[data-action="${focus}"]` : "");
   if (!focus) {
-    const main = app.querySelector("main");
-    main.tabIndex = -1;
-    main.focus({ preventScroll: true });
+    const destination = app.querySelector("#draft") || app.querySelector("main");
+    if (destination.tagName === "MAIN") destination.tabIndex = -1;
+    destination.focus({ preventScroll: true });
   }
 }
 
@@ -408,25 +433,26 @@ app.addEventListener("click", event => {
 app.addEventListener("input", event => {
   if (event.target.id === "draft") draftValue = event.target.value;
 });
-app.addEventListener("toggle", event => {
-  if (event.target.matches(".reports") && event.target.isConnected) expanded = event.target.open;
-}, true);
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.isComposing) return;
   if (sidebar && canvas.clientWidth < 920) activate("sidebar");
   else if (confirming) activate("cancel");
+  else if (event.target.id === "anchor") app.querySelector(".jump").focus();
 });
 document.querySelector("#study").addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  if (button.dataset.scene) selectScene(button.dataset.scene);
   if (button.id === "theme") return setTheme(root.dataset.theme === "dark" ? "light" : "dark");
+  remember();
+  if (button.dataset.scene) selectScene(button.dataset.scene);
   if (button.id === "size") {
     button.setAttribute("aria-pressed", canvas.classList.toggle("phone"));
+    widthGroup = breakpoint();
     sidebar = null;
   }
   if (button.id === "reset") {
     draftValue = "";
+    selection = null;
     full = false;
     selectScene(scene);
     notice.textContent = "Sample and private draft reset.";
@@ -437,13 +463,24 @@ function breakpoint() {
   return canvas.clientWidth < 920 ? 0 : canvas.clientWidth < 1300 ? 1 : 2;
 }
 let widthGroup = breakpoint();
-new ResizeObserver(() => {
+function reflow() {
   if (breakpoint() === widthGroup) return;
+  remember();
   widthGroup = breakpoint();
   sidebar = null;
-  const action = document.activeElement.dataset.action;
-  paint(action ? `[data-action="${action}"]` : "");
-}).observe(canvas);
+  const active = document.activeElement;
+  const action = active.dataset.action;
+  let focus = "";
+  if (app.contains(active)) {
+    if (action) focus = `[data-action="${action}"]`;
+    else if (active.id) focus = "#" + active.id;
+    else if (active.matches(".code-scroll")) focus = ".code-scroll";
+    else if (active.matches("summary")) focus = "summary";
+    else focus = '[data-action="sidebar"]';
+  }
+  paint(focus);
+}
+new ResizeObserver(reflow).observe(canvas);
 const hash = location.hash.slice(1);
 selectScene(["chat", "correction"].includes(hash) ? hash : "review");
 full = hash === "full";
