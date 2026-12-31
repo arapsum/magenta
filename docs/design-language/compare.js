@@ -47,6 +47,7 @@
       else link.removeAttribute("aria-current");
     }
     for (const b of $$("[data-case]")) b.setAttribute("aria-pressed",b.dataset.case===s.moment);
+    $("[data-case=result]").textContent = s.moment==="result" && s.task.shared ? "Shared" : "Private";
     desk.dataset.layout = s.layout;
     const main = {session:conversation,review,board}[s.layout];
     desk.innerHTML = (phone?"":rail(s,side)) +
@@ -76,7 +77,7 @@
     s.ticket = 12;
     s.side = null;
     s.show = true;
-    s.full = s.confirm = s.single = false;
+    s.full = s.preview = s.confirm = s.single = false;
     previous = null;
   }
   function layout() {
@@ -117,6 +118,10 @@
     return "#tool-"+name;
   }
   function back() {
+    if (s.preview) {
+      s.preview = false;
+      return action("preview");
+    }
     if (s.confirm) {
       s.confirm = false;
       return action("confirm");
@@ -158,7 +163,8 @@
     } else if (!["viewed","file","confirm","cancel","back","expand"].includes(command)) {
       previous = null;
     }
-    if (command!=="apply" && command!=="back") s.confirm = false;
+    if (!["apply","back","expand"].includes(command)) s.confirm = false;
+    if (!["share","back","expand"].includes(command)) s.preview = false;
     switch (command) {
       case "side":
         if (s.full) s.full = false;
@@ -204,7 +210,18 @@
       case "tab": target = panel(id); break;
       case "summary":
         panel("Task");
-        target = ".finding button";
+        target = s.task.finding ? ".finding button" : ".feedback";
+        break;
+      case "preview":
+        s.preview = true;
+        target = action("dismiss");
+        break;
+      case "dismiss": target = action("preview"); break;
+      case "share":
+        if (!s.preview || !advance(s.task,"share")) return;
+        s.preview = false;
+        target = ".feedback";
+        say("Simulated share. Maya can see the selected lines, file path and revision.");
         break;
       case "checks":
         if (s.layout==="review" && !successful(s.task)) {
@@ -241,7 +258,8 @@
       case "apply":
         if (!s.confirm || !advance(s.task,"apply")) return;
         s.confirm = false;
-        say("Sample applied locally. Waiting for a commit. Maya’s finding remains open.");
+        say("Sample applied locally. Waiting for a commit. " +
+          (s.task.finding?"Maya’s finding remains open.":s.task.shared?"No open findings.":"Review stays private."));
         target = ".result";
         break;
     }

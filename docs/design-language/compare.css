@@ -66,9 +66,14 @@
 .finding { scroll-margin-block: var(--space-3) }
 .feedback .finding small { color: var(--caution) }
 .feedback .finding p { margin: 0; font: var(--prose) }
+.feedback:focus-visible { outline-offset: var(--space-1) }
+.excerpt pre {
+  margin-block: var(--space-3); background: var(--surface); padding: var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-control); white-space: pre-wrap;
+}
 .owner, .inspect .confirm { flex: none; padding: var(--space-4); border-top: 1px solid var(--line); background: var(--surface) }
 .owner { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap }
-.owner > button:first-child { color: var(--muted); padding-inline: var(--space-1) }
+.owner > button:first-child:not(.button) { color: var(--muted); padding-inline: var(--space-1) }
 .owner.result { display: grid; gap: var(--space-1); outline-offset: -3px }
 .confirm .status { gap: var(--space-1) }
 
@@ -94,7 +99,8 @@
 .file-bar > button { margin-left: auto; font: var(--meta); color: var(--muted) }
 .file-bar > button[aria-pressed=true] { color: var(--positive) }
 .path { border-top: 1px solid var(--line); background: var(--surface) }
-.path button { font: var(--meta); color: var(--accent) }
+.path button { color: var(--accent); padding-inline: var(--space-1) }
+.path .status { font: var(--meta); gap: var(--space-1) }
 .patch { background: var(--raised) }
 .patch .source { line-height: 1.375rem }
 .patch .source code, .patch .source span { line-height: inherit }
@@ -187,7 +193,7 @@
   .inspect .bar [role="tab"] { font: var(--meta); padding-inline: var(--space-1) }
   .inspect .bar { gap: 2px }
   .inspect .owner { padding-inline: var(--space-2) }
-  .owner button { font: var(--meta) }
+  .owner button, .owner button .status { font: var(--meta) }
   .owner button svg { display: none }
   .observation { gap: var(--space-1) }
   .observation code { font-size: .75rem }
@@ -198,6 +204,14 @@
   .guide nav { justify-content: center; gap: var(--space-5) }
   .guide nav a { gap: var(--space-1) }
   .study > .status { display: none }
+}
+@media (max-width: 26rem) {
+  .study { flex-wrap: nowrap }
+  .study button { padding-inline: 3px }
+  .study .switch { gap: 0 }
+}
+@media (max-width: 22rem) {
+  .study .switch { display: grid; grid-template-columns: 1fr 1fr }
 }
 @container guide (max-width: 22rem) {
   .guide nav { display: flex; gap: var(--space-2); justify-content: space-evenly }

@@ -108,14 +108,14 @@ function reviewNav(s) {
         <small>${s.viewed.size} of 2 viewed</small>
         ${files.map(({name},i) => `<button data-do="file-${i}" class="session-row"
           ${i===s.file?'aria-current="true"':""}>${glyph(s.viewed.has(i)?"passed":"code")}
-          ${name}${i===0?status("chat","1"):""}</button>`).join("")}</div>` : ""}
+          ${name}${i===0 && s.task.finding?status("chat","1"):""}</button>`).join("")}</div>` : ""}
       <div class="outline"><strong>Activity</strong>
         <button data-do="inbox">${glyph("brief")}Task summary</button>
         <button data-do="chat">${glyph("chat")}Agent session</button>
         <button data-do="log">${glyph("terminal")}Run log</button>
       </div>
     </div>
-    <div class="account">${status("branch","hono-crud-12")}</div></aside>`;
+    <div class="account"><div><strong>Simon</strong><small>Project owner</small></div></div></aside>`;
 }
 function fileView(s) {
   const viewed = s.viewed.has(s.file);
@@ -129,7 +129,7 @@ function fileView(s) {
   </div>
   <div class="scroll patch" data-scroll="file-${s.file}" id="source-body" tabindex="0"
     role="tabpanel" aria-labelledby="source-${s.file}">
-    ${diff(files[s.file],s.file,!s.closed.has(s.file),true)}
+    ${diff(files[s.file],s.file,!s.closed.has(s.file),{tabbed:true,finding:s.task.finding})}
   </div>`;
 }
 function review(s) {
@@ -140,7 +140,8 @@ function review(s) {
       <span class="slash">/</span><span class="clip">${ready?candidate(s.task):"Task #12"}</span>${openTools(s)}</div>
     ${ready ? fileView(s) : `<div class="scroll" tabindex="0" data-scroll="last">${report(s.task)}</div>`}
     <div class="path">${glyph("branch")}<code>hono-crud-12</code>${glyph("arrow")}<code>main</code>
-      <span class="fill"></span>${ready?`<button data-do="summary">${glyph("chat")}Maya · 1 open</button>`:""}</div>
+      ${s.inspecting ? "<code>· 61ad804</code>" : ready ?
+        `<span class="fill"></span><button data-do="summary">${audience(s.task)}</button>` : ""}</div>
   </section>`;
 }
 
@@ -211,6 +212,35 @@ function runnerEvidence(t) {
     <button class="history" data-do="checks">${glyph("clock")}Passed after one correction ${glyph("next")}</button>
   </section>`;
 }
+function audience(t) {
+  if (!t.shared) return status("lock","Private review");
+  return status("chat",t.finding?"1 open finding":"Shared with Maya");
+}
+function feedback(t) {
+  if (t.finding) return `<section class="feedback"><div class="lineup"><h3>Review</h3><span class="fill"></span>
+    <small>Shared excerpt only</small></div>
+    <div class="finding"><span class="initial">M</span><strong>Maya</strong><small>Open</small>
+      <button data-do="jump">src/app.js:${findingLine}${glyph("next")}</button>
+      <p>Can we document the 400 response in the README?</p></div>
+  </section>`;
+  return `<section class="feedback" tabindex="-1"><h3>${t.shared?"Shared with Maya":"Private review"}</h3>
+    <p>${t.shared?"Maya can review the three lines you shared. No findings yet.":"Only you can see this change."}</p>
+    ${t.shared || t.stage==="passed"?`<button class="button" data-do="preview">${glyph("eye")}
+      ${t.shared?"View shared excerpt":"Preview excerpt for Maya"}</button>`:""}</section>`;
+}
+function sharePreview(t) {
+  const file = files[0];
+  const first = findingLine - 1;
+  const start = first - file.first;
+  const lines = file.lines.filter(line=>!line.startsWith("-")).slice(start,start+3);
+  return `<section class="summary excerpt"><small>Task #12 · ${candidate(t)}</small>
+    <h2>${t.shared?"Shared with Maya":"Share with Maya?"}</h2>
+    <p>${t.shared?"Maya can":"Maya will be able to"} read and comment on this excerpt. She can’t apply the change.</p>
+    <strong>src/app.js · lines ${first}–${first+2}</strong>
+    <pre>${lines.map(line=>syntax(line.slice(3))).join("\n")}</pre>
+    <p>Only these lines, their path and revision are included. Your draft, messages, logs and local folder stay private.</p>
+    <small>Offline study · Sharing is simulated.</small></section>`;
+}
 // The same panel follows the task. A passed check never closes Maya’s finding.
 function summaryPanel(s) {
   const t = s.task;
@@ -226,12 +256,7 @@ function summaryPanel(s) {
       ${checks(t).map(([route,value])=>row(`<code>${route}</code>`,value)).join("")}
     </details>
     ${successful(t) ? `${s.layout==="board"?boardEvidence(s):runnerEvidence(t)}
-    <section class="feedback"><div class="lineup"><h3>Review</h3><span class="fill"></span>
-      <small>Shared excerpt only</small></div>
-      <div class="finding"><span class="initial">M</span><strong>Maya</strong><small>Open</small>
-        <button data-do="jump">src/app.js:${findingLine}${glyph("next")}</button>
-        <p>Can we document the 400 response in the README?</p></div>
-    </section>` : `<section class="evidence">
+    ${feedback(t)}` : `<section class="evidence">
       <h3>${t.stage==="interrupted"?"Last saved step":"First attempt · 8c05bf2"}</h3>
       ${t.stage==="interrupted" ? `<p>Read <code>src/app.js</code>. No check report is available. Check for a running worker before retrying.</p>
         <button class="button" data-do="log">${glyph("terminal")}View saved log</button>` :
@@ -242,17 +267,21 @@ function summaryPanel(s) {
 }
 function actionBar(s) {
   const t = s.task;
+  if (s.preview) return `<div class="owner"><button class="button" data-do="dismiss">${t.shared?"Back to task":"Cancel"}</button>
+    <span class="fill"></span>${t.shared?"":'<button class="button primary" data-do="share">Share excerpt</button>'}</div>`;
+  const review = t.finding ? "Maya sees the shared excerpt. Her finding stays open." :
+    t.shared ? "Maya sees the excerpt. No open findings." : "No open findings. The review stays private.";
   if (s.confirm) return `<div class="confirm">
     <strong>Apply both files to local main?</strong>
     <p>${status("passed","3 checks passed","positive")} · <code>${candidate(t)}</code> on <code>61ad804</code></p>
-    <p>Only you can apply. Maya sees the shared excerpt. Her finding stays open. Commit separately.</p>
+    <p>Only you can apply. ${review} Commit separately.</p>
     <div class="lineup"><button class="button plain" data-do="cancel">Cancel</button>
       <button class="button primary" data-do="apply">Apply 2 files</button></div></div>`;
   if (t.stage==="passed") return `<div class="owner">
-    <button data-do="summary">${glyph("chat")}1 open finding</button><span class="fill"></span>
+    <button data-do="summary">${audience(t)}</button><span class="fill"></span>
     <button class="button primary" data-do="confirm">Review and apply ${glyph("arrow")}</button></div>`;
   if (t.stage==="applied") return `<div class="owner result" tabindex="-1">
-    ${sign(t)}<small>Both files applied locally. Maya’s finding stays open.</small></div>`;
+    ${sign(t)}<small>Both files applied locally. ${review}</small></div>`;
   return `<div class="owner result" tabindex="-1">${sign(t)}
     <small>${t.stage==="interrupted"?"Inspect the checkout before retrying.":"Applying is blocked until the rerun passes."}</small></div>`;
 }
@@ -266,8 +295,8 @@ function inspector(s) {
   const icons = {Task:"brief", Changes:"changes", Checks:"passed", Session:"chat"};
   const view = s.tool==="Session" ? conversation(s,true) :
     s.tool==="Changes" ? fileView(s) :
-    `<div class="scroll" data-scroll="panel-${s.tool}" tabindex="0">
-      ${s.tool==="Checks"?report(s.task):reviewingReport?brief(s.task):summaryPanel(s)}</div>`;
+    `<div class="scroll" data-scroll="panel-${s.preview?"preview":s.tool}" tabindex="0">
+      ${s.preview?sharePreview(s.task):s.tool==="Checks"?report(s.task):reviewingReport?brief(s.task):summaryPanel(s)}</div>`;
   return `<aside class="inspect" aria-label="Task 12">
     <div class="bar">
       <div role="tablist" aria-label="Task tools">
