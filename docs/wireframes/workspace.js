@@ -15,7 +15,7 @@ function loadExample(id) {
   s = {
     main: "chat", dock: "board", menu: false, expanded: false, origin: "chat", mode: "",
     list: false, terminal: false, settings: "agents", boardState: "",
-    draft: "", notes: "", personal: "", sandbox: "", dockFraction: .5
+    draft: "", notes: "", personal: "", sandbox: "", reply: "", dockFraction: .5
   };
   if (id === "chat" && narrow()) s.dock = "";
   if (id === "brief" || id === "scope") {
@@ -28,6 +28,7 @@ function loadExample(id) {
   }
   switch (id) {
     case "feedback": s.main = "diff"; s.mode = "review"; break;
+    case "question": page("personal"); break;
     case "recovery": page("inbox"); break;
     case "overview": page("overview"); break;
     case "board": s.expanded = true; break;
@@ -81,27 +82,30 @@ function simulationButtons() {
     passed: [["move","Target moves"]],
     applied: [["commit","Owner commits on main"]]
   };
+  if (!t.answer) scenarios.running.push(["ask","Agent asks"]);
+  if (t.shared && !t.finding) scenarios.passed.unshift(["comment","Maya comments"]);
   const items = s.boardState === "loading" ? [["load","Board loads"],["loadError","Read fails"]] :
     scenarios[t.stage];
   if (!items) return "";
-  return `<strong>Simulate<span> · hono-crud</span></strong>${items.map(([k,v])=>button(k,v)).join("")}`;
+  return `<strong>Simulate · hono-crud${s.boardState ? "" : " #12"}</strong>${items.map(([k,v])=>button(k,v)).join("")}`;
 }
 
 function dispatch(action) {
   let focus = "";
   rememberScroll();
-  if (advance(t, action)) {
+  if (advance(t, action, s.reply)) {
     s.boardState = "";
     if (action === "delegate") page("agent", "task");
     else if (action === "interrupt") page("inbox");
     else if (action === "capture") openTask();
-    else if (["failure","success","offline","again","move","commit"].includes(action)) {
+    else if (["failure","success","offline","again","move","commit","ask","comment"].includes(action)) {
       // A background result updates the inbox without taking over another project.
-      if (s.dock === "task") openTask();
+      if (s.dock === "task" && action !== "comment") openTask();
     } else openTask();
     if (action === "capture" || action === "revise") focus = "brief";
     if (action === "share") openTask("review");
     if (action === "save") focus = "scope";
+    if (action === "answer") s.reply = "";
   } else switch (action) {
     case "menu": s.menu = !s.menu; focus = "menu"; break;
     case "projectTab": projectTab(); break;
@@ -133,6 +137,7 @@ function dispatch(action) {
     case "confirmStop": openTask("stop"); break;
     default: return;
   }
+  if (s.dock === "task" && t.stage === "question" && !s.mode && !s.menu) focus = "reply";
   render(focus);
 }
 
@@ -173,8 +178,9 @@ frame.addEventListener("click", e => {
 workspace.addEventListener("input", e => {
   const key = e.target.dataset.field;
   if (!key) return;
-  if (["draft", "notes", "personal", "sandbox"].includes(key)) {
+  if (["draft", "notes", "personal", "sandbox", "reply"].includes(key)) {
     s[key] = e.target.value;
+    if (key === "reply") workspace.querySelector("[data-act=answer]").disabled = !s.reply.trim();
     return;
   }
   if (t.stage !== "draft") return;

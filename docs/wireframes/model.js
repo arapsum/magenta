@@ -4,7 +4,7 @@ const request = "Add a limit to GET /tasks. Keep the default order and reject ze
 const labels = {
   none: "No task yet", draft: "Editing the brief", saved: "Brief saved",
   planning: "Plan ready for critique", critique: "Critique ready", approved: "Approved · Not started",
-  running: "Implementing", correcting: "Correcting · 1 of 1", failed: "Needs your decision",
+  running: "Implementing", question: "Agent needs a reply", correcting: "Correcting · 1 of 1", failed: "Needs your decision",
   unavailable: "Checks unavailable", stopped: "Stopped", interrupted: "Worker status unknown",
   passed: "Ready to review", stale: "Target moved", returned: "Changes requested",
   applied: "Waiting for commit", committed: "Verify commit", verified: "1 of 1 integrated"
@@ -13,7 +13,7 @@ const labels = {
 function newTask() {
   return {
     stage: "none", brief: request, limit: "2", zero: "", extra: false,
-    planned: false, shared: false, inspected: false, revision: 1
+    planned: false, shared: false, finding: false, answer: "", inspected: false, revision: 1
   };
 }
 
@@ -36,9 +36,9 @@ function boardStage(t) {
     default: return "Approved";
   }
 }
-function active(t) { return ["running", "correcting"].includes(t.stage); }
+function active(t) { return ["running", "question", "correcting"].includes(t.stage); }
 function pending(t) {
-  return ["critique", "failed", "unavailable", "interrupted", "passed", "stale", "applied", "committed"].includes(t.stage);
+  return ["critique", "question", "failed", "unavailable", "interrupted", "passed", "stale", "applied", "committed"].includes(t.stage);
 }
 function successful(t) {
   return ["passed", "applied", "committed", "verified", "stale", "returned"].includes(t.stage);
@@ -55,13 +55,14 @@ const events = {
   planning: { critique: "critique", revise: "draft" },
   critique: { revise: "draft", approve: "approved", delegate: "running" },
   approved: { delegate: "running", revise: "draft" },
-  running: { failure: "correcting", offline: "unavailable", interrupt: "interrupted", stop: "stopped" },
+  running: { ask: "question", failure: "correcting", offline: "unavailable", interrupt: "interrupted", stop: "stopped" },
+  question: { answer: "running", stop: "stopped" },
   correcting: { success: "passed", again: "failed", stop: "stopped" },
-  passed: { share: "passed", move: "stale", apply: "applied", sendBack: "returned" },
+  passed: { share: "passed", comment: "passed", move: "stale", apply: "applied", sendBack: "returned" },
   applied: { commit: "committed" },
   committed: { verify: "verified" }
 };
-function advance(t, event) {
+function advance(t, event, reply = "") {
   const stage = events[t.stage]?.[event];
   if (!stage) return false;
   if (event === "save" && (!t.brief.trim() || !["400", "422"].includes(t.zero))) return false;
@@ -70,9 +71,18 @@ function advance(t, event) {
     t.revision++;
   }
   if (event === "plan") t.planned = true;
+  if (event === "ask" && t.answer) return false;
+  if (event === "answer") {
+    if (!reply.trim()) return false;
+    t.answer = reply.trim();
+  }
   if (event === "share") {
     if (t.shared) return false;
     t.shared = true;
+  }
+  if (event === "comment") {
+    if (!t.shared || t.finding) return false;
+    t.finding = true;
   }
   t.stage = stage;
   return true;
@@ -88,7 +98,8 @@ function exampleTask(id) {
   const applied = [...result, "apply"];
   const paths = {
     brief: ["capture"], scope: saved, working: running, correction,
-    result, feedback: [...result, "share"], applied, verified: [...applied, "commit", "verify"],
+    question: [...running, "ask"], result, feedback: [...result, "share", "comment"],
+    applied, verified: [...applied, "commit", "verify"],
     paused: [...correction, "again"], unavailable: [...running, "offline"],
     stale: [...result, "move"], recovery: [...running, "interrupt"],
     overview: correction, board: saved, direct: [], config: []

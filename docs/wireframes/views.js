@@ -30,8 +30,9 @@ function group(action, title, selected, symbol = "") {
   return `<button class="quiet" data-act="${action}" aria-pressed="${selected}">${symbol ? icon(symbol) : ""}${title}</button>`;
 }
 function navItem(action, label, symbol, selected = false) {
+  const inDock = action === "board" || action === "task";
   return `<button data-act="${action}" class="nav-item" title="${label}" aria-label="${label}"
-    ${selected ? 'aria-current="page"' : ""}>${icon(symbol)}<span>${label}</span>
+    ${selected ? (inDock ? 'aria-current="location"' : 'aria-current="page"') : ""}>${icon(symbol)}<span>${label}</span>
     ${action === "inbox" && pending(t) ? '<b class="count">1</b>' : ""}</button>`;
 }
 function navigation() {
@@ -187,6 +188,8 @@ function jump(action, label, detail) {
 }
 function chat() {
   const exists = t.stage !== "none";
+  const capture = s.boardState ? button("board", "Check board status", "", "task") :
+    button("capture", "Create task", "primary", "task");
   return `<main>
     <div class="bar">${button("overview","hono-crud", "quiet", "folder")}<small> / Chat</small><div class="grow"></div>
       ${!s.dock ? button("board","Kanban","quiet","task") : ""}</div>
@@ -195,12 +198,13 @@ function chat() {
       <h1 tabindex="-1">Limit on GET /tasks</h1>
       <div class="turn"><small>You</small>
         <div class="bubble">${request}</div>
-        ${exists ? "" : button("capture","Create task","primary","task")}</div>
+        ${exists ? "" : capture}</div>
       <h3 class="speaker"><i class="mark"></i> Magenta</h3>
       <p>The route already returns tasks in insertion order. The current test covers the request without a limit.</p>
       <p>I’d keep that test, add a request for the first two tasks and check the response when the limit is zero.</p>
       <div class="reference">${icon("file")} <code>src/app.test.js</code><small>Lists tasks in order</small></div>
-      ${!exists ? '<p class="hint">Create a task from your message to choose the checks. Your other messages and draft stay private.</p>' :
+      ${s.boardState ? '<p class="hint">Read the saved board before creating a task. Your draft is still here.</p>' :
+        !exists ? '<p class="hint">Create a task from your message to choose the checks. Your other messages and draft stay private.</p>' :
         s.dock === "task" ? "" : jump("task","#12 · Add a limit to GET /tasks",labels[t.stage])}
     </div></div>
     <div class="composer"><textarea rows="2" data-field="draft" placeholder="Keep a follow-up here…" aria-label="Private follow-up draft">${esc(s.draft)}</textarea>
@@ -208,17 +212,27 @@ function chat() {
 }
 function agent() {
   const reportReady = successful(t) || ["correcting","failed"].includes(t.stage);
+  const headline = {
+    running: "Implementing the route", question: "Waiting for your reply", correcting: "Fixing the zero limit",
+    failed: "Correction stopped", interrupted: "Connection lost", unavailable: "Awaiting verification",
+    stopped: "Work stopped"
+  }[t.stage] || "Change submitted";
   return `<main><div class="bar"><b>Built-in agent</b><small>Managed</small><div class="grow"></div>
     ${s.dock === "task" ? "" : button("task","Task #12","quiet","task")}</div>
     <div class="scroll" data-scroll="session-${t.stage}"><div class="reading">
-    <div class="overline">Session · hono-crud-12</div><h1 tabindex="-1">${labels[t.stage]}</h1>
+    <div class="overline">Session · hono-crud-12</div><h1 tabindex="-1">${headline}</h1>
     <div class="bubble">${esc(t.brief)}</div>
     <h3>Attempt 1</h3><div class="log">
       <p>Prepared <code>hono-crud-12</code></p><p>Read <code>src/app.js</code></p>
-      ${t.stage !== "interrupted" ? "<p>Editing the route</p>" : "<p>Connection lost · Last known step saved</p>"}
+      ${t.stage === "interrupted" ? "<p>Connection lost · Last known step saved</p>" :
+        reportReady ? "<p>Submitted candidate <code>8c05bf2</code></p>" : "<p>Editing the route</p>"}
     </div>
+    ${t.stage === "question" || t.answer ? `<div class="callout"><b>Agent question</b><p>${questionText}</p>
+      ${t.answer ? `<p><b>You</b> · ${esc(t.answer)}</p>` :
+        s.dock === "task" ? "<small>Waiting for your reply in task #12</small>" : button("task","Reply in task #12")}</div>` : ""}
     ${reportReady ? `<h3 class="speaker">${icon("agent")} Agent report</h3><p>“The route is ready.”</p>
-      <div class="callout"><b>Offline runner · 8c05bf2</b><p>GET /tasks?limit=0 returned 200. Expected ${t.zero}.</p></div>
+      ${s.dock === "task" && t.stage === "correcting" ? "" :
+        `<div class="callout"><b>Offline runner · 8c05bf2</b><p>GET /tasks?limit=0 returned 200. Expected ${t.zero}.</p></div>`}
       <h3>Attempt 2 · One correction</h3>
       <p>${t.stage === "correcting" ? "Fixing validation. All confirmed checks will run again." :
         t.stage === "failed" ? "The rerun failed. Work is paused." : "All checks passed on " + candidate(t) + "."}</p>` : ""}

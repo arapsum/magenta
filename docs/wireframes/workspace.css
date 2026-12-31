@@ -26,7 +26,7 @@ button:disabled { cursor: default; opacity: .5 }
 .quiet, .tool, .nav-item { background: transparent; border-color: transparent }
 .tool { padding: 5px; min-width: 32px; flex-shrink: 0 }
 .primary { color: var(--inverse-ink); background: var(--inverse); border-color: var(--inverse) }
-button:hover:not(:disabled,.primary), button[aria-pressed="true"], button[aria-current] { background: var(--selected) }
+button:hover:not(:disabled,.primary), button[aria-pressed="true"], button[aria-current="page"] { background: var(--selected) }
 button:hover:not(:disabled,.quiet,.nav-item) { border-color: var(--stroke) }
 .primary:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
@@ -56,6 +56,11 @@ svg { width: 17px; height: 17px; flex: none; stroke: currentColor; stroke-width:
 nav { overflow: auto; display: flex; width: clamp(220px,18vw,296px); min-height: 0; padding: 16px 12px; gap: 4px; background: var(--side); border-right: 1px solid var(--edge) }
 .nav-item { min-height: 36px; flex-shrink: 0; gap: 10px; text-align: left; justify-content: flex-start; font-weight: 450; color: var(--muted) }
 .nav-item[aria-current] { color: var(--ink); font-weight: 600 }
+.nav-item[aria-current="location"] { border-color: var(--edge); background: var(--base) }
+.nav-item[aria-current="location"]::after { content: "↗"; margin-left: auto }
+.rail:not(.narrow) .nav-item[aria-current="location"]::after { display: none }
+.nav-item:is([data-act=chat],[data-act=task],[data-act=board]) { padding-left: 26px }
+.rail:not(.narrow) .nav-item { padding-left: 10px }
 .nav-item .count { margin-left: auto }
 .separator { border-bottom: 1px solid var(--edge); margin: 10px }
 .rail:not(.narrow) nav { width: 54px; padding: 10px 6px; gap: 9px }
@@ -161,7 +166,7 @@ button.ticket { border-color: var(--stroke); border-left: 3px solid var(--ink) }
 }
 @container viewport (max-width: 640px) {
   .titlebar { gap: 4px; padding: 6px }
-  .brand, #simulation span { display: none }
+  .brand { display: none }
   #simulation { font-size: 12px; padding: 6px; gap: 5px }
   #simulation button { padding: 4px 6px; font-size: 12px }
 }

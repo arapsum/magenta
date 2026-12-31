@@ -18,7 +18,7 @@ function taskContent() {
   switch (t.stage) {
     case "draft": return draft();
     case "saved": case "approved": case "planning": case "critique": return savedBrief();
-    case "running": case "correcting": return monitor();
+    case "running": case "question": case "correcting": return monitor();
     case "failed": case "interrupted": case "unavailable": case "stopped": case "stale": case "returned":
       return blocked();
     case "passed": return `${report("passed")}${pastReport()}
@@ -111,8 +111,16 @@ function pastReport() {
   return `<details><summary>Attempt 1 · Failed on zero</summary>${report("first")}</details>`;
 }
 
+const questionText = "Should the response use the existing JSON error format for zero?";
 function monitor() {
   const correcting = t.stage === "correcting";
+  if (t.stage === "question") return `<p class="tag">Waiting for you · Attempt 1</p>
+    <h3>Built-in agent · hono-crud-12</h3><p>${questionText}</p>
+    <label class="field">Reply to the agent
+      <textarea rows="3" data-field="reply" maxlength="240" placeholder="Keep the existing format.">${esc(s.reply)}</textarea></label>
+    <p class="hint">The agent receives text only. Access and checks stay fixed. The agreed status is ${t.zero}.</p>
+    <div class="actions"><button data-act="answer" class="primary" ${s.reply.trim() ? "" : "disabled"}>Reply and resume</button>
+      ${button("confirmStop", "Stop…")}</div>`;
   return `<p class="tag">${labels[t.stage]}</p>
     ${correcting ? report("first") + "<p>The first worker stopped. The same agent is correcting the zero case. All checks will run again. Integration is blocked.</p>"
       : "<p>The agent is editing the route in its own checkout. You can keep working elsewhere.</p>"}
@@ -158,6 +166,7 @@ function diff() {
 }
 
 function finding() {
+  if (!t.finding) return `<div class="callout"><b>Shared with Maya</b><p>No findings yet. You can decide without waiting.</p></div>`;
   return `<div class="callout"><b>Maya · 1 open finding</b>
     <small>src/app.js · ${candidate(t)}</small>
     <p>Can we document the ${t.zero} response in the README?</p>
@@ -189,7 +198,7 @@ function delivery() {
       waiting ? "The patch is in your working tree. Review, stage and commit the files on main. Dependent tasks are still blocked." :
       "Verify that the commit contains the reviewed change before releasing dependent work."}</p>
     ${rows([["Reviewed candidate", candidate(t)], ["Project", waiting ? "main · Working tree" : "main · 845da90"],
-      ["Review", t.shared ? "Maya · 1 open" : "Private"]])}
+      ["Review", t.finding ? "Maya · 1 open" : t.shared ? "Maya · No findings" : "Private"]])}
     ${!verified && !waiting ? button("verify", "Verify commit", "primary") : ""}
     ${t.shared ? finding() : ""}
     <details><summary>Final checks</summary>${report("passed")}</details>${pastReport()}
