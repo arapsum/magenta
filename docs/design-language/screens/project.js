@@ -1,0 +1,89 @@
+const projectTabs = id=>tabs(id,[["project","Overview","folder"],["files","Files","code"],["changes","Changes","changes"],["board","Tasks","board"],["notes","Notes","edit"]]);
+const folderList=()=>listOf(item("project",projectMark(),"hono-crud","~/code/hono-crud",meta("main")),
+  item("attach",projectMark("O"),"orbit-web","~/work/orbit-web",meta("fix/login")),
+  item("attach",projectMark("R"),"relay","~/code/relay",meta("main")),
+  item("empty","folder","sandbox","~/code/sandbox",meta("Empty")));
+const treeLinks=[["files","app.js","code"],["tests","app.test.js","passed"],["files","server.js","code"],["markdown","README.md","book"],["data","tasks.csv","grid"],["instructions","AGENTS.md","brief"]];
+const fileTree=(id)=>`<div class="tree">${strip(meta("EXPLORER"),ic("quick","search","Quick open"))}
+  <details open><summary>${glyph("down")}${glyph("folder")}src</summary>
+  ${treeLinks.slice(0,3).map(([route,text,icon],i)=>to(route,glyph(icon)+text,id===route&&i===0?"current":"")).join("")}</details>
+  ${treeLinks.slice(3).map(([route,text,icon])=>to(route,glyph(icon)+text,id===route?"current":"")).join("")}
+  ${to("file-stars",glyph("star")+"Bookmarks")}</div>`;
+const fileTools=()=>actions(ic("quick","search","Quick open"),ic("code-search","list","Search project"),ic("file-stars","star","File bookmarks"));
+function codeLines(source,first,from,toLine) {
+  return `<div class="code-lines">${source.map((s,i)=>{
+    const n=i+first;
+    return `<div class="${n>=from && n<=toLine?"highlight":""}"><span>${n}</span><code>${syntax(s)}</code></div>`;
+  }).join("")}</div>`;
+}
+const jsSource=files[0].lines.filter(l=>!l.startsWith("-")).map(l=>l.slice(1));
+function editor(id,content,name,bottom="") {
+  return workspace(id,pane(bar(crumb("Files"),fileTools()),`<div class="editor">${fileTree(id)}
+    <div class="document">${bar(tabs(id,[["files","app.js","code"],["markdown","README.md","book"],["data","tasks.csv","grid"]]))}
+    ${strip(meta(name),actions(ic("file-stars","star","Bookmark line"),ic("changes","changes","View changes")))}${content}</div></div>`,
+    bottom||footer(tag("branch","main · Read only","muted"),act("context","Attach selection","plus"))),{rail:"files",wide:true});
+}
+const readme = `<h1>Tasks API</h1><p>A small Hono service for managing an ordered list of tasks.</p>
+  <h2>List tasks</h2><p><mark>Returns every task in insertion order.</mark> Each task includes its ID, title and completion state.</p>
+  <pre>GET /tasks</pre><h2>Running tests</h2><p>Run <code>npm test</code> to exercise the routes against an in-memory store.</p>`;
+const dataTable = `<table><thead><tr><th>ID</th><th>Task</th><th>Minutes</th><th>State</th></tr></thead><tbody>
+  <tr><td>a</td><td>Seed fixtures</td><td>12</td><td>Done</td></tr><tr><td>b</td><td>Review route</td><td>24</td><td>Open</td></tr>
+  <tr><td>c</td><td>Write tests</td><td>18</td><td>Open</td></tr></tbody></table>`;
+const excerpt=()=>stack(strip(tag("code","src/app.js · 10–14"),ic("files","expand","View source")),codeLines(jsSource.slice(2,7),10,10,14));
+const attachPanel=()=>dock("Attach project",searchBox("","Find a folder")+folderList()+act("empty","Choose local folder","folder")+
+  notice("lock","Your draft stays here","Switching folders removes excerpts from the previous project."),
+  footer(act("plain","Detach"),cta("chat","Attach hono-crud")),"plain");
+group("Projects and files","folder",[
+  ["projects","Projects","Identify the folder and branch before switching projects.",()=>pageView("projects","Workspace",
+    titleBlock("Projects","Local folders on this device")+searchBox("","Filter by name or path")+folderList()+
+    stack(sectionTitle("Recently opened"),listOf(item("session",modelMark("ChatGPT"),"Limit task results","hono-crud · 2 minutes ago"),item("worktrees","branch","hono-crud-12","Separate checkout · 5 minutes ago"))),
+    {project:"",tools:cta("attach","Add project","plus")})],
+  ["attach","Attach or switch folder","Keep the draft while changing context for the next turn.",()=>chatPage("attach",jvm(),{project:false,name:"How the JVM works",draft:"How are requests handled here?",side:attachPanel()})],
+  ["empty","Empty folder","Allow an immediate question or brief and explain the Git prerequisite.",()=>chatPage("empty",
+    stack(titleBlock("Start in sandbox","~/code/sandbox · No files yet"),notice("folder","You can start here","Ask for a scaffold or save a brief. Delegating to a separate checkout needs a Git repository with a first commit."),
+      actions(act("brief","Draft a task","brief"),act("attach","Change folder","folder"))),
+    {name:"New chat",folder:"sandbox",draft:"Create a Hono backend that demonstrates CRUD.",tools:tag("folder","sandbox")})],
+  ["project","Project overview","Return to active work, local files and the review room.",()=>pageView("project","Overview",projectTabs("project")+
+    strip(titleBlock("hono-crud","~/code/hono-crud"),act("worktrees","main","branch"))+
+    stack(sectionTitle("Needs your attention",to("inbox","Review inbox →","accent")),listOf(item("integrate","changes","Limit task results","#12 · 3 checks passed · 1 open finding",totals()),item("question","chat","Define the empty response","Built-in agent · Waiting for your answer")))+
+    `<div class="columns">${stack(sectionTitle("Development"),listOf(item("files","folder","Browse files","src · README.md"),item("log","clock","Git history","61ad804 · main"),item("instructions","brief","Instructions","Used in project chats")))}
+    ${stack(sectionTitle("Team"),listOf(item("room","people","Project room","Maya · Reviewer"),item("sessions","terminal","Sessions","2 active"),item("queue","list","Build queue","1 dependency")))}</div>`,
+    {rail:"projects",tools:actions(act("launcher","Start agent","terminal"),cta("chat","New chat","plus"))})],
+  ["files","File explorer","Preview source and select an exact range to attach.",()=>editor("files",codeLines(jsSource,8,10,14),"hono-crud-12 / src / app.js",
+    footer(tag("branch","hono-crud-12 · f31b20d","muted"),cta("context","Attach lines 10–14","plus")))],
+  ["quick","Quick open","Jump to a file or line with the keyboard.",()=>pageView("quick","Quick open",
+    searchBox("app:17","Search filenames or enter path:line")+stack(sectionTitle("Matching files",meta("2 results")),
+    listOf(item("files","code","app.js","src · Line 17",meta("Enter"),"chosen"),item("tests","code","app.test.js","src")))+
+    stack(sectionTitle("Preview",meta("src/app.js")),codeLines(jsSource.slice(6,14),14,17,17)),
+    {rail:"files",cls:"reading",tools:act("code-search","Search contents","search")})],
+  ["code-search","Search project contents","Inspect matches in context before opening a file.",()=>pageView("code-search","Search project",
+    searchBox("limit","Search files")+actions(act("code-search","Match case","check"),act("code-search","Whole word","filter"))+
+    stack(sectionTitle("src/app.js",meta("3 matches")),codeLines(jsSource.slice(3,10),11,12,12),act("files","Open at line 12","code"))+
+    stack(sectionTitle("src/app.test.js",meta("2 matches")),listOf(item("tests","code","returns the first two tasks in order","Line 29 · GET /tasks?limit=2"),
+      item("tests","code","rejects a zero limit","Line 37 · GET /tasks?limit=0"))),{rail:"files",tools:act("quick","Quick open","search")})],
+  ["file-stars","File bookmarks","Name a line and return to it within the right checkout.",()=>pageView("file-stars","File bookmarks",
+    field("Name this line","Reject invalid limits","hono-crud-12 · src/app.js:17")+actions(cta("files","Save bookmark","star"))+
+    stack(sectionTitle("Saved lines"),listOf(item("files","star","List handler","src/app.js:10"),item("tests","star","Default order test","src/app.test.js:22"))),{rail:"files",cls:"reading"})],
+  ["markdown","Markdown and annotations","Link feedback to the selected passage of a plan or document.",()=>editor("markdown",
+    paper(readme+panel(stack(tag("edit","README.md · Line 6","accent"),field("Annotation","Document the optional limit and the 400 response."),actions(cta("chat","Add to draft","plus")))),"reading"),"README.md · Preview")],
+  ["data","Table preview","Scan a CSV as rows and columns or return to the source.",()=>editor("data",paper(
+    strip(sectionTitle("tasks.csv"),meta("3 rows · 4 columns"))+dataTable+actions(act("chart","View chart","changes"),act("files","Source","code"))),"tasks.csv · Table")],
+  ["chart","Chart from a table","Compare a numeric column and keep the original values visible.",()=>pageView("chart","Reply data",
+    strip(titleBlock("Time per task"),tag("grid","tasks.csv"))+choice("Column",["Minutes"])+panel(`<div class="chart">
+    <div>Seed fixtures<meter min="0" max="24" value="12"></meter>12</div><div>Review route<meter min="0" max="24" value="24"></meter>24</div><div>Write tests<meter min="0" max="24" value="18"></meter>18</div></div>`)+dataTable,{rail:"files",tools:act("data","View table","grid")})],
+  ["context","Next-turn context","Review the exact attachment, instructions and target folder.",()=>chatPage("context",requestView(),{folder:"hono-crud-12",draft:"Check how this guard handles zero.",side:dock("Project context",
+    strip(tag("folder","hono-crud-12"),act("attach","Switch"))+item("instructions","brief","Project instructions","Included",glyph("next"))+
+    excerpt()+act("files","Remove excerpt","close")+meta("Detaching ends future file access. Earlier messages stay in this chat."),
+    footer(act("plain","Detach"),cta("chat","Keep selection","check")),"chat")})],
+  ["instructions","Project instructions","Separate reusable project guidance from a one-off request.",()=>pageView("instructions","Instructions",
+    titleBlock("Project instructions","hono-crud · Sent with project requests when enabled.")+tick("Include project instructions")+
+    field("Guidance","Keep the JSON response shape stable. Use Node’s test runner. Avoid new dependencies unless the owner approves.","Saved with this project.",true)+
+    item("context","eye","Preview next request","One excerpt and these instructions"),{bottom:footer(act("project","Cancel"),cta("context","Save instructions")),cls:"reading"})],
+  ["attachments","File and image attachments","Check the contents and destination before adding an attachment.",()=>chatPage("attachments",requestView(),{side:dock("Attachments",
+    listOf(item("attachments","brief","request.txt","UTF-8 · 89 bytes",glyph("check"),"chosen"),item("image","image","list-layout.svg","Image preview"))+sectionTitle("Text preview")+panel("<p>Keep the response order stable. Reject a limit of zero and return a short JSON error.</p>")+meta("Review this text for private details before sending."),
+    footer(meta("Inserts unsent text"),cta("chat","Insert as text","plus")),"chat")})],
+  ["image","Image preview","Inspect a selected design attachment before including it.",()=>chatPage("image",requestView(),{side:dock("Image preview",titleBlock("list-layout.svg","Mock task list · 960 × 540")+
+    `<div class="illustration"><svg viewBox="0 0 320 180" aria-label="Wireframe with a narrow toolbar and three task rows" role="img">
+    <rect x="30" y="16" width="260" height="148" rx="8"/><path d="M30 46h260M46 31h54m144 0h26M88 70h138m-138 32h90m-90 32h120"/><circle cx="60" cy="70" r="7"/><circle cx="60" cy="102" r="7"/><circle cx="60" cy="134" r="7"/></svg></div>`+
+    notice("eye","Visible to ChatGPT","Check the image for private details before sending."),footer(act("attachments","Back"),cta("chat","Attach image","plus")),"chat")})]
+]);

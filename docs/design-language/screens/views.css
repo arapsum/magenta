@@ -77,3 +77,39 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
   .scope { padding: 5px }
   .dialogue .bar .btn { font: var(--meta) }
 }
+
+/* Source navigation and review */
+.editor { display: grid; grid-template-columns: 192px minmax(0,1fr); min-height: 100% }
+.tree { padding: 12px; border-right: 1px solid var(--line); background: var(--chrome) }
+.tree .strip { padding: 0 3px 8px 8px }
+.tree a, .tree summary { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; color: var(--text) }
+.tree a:hover { background: var(--hover) }
+.tree a.current { background: var(--selected); color: var(--accent) }
+.tree details a { margin-left: 18px }
+.tree svg { width: 14px; height: 14px; color: var(--accent) }
+.document { background: var(--raised) }
+.document .bar { padding: 3px 8px }
+.document>.strip { padding: 6px 16px; border-bottom: 1px solid var(--line) }
+.code-lines { overflow: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); padding-block: 12px }
+.document>.code-lines { border: none; border-radius: 0 }
+.code-lines>div { display: flex; width: max-content; min-width: 100%; white-space: pre; padding-right: 20px; font: var(--code); line-height: 23px }
+.code-lines>div>span { width: 52px; text-align: right; color: var(--muted); margin-right: 18px; font-size: 12px; user-select: none }
+.code-lines>div code { line-height: inherit }
+.code-lines .highlight { background: var(--selected) }
+.document pre { background: var(--chrome); padding: 12px; border-radius: 8px }
+table { border-collapse: collapse; font: var(--row); text-align: left }
+td, th { padding: 10px; border-bottom: 1px solid var(--line) }
+th { background: var(--chrome); font: var(--control); color: var(--muted) }
+.chart>div { display: grid; grid-template-columns: 98px 1fr 26px; gap: 8px; align-items: center; margin-block: 10px }
+meter { width: 100%; height: 26px; background: var(--chrome); border: none; border-radius: 5px }
+meter::-moz-meter-bar { background: var(--primary); border-radius: 5px }
+meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 5px }
+.illustration { border: 1px solid var(--edge); border-radius: 10px; background: linear-gradient(145deg,var(--sky),var(--sea)); padding: 12px }
+.illustration svg { width: 100%; height: auto; stroke: var(--accent); stroke-width: 2.5 }
+.illustration rect { fill: var(--raised) }
+@container pane (max-width: 670px) {
+  .editor { grid-template-columns: 100% }
+  .tree { display: none }
+  .code-lines>div>span { width: 30px; margin-right: 9px }
+  td,th { padding: 8px 5px; font-size: 12px }
+}

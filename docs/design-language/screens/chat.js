@@ -4,19 +4,19 @@ const replyActions = () => actions(ic("side","quote","Quote in side chat"),ic("b
   ic("split","branch","Branch and compare"),ic("details","eye","Reply details"),ic("notes","edit","Save to notes"));
 const answer = (content,model="ChatGPT",details="GPT-6.3 · High") =>
   `<div class="answer">${speakerLine(model,model,details)}${content}${replyActions()}</div>`;
-function composer({draft="",placeholder="Ask a question or describe a change…",project=true,busy=false,send="receipt",extra="",stop="new"}={}) {
+function composer({draft="",placeholder="Ask a question or describe a change…",project=true,folder="hono-crud",temporary=false,busy=false,send="receipt",extra="",stop="new"}={}) {
   return `<div class="compose">
     ${extra}<textarea rows="2" placeholder="${placeholder}" aria-label="Message" spellcheck="false">${draft}</textarea>
     <div class="compose-tools">
-      ${actions(ic("attachments","plus","Attach files"),ic("prompts","book","Prompt library"),
-        project?to("context",glyph("folder")+by("optional","hono-crud"),"scope","Project context · hono-crud"):ic("attach","folder","Attach project"))}
+      ${temporary?tag("lock","Temporary"):actions(ic("attachments","plus","Attach files"),ic("prompts","book","Prompt library"),
+        project?to("context",glyph("folder")+by("optional",folder),"scope","Project context · "+folder):ic("attach","folder","Attach project"))}
       ${actions(to("models",modelMark("ChatGPT")+"GPT-6.3"+by("optional","High")+glyph("down"),"scope","ChatGPT · GPT-6.3 · High"),
         busy?act(stop,"Stop","stop"):ic(send,"up","Send message","send"))}
     </div></div>`;
 }
 function dialogue(name,body,options={}) {
   const {project=true,tab="",tools=actions(ic("find","search","Find in chat"),ic("split","split","Split"),ic("board","context","Open board")),head=""}=options;
-  return pane(bar(crumb(name,project?"hono-crud":""),tools),head+`<div class="conversation">${body}</div>`,
+  return pane(bar(crumb(name,project?(options.folder||"hono-crud"):""),tools),head+`<div class="conversation">${body}</div>`,
     `<div class="draft">${composer(options)}</div>`,"dialogue "+tab);
 }
 function chatPage(id,body,opts={}) {
@@ -91,7 +91,7 @@ group("Conversations","chat",[
     notice("error","Connection lost","Partial reply saved. Retrying sends the request to ChatGPT again.","bad"),actions(cta("stream","Retry with ChatGPT","retry"),act("chat","Edit request","edit"))))],
   ["temporary","Temporary chat","Explain retention before sending a chat without project tools.",()=>chatPage("temporary",notice("lock","Outside local history","ChatGPT receives your messages and may retain them. Closing this chat discards the local copy.")+
     me("What is a stable sort?")+answer("<p>Equal items keep their original order. A list sorted by priority will keep earlier arrivals first within each priority.</p>"),
-    {project:false,name:"Temporary chat",tools:act("new","Discard","close"),send:"temporary"})],
+    {project:false,temporary:true,name:"Temporary chat",tools:act("new","Discard","close"),send:"temporary"})],
   ["side","Quote and side chat","Read a formatted excerpt and bring a follow-up back to the main draft.",()=>chatPage("side",requestView(),{side:askSide()})],
   ["split","Branch and split","Compare a new direction with the original conversation.",()=>workspace("split",
     `<div class="twins">${dialogue("Original",requestView(),{tools:ic("chat","restore","Return to original")})}
