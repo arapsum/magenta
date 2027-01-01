@@ -37,8 +37,8 @@ const inspector = (id,details,bottom,focus=false)=>workspace(id,patchMain(0,focu
 function revisionRequest() {
   const details=taskTitle(tag("edit","Draft","accent"))+
     stack(speakerLine("ChatGPT","To Built-in agent","Revision f31b20d"),finding())+
-    `<label class="field">What should change on line 17?
-      <textarea data-request-note rows="5" required placeholder="Describe the correction and how to check it."></textarea>
+    `<label class="field">What would address this finding?
+      <textarea data-request-note rows="5" required spellcheck="false" placeholder="Describe the revision and how to check it."></textarea>
       ${meta("This request won’t apply files or start another run.")}</label>`+
     narrowPatch(false);
   const send=`<button class="btn primary" data-send-request disabled>${glyph("up")}Send request</button>`;
