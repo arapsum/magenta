@@ -77,6 +77,12 @@ assert.match(screen("delegate"),/main · 61ad804/);
 const fresh=screen("delegate/current");
 assert.match(fresh,/main · 2b40c1d[\s\S]*All 3 checks must run again/);
 assert.doesNotMatch(fresh,/61ad804|href="#(?:active|checks|worktrees)"/);
+assert.match(screen("finding"),/href="#integrate"/);
+assert.match(screen("integrate"),/href="#integrate\/request"[^>]*>Request changes/);
+const request=screen("integrate/request").split('class="pane dock"')[1];
+for(const detail of ["#12 · Brief 2","Built-in agent","src/app.js:17","f31b20d","data-request-note",
+  "data-send-request disabled",'href="#integrate"']) assert(request.includes(detail),detail);
+assert.doesNotMatch(request,/href="#applied"/);
 for(const [id,name,role] of [["revoke","Maya","Reviewer"],["revoke/ravi","Ravi","Viewer"]]) {
   for(const from of ["people","invite","revoke","revoke/ravi"]) {
     const row=screen(from).split('href="#'+id+'"')[1].split("</a>")[0];

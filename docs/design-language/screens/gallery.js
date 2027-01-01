@@ -99,6 +99,8 @@ function browse(scene,render=scene.view) {
   review.innerHTML=`<div class="app" tabindex="-1" role="region" aria-label="${scene.label}">${render()}</div>`;
   $(".app").focus({preventScroll:true});
   modelPicker.mount();
+  const note=$(".app [data-request-note]");
+  if(note) mountRevisionRequest(note);
   $(".settings-menu .current")?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function route() {

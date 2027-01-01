@@ -34,6 +34,31 @@ const decisionContents=()=>taskTitle(tag("passed","Ready to review","positive"))
 const narrowPatch=(pending)=>`<div class="compact-only">${strip(fileLabel("src/app.js",pending?"src/app.js":"src/app.js · f31b20d"),totals(pending?0:undefined))}${patchRows(0,!pending)}${pending?"":act("tests","Review test file","code")}</div>`;
 const inspector = (id,details,bottom,focus=false)=>workspace(id,patchMain(0,focus,"","session",id==="edits"),{
   side:dock(id==="integrate"?"Owner approval":"Review change",details+narrowPatch(id==="edits"),bottom,"changes"),rail:"changes",session:0});
+function revisionRequest() {
+  const details=taskTitle(tag("edit","Draft","accent"))+
+    stack(speakerLine("ChatGPT","To Built-in agent","Revision f31b20d"),finding())+
+    `<label class="field">What should change on line 17?
+      <textarea data-request-note rows="5" required placeholder="Describe the correction and how to check it."></textarea>
+      ${meta("This request won’t apply files or start another run.")}</label>`+
+    narrowPatch(false);
+  const send=`<button class="btn primary" data-send-request disabled>${glyph("up")}Send request</button>`;
+  return workspace("integrate",patchMain(0,true),{rail:"changes",session:0,
+    side:dock("Request changes",details,footer(act("integrate","Cancel"),send),"integrate")});
+}
+function mountRevisionRequest(note) {
+  const panel=note.closest(".dock");
+  const send=$("[data-send-request]",panel);
+  note.focus();
+  note.oninput=()=>send.disabled=!note.value.trim();
+  send.onclick=()=>{
+    if(!note.value.trim()) return;
+    note.readOnly=true;
+    $(".field small",panel).textContent="No files applied or runs started.";
+    $(".status",panel).outerHTML=tag("check","Sent · Simulation","positive");
+    $("footer",panel).innerHTML=act("saved","View brief","brief")+cta("integrate","Owner review","back");
+    $("footer .primary",panel).focus();
+  };
+}
 const latest=()=>stack(sectionTitle("Latest run",meta("Node · Isolated runner")),reportCard(true),
   meta("Same three checks · Brief 2 · No network"));
 const gitTabs=id=>tabs(id,[["git","Changes","changes"],["log","History","clock"],["worktrees","Worktrees","branch"]]);
@@ -92,7 +117,8 @@ group("Changes and Git","changes",[
         item("failed","branch","Add an optional limit","Built-in agent · Today",meta("8c05bf2"))))+
     stack(sectionTitle("main"),listOf(item("files","branch","Add task routes and seed tests","Simon · Yesterday",meta("61ad804")),item("markdown","branch","Document the API","Simon · Monday",meta("17f0ec4"))),
     actions(act("changes","Compare branches","changes"))),{rail:"changes"})],
-  ["integrate","Owner approval","Review the exact candidate and unresolved finding before local apply.",()=>inspector("integrate",decisionContents(),footer(act("saved","Request changes"),cta("applied","Approve and apply","merge")),true)],
+  ["integrate","Owner approval","Review the exact candidate and unresolved finding before local apply.",()=>inspector("integrate",decisionContents(),footer(act("integrate/request","Request changes"),cta("applied","Approve and apply","merge")),true),
+    {request:revisionRequest}],
   ["integrate-private","Approve privately","Review a private change without publishing it to a room.",()=>inspector("integrate-private",
     taskTitle(tag("lock","Private","muted"))+commitPath()+latest()+notice("merge","Apply both files to main?","The target is clean at 61ad804. No revision has been published. A separate local commit will still be required."),
     footer(act("private","Go back"),cta("applied","Approve and apply","merge")))],
