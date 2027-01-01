@@ -57,3 +57,20 @@ footer.guide>a:hover { color: var(--accent) }
   .sheets .line { margin-bottom: 16px }
   .sheets .line a { margin: 0 }
 }
+
+/* A static sheet for each design. Open #print before printing to PDF. */
+body:has(.print) { display: block; height: auto; overflow: auto }
+body:has(.print)>.guide { display: none }
+.folio { width: 1440px; height: 1118px; margin: auto; display: grid; grid-template-rows: 30px 42px 1fr; padding: 24px 32px 32px; gap: 12px; break-after: page }
+.folio:last-child { break-after: auto }
+.folio>.app { border-radius: 14px; border: 1px solid var(--edge) }
+@page { size: 1440px 1120px; margin: 0 }
+@media print {
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  .folio { overflow: hidden }
+  .folio .scroll { scrollbar-width: none }
+}
+
+/* Keep the last context lines of the long working-tree patch on its sheet. */
+.folio .paper:has(.patch) { padding-block: 16px; gap: 16px }
+.folio .paper .patch>div { line-height: 20px }
