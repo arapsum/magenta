@@ -7,6 +7,9 @@ Compare [three layout sketches](wireframes/index.html) and try the
 The [review guide](wireframes/README.md) lists the decisions to test.
 The [proposed desktop design language](design-language/README.md)
 shows how a session, a check report and a review share the window.
+Follow the [screen walkthrough](design-language/screens.html?tour=1#welcome)
+or use the [requirements map](design-language/screens/README.md#coverage-and-limits)
+to inspect individual decisions and recovery paths.
 Try the [three workspace studies](design-language/compare.html) to decide
 when the session, patch or board should take the centre.
 The [static walkthrough](delegation-walkthrough.html) also works without

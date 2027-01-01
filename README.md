@@ -10,6 +10,9 @@ implementation and code review.
 - [Non-functional requirements](docs/non-functional-requirements.md)
   define the proposed quality thresholds. The [measurement protocol](docs/performance-checks.md)
   separates the wait after Enter from project preparation and model response time.
+- [Desktop screen review](docs/design-language/screens/README.md) maps the
+  proposed screens to the requirements. Open the [offline gallery](docs/design-language/screens.html)
+  or [walk through one task](docs/design-language/screens.html?tour=1#welcome) locally.
 - [Desktop design language](docs/design-language/README.md) sets out the
   proposed visual and interaction rules. Open the [live guide](docs/design-language/index.html)
   or [compare three workspaces](docs/design-language/compare.html) locally.

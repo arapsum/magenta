@@ -43,6 +43,15 @@ for (const [id,scene] of scenes) {
   }
 }
 assert.deepEqual([...scenes.keys()].filter(id=>!destinations.has(id)),[]);
+const guide = read("screens/README.md");
+for (const [,id] of guide.matchAll(/screens\.html(?:\?tour=1)?#([a-z-]+)/g)) {
+  assert(id==="print" || scenes.has(id),"Broken screen map link "+id);
+}
+for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/gm)) {
+  const pages = [...scenes.values()].filter(s=>s.group===name).map(s=>s.number);
+  assert.equal(pages[0],start,name);
+  assert.equal(pages.at(-1),end,name);
+}
 const screen=id=>scenes.get(id).view();
 for (const id of ["receipt","sandbox-send"]) {
   assert(screen(id).includes("Waiting to send") && screen(id).includes("Stop"));

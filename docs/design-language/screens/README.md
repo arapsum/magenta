@@ -1,0 +1,113 @@
+# Magenta screen review
+
+[Open the screen gallery](../screens.html) or [start the 21-step walkthrough](../screens.html?tour=1#welcome)
+in a local browser. Both work offline from a checkout. Use the walkthrough
+first to see how a developer takes one small API change from a request
+through teammate review to a verified commit.
+
+The 131 designs include distinct states of the same workspace. For example,
+a prompt awaiting dispatch, a missing attachment and an interrupted reply
+all use the conversation screen. The numbers above the window identify
+the designs for feedback. They also match the printed pages.
+
+![The screen gallery with section filters, search and previews of the first conversations](index.png)
+
+## How to review
+
+- Use **←** and **→** to move through the current selection. **Escape**
+  returns to the index. Select **All screens** to leave a filtered view.
+- Search by number, screen name or purpose. Try **empty folder**, **approval**
+  or **recovery**. Copy a screen's address to save its place.
+- Switch between light and dark or select **360 px** above the window.
+  In the workspace, **F8** opens the inbox. **Alt G** switches between
+  [Terminal](../screens.html#terminal) and [Chat](../screens.html#cli-chat).
+- Open the [light print layout](../screens.html#print) or
+  [dark print layout](../screens.html?theme=dark#print) for one sheet per
+  design. In Firefox, print at original size with backgrounds on and browser
+  headers and footers off.
+
+The gallery uses the [proposed design language](../README.md). These are
+linked samples with fixed example data. Some controls show where an action
+belongs and others navigate to an example outcome. Following a link loads
+that screen's sample, including its draft and selections. No sign-in,
+clipboard transfer, model request, file edit, Git operation or invitation occurs.
+Use the [earlier interactive studies](../compare.html) to test keeping a
+draft while switching layouts.
+
+## What to look for
+
+1. **Is the app listening?** Compare [a prompt in an empty folder](../screens.html#sandbox-send)
+   with [a missing attachment](../screens.html#blocked). Look for the exact text,
+   the selected folder and whether the provider has received it.
+2. **What is being authorized?** Compare [approval alone](../screens.html#approved),
+   [a managed attempt](../screens.html#delegate) and [trusting a direct CLI](../screens.html#trust).
+   Identify the files and operations available to each worker.
+3. **What did the teammate actually see?** Compare the [outgoing excerpt](../screens.html#share),
+   [Maya's view](../screens.html#guest) and [owner approval](../screens.html#integrate).
+   Check that the owner can see the open finding while making the final decision.
+4. **Is the work finished?** Compare [applied files](../screens.html#applied),
+   [verification pending](../screens.html#verify) and [integrated work](../screens.html#done).
+   Find when the dependent task becomes available.
+
+![Dark owner review with the patch, recorded checks, current target and an open finding](approval-dark.png)
+
+## Screen map
+
+| Pages | Area | Examples |
+| --- | --- | --- |
+| 01–19 | Conversations | [New chat](../screens.html#new) · [Project session](../screens.html#session) · [Side chat](../screens.html#side) · [Split view](../screens.html#split) · [Comparison](../screens.html#pair) |
+| 20–33 | Library | [Search](../screens.html#search) · [History](../screens.html#history) · [Notes](../screens.html#notes) · [Prompt variables](../screens.html#fill) |
+| 34–52 | Projects and files | [Organize projects](../screens.html#organize) · [No Git](../screens.html#sandbox-brief) · [Explorer](../screens.html#files) · [Context](../screens.html#context) |
+| 53–65 | Tasks and builds | [Board](../screens.html#board) · [Docked board](../screens.html#docked) · [Brief](../screens.html#brief) · [Critique](../screens.html#plan) · [Queue](../screens.html#queue) |
+| 66–79 | Agents and inbox | [All sessions](../screens.html#sessions) · [Inbox](../screens.html#inbox) · [Native CLI](../screens.html#native) · [Handoff](../screens.html#handoff) |
+| 80–89 | Checks and recovery | [Correction](../screens.html#failed) · [Paused](../screens.html#paused) · [Unavailable](../screens.html#unavailable) · [Interrupted](../screens.html#interrupted) |
+| 90–103 | Changes and Git | [Patch](../screens.html#changes) · [Built-in edits](../screens.html#edits) · [Target moved](../screens.html#moved) · [Stage](../screens.html#git) · [Verify](../screens.html#verify) |
+| 104–116 | Team review | [Room](../screens.html#room) · [Invite](../screens.html#invite) · [Share](../screens.html#share) · [Finding](../screens.html#finding) · [Import](../screens.html#import) |
+| 117–131 | Setup and settings | [First launch](../screens.html#welcome) · [Providers](../screens.html#providers) · [Profiles](../screens.html#agents) · [Appearance](../screens.html#appearance) · [Diagnostics](../screens.html#diagnostics) |
+
+## Coverage and limits
+
+Use the [functional requirements](../../functional-requirements.md) to
+check the available Alpha workflows. The walkthrough also explores the
+[proposed local release](../../product-specification.md) and its
+[seven delegation scenarios](../../workspace-navigation.md#a-task-from-start-to-finish).
+In particular, automatic checks, isolated execution, one bounded correction
+and verification of the resulting candidate illustrate the proposed contract.
+The [manual test record](../screens.html#record) shows the existing owner-entered path.
+
+| Requirement | Design to inspect |
+| --- | --- |
+| FR-01 | [Account connection](../screens.html#connect), [disconnect](../screens.html#disconnect), [model and effort](../screens.html#models) |
+| FR-02 | [Local receipt](../screens.html#receipt), [stream](../screens.html#stream), [retry](../screens.html#retry) |
+| FR-03 | [Switch or detach](../screens.html#attach), [empty folder](../screens.html#empty) |
+| FR-04 | [Code search](../screens.html#code-search), [lines](../screens.html#files), [instructions](../screens.html#instructions) |
+| FR-05 | [Tabs](../screens.html#tabs), [branch](../screens.html#split), [answers](../screens.html#compare) |
+| FR-06 · S1 | [Suggested checks](../screens.html#brief), [saved brief](../screens.html#saved), [task list](../screens.html#task-list) |
+| FR-07 · S2 | [Plan and critique](../screens.html#plan), [authorize](../screens.html#delegate) |
+| FR-08 | [Approved work](../screens.html#approved), [launcher](../screens.html#launcher) |
+| FR-09 · S3 | [Dependencies](../screens.html#dependencies), [claim](../screens.html#claim), [active run](../screens.html#active), [reclaim](../screens.html#reclaim) |
+| FR-10 | [Discovery](../screens.html#agents), [launch review](../screens.html#trust) |
+| FR-11 | [Native](../screens.html#native), [permission](../screens.html#permission), [terminal](../screens.html#terminal) |
+| FR-12 | [Review and replace a handoff draft](../screens.html#handoff) |
+| FR-13 | [Session board](../screens.html#sessions), [answer a question](../screens.html#question), [stop](../screens.html#stop) |
+| FR-14 | [Edit scope](../screens.html#edit-permission), [protected read](../screens.html#protected), [review edits](../screens.html#edits) |
+| FR-15 | [History](../screens.html#log), [worktrees](../screens.html#worktrees), [commit](../screens.html#commit) |
+| FR-16 · S4, S6 | [Reports](../screens.html#checks), [private approval](../screens.html#integrate-private), [owner review](../screens.html#integrate), [verification](../screens.html#verify) |
+| FR-17 · S5 | [Audience](../screens.html#share), [reviewer](../screens.html#guest), [resolution](../screens.html#resolved), [revocation](../screens.html#revoke) |
+| FR-18 | [Import a portable brief](../screens.html#import) |
+| FR-19 | [Bookmarks](../screens.html#bookmarks), [revisions](../screens.html#revisions), [export](../screens.html#export), [deletion](../screens.html#delete) |
+| FR-20 · S7 | [Resume](../screens.html#resume), [failed resume](../screens.html#resume-failed), [failed save](../screens.html#save-error), [unknown apply](../screens.html#uncertain) |
+| FR-21 | [Temporary conversation](../screens.html#temporary) |
+| FR-22 | [Template](../screens.html#edit-prompt), [preview](../screens.html#fill), [insert](../screens.html#inserted), [run once](../screens.html#once) |
+
+The scope is the desktop workspace. System file choosers, browser authorization,
+external CLI interfaces and every possible combination of menus and errors
+are outside the inventory. Persistent hosting comes later. The architecture
+requirement for extensibility introduces no public plugin store.
+Timing, native keyboard behavior and persistence still need
+[product tests](../../non-functional-requirements.md).
+
+Run `node docs/design-language/check.cjs` and
+`node docs/design-language/screens/check.cjs` from the repository root to
+check palette contrast, screen rendering, internal destinations and selected
+role and recovery constraints.

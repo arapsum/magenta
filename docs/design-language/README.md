@@ -12,6 +12,11 @@ what. This document defines how the interface communicates it. Use
 
 ## Inspect the standard
 
+Start with the [desktop screen gallery](screens.html) to see the proposed
+interface across nine areas. The [21-step walkthrough](screens.html?tour=1#welcome)
+follows a change from first launch to verified commit. The [screen map](screens/README.md)
+links the designs to the requirements and identifies the proposed behavior.
+
 Open the [interactive guide](index.html) from a local checkout. It needs
 no server or build. The navigation above the window and the example
 switches below it belong to the guide. The workspace illustrates one
