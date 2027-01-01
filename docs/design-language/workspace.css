@@ -77,7 +77,10 @@ body:has(#workspace:not([hidden])) main { display: flex; flex: 1; min-height: 0 
 .session-row svg { color: var(--muted); width: .9375rem }
 .session-row[aria-current] svg { color: var(--accent) }
 .session-row small { display: flex; align-items: center; gap: 5px }
-.signal { width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.chat-session { display: grid; grid-template-columns: var(--glyph) minmax(0,1fr) auto; row-gap: 2px }
+.chat-session:has(.session-cue) { padding-block: var(--space-2) }
+.session-cue { grid-column: 2/-1; font: var(--meta) }
+.folded-cue { margin-left: auto; font: var(--meta) }
 .account { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); font: var(--control) }
 .initial { width: var(--target); height: var(--target); background: var(--selected); color: var(--accent); border-radius: 50% }
 .account .initial { color: var(--text); background: var(--raised); border: 1px solid var(--edge) }

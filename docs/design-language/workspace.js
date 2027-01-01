@@ -30,7 +30,7 @@
     const pins = rows(true);
     return `<section class="project-set"><button data-do="project-${index}" aria-expanded="${!closed}">
       ${glyph("next")}<span class="tile">${name[0].toUpperCase()}</span>${name}
-      ${!index && hasPatch() ? totals() : ""}</button>
+      ${projectInfo(name,!closed,task)}</button>
       ${closed ? "" : `<div class="project-sessions">
         ${pins ? `<small>Pinned</small>${pins}<small>Sessions</small>` : ""}
         ${rows(false)}</div>`}
@@ -39,8 +39,7 @@
   function projectList() {
     const title = overlay === "search" ? "Search sessions" : overlay === "inbox" ? "Review inbox" : "Projects";
     let content = projectKeys.map(project).join("");
-    if (overlay === "search") content = `<input id="search" placeholder="Project, chat or model" aria-label="Project, chat or model">
-      <div class="results">${sessions.map((_,i)=>sessionRow(i,current,task)).join("")}<p hidden>No matching sessions</p></div>`;
+    if (overlay === "search") content = sessionSearch(current,task);
     if (overlay === "inbox") content = needsOwner() ?
       `<div class="results"><small>hono-crud · #12</small>${sessionRow(0,current,task)}<p>${labels[task.stage]}</p></div>` :
       `<p>Checks are running. No pending decisions.</p>`;
@@ -142,16 +141,6 @@ function readPlace() {
     secondFile = $("#file-1")?.open ?? secondFile;
     trace = $(".activity")?.open ?? trace;
   }
-  function filter() {
-    const rows = $$(".results button");
-    const words = query.trim().toLowerCase().split(/\s+/);
-    rows.forEach((b,i) => {
-      const {project,title,model} = sessions[i];
-      const text = [project,title,model].join(" ").toLowerCase();
-      b.hidden = !words.every(word=>text.includes(word));
-    });
-    $(".results p").hidden = rows.some(b=>!b.hidden);
-  }
   function paint(focus) {
     const narrow = size==="phone" || size==="single";
     const browsing = overlay || (side ?? size==="wide");
@@ -161,7 +150,7 @@ function readPlace() {
       (replace ? "" : ((panel && (expanded || narrow) ? "" : conversation()) + (panel ? tools() : "")));
     if ($("#search")) {
       $("#search").value = query;
-      filter();
+      filterSessions(query);
     }
     const draft = $("#draft");
     const saved = draft && drafts.get(current);
@@ -228,6 +217,7 @@ function readPlace() {
     } else if (action.startsWith("session-")) {
       overlay = confirm = expanded = false;
       current = Number(action.slice(8));
+      folded.delete(sessions[current].project);
       if (size!=="wide") side = false;
       if (wasOverlay==="inbox") openPanel(hasPatch()?"Changes":"Checks");
       else {
@@ -280,7 +270,7 @@ function readPlace() {
   desktop.addEventListener("input",event=>{
     if (event.target.id==="search") {
       query = event.target.value;
-      filter();
+      filterSessions(query);
     }
   });
   document.addEventListener("keydown",event=>{

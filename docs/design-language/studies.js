@@ -17,21 +17,23 @@ function rail(s, sidebar) {
   </nav>`;
 }
 function navigation(s) {
+  const current = s.layout==="session" ? s.chat : -1;
+  const search = s.query!==null;
   const groups = projectKeys.map((project,i) => {
     const show = !s.folded.has(i);
-    const current = s.layout==="session" ? s.chat : -1;
     const sessionLinks = sessions.map((item,n) => item.project===project ? sessionRow(n,current,s.task) : "").join("");
     return `<section class="project-set">
       <button data-do="group-${i}" aria-expanded="${show}">${glyph("next")}
         <span class="tile">${project[0].toUpperCase()}</span>${project}
-        ${!i && successful(s.task)?totals():""}</button>
+        ${projectInfo(project,show,s.task)}</button>
       ${show?`<div class="project-sessions">${sessionLinks}</div>`:""}</section>`;
   }).join("");
   return `<aside class="projects" aria-label="Sessions">
-    <div class="bar"><strong>Projects</strong><span class="fill"></span>
-      ${s.sidebarOnly?button("side","close","Return to workspace"):button("groups","fold","Toggle all projects")}</div>
-    <div class="scroll tree" data-scroll="navigation">${groups}</div>
-    <button class="inbox-link" data-do="inbox">${glyph("inbox")}hono-crud · #12<span class="fill"></span>${glyph("next")}</button>
+    <div class="bar"><strong>${search?"Search sessions":"Projects"}</strong><span class="fill"></span>
+      ${search ? button("search","close","Back to projects") : button("search","search","Search by project, chat or model") +
+        (s.sidebarOnly?button("side","close","Return to workspace"):button("groups","fold","Toggle all projects"))}</div>
+    <div class="scroll tree" data-scroll="${search?"search":"navigation"}">${search?sessionSearch(current,s.task):groups}</div>
+    <button class="inbox-link" data-do="inbox">${glyph("inbox")}hono-crud · #12<span class="fill"></span><kbd>F8</kbd></button>
     <div class="account"><div><strong>Simon</strong><small>Project owner</small></div></div>
   </aside>`;
 }

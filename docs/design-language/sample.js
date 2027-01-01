@@ -33,24 +33,60 @@ function modelMark(model) {
   const src = modelMarks.get(model);
   return src ? `<img class="model-mark" data-model="${model}" src="${src}" alt="" draggable="false">` : glyph("chat");
 }
+document.addEventListener("error",event=>{
+  if (event.target.matches?.("img.model-mark")) event.target.outerHTML = glyph("chat");
+},true);
+
+// Only the delegated task gets a second line. Folding its project keeps the
+// same cue in the space normally used for the change totals.
+function taskCue(task) {
+  if (task.stage==="interrupted") return {text:"Check worker",short:"Check worker",tone:"caution"};
+  if (task.stage==="correcting") return {text:"Correcting · 1 of 1",short:"Correcting",tone:"caution"};
+  if (task.stage==="applied") return {text:"Waiting for commit",short:"To commit",tone:"muted"};
+  if (task.finding) return {text:"1 open finding",short:"1 finding",tone:"accent"};
+  return {text:"Ready to review",short:"Review",tone:"accent"};
+}
+function projectInfo(project, open, task) {
+  if (project!==sessions[0].project) return "";
+  if (open) return successful(task) ? totals() : "";
+  const cue = taskCue(task);
+  return `<span class="folded-cue ${cue.tone}" title="${cue.text}">${cue.short}</span>`;
+}
 
 function sessionRow(index, current, task, pin = true) {
   const {title,project,model,time,pinned,task:id} = sessions[index];
-  const state = id && labels[task.stage];
-  const label = [title,model || "Model unavailable",project,pinned && "Pinned",state,time].filter(Boolean).join(" · ");
-  return `<button class="session-row" data-do="session-${index}" ${current===index?'aria-current="true"':""}
+  const cue = id && taskCue(task);
+  const detail = cue && `#${id} · ${cue.text}`;
+  const label = [title,model || "Model unavailable",project,pinned && "Pinned",detail,time].filter(Boolean).join(" · ");
+  return `<button class="session-row chat-session" data-do="session-${index}" ${current===index?'aria-current="true"':""}
       title="${label}" aria-label="${label}" data-hint="${model || "Model unavailable"}">
     ${modelMark(model)}<span class="clip">${title}</span>
-    <small>${pinned && pin ? glyph("pin") : ""}
-      ${state ? `<span class="signal ${pending(task)?"accent":"caution"}"></span>` : ""}${time}</small>
+    <small>${pinned && pin ? glyph("pin") : ""}${time}</small>
+    ${cue?`<span class="session-cue ${cue.tone}">${detail}</span>`:""}
   </button>`;
+}
+function sessionSearch(current, task) {
+  const groups = projectKeys.map(name=>`<section class="project-sessions">
+    <small>${name}</small>${sessions.map((item,i)=>item.project===name ? sessionRow(i,current,task) : "").join("")}
+  </section>`).join("");
+  return `<input id="search" placeholder="Project, chat or model" aria-label="Project, chat or model">
+    <div class="results">${groups}<p hidden>No matching sessions</p></div>`;
+}
+function filterSessions(query) {
+  const words = query.trim().toLowerCase().split(/\s+/);
+  for (const [i,{project,title,model}] of sessions.entries()) {
+    const text = [project,title,model].join(" ").toLowerCase();
+    $(`.results [data-do="session-${i}"]`).hidden = !words.every(word=>text.includes(word));
+  }
+  for (const group of $$(".results section")) group.hidden = !$("button:not([hidden])",group);
+  $(".results p").hidden = !!$(".results button:not([hidden])");
 }
 function speaker(session, task) {
   const {model,task:id} = session;
   const name = task.stage==="interrupted" ? "Saved activity" : "Built-in agent";
   return `<div class="speaker">${id ? mark() : modelMark(model)}
     <strong>${id ? name : model || "Private chat"}</strong>
-    <small>${id ? `${model} · #${id}` : model ? "Private chat" : "Model unavailable"}</small></div>`;
+    <small>${id ? `${model || "Model unavailable"} · #${id}` : model ? "Private chat" : "Model unavailable"}</small></div>`;
 }
 
 function button(action, icon, label, extra = "") {

@@ -54,6 +54,10 @@
       (side ? (s.layout==="review"?reviewNav(s):navigation(s)) : "") +
       (s.sidebarOnly || s.full || !pair && s.inspecting ? "" : main(s)) +
       (s.inspecting && !s.sidebarOnly ? inspector(s) : "");
+    if ($("#search")) {
+      $("#search").value = s.query;
+      filterSessions(s.query);
+    }
     const area = $("#draft");
     if (area) {
       area.dataset.session = s.chat;
@@ -72,6 +76,7 @@
   }
   const action = name=>`[data-do="${name}"]`;
   function paneDefaults() {
+    s.query = null;
     s.tool = "Task";
     s.chat = 0;
     s.ticket = 12;
@@ -166,10 +171,16 @@
     if (!["apply","back","expand"].includes(command)) s.confirm = false;
     if (!["share","back","expand"].includes(command)) s.preview = false;
     switch (command) {
+      case "search":
+        s.query = s.query===null ? "" : null;
+        offsets.delete("search");
+        if (s.query!==null) target = "#search";
+        break;
       case "side":
+        s.query = null;
         if (s.full) s.full = false;
         s.side = !$(".projects");
-        target = s.side ? ".projects button" : action("side");
+        target = s.side ? ".projects .bar button:last-child" : action("side");
         break;
       case "group":
         s.folded.has(index) ? s.folded.delete(index) : s.folded.add(index);
@@ -178,6 +189,7 @@
         s.folded = s.folded.size===projectKeys.length ? new Set() : new Set(projectKeys.map((_,i)=>i));
         break;
       case "session":
+        s.folded.delete(projectKeys.indexOf(sessions[index].project));
         if (s.layout!=="session") {
           linkedSession = index;
           location.hash = "session";
@@ -244,6 +256,7 @@
         say(s.viewed.size+" of 2 files viewed");
         break;
       case "inbox":
+        s.query = null;
         panel("Task");
         target = s.task.stage==="passed" ? action("confirm") : ".result";
         break;
@@ -279,6 +292,11 @@
     if (next[0]!==s.wide) s.side = null;
     render(!desk.contains(el) ? "" : el.id ? "#"+el.id : action(el.dataset.do));
   }
+  desk.addEventListener("input",e=>{
+    if (e.target.id!=="search") return;
+    s.query = e.target.value;
+    filterSessions(s.query);
+  });
   desk.addEventListener("click",e=>{
     const control = e.target.closest("[data-do]");
     if (!control) return;
@@ -290,7 +308,9 @@
     let name;
     const selected = e.target.closest('[role="tab"]');
     if (e.key==="F8") name = "inbox";
-    if (e.key==="Escape" && (desk.contains(e.target) || document.activeElement===document.body)) name = "back";
+    if (e.key==="Escape" && (desk.contains(e.target) || document.activeElement===document.body)) {
+      name = $("#search") && e.target.closest(".projects") ? "search" : "back";
+    }
     if (selected) {
       const group = $$('[role="tab"]',selected.parentNode);
       const n = group.length, i = group.indexOf(selected);
