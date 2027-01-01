@@ -34,6 +34,23 @@ clipboard transfer, model request, file edit, Git operation or invitation occurs
 Use the [earlier interactive studies](../compare.html) to test keeping a
 draft while switching layouts.
 
+## Model picker and files
+
+- **13 · [Model and effort](../screens.html#models)** opens above the draft.
+  Search, star a model or expand **Legacy models**. From the search field,
+  **Tab** cycles providers and favorites. Use **↑** and **↓** to highlight a
+  model, **Enter** to select it and **Esc** to close. With the search cleared,
+  **←** and **→** adjust effort. Each side of a [comparison](../screens.html#pair)
+  has its own picker.
+- Open the [reasoning menu](../screens.html?theme=dark&reasoning=1#models)
+  or select **Low** in the picker. At **360 px**, the choices replace the
+  list until you select a level or go back. [View the wide layout](picker.png).
+  Model names, effort levels and modes are examples for design review.
+- **42 · [File explorer](../screens.html#files)** shows the same file-type
+  icons in the tree and editor tabs. Look for the JavaScript mark beside
+  `app.js` in [Quick open](../screens.html#quick), [search results](../screens.html#code-search)
+  and [changes](../screens.html#changes). [View the explorer](files.png).
+
 ## What to look for
 
 1. **Is the app listening?** Compare [a prompt in an empty folder](../screens.html#sandbox-send)
