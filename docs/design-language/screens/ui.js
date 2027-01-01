@@ -66,11 +66,13 @@ const currentReason = {
   chat:"Exploring",receipt:"Preparing project",blocked:"Check attachment",stream:"Reading tests",retry:"Reply interrupted",saved:"Brief saved",
   brief:"Draft brief",plan:"Plan review",delegate:"Awaiting approval",approved:"Approved",
   active:"Running checks",stop:"Running checks",failed:"Correcting · 1 of 1",paused:"Needs your decision",
-  unavailable:"Checks unavailable",private:"Ready to review",share:"Ready to share",interrupted:"Check worker",
+  unavailable:"Checks unavailable",private:"Ready to review","integrate-private":"Private review",share:"Ready to share",interrupted:"Check worker",
   applied:"Waiting for commit",commit:"Waiting for commit",verify:"Verify commit",done:"Integrated",moved:"Target changed"
 };
 function sidebar(active,session,person) {
   const labels = ["session","chat","context","side","split","compare","history"];
+  const sandbox = ["empty","sandbox-send","sandbox-brief"].includes(active)?
+    `<details open><summary>${glyph("down")}${projectMark("S")}<strong>sandbox</strong></summary>${to(active,glyph("chat")+by("clip",active==="sandbox-send"?"Hono backend":"New chat")+meta("now"),"thread chosen")}</details>`:"";
   const blocks = projectKeys.map((key,i)=>{
     const code=["H","O","R"][i];
     const reason = currentReason[active] || "1 open finding";
@@ -83,7 +85,7 @@ function sidebar(active,session,person) {
     ${bar(to("projects","<b>Projects</b>"),actions(ic("search","search","Search workspace"),ic("attach","plus","Add project")))}
     <div class="scroll">
     ${to("new",glyph("plus")+"New chat"+meta("Ctrl N"),"new-chat")}
-    ${blocks}
+    ${sandbox}${blocks}
     <div class="loose">${meta("Chats")}${to("plain",modelMark("ChatGPT")+by("clip","How the JVM works")+meta("4h"),"thread"+(active==="plain"?" chosen":""))}</div></div>
     ${to("inbox",glyph("inbox")+"Review inbox"+meta("F8"),"return")}
     ${to("settings",avatar(person[0])+by("label","<b>"+person+"</b>"+meta(person==="Maya"?"Reviewer":"Project owner"))+glyph("gear"),"identity")}

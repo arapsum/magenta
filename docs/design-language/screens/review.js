@@ -48,6 +48,12 @@ group("Checks and recovery","passed",[
     taskTabs("checks")+taskTitle(tag("passed","Ready to review","positive"))+latest()+
     stack(sectionTitle("First run",act("failed","See failure","eye")),reportCard(false)),
     {rail:"changes",bottom:footer(act("unavailable","Missing evidence"),cta("private","Review privately","lock"))})],
+  ["record","Record a manual check","Keep an owner-entered result distinct from isolated runner evidence.",()=>pageView("record","Submitted build",
+    titleBlock("Record a test result","Direct work · task/12-limit · f31b20d")+
+    field("Command","npm test")+choice("Outcome",["Passed","Failed","Unavailable"])+
+    field("Observations","3 tests passed in the separate checkout.","Recorded by Simon for this commit.",true)+
+    notice("eye","Owner-entered result","This records your observation. It cannot replace the required checks for a managed attempt."),
+    {rail:"board",cls:"reading",bottom:footer(act("queue","Cancel"),cta("queue","Record result","check"))})],
   ["private","Private result","Choose whether to share a review excerpt before integration.",()=>chatPage("private",readyReply(),{side:taskPane(false)})],
   ["interrupted","Interrupted work","Identify the last saved step and check for a live writer first.",()=>pageView("interrupted","Recovery",
     taskTitle(tag("pause","Worker status unknown","caution"))+notice("pause","Check the worker before retrying","Magenta closed while the checks were running. The checkout may still have a writer. No automatic restart was attempted.","warn")+
@@ -87,6 +93,9 @@ group("Changes and Git","changes",[
     stack(sectionTitle("main"),listOf(item("files","branch","Add task routes and seed tests","Simon · Yesterday",meta("61ad804")),item("markdown","branch","Document the API","Simon · Monday",meta("17f0ec4"))),
     actions(act("changes","Compare branches","changes"))),{rail:"changes"})],
   ["integrate","Owner approval","Review the exact candidate and unresolved finding before local apply.",()=>inspector("integrate",decisionContents(),footer(act("saved","Request changes"),cta("applied","Approve and apply","merge")),true)],
+  ["integrate-private","Approve privately","Review a private change without publishing it to a room.",()=>inspector("integrate-private",
+    taskTitle(tag("lock","Private","muted"))+commitPath()+latest()+notice("merge","Apply both files to main?","The target is clean at 61ad804. No revision has been published. A separate local commit will still be required."),
+    footer(act("private","Go back"),cta("applied","Approve and apply","merge")))],
   ["moved","Target changed","Preserve local work and require fresh evidence on the new base.",()=>inspector("moved",taskTitle(tag("lock","Apply blocked","caution"))+
     notice("branch","main moved after review","The checks cover an older base. No files have been changed.","warn")+
     listOf(item("log","clock","Reviewed base","61ad804"),item("log","branch","Current main","2b40c1d"),item("checks","passed","Previous report","f31b20d · No longer eligible")),

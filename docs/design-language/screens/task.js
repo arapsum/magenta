@@ -83,7 +83,7 @@ group("Tasks and builds","board",[
       item("claim","branch","01 · Implement the limit","Ready to claim · main at 61ad804",tag("play","Ready","accent")),
       item("dependencies","lock","02 · Update API examples","Requires verified integration of 01",tag("lock","Blocked","caution"))))+
     notice("branch","Separate checkout per claim","A second agent can take an independent item. Only one writer can hold each claim."),
-    {rail:"board",tools:act("worktrees","Worktrees","branch")})],
+    {rail:"board",tools:actions(ic("record","passed","Record a manual check"),act("worktrees","Worktrees","branch"))})],
   ["dependencies","Edit prerequisites","Explain a dependency cycle before saving the item.",()=>pageView("dependencies","Build queue",
     titleBlock("Edit work item 01")+field("Title","Implement the limit")+field("Result","Endpoint and regression tests pass.")+
     stack(sectionTitle("Prerequisites"),tick("02 · Update API examples"),notice("error","This would create a cycle","Item 02 already needs 01. Remove 02 to save this item.","bad")),

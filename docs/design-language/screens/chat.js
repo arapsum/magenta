@@ -23,7 +23,7 @@ function chatPage(id,body,opts={}) {
   return workspace(id,dialogue(opts.name||"Limit task results",body,opts),{rail:"session",session:opts.project===false?-1:0,...opts});
 }
 const requestView = () => me(taskPrompt)+answer(`<p>Right now, <code>GET /tasks</code> returns every task in insertion order. The existing test covers the default response.</p>
-  <p>I’d keep that test and add two more cases.</p>${checks("proposal")}${actions(cta("brief","Create task","brief"),act("compare","Compare answers","split"))}`);
+  <p>I’d keep that test and add two more cases.</p>${checks("proposal")}${actions(cta("brief","Create task","brief"),act("pair","Compare answers","split"))}`);
 function readyReply() {
   return me(taskPrompt)+`<div class="answer">${to("activity",glyph("next")+"Worked for 1m 42s · 2 files","status muted")}
     ${speakerLine("","Built-in agent","ChatGPT · #12")}
@@ -42,7 +42,7 @@ function taskPane(shared=true) {
     stack(sectionTitle("Runner checks",meta("f31b20d")), checks(),to("failed",tag("clock","Passed after one correction")+" "+glyph("next"),"status muted"))+
     stack(sectionTitle("Review",meta(shared?"Shared excerpt only":"Private")),
       shared?finding():notice("lock","Only you can see this result","Share a revision to ask a teammate for feedback."))),
-    footer(shared?tag("chat","1 open finding"):act("share","Share revision","share"),cta("integrate","Review and apply","arrow")),"dock");
+    footer(shared?tag("chat","1 open finding"):act("share","Share revision","share"),cta(shared?"integrate":"integrate-private","Review and apply","arrow")),"dock");
 }
 const jvm = () => me("How does the JVM work?")+answer(`<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>
   <div class="flow">${["Source","Bytecode","Machine code"].join(glyph("arrow"))}</div>
@@ -57,7 +57,7 @@ function home() {
       ${listOf(item("session",modelMark("ChatGPT"),"Limit task results","hono-crud · #12",tag("chat","1 open finding","accent")),
         item("split",modelMark("Claude"),"Fix sign-in redirect","orbit-web",meta("8m")))}</div>`,"dialogue");
 }
-const chatTabs = selected=>tabs(selected,[["plain","JVM"],["session","Limit task results"],["new","New chat","plus"]]);
+const chatTabs = selected=>tabs(selected,[["plain",modelMark("ChatGPT")+"JVM"],["session",modelMark("ChatGPT")+"Limit task results"],["new","New chat","chat"]]);
 const choice = (title,labels,index=0) => `<label class="field">${title}<select>${labels.map((l,i)=>`<option ${i===index?"selected":""}>${l}</option>`).join("")}</select></label>`;
 const modelChoice = (name="ChatGPT",model="GPT-6.3",effort=2) => stack(
   strip(speakerLine(name,name,model),tag("passed","Connected","positive")),
@@ -75,7 +75,7 @@ const comparePane=(model,code,reply,n)=>pane(bar(speakerLine(model,model,code),i
   footer(tag("passed","Complete","positive"),act("chat","Use in draft","quote")));
 group("Conversations","chat",[
   ["new","New chat","Start with a question, a folder or an installed agent.",()=>workspace("new",home(),{rail:"session"})],
-  ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(),{project:false,name:"How the JVM works",send:"plain",tools:actions(ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
+  ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(),{project:false,name:"How the JVM works",send:"plain",head:chatTabs("plain"),tools:actions(ic("slash","terminal","Typed commands"),ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
   ["chat","Project conversation","Turn a suggestion into a task without starting work.",()=>chatPage("chat",requestView(),{tools:actions(act("brief","Create task","brief"),ic("board","board","Board"),ic("files","context","Files"))})],
   ["session","Result and task","Reopen the exact task, check report and finding from the session.",()=>chatPage("session",readyReply(),{side:taskPane(),placeholder:"Draft a private follow-up…"})],
   ["receipt","Prompt received","Acknowledge Enter locally, before the project or provider is ready.",()=>chatPage("receipt",me(taskPrompt)+
@@ -99,13 +99,18 @@ group("Conversations","chat",[
   ["tabs","Open tabs","Find a conversation, jump to a task or reopen a closed tab.",()=>chatPage("tabs",jvm(),{name:"How the JVM works",project:false,side:dock("Open tabs",
     searchBox("","Filter tabs")+stack(sectionTitle("Open",meta("3 tabs")),listOf(item("plain",modelMark("ChatGPT"),"How the JVM works","No project",meta("Current")),
       item("session",modelMark("ChatGPT"),"Limit task results","hono-crud · #12"),item("new","chat","New chat","Unsent draft")))+
-    stack(sectionTitle("Recently closed"),item("split","branch","Cursor pagination","hono-crud",glyph("retry"))),footer(meta("Ctrl Tab"),act("new","New chat","plus")),"plain")})],
+    stack(sectionTitle("Recently closed"),item("split","branch","Cursor pagination","hono-crud",glyph("retry"))),footer(act("activity-view","Activity view","list"),act("new","New chat","plus")),"plain")})],
   ["models","Model and effort","See the provider and choose a supported effort before sending.",()=>chatPage("models",requestView(),{side:dock("Choose model",
     searchBox("","Search models")+stack(modelChoice(),listOf(item("models","check","GPT-6.3","Current model",meta("High"),"chosen"),
       item("models",modelMark("ChatGPT"),"GPT-6.1","ChatGPT"),item("models",modelMark("Claude"),"Sonnet","Anthropic"),item("models",modelMark("DeepSeek"),"DeepSeek Chat","DeepSeek")))+
-    act("compare","Compare two answers","split"),footer(act("providers","Providers","gear"),cta("chat","Use model")),"chat")})],
+    act("pair","Compare two answers","split"),footer(act("providers","Providers","gear"),cta("chat","Use model")),"chat")})],
+  ["pair","Set up comparison","Inspect the shared question and choose independent effort for each answer.",()=>pageView("pair","Compare models",
+    field("Question",taskPrompt,"Only this text goes to each provider. No project files, tools or history.",true)+
+    `<div class="columns">${panel(modelChoice())}${panel(modelChoice("Claude","Sonnet",0))}</div>`+
+    notice("eye","Two separate requests","Each provider handles its own request. You can stop either answer separately."),
+    {project:"",rail:"session",bottom:footer(act("chat","Cancel"),cta("compare","Compare answers","split"))})],
   ["compare","Compare answers","Review the question once and set effort independently for each model.",()=>workspace("compare",pane(
-    bar(crumb("Compare models",""),act("chat","Edit question","edit")),
+    bar(crumb("Compare models",""),act("pair","Edit question","edit")),
     stack(panel(stack(tag("lock","Only this question goes to both providers","muted"),"<p>"+taskPrompt+"</p>")),
     `<div class="twins comparison">${comparePane("ChatGPT","GPT-6.3","Slice the result",2)}${comparePane("Claude","Sonnet","Stop at the limit",0)}</div>`)),
     {wide:true,rail:"session"})],
@@ -113,6 +118,13 @@ group("Conversations","chat",[
     listOf(item("","clock","First output","After sending",meta("1.8s")),item("","passed","Completed","Total generation",meta("14s")),
     item("","list","Tokens","Input · Output",meta("1,204 · 362")),item("context","folder","hono-crud","1 excerpt · Instructions on"))+
     act("activity","View activity","list"),"","chat")})],
+  ["slash","Typed commands","Show the model’s commands and explain when a folder is required.",()=>chatPage("slash",
+    jvm(),{project:false,head:chatTabs("plain"),name:"How the JVM works",draft:"/",extra:listOf(
+    item("plain","chat","/explain","Explain text or an image",meta("Tab"),"chosen"),item("attach","brief","/plan","Attach a project to continue"),item("attach","changes","/review","Review current changes · Project required"))})],
+  ["activity-view","Activity display","Choose how much tool detail to show for this tab.",()=>chatPage("activity-view",readyReply(),{side:dock("Activity view",
+    titleBlock("Limit task results","Only this conversation tab will change.")+listOf(item("session","check","Standard","Fold completed steps.","","chosen"),
+    item("session","eye","Quiet","Hide successful steps after the final reply."),item("activity","list","Expanded","Show completed timelines."))+
+    notice("inbox","Requests stay visible","Live work, failed steps and pending decisions remain accessible in every view."))})],
   ["find","Find in chat","Follow a matching passage without losing the conversation.",()=>chatPage("find",me(taskPrompt)+answer("<p>Use <mark>limit</mark> to cap the response. Leave it out to return the whole list.</p>")+me("Should we allow a negative limit?")+
     answer("<p>Reject negative values and zero. They can share the same 400 response.</p>"),{head:strip(searchBox("limit","Find in conversation"),actions(meta("2 of 3"),ic("chat","up","Previous match"),ic("chat","down","Next match"),ic("chat","close","Close find")))})]
 ]);

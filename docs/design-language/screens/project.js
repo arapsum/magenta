@@ -37,12 +37,31 @@ group("Projects and files","folder",[
   ["projects","Projects","Identify the folder and branch before switching projects.",()=>pageView("projects","Workspace",
     titleBlock("Projects","Local folders on this device")+searchBox("","Filter by name or path")+folderList()+
     stack(sectionTitle("Recently opened"),listOf(item("session",modelMark("ChatGPT"),"Limit task results","hono-crud · 2 minutes ago"),item("worktrees","branch","hono-crud-12","Separate checkout · 5 minutes ago"))),
-    {project:"",tools:cta("attach","Add project","plus")})],
+    {project:"",tools:actions(ic("organize","gear","Organize projects"),cta("attach","Add project","plus"))})],
+  ["organize","Organize projects","Pin, group or hide a project without touching its files.",()=>pageView("organize","Manage projects",
+    stack(sectionTitle("Pinned"),listOf(item("project",projectMark(),"hono-crud","~/code/hono-crud",glyph("pin"),"chosen")))+
+    stack(sectionTitle("Studio",tag("clock","1 running","accent")),listOf(item("project",projectMark("O"),"orbit-web","~/work/orbit-web"),item("project",projectMark("R"),"relay","~/code/relay")))+
+    stack(sectionTitle("Hidden projects"),item("projects","folder","sandbox","~/code/sandbox",by("accent","Restore"))),
+    {rail:"projects",project:"",side:dock("Project preferences",field("Display name","hono-crud","~/code/hono-crud")+
+    choice("Group",["None","Studio","New group…"])+choice("Colour",["Blue","Green","Amber"])+tick("Pin above recent projects")+
+    listOf(item("projects","eye","Hide from sidebar","Keep tasks and bookmarks"),item("forget","close","Forget project","Remove local shortcut and preferences")),
+    footer(act("projects","Cancel"),cta("projects","Save changes")),"projects")})],
+  ["forget","Forget a project","Explain the effect on bookmarks and saved work before removing a shortcut.",()=>pageView("forget","Projects",
+    titleBlock("Forget hono-crud?","~/code/hono-crud")+notice("folder","The folder stays on disk","This removes the local shortcut, project preferences and file bookmarks. Conversations, branches, worktrees and tasks stay in place.","warn")+
+    actions(act("organize","Keep project"),act("projects","Forget project","","danger")),{rail:"projects",project:"",cls:"reading"})],
   ["attach","Attach or switch folder","Keep the draft while changing context for the next turn.",()=>chatPage("attach",jvm(),{project:false,name:"How the JVM works",draft:"How are requests handled here?",side:attachPanel()})],
   ["empty","Empty folder","Allow an immediate question or brief and explain the Git prerequisite.",()=>chatPage("empty",
     stack(titleBlock("Start in sandbox","~/code/sandbox · No files yet"),notice("folder","You can start here","Ask for a scaffold or save a brief. Delegating to a separate checkout needs a Git repository with a first commit."),
-      actions(act("brief","Draft a task","brief"),act("attach","Change folder","folder"))),
-    {name:"New chat",folder:"sandbox",draft:"Create a Hono backend that demonstrates CRUD.",tools:tag("folder","sandbox")})],
+      actions(act("sandbox-brief","Draft a task","brief"),act("attach","Change folder","folder"))),
+    {name:"New chat",session:-1,folder:"sandbox",send:"sandbox-send",draft:"Create a Hono backend that demonstrates CRUD.",tools:tag("folder","sandbox")})],
+  ["sandbox-send","Send in an empty folder","Acknowledge the scaffold request with the selected folder and Stop visible.",()=>chatPage("sandbox-send",
+    me("Create a Hono backend that demonstrates CRUD.")+stack(strip(tag("clock","Preparing project · sandbox","accent"),meta("Local · Waiting to send")),
+    notice("folder","Checking the empty folder","No existing files are required to start this request.")),
+    {name:"Hono backend",session:-1,folder:"sandbox",busy:true,stop:"empty",placeholder:"Preparing your request…",tools:tag("folder","sandbox")})],
+  ["sandbox-brief","Brief without Git","Save a useful brief even when a separate checkout is unavailable.",()=>pageView("sandbox-brief","New task",
+    field("Goal","Create a Hono backend that demonstrates CRUD.","",true)+field("Check","Create a task and read it back.")+
+    notice("branch","Delegation needs an initial commit","This folder has no Git repository. Save the brief now or keep working in the conversation.","warn"),
+    {project:"sandbox",rail:"board",cls:"reading",bottom:footer(act("empty","Cancel"),cta("empty","Save brief","check"))})],
   ["project","Project overview","Return to active work, local files and the review room.",()=>pageView("project","Overview",projectTabs("project")+
     strip(titleBlock("hono-crud","~/code/hono-crud"),act("worktrees","main","branch"))+
     stack(sectionTitle("Needs your attention",to("inbox","Review inbox →","accent")),listOf(item("integrate","changes","Limit task results","#12 · 3 checks passed · 1 open finding",totals()),item("question","chat","Define the empty response","Built-in agent · Waiting for your answer")))+

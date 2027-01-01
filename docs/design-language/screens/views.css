@@ -234,3 +234,8 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
   .settings-menu nav a { flex: none; padding: 7px 9px }
   .small-settings { display: flex }
 }
+
+.dialogue>.scroll>.tabs { padding: 6px 12px; background: var(--chrome); border-bottom: 1px solid var(--line) }
+.dialogue>.scroll>.tabs .model-mark { width: 14px; height: 14px }
+.compose>.rows { margin-bottom: 12px }
+.compose>.rows .item { padding: 8px 10px }
