@@ -274,12 +274,13 @@ const modelPicker = (() => {
       }
       if((key==="ArrowLeft"||key==="ArrowRight") && !(e.target===search && search.value)) {
         e.preventDefault();
-        if(index>=0) s.model=catalog[e.target.dataset.id];
-        s.level=Math.max(0,Math.min(s.model.efforts.length-1,s.level+(key==="ArrowRight"?1:-1)));
+        // Browsing a row leaves the composer's model selected until activation.
+        const level=s.level+(key==="ArrowRight"?1:-1);
+        if(level<0 || level>=s.model.efforts.length) return;
+        s.level=level;
         commit();
-        refresh();
         updateControls();
-        focus($('[data-id][aria-pressed="true"]',results)||search);
+        if(!e.target.isConnected) focus($(`[data-tool="${e.target.dataset.tool}"]`,box));
       }
     };
     const listen=(event,fn)=>document.addEventListener(event,fn,{capture:true,signal:events.signal});
