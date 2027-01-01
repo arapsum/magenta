@@ -1,0 +1,75 @@
+/* The selector opens above the active draft and stays within the workspace. */
+.app { position: relative }
+.model-control { position: relative; max-width: 100%; text-align: left }
+.model-trigger { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 9px; min-height: var(--target); background: var(--chrome); border-radius: 20px; color: var(--ink); font: var(--control); font-weight: 570 }
+.model-trigger .muted { font: var(--meta) }
+.model-trigger svg { width: 13px; height: 13px; color: var(--muted) }
+.model-trigger:hover,.model-trigger[aria-expanded=true] { background: var(--hover) }
+.model-trigger[aria-expanded=true] { box-shadow: 0 0 0 1px var(--edge) }
+.compose-tools>.actions { margin-left: auto }
+.model-control>.picker { left: 0; bottom: calc(100% + 6px) }
+.picker { position: absolute; z-index: 4; width: 304px; font: var(--control); color: var(--text); text-align: left }
+.app>.picker { max-width: calc(100% - 12px); max-height: calc(100% - 12px); display: flex }
+.picker-main,.picker-sub { border-radius: 12px; border: 1px solid var(--edge); box-shadow: var(--shadow),var(--lift); background: var(--raised) }
+.picker-main { display: flex; flex-direction: column; width: 100%; overflow: hidden }
+.picker button,.picker a { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); min-height: var(--target); border-radius: 6px }
+.picker button:hover:not(:disabled),.picker a:hover { color: var(--ink); background: var(--hover) }
+.picker button[aria-pressed=true],.picker button[aria-expanded=true] { color: var(--ink) }
+.picker svg,.picker img { width: 15px; height: 15px }
+.picker-providers,.picker-search,.picker-options,.picker-keys { display: flex; align-items: center; flex: none }
+.picker-providers,.picker-search { padding: 4px 6px; border-bottom: 1px solid var(--line) }
+.picker-providers { gap: 2px; background: var(--surface) }
+.picker-providers button,.picker-providers a { position: relative; width: 32px; height: 31px }
+.picker-providers img { width: 17px; height: 17px }
+.picker-providers [aria-pressed=true]::after { content: ""; position: absolute; bottom: -4px; width: 20px; height: 2px; border-radius: 1px; background: var(--accent) }
+.picker-providers [data-tool="Favorites"] svg { fill: currentColor; stroke-width: 0 }
+.picker .add-provider { margin-left: auto }
+.picker-search { gap: 6px; padding-left: 11px; color: var(--muted) }
+.picker-search:focus-within { box-shadow: inset 0 -1px var(--focus) }
+.picker-search input { flex: 1; outline: none; color: var(--ink); padding-block: 4px }
+.picker-search button,.model-row [data-star] { width: var(--target); flex: none }
+.picker-results { min-height: 0; height: 216px; padding: 4px; display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain }
+.model-row { display: flex; align-items: center; min-height: 33px; border-radius: 6px; padding-right: 5px; flex: none }
+.model-row.active { background: var(--selected); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 16%,transparent) }
+.model-row:not(.active):hover { background: var(--hover) }
+.picker .model-row [data-id] { flex: 1; padding: 6px 8px; font-weight: 570; justify-content: flex-start; color: var(--ink) }
+.picker .model-row [data-id]:hover { background: none }
+.model-row small { margin-left: auto; text-transform: uppercase; font-size: 11px; letter-spacing: .02em }
+.model-row [data-star] svg { width: 14px; height: 14px }
+.model-row [data-star][aria-pressed=true] svg { fill: var(--caution); color: var(--caution) }
+.picker [data-tool="legacy"] { justify-content: flex-start; margin-top: auto; padding: 0 7px; font: var(--meta); min-height: 29px }
+.picker [data-tool="legacy"] svg { width: 12px }
+.picker .count { font-size: 11px; border-radius: 12px; background: var(--hover); padding: 1px 6px }
+.picker-empty { margin: auto; text-align: center; color: var(--muted) }
+.picker-controls { flex: none }
+.picker .picker-mode { width: 100%; border-block: 1px solid var(--line); border-radius: 0; min-height: 39px; padding: 6px 10px; font: var(--meta) }
+.picker-mode b { margin-left: auto; font-weight: 560 }
+.picker-mode svg:first-child { color: var(--caution); fill: currentColor; stroke: none }
+.picker-mode svg:last-child { width: 12px }
+.picker-options { padding: 4px; gap: 3px }
+.picker-options button { flex: 1; min-height: 31px; font: var(--meta) }
+.picker-options [data-tool="reasoning"]:enabled { color: var(--ink) }
+.picker-options button[aria-expanded=true],.picker-options button[aria-pressed=true] { background: var(--selected); color: var(--accent) }
+.picker-options button:disabled { background: none }
+.picker-keys { padding: 6px 9px; justify-content: space-between; color: var(--muted); font: var(--meta); font-size: 11px; border-top: 1px solid var(--line); background: var(--surface) }
+.picker-keys kbd { text-transform: uppercase; font-size: inherit; color: var(--ink); font-weight: 600 }
+.picker-sub { position: absolute; width: 228px; overflow-y: auto; overscroll-behavior: contain; padding: 5px }
+.picker-sub>div { display: flex; gap: 4px; align-items: center; padding: 6px 9px 3px; font: var(--meta); font-size: 11px; font-weight: 650; text-transform: uppercase; color: var(--muted); letter-spacing: .08em }
+.picker-sub [data-tool="back"] { display: none; width: var(--target) }
+.picker-sub [data-option] { color: var(--ink); justify-content: space-between; padding: 7px 9px; width: 100% }
+.picker-sub [aria-pressed=true] svg { color: var(--accent) }
+.picker.nested .picker-main { visibility: hidden }
+.picker.nested .picker-sub { inset: auto 0 0 !important; width: 100%; max-height: 100% }
+.picker.nested [data-tool="back"] { display: flex }
+.picker.nested .picker-sub>div { padding: 1px 0 4px }
+@container screen (max-width: 559px) {
+  .picker-keys { display: none }
+  .picker-results { height: 188px }
+  .picker-options button,.model-row,.picker-sub [data-option] { min-height: 36px }
+}
+@container pane (max-width: 420px) {
+  .compose .model-control { flex: 1; min-width: 95px }
+  .compose .model-trigger { gap: 4px; padding-inline: 6px; font: var(--meta) }
+  .compose-tools { gap: 2px }
+  .compose-tools .actions { gap: 1px }
+}

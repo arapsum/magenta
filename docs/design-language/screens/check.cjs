@@ -53,6 +53,11 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages.at(-1),end,name);
 }
 const screen=id=>scenes.get(id).view();
+const picker=screen("models");
+assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
+assert.match(picker,/6\.2 Sol · Low/);
+assert.equal((picker.match(/data-star=/g)||[]).length,4,"Current model shortcuts");
+assert.equal((screen("pair").match(/class="model-trigger"/g)||[]).length,2,"Separate comparison pickers");
 for (const id of ["receipt","sandbox-send"]) {
   assert(screen(id).includes("Waiting to send") && screen(id).includes("Stop"));
 }

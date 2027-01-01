@@ -98,9 +98,11 @@ function browse(scene) {
   $("#detail").textContent = scene.description;
   review.innerHTML=`<div class="app" tabindex="-1" role="region" aria-label="${scene.label}">${scene.view()}</div>`;
   $(".app").focus({preventScroll:true});
+  modelPicker.mount();
   $(".settings-menu .current")?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function route() {
+  modelPicker.close(false);
   if(location.hash==="#print") {
     selected=null;
     fit.disconnect();
