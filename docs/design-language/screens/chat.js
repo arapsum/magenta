@@ -23,7 +23,7 @@ function chatPage(id,body,opts={}) {
   return workspace(id,dialogue(opts.name||"Limit task results",body,opts),{rail:"session",session:opts.project===false?-1:0,...opts});
 }
 const requestView = () => me(taskPrompt)+answer(`<p>Right now, <code>GET /tasks</code> returns every task in insertion order. The existing test covers the default response.</p>
-  <p>I’d keep that test and add two more cases.</p>${checks()}${actions(cta("brief","Create task","brief"),act("compare","Compare answers","split"))}`);
+  <p>I’d keep that test and add two more cases.</p>${checks("proposal")}${actions(cta("brief","Create task","brief"),act("compare","Compare answers","split"))}`);
 function readyReply() {
   return me(taskPrompt)+`<div class="answer">${to("activity",glyph("next")+"Worked for 1m 42s · 2 files","status muted")}
     ${speakerLine("","Built-in agent","ChatGPT · #12")}

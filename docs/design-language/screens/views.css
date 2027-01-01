@@ -113,3 +113,49 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
   .code-lines>div>span { width: 30px; margin-right: 9px }
   td,th { padding: 8px 5px; font-size: 12px }
 }
+
+/* Task delivery */
+.board-main { display: grid; gap: 18px; grid-template-rows: auto 1fr; padding: 18px; min-height: 100%; background: radial-gradient(ellipse at bottom right,var(--sea),transparent 72%),var(--surface) }
+.board-main>.strip .search { flex: 1; max-width: 390px; min-width: 150px }
+.board { display: grid; grid-template-columns: repeat(4,minmax(188px,1fr)); gap: 10px; overflow-x: auto; padding-bottom: 8px }
+.dock .board-main { padding: 12px }
+.dock .board { grid-template-columns: repeat(4,minmax(192px,46%)) }
+.board section { border: 1px solid var(--line); padding: 9px; border-radius: 12px; background: color-mix(in srgb,var(--sky) 44%,transparent) }
+.lane-head { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: 0 4px 8px; color: var(--muted) }
+.lane-head a { margin-left: auto }
+.board section:nth-child(2) .lane-head { color: var(--accent) }
+.board section:nth-child(3) .lane-head { color: var(--caution) }
+.board section:nth-child(4) .lane-head { color: var(--positive) }
+.ticket { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--lift) }
+.ticket:hover { border-color: var(--boundary) }
+.ticket.pick { border-color: var(--focus) }
+.ticket b { font: var(--row); font-weight: 620 }
+.ticket .label { gap: 6px }
+.ticket>div:last-child { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 23px }
+.ticket .avatar { width: 22px; height: 22px }
+.as-list { display: block }
+.as-list section { margin-bottom: 16px; background: none; border: none; padding: 0 }
+.as-list .ticket { flex-direction: row; align-items: center; gap: 16px; padding: 10px 16px; box-shadow: none; margin-bottom: 4px }
+.suggestions { display: grid; gap: 10px }
+.suggestions .stack { gap: 5px; border-bottom: 1px solid var(--line); padding-bottom: 12px }
+.suggestions .stack>div:last-child { display: grid; gap: 6px; grid-template-columns: 1.45fr 1fr }
+.suggestions label { font: var(--meta) }
+.suggestions input { padding: 7px; font: var(--code); font-size: 12px }
+.steps { list-style: none; padding: 0; margin: 0; font: var(--control) }
+.steps li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; position: relative }
+.steps li:not(:last-child):before { content: ""; position: absolute; border-left: 1px solid var(--line); top: 33px; bottom: -4px; left: 7px }
+.steps svg { color: var(--positive) }
+.steps li.now svg { color: var(--accent) }
+.steps .now~li svg { color: var(--muted) }
+@container pane (max-width: 560px) {
+  .board-main { padding: 10px; gap: 10px }
+  .board:not(.as-list) { grid-template-columns: repeat(4, minmax(212px,76%)) }
+  .as-list .ticket { flex-wrap: wrap; gap: 8px }
+  .as-list .ticket .label { min-width: 150px }
+}
+
+.dock .field textarea { min-height: 60px; height: 64px }
+.dock .paper:has(.suggestions) { gap: 12px; padding-block: 14px }
+.suggestions input { height: 32px }
+.suggestions .stack { padding-bottom: 7px }
+.suggestions { gap: 6px }

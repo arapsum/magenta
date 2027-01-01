@@ -63,6 +63,7 @@ const pane = (top,body,bottom="",cls="") => `<section class="pane ${cls}">${top}
 const heading = (title,back="session") => bar(`<b>${title}</b>`,ic(back,"close","Close panel"));
 const dock = (title,body,bottom="",back="session") => pane(heading(title,back),paper(body),bottom,"dock");
 const currentReason = {
+  chat:"Exploring",receipt:"Preparing project",blocked:"Check attachment",stream:"Reading tests",retry:"Reply interrupted",saved:"Brief saved",
   brief:"Draft brief",plan:"Plan review",delegate:"Awaiting approval",approved:"Approved",
   active:"Running checks",stop:"Running checks",failed:"Correcting · 1 of 1",paused:"Needs your decision",
   unavailable:"Checks unavailable",private:"Ready to review",share:"Ready to share",interrupted:"Check worker",
@@ -113,8 +114,8 @@ const checkRows = [
 ];
 function checks(state="pass") {
   return `<div class="checks">${checkRows.map(([query,answer],i)=>{
-    const bad=state==="fail" && i===2, unknown=state==="missing";
-    return strip(tag(unknown?"pause":bad?"error":"passed","<code>"+query+"</code>",unknown?"muted":bad?"negative":"positive"),
+    const proposed=state==="proposal", bad=state==="fail" && i===2, unknown=state==="missing";
+    return strip(tag(proposed?"dot":unknown?"pause":bad?"error":"passed","<code>"+query+"</code>",unknown||proposed?"muted":bad?"negative":"positive"),
       by("outcome",unknown?"Unavailable":bad?"200 · a, b, c":answer));
   }).join("")}</div>`;
 }
