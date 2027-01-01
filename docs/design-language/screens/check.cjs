@@ -72,6 +72,11 @@ for(const [agent,name,path,transport,args] of [
   }
 }
 assert(screen("agents").includes('href="#trust/omp/checkout"'));
+assert.match(screen("moved"),/Current main<\/b><small>2b40c1d[\s\S]*href="#delegate\/current"/);
+assert.match(screen("delegate"),/main · 61ad804/);
+const fresh=screen("delegate/current");
+assert.match(fresh,/main · 2b40c1d[\s\S]*All 3 checks must run again/);
+assert.doesNotMatch(fresh,/61ad804|href="#(?:active|checks|worktrees)"/);
 const fileIcons=runInContext("fileIcons",context);
 for (const [path,kind] of Object.entries({
   "src/app.test.js":"javascript","src\\main.TS":"typescript","README.MD":"markdown",

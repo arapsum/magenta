@@ -98,8 +98,8 @@ group("Changes and Git","changes",[
     footer(act("private","Go back"),cta("applied","Approve and apply","merge")))],
   ["moved","Target changed","Preserve local work and require fresh evidence on the new base.",()=>inspector("moved",taskTitle(tag("lock","Apply blocked","caution"))+
     notice("branch","main moved after review","The checks cover an older base. No files have been changed.","warn")+
-    listOf(item("log","clock","Reviewed base","61ad804"),item("log","branch","Current main","2b40c1d"),item("checks","passed","Previous report","f31b20d · No longer eligible")),
-    footer(act("log","History"),cta("delegate","Prepare fresh review","retry")))],
+    listOf(item("log","clock","Reviewed base",reviewBase.reviewed),item("log","branch","Current main",reviewBase.current),item("checks","passed","Previous report","f31b20d · No longer eligible")),
+    footer(act("log","History"),cta("delegate/current","Prepare fresh review","retry")))],
   ["applied","Applied locally","Keep the pending commit visible after approval.",()=>pageView("applied","Integration",taskTitle(tag("clock","Waiting for commit","accent"))+
     notice("passed","Applied to your working tree","Review the staged set and commit locally. Dependent work waits for commit verification.","good")+taskFiles()+
     stack(sectionTitle("Discussion"),finding()),{rail:"changes",bottom:footer(act("uncertain","Inspect apply status"),cta("git","Review local changes","changes"))})],

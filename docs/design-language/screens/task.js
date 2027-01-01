@@ -35,6 +35,31 @@ const checklist=()=>stack(sectionTitle("Confirmed checks",meta("3 cases")),
   listOf(...checkRows.map(([input,expected],i)=>item("brief","check",input,i?"Request · Suggested test":"src/app.test.js · lists tasks",meta(expected)))));
 const taskDock=(id,content,bottom,top=taskTabs(id))=>chatPage(id,requestView(),{
   side:pane(bar(top,ic("board","close","Return to board")),paper(content),bottom,"dock"),rail:"board"});
+const reviewBase={reviewed:"61ad804",current:"2b40c1d"};
+function delegation(base) {
+  const fresh=base!==reviewBase.reviewed;
+  const details=taskTitle(tag("lock","Owner decision","accent"))+
+    listOf(item("saved","brief","Brief 2","Goal, constraints and three confirmed checks"),
+      item(fresh?"":"worktrees","branch","main · "+base,"New checkout · ~/code/hono-crud-12"),
+      item(fresh?"":"checks",fresh?"retry":"passed","Node test runner",
+        fresh?"All 3 checks must run again · No other commands":"3 confirmed cases · No other commands"))+
+    stack(speakerLine("ChatGPT","Built-in agent","Managed"),"<p>Read this project and edit the separate checkout. No protected files, publishing or edits to main.</p>",
+      notice("retry","One correction allowed","Rerun all three checks once. Pause on another failure or any request outside the brief."));
+  // The existing attempt and its report belong to the previous checkout.
+  const decision=fresh?footer(
+    '<button class="btn" data-fresh="Approved">Approve only</button>',
+    `<button class="btn primary" data-fresh="Delegated">${glyph("play")}Approve and delegate</button>`):
+    footer(act("approved","Approve only"),cta("active","Approve and delegate","play"));
+  return taskDock("delegate",details,decision,fresh?"<b>Fresh review</b>":"<b>Review delegation</b>");
+}
+document.addEventListener("click",e=>{
+  const button=e.target.closest(".viewer [data-fresh]");
+  if(!button) return;
+  const bottom=button.closest("footer");
+  bottom.innerHTML=`<span role="status">${button.dataset.fresh} · main ${reviewBase.current} · Simulation</span>`+
+    act("moved","Back to review","back");
+  $("a",bottom).focus();
+});
 function proposedChecks(){
   return `<div class="suggestions">${checkRows.map(([query,expected],i)=>stack(
     strip(meta(i?"Request · No matching test":"src/app.test.js · lists tasks"),ic("brief","close","Remove check "+(i+1))),
@@ -67,12 +92,8 @@ group("Tasks and builds","board",[
     stack(speakerLine("Claude","Independent critic","Fresh context"),notice("passed","Revision covers zero","The first version allowed zero. This revision rejects it and tests the response.","good"),
       item("saved","clock","Revision 1","Show the earlier proposal"))+field("Request changes","Include a negative-value case."),
     footer(act("saved","Return for changes"),cta("delegate","Review delegation")))],
-  ["delegate","Authorize a checkout","Inspect the worker, checkout, checks and one-correction limit.",()=>taskDock("delegate",
-    taskTitle(tag("lock","Owner decision","accent"))+listOf(item("saved","brief","Brief 2","Goal, constraints and three confirmed checks"),
-      item("worktrees","branch","main · 61ad804","New checkout · ~/code/hono-crud-12"),item("checks","passed","Node test runner","3 confirmed cases · No other commands"))+
-    stack(speakerLine("ChatGPT","Built-in agent","Managed"),"<p>Read this project and edit the separate checkout. No protected files, publishing or edits to main.</p>",
-      notice("retry","One correction allowed","Rerun all three checks once. Pause on another failure or any request outside the brief.")),
-    footer(act("approved","Approve only"),cta("active","Approve and delegate","play")),"<b>Review delegation</b>")],
+  ["delegate","Authorize a checkout","Inspect the worker, checkout, checks and one-correction limit.",
+    ()=>delegation(reviewBase.reviewed),{current:()=>delegation(reviewBase.current)}],
   ["approved","Approved without launch","Offer a draft, a direct CLI handoff or an isolated managed run.",()=>taskDock("approved",
     taskTitle(tag("passed","Approved","positive"))+notice("check","Brief 2 approved","No checkout or agent started.","good")+scopeSummary()+
     listOf(item("inserted","chat","Prepare a project draft","Review before sending"),item("launcher","terminal","Prepare direct CLI","Runs with your account permissions"),item("queue","list","Split into work items","Set prerequisites and claims")),
