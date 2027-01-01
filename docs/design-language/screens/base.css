@@ -89,7 +89,7 @@ p code, li code, .notice code { color: var(--ink); background: var(--hover); bor
 .identity { border-top: 1px solid var(--line); padding: 12px 16px }
 .identity .avatar { color: var(--ink); background: var(--raised); border: 1px solid var(--edge) }
 .stage { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
-.paired .stage { grid-template-columns: minmax(0,1fr) clamp(340px,34cqw,480px) }
+.paired .stage { grid-template-columns: minmax(0,1fr) clamp(400px,calc(40cqw - 107.2px),672px) }
 .pane { display: flex; flex-direction: column; background: var(--surface); container: pane / inline-size }
 .scroll { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; overscroll-behavior: contain }
 .dock { background: var(--raised); border-left: 1px solid var(--line) }
@@ -136,18 +136,18 @@ textarea { display: block; resize: vertical }
 .comment p { margin: 10px 0 0 35px }
 .comment .strip { justify-content: flex-start }
 .comment .accent { margin-left: auto; font: var(--meta) }
-@container screen (max-width: 1060px) {
+@container screen (max-width: 1067px) {
   .paired, .wide { grid-template-columns: var(--rail-width) minmax(0,1fr) }
   .paired .library, .wide .library { display: none }
 }
-@container screen (max-width: 820px) {
+@container screen (max-width: 843px) {
   .workspace { grid-template-columns: var(--rail-width) minmax(0,1fr) }
   .library { display: none }
   .paired .stage { grid-template-columns: minmax(0,1fr) }
   .paired .stage>.pane:first-child { display: none }
   .dock { border: none }
 }
-@container screen (max-width: 600px) {
+@container screen (max-width: 559px) {
   .workspace { grid-template-columns: 100%; grid-template-rows: minmax(0,1fr) auto }
   .rail { display: none }
   .mobile { display: flex; justify-content: space-around; background: var(--chrome); border-top: 1px solid var(--line); padding: 6px }

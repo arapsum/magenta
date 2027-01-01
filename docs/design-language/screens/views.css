@@ -61,7 +61,7 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
 .num { color: var(--caution) }
 .kw { color: var(--accent); font-weight: 600 }
 .fn { color: var(--ink) }
-@container screen (max-width: 820px) {
+@container screen (max-width: 843px) {
   .twins { grid-template-columns: minmax(0,1fr); grid-template-rows: none; grid-auto-rows: 600px }
   .comparison { grid-auto-rows: auto }
 }
@@ -179,4 +179,26 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
   .tabs a svg { display: none }
   .tabs a { padding: 5px 6px }
   .bar>.tabs { flex: 1; min-width: 0 }
+}
+
+.patch-view { display: grid; gap: 15px; padding: 16px 20px 24px }
+.patch-view>.strip { align-items: center }
+.patch-view>.actions { justify-content: flex-end }
+.patch { padding: 8px 0 }
+.patch>div { line-height: 22px }
+.patch .added { background: var(--positive-surface) }
+.patch .removed { background: var(--negative-surface) }
+.patch .highlight { border-left: 3px solid var(--accent); padding-left: 0 }
+.patch .highlight>svg { color: var(--accent); margin: auto 0 auto 14px }
+.compact-only { display: none }
+@container screen (max-width: 843px) {
+  .compact-only { display: grid; gap: 10px }
+  .patch-view { padding: 12px }
+}
+
+@container pane (max-width: 540px) {
+  .code-lines>div { width: 100%; padding-right: 6px }
+  .code-lines>div>span { flex: none }
+  .code-lines code,.source pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px }
+  .code-lines .highlight>svg { margin-left: 2px }
 }
