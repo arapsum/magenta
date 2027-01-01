@@ -38,6 +38,14 @@ Native resizing, persistence and response times still need product tests.
 
 [View the dark preview](workspace-dark.png) or [open in dark mode](index.html?theme=dark).
 
+## Why would a developer choose this interface?
+
+Ask this at every design review. Name one frequent task, show how the
+developer handles it today and say what they should find easier in Magenta.
+Judge first impressions separately from repeated use. A beautiful screen
+can earn a trial. The [return-to-work exercise](studies.md#returning-to-work)
+tests whether the developer would choose it again.
+
 ## Decisions that carry across screens
 
 1. **Give the work the most space.** Keep a conversation, terminal or diff
@@ -53,6 +61,16 @@ Native resizing, persistence and response times still need product tests.
 5. **Reveal detail on demand.** Lead with the last reliable result. Expand
    to see the evidence. Keep consequential actions visible while folding
    routine output.
+6. **Make a session recognisable on return.** Lead with its saved model
+   mark and title. Keep pins and time secondary. Show the model name on
+   hover, keyboard focus and in the accessible name. Use a neutral bubble
+   for mixed or unknown models. Changing the composer default leaves
+   earlier sessions alone.
+7. **Say what needs attention.** Give a delegated task one extra line for
+   the reason to return, such as **1 open finding** or **Check worker**.
+   Carry the reason into the folded project header. Keep ordinary chats
+   on one line. A model mark identifies a chat. It conveys no permissions
+   or progress.
 
 [Ghostex Classic](https://ghostex.dev/docs/basics/the-window) is the spatial
 reference. Its session stays beside a project view. The design borrows the

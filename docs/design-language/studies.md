@@ -44,6 +44,36 @@ name or grouping.
 
 ![Project board with four brief stages and task 12 open alongside the cards](board.png)
 
+## Returning to work
+
+**Would you choose this interface over the one you use today?** The
+[Ghostex sidebar](https://ghostex.dev/docs/basics/sidebar) keeps status
+visible on collapsed projects. [Zed’s thread list](https://zed.dev/docs/ai/parallel-agents)
+shows the agent and status for each thread. Our proposal is to make the
+reason to return legible even when the project is folded. Preference is
+untested.
+
+Give a developer the [Session study](compare.html#session) and their usual
+workspace with comparable projects, chats and review notes. Match window
+size and theme. Alternate which interface comes first. Record their first
+impression before explaining the controls.
+
+1. Leave an unsent question in **Limit task results**. Find the Hono API
+   discussion with Claude. There is another Claude chat in a different
+   project.
+2. Move to **Fix sign-in redirect** and fold **hono-crud**. What is waiting
+   for you there? Return to the question and finish editing it.
+3. Compare **Failed check** and **Interrupted**. In which case would you
+   wait, and in which would you check for a running worker? Explain why.
+
+Note time to the correct thread, wrong chats opened, lost draft text and
+mistaken decisions. Where an equivalent state is unavailable, record the
+gap separately. Ask which interface they would use tomorrow and what made
+the difference. Treat a faster but incorrect decision as a failure.
+
+After the unaided trial, try searching for `claude hono`, then use **F8**
+to return to task #12. Check that its private draft and selection survived.
+
 ## Owner walkthrough
 
 Pick a different starting layout for each trial. Try the task before
