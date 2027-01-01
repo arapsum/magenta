@@ -1,14 +1,57 @@
 // Fixed sample data and views shared by the guide and workspace comparison.
 const sessions = [
-  ["hono-crud","Limit task results","2m"],
-  ["hono-crud","API conventions","1h","What response shape do the routes use?","The routes return JSON. Errors carry a short message in the error field."],
-  ["hono-crud","Set up task routes","3h","Which routes are available?","Tasks support create, list, read, update and delete. The list keeps insertion order."],
-  ["hono-crud","Validate input","1d","Can the title be empty?","Reject a missing title or a string containing only spaces. Test both with an empty task list."],
-  ["orbit-web","Fix sign-in redirect","8m","Which URL should a successful sign-in restore?","Return to the original workspace and preserve its selected tab."],
-  ["orbit-web","Audit bundle size","2h","What should we measure first?","Start with the initial route. Compare the transferred JavaScript with the total parsed size."],
-  ["relay","Queue retry policy","1d","How do we prevent duplicate events?","Keep the event identifier stable between attempts. A repeated delivery can then return the earlier result."]
+  {project:"hono-crud", title:"Limit task results", time:"2m", model:"ChatGPT", task:12},
+  {project:"hono-crud", title:"API conventions", time:"1h", model:"Claude", pinned:true,
+    prompt:"What response shape do the routes use?",
+    reply:"The routes return JSON. Errors carry a short message in the error field."},
+  {project:"hono-crud", title:"Set up task routes", time:"3h", model:"ChatGPT",
+    prompt:"Which routes are available?",
+    reply:"Tasks support create, list, read, update and delete. The list keeps insertion order."},
+  {project:"hono-crud", title:"Validate input", time:"1d", model:"DeepSeek",
+    prompt:"Can the title be empty?",
+    reply:"Reject a missing title or a string containing only spaces. Test both with an empty task list."},
+  {project:"orbit-web", title:"Fix sign-in redirect", time:"8m", model:"Claude",
+    prompt:"Which URL should a successful sign-in restore?",
+    reply:"Return to the original workspace and preserve its selected tab."},
+  {project:"orbit-web", title:"Audit bundle size", time:"2h", model:"Multiple models",
+    prompt:"What should we measure first?",
+    reply:"Start with the initial route. Compare the transferred JavaScript with the total parsed size."},
+  {project:"relay", title:"Queue retry policy", time:"1d", model:"DeepSeek",
+    prompt:"How do we prevent duplicate events?",
+    reply:"Keep the event identifier stable between attempts. A repeated delivery can then return the earlier result."}
 ];
-const projectKeys = [...new Set(sessions.map(item => item[0]))];
+const projectKeys = [...new Set(sessions.map(item => item.project))];
+
+// A saved identity belongs to one conversation. A project or composer default
+// would mislabel a past thread after switching models.
+const modelMarks = new Map([
+  ["ChatGPT","../../crates/desktop/assets/icons/openai.svg"],
+  ["Claude","../../assets/icons/claude.svg"],
+  ["DeepSeek","../../assets/icons/deepseek.svg"]
+]);
+function modelMark(model) {
+  const src = modelMarks.get(model);
+  return src ? `<img class="model-mark" data-model="${model}" src="${src}" alt="" draggable="false">` : glyph("chat");
+}
+
+function sessionRow(index, current, task, pin = true) {
+  const {title,project,model,time,pinned,task:id} = sessions[index];
+  const state = id && labels[task.stage];
+  const label = [title,model || "Model unavailable",project,pinned && "Pinned",state,time].filter(Boolean).join(" · ");
+  return `<button class="session-row" data-do="session-${index}" ${current===index?'aria-current="true"':""}
+      title="${label}" aria-label="${label}" data-hint="${model || "Model unavailable"}">
+    ${modelMark(model)}<span class="clip">${title}</span>
+    <small>${pinned && pin ? glyph("pin") : ""}
+      ${state ? `<span class="signal ${pending(task)?"accent":"caution"}"></span>` : ""}${time}</small>
+  </button>`;
+}
+function speaker(session, task) {
+  const {model,task:id} = session;
+  const name = task.stage==="interrupted" ? "Saved activity" : "Built-in agent";
+  return `<div class="speaker">${id ? mark() : modelMark(model)}
+    <strong>${id ? name : model || "Private chat"}</strong>
+    <small>${id ? `${model} · #${id}` : model ? "Private chat" : "Model unavailable"}</small></div>`;
+}
 
 function button(action, icon, label, extra = "") {
   return `<button class="icon-button" aria-label="${label}" title="${label}" data-do="${action}" ${extra}>${glyph(icon)}</button>`;

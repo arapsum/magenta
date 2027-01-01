@@ -23,32 +23,26 @@
       <a href="#behaviour" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${glyph("keyboard")}</a>
     </nav>`;
   }
-  function sessionRow(index) {
-    const [,title,time] = sessions[index];
-    const state = index === 0 ? labels[task.stage] : "";
-    return `<button class="session-row" data-do="session-${index}" ${current===index?'aria-current="true"':""}
-      title="${title}${state ? " · " + state : ""}">
-      ${glyph(index===0 ? "agent" : "chat")}<span class="clip">${title}</span>
-      <small>${state ? `<span class="signal ${needsOwner() ? "accent" : "caution"}" aria-label="${state}"></span>` : ""}${time}</small></button>`;
-  }
   function project(name, index) {
     const closed = folded.has(name);
-    const rows = sessions.map((item,i) => item[0] === name && i !== 1 ? sessionRow(i) : "").join("");
+    const rows = pinned => sessions.map((item,i) => item.project===name && !!item.pinned===pinned ?
+      sessionRow(i,current,task,false) : "").join("");
+    const pins = rows(true);
     return `<section class="project-set"><button data-do="project-${index}" aria-expanded="${!closed}">
       ${glyph("next")}<span class="tile">${name[0].toUpperCase()}</span>${name}
       ${!index && hasPatch() ? totals() : ""}</button>
       ${closed ? "" : `<div class="project-sessions">
-        ${index === 0 ? `<small>Pinned</small>${sessionRow(1)}<small>Sessions</small>` : ""}
-        ${rows}</div>`}
+        ${pins ? `<small>Pinned</small>${pins}<small>Sessions</small>` : ""}
+        ${rows(false)}</div>`}
     </section>`;
   }
   function projectList() {
     const title = overlay === "search" ? "Search sessions" : overlay === "inbox" ? "Review inbox" : "Projects";
     let content = projectKeys.map(project).join("");
-    if (overlay === "search") content = `<input id="search" placeholder="Project or session" aria-label="Project or session">
-      <div class="results">${sessions.map((_,i)=>sessionRow(i)).join("")}<p hidden>No matching sessions</p></div>`;
+    if (overlay === "search") content = `<input id="search" placeholder="Project, chat or model" aria-label="Project, chat or model">
+      <div class="results">${sessions.map((_,i)=>sessionRow(i,current,task)).join("")}<p hidden>No matching sessions</p></div>`;
     if (overlay === "inbox") content = needsOwner() ?
-      `<div class="results"><small>hono-crud · #12</small>${sessionRow(0)}<p>${labels[task.stage]}</p></div>` :
+      `<div class="results"><small>hono-crud · #12</small>${sessionRow(0,current,task)}<p>${labels[task.stage]}</p></div>` :
       `<p>Checks are running. No pending decisions.</p>`;
     return `<aside class="projects" aria-label="${title}">
       <div class="bar"><strong>${title}</strong><span class="fill"></span>
@@ -76,14 +70,13 @@
       <button class="evidence-link" data-do="checks">${status("passed","All 3 checks passed","positive")}${glyph("next")}</button>`;
   }
   function conversation() {
-    const [projectName,title,,prompt,reply] = sessions[current];
+    const {project:projectName,title,prompt,reply} = sessions[current];
     const brief = current === 0;
     const open = size === "wide" || size === "pair";
     const body = `<div class="chat-log">
       <div class="request">${prompt || request}</div>
       ${brief ? activity(task, trace) : ""}
-      <div class="speaker">${mark()}<strong>${!brief ? "Magenta" : task.stage==="interrupted" ? "Saved activity" : "Built-in agent"}</strong>
-        <small>${brief ? "Managed · #12" : "Private chat"}</small></div>
+      ${speaker(sessions[current],task)}
       ${brief ? managedReply() : `<p>${reply}</p>`}
       ${brief ? `<button data-do="details" class="task-link">${glyph("brief")} Task #12
         <span class="${hasPatch()?"accent":"caution"}">${labels[task.stage]}</span>${glyph("next")}</button>` : ""}
@@ -151,7 +144,12 @@ function readPlace() {
   }
   function filter() {
     const rows = $$(".results button");
-    rows.forEach((b,i) => { b.hidden = !sessions[i].slice(0,2).join(" ").toLowerCase().includes(query.trim().toLowerCase()); });
+    const words = query.trim().toLowerCase().split(/\s+/);
+    rows.forEach((b,i) => {
+      const {project,title,model} = sessions[i];
+      const text = [project,title,model].join(" ").toLowerCase();
+      b.hidden = !words.every(word=>text.includes(word));
+    });
     $(".results p").hidden = rows.some(b=>!b.hidden);
   }
   function paint(focus) {

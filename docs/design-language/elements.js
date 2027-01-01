@@ -58,7 +58,7 @@ function appearance(name) {
   root.dispatchEvent(new Event("appearance"));
 }
 
-// Icon-only controls have native pointer hints. Show the same name to keyboard users.
+// Give keyboard users the same identity hints as pointer users.
 const hint = document.createElement("span");
 hint.className = "key-hint";
 hint.hidden = true;
@@ -67,10 +67,16 @@ document.body.append(hint);
 function showHint() {
   const control = document.activeElement;
   hint.hidden = true;
-  if (!control.matches("button[aria-label]:focus-visible, a[aria-label]:focus-visible") || control.innerText.trim()) return;
+  if (!control.matches("button[aria-label]:focus-visible, a[aria-label]:focus-visible")) return;
+  if (control.innerText.trim() && !control.dataset.hint) return;
   const box = control.getBoundingClientRect();
-  hint.textContent = control.getAttribute("aria-label");
+  hint.textContent = control.dataset.hint || control.getAttribute("aria-label");
   hint.hidden = false;
+  if (control.dataset.hint && box.right + 16 + hint.offsetWidth < innerWidth) {
+    hint.style.left = box.right + 8 + "px";
+    hint.style.top = (box.top + (box.height - hint.offsetHeight)/2) + "px";
+    return;
+  }
   hint.style.left = Math.max(8,Math.min(box.left,innerWidth-hint.offsetWidth-8))+"px";
   hint.style.top = (box.bottom + 8 + hint.offsetHeight < innerHeight ? box.bottom + 8 : box.top-hint.offsetHeight-8)+"px";
 }

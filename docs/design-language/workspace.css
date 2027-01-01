@@ -69,6 +69,11 @@ body:has(#workspace:not([hidden])) main { display: flex; flex: 1; min-height: 0 
 .project-sessions { padding-left: var(--space-2); margin-top: var(--space-1) }
 .project-sessions > small { display: block; margin: var(--space-3) 0 var(--space-1) var(--space-2) }
 .session-row { margin-bottom: 2px; padding-inline: var(--space-2); gap: 6px }
+.model-mark { width: var(--glyph); height: var(--glyph); object-fit: contain; flex: none }
+[data-theme="light"] .model-mark[data-model="Claude"] { filter: brightness(.88) }
+[data-theme="dark"] .model-mark[data-model="ChatGPT"] { filter: invert(1) }
+[data-theme="dark"] .model-mark[data-model="DeepSeek"] { filter: brightness(1.25) }
+.session-row small svg { width: .75rem }
 .session-row svg { color: var(--muted); width: .9375rem }
 .session-row[aria-current] svg { color: var(--accent) }
 .session-row small { display: flex; align-items: center; gap: 5px }

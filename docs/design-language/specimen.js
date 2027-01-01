@@ -37,8 +37,10 @@ function catalogue() {
 
   $("#rows").innerHTML = ["Idle", "Hover", "Selected", "Focus"].map(state =>
     `<div><div class="session-row ${state==="Hover"?"example-hover":state==="Focus"?"example-focus":""}"
-      ${state==="Selected"?'aria-current="true"':""}>${glyph("agent")}<span class="clip">Limit task results</span><small>2m</small></div>
+      ${state==="Selected"?'aria-current="true"':""}>${modelMark(sessions[0].model)}<span class="clip">Limit task results</span><small>2m</small></div>
       <small>${state}</small></div>`).join("");
+  $("#models").innerHTML = [...modelMarks.keys(),"Multiple models"].map(model =>
+    `<span class="status">${modelMark(model)}${model}</span>`).join("");
   $("#states").innerHTML = [
     ["clock","Starting","muted","Waiting for a worker"],
     ["retry","Correcting · 1 of 1","caution","One correction in progress"],

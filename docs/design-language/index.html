@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Magenta · Design language</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="specimen.css">
@@ -89,8 +89,12 @@
         </div>
       </section>
       <section class="entry">
-        <div><h2>Session rows</h2><p>The title takes priority. A time or glyph fits the trailing slot. Hover, focus and selection stay distinct.</p></div>
+        <div><h2>Session rows</h2><p>A model mark identifies the chat. Keep the title readable and leave time and pins on the right. Selection and keyboard focus stay distinct.</p></div>
         <div id="rows" class="samples"></div>
+      </section>
+      <section class="entry">
+        <div><h2>Model identity</h2><p>Use the model saved with the chat. A neutral bubble covers mixed or unknown models. The name is available on hover and keyboard focus.</p></div>
+        <div id="models" class="samples"></div>
       </section>
       <section class="entry">
         <div><h2>Status</h2><p>A short label names the object and its state. Successful checks and a verified commit are independent facts.</p></div>

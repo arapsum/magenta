@@ -19,14 +19,8 @@ function rail(s, sidebar) {
 function navigation(s) {
   const groups = projectKeys.map((project,i) => {
     const show = !s.folded.has(i);
-    const sessionLinks = sessions.map(([group,title,time],n) => {
-      if (group !== project) return "";
-      return `${n === 0 ? "<small>Sessions</small>" : ""}
-        <button class="session-row" data-do="session-${n}" title="${title}" ${s.chat===n?'aria-current="true"':""}>
-          ${glyph(!n?"agent":n===1?"pin":"chat")}<span class="clip">${title}</span>
-          <small>${!n && pending(s.task)?'<span class="signal accent"></span>':""}${time}</small>
-        </button>`;
-    }).join("");
+    const current = s.layout==="session" ? s.chat : -1;
+    const sessionLinks = sessions.map((item,n) => item.project===project ? sessionRow(n,current,s.task) : "").join("");
     return `<section class="project-set">
       <button data-do="group-${i}" aria-expanded="${show}">${glyph("next")}
         <span class="tile">${project[0].toUpperCase()}</span>${project}
@@ -73,14 +67,12 @@ function reply(s) {
 }
 function conversation(s, panel = false) {
   const t = s.task;
-  const [project,title,,prompt,answer] = sessions[s.chat];
+  const {project,title,prompt,reply:answer} = sessions[s.chat];
   const head = panel ? "" : `<div class="bar">${menu(s)}<strong>${project}</strong>
     <span class="slash">/</span><span class="clip" title="${title}">${title}</span>${openTools(s)}</div>`;
-  const identity = s.chat ? "Magenta" : t.stage==="interrupted" ? "Saved activity" : "Built-in agent";
   const messages = `<div class="chat-log"><div class="request">${prompt || request}</div>
     ${s.chat?"":activity(t,s.trace)}
-    <div class="speaker">${mark()}<strong>${identity}</strong>
-      <small>${s.chat?"Private chat":"Managed · #12"}</small></div>
+    ${speaker(sessions[s.chat],t)}
     ${s.chat?`<p>${answer}</p>`:reply(s)}
     ${s.chat || s.inspecting && !panel ? "" : `<button class="task-link" data-do="inbox">
       Task #12 ${sign(t)}${glyph("next")}</button>`}
