@@ -1,9 +1,30 @@
 const roomTabs = id=>tabs(id,[["room","Shared","folder"],["messages","Messages","chat"],["finding","Review","changes"],["people","People","people"]]);
 const sharedExcerpt=()=>stack(strip(fileLabel("src/app.js","src/app.js · Lines 15–20"),meta("f31b20d")),
   codeLines(jsSource.slice(7,13),15,17,17));
-const members=()=>listOf(item("",avatar("S"),"Simon","Owner · Hosting",tag("passed","Online","positive")),
-  item("revoke",avatar("M"),"Maya","Reviewer",meta("Active now")),
-  item("revoke",avatar("R"),"Ravi","Viewer",meta("Offline")));
+const teammates={
+  maya:{name:"Maya",role:"Reviewer",presence:"Active now",route:"revoke"},
+  ravi:{name:"Ravi",role:"Viewer",presence:"Offline",route:"revoke/ravi"}
+};
+const members=selected=>listOf(item("",avatar("S"),"Simon","Owner · Hosting",tag("passed","Online","positive")),
+  ...Object.values(teammates).map(m=>item(m.route,avatar(m.name[0]),m.name,m.role,meta(m.presence),m===selected?"chosen":"")));
+function manageAccess(id) {
+  const member=teammates[id];
+  const {name,role}=member;
+  const confirm=`<button class="btn danger" data-revoke="${id}">Revoke ${name}’s access</button>`;
+  return roomView("revoke",members(member),"",{side:dock("Manage access",
+    item("",avatar(name[0]),name,role+" · API team")+titleBlock("Revoke "+name+"’s access?",
+      name+" will lose access to the room. Earlier comments will still show who wrote them.")+
+    notice("lock","Previous copies remain","Revoking access cannot recall material someone already copied.","warn"),
+    footer(act("people","Keep access"),confirm),"people")});
+}
+document.addEventListener("click",e=>{
+  const button=e.target.closest(".viewer [data-revoke]");
+  if(!button) return;
+  const member=teammates[button.dataset.revoke];
+  const bottom=button.closest("footer");
+  bottom.innerHTML=`<span role="status">Revocation simulated · ${member.name} · ${member.role}</span>`+act("people","People","back");
+  $("a",bottom).focus();
+});
 const threaded=()=>stack(finding(),panel(stack(strip(avatar("S")+"<b>Simon</b>",meta("10:42")),
   "<p>Yes. I’ll track the README example in a separate task.</p>")),field("Reply",""),actions(act("resolved","Resolve","check"),act("messages","Reply","chat")));
 const roomHome=()=>roomTabs("room")+strip(titleBlock("API team","hono-crud · Hosted on this device"),tag("people","3 people","positive"))+
@@ -29,10 +50,8 @@ group("Team review","people",[
     listOf(item("","check","Read shared revisions"),item("","check","Post and resolve findings"),item("","lock","Cannot launch local agents or integrate")))+
     notice("lock","Share the invitation privately","Anyone with the invitation can use it to join with this role."),
     footer(act("people","Cancel"),cta("people","Copy invitation","copy")),"people")})],
-  ["revoke","Revoke access","Explain the boundary between future access and existing copies.",()=>roomView("revoke",members(),"",{side:dock("Manage access",
-    item("",avatar("M"),"Maya","Reviewer · API team")+titleBlock("Revoke Maya’s access?","Maya will lose access to the room. Existing discussion remains attributed to her.")+
-    notice("lock","Previous copies remain","Revoking access cannot recall material someone already copied.","warn"),
-    footer(act("people","Keep access"),act("people","Revoke access","","danger")),"people")})],
+  ["revoke","Revoke access","Explain the boundary between future access and existing copies.",
+    ()=>manageAccess("maya"),{ravi:()=>manageAccess("ravi")}],
   ["share","Preview publication","Confirm the exact lines, revision and audience before sharing.",()=>chatPage("share",readyReply(),{side:dock("Share revision",
     taskTitle(tag("lock","Private preview","muted"))+stack(sectionTitle("Audience"),listOf(item("people","people","API team","Simon, Maya and Ravi")))+
     sharedExcerpt()+notice("eye","Only this excerpt and task reference","Private messages, other files and local approvals stay on this device."),

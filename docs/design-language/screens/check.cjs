@@ -77,6 +77,16 @@ assert.match(screen("delegate"),/main · 61ad804/);
 const fresh=screen("delegate/current");
 assert.match(fresh,/main · 2b40c1d[\s\S]*All 3 checks must run again/);
 assert.doesNotMatch(fresh,/61ad804|href="#(?:active|checks|worktrees)"/);
+for(const [id,name,role] of [["revoke","Maya","Reviewer"],["revoke/ravi","Ravi","Viewer"]]) {
+  for(const from of ["people","invite","revoke","revoke/ravi"]) {
+    const row=screen(from).split('href="#'+id+'"')[1].split("</a>")[0];
+    assert(row.includes(name) && row.includes(role),from+" → "+name);
+  }
+  const confirmation=screen(id).split('class="pane dock"')[1];
+  assert(confirmation.includes(role+" · API team"));
+  assert(confirmation.includes("Revoke "+name+"’s access?"));
+  assert(confirmation.includes('data-revoke="'+name.toLowerCase()+'">Revoke '+name+"’s access"));
+}
 const fileIcons=runInContext("fileIcons",context);
 for (const [path,kind] of Object.entries({
   "src/app.test.js":"javascript","src\\main.TS":"typescript","README.MD":"markdown",
