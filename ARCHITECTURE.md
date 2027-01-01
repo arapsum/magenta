@@ -1,6 +1,9 @@
 # Magenta architecture
 
-**Proposal for the [stable product](docs/product-specification.md) · 31 December 2026**
+**Architecture for the [stable product](docs/product-specification.md) · 1 January 2027**
+
+[AR-01](#ar-01-extensibility) is accepted. The remaining design describes
+the proposed local release and the path to a persistent host.
 
 The project organizes the work. **The task records what the developer
 wants. A run records one attempt. A result identifies the exact change
@@ -33,6 +36,40 @@ flowchart TB
 Only selected content crosses from private chat to a shared task. Direct
 CLIs retain their own operating system access. The controlled execution
 path through the worker and check runner is a proposed capability.
+
+## AR-01 Extensibility
+
+**Accepted · 1 January 2027.** Magenta must support new implementations
+of existing capabilities without changing domain rules or the application
+workflows that use them. Use hexagonal architecture (ports and adapters)
+to keep those boundaries explicit.
+
+1. **Define the contract inside Magenta.** A port describes one capability
+   in terms of its inputs, results, failures and cancellation behaviour.
+   Keep vendor types, protocol details and credentials in adapters.
+   Within the workspace, `core` has no production dependencies on other
+   crates and `application` depends only on `core`. The desktop selects
+   concrete adapters. Tests can supply substitutes.
+2. **Use the smallest extension that works.** Prefer data for reusable
+   content and an existing protocol for a compatible agent. A new adapter
+   can add configuration and wiring. A new permission, data destination
+   or domain operation needs explicit review of its scope and consequences.
+3. **Keep authority in the application.** An integration may supply a
+   suggestion or observation. Magenta validates its origin, project,
+   revision and scope before acting. Only the trusted runner supplies
+   managed check evidence. Owner approval, integration and recovery follow
+   the [delegation contract](docs/delegation-contract.md) for every adapter.
+4. **Make optional integrations removable.** Ordinary Send must never
+   discover, start or wait for unrelated integrations. A failed or disabled
+   integration leaves existing work readable. If an action requires it,
+   explain what is unavailable and preserve the draft. Never switch
+   providers, widen permissions or replay an action as a fallback.
+
+The [extension study](docs/extension-study.md) records the alternatives.
+The first release can meet this requirement with bundled adapters and
+existing protocols. A public SDK, executable plugin loader or marketplace
+would require a separate decision. Verify [NFR-23](docs/non-functional-requirements.md#4-usability-and-operability)
+using the [release checks](docs/stable-release.md#extensibility-evidence).
 
 ## Where the Alpha stands
 

@@ -69,6 +69,29 @@ does not establish the proposed behavior.
 | S6 · Integration | Change the target between review and apply. Assert zero target writes. Restore a valid review with passing checks, apply once, commit separately and verify before unlocking dependents. | [Integration](../crates/application/test/task_queue.rs) |
 | S7 · Recovery | Interrupt at each save, launch, check, apply and commit boundary. Reopen with the last confirmed state and zero silent repeats. Test a failed save after a successful effect. | [Recovery](../crates/application/test/recovery.rs), [inbox](../crates/ui/test/app/review_inbox.rs) |
 
+## Extensibility evidence
+
+For [AR-01](../ARCHITECTURE.md#ar-01-extensibility) and NFR-23, attach
+three results to the release candidate. The existing ports are enough to
+exercise this requirement.
+
+1. **Check dependencies.** Inspect `cargo metadata --locked --no-deps --format-version 1`.
+   Excluding development dependencies, `core` must depend on no other
+   workspace crate and `application` only on `core`.
+2. **Swap an adapter.** Run the same [chat stream contract](../crates/providers/test/contract.rs)
+   against the [demo provider](../crates/providers/test/demo/mod.rs) and
+   the [Anthropic adapter with scripted HTTP](../crates/providers/test/anthropic.rs).
+   Verify ordered output and a single terminal outcome for success and
+   failure. Record which bindings changed. The use case and domain rules
+   stay unchanged.
+3. **Remove an integration.** Keep the selected chat provider available.
+   Register a test CLI profile. Repeat the [project submission trial](performance-checks.md#test-sequence)
+   with its executable present and then unavailable. Require zero CLI
+   launches on Send and the same NFR-01 limits. After restart, reopen a
+   saved task from that project within NFR-12's recovery budget. Its
+   confirmed content and history must survive. An explicit request for
+   the missing agent must preserve the draft and start no replacement.
+
 ## Release decision
 
 Evaluate the [non-functional requirements](non-functional-requirements.md)

@@ -49,6 +49,7 @@ votes on a change.
 | --- | --- | --- |
 | Primary user | A developer coordinating agents and inviting teammates to review. | Chosen |
 | Responsiveness | Prioritise immediate visible acknowledgement of Enter in small and medium projects. | Chosen priority, numerical budgets proposed |
+| Extensibility | Support interchangeable integrations through application-defined ports. Keep permissions, review and recovery consistent across adapters. | [Accepted · AR-01](../ARCHITECTURE.md#ar-01-extensibility) |
 | Planning | A short brief and checks are sufficient. A planner and independent critique are optional. | Chosen |
 | Preparing checks | Suggest checks from the request and existing tests. The owner can edit, remove or add checks and confirms the final set. | Chosen |
 | Delegation | Once authorized, implement and check the approved work in a separate checkout. Wait for the owner before integration. | Chosen |
@@ -170,7 +171,7 @@ from the desktop and see the same task, findings and single result.
 | Required | Pass S1–S7 on a real local project with at least one qualified execution path. The reviewer is optional per task. Supporting their participation is part of the release. |
 | Preserve | Chat, comparisons, prompts, notes, history, file inspection, built-in edit review and direct CLI sessions remain independent entry points (FR-05, FR-14, FR-19, FR-22). An upgrade must preserve the user's work. |
 | Later | Persistent hosting, work across machines and additional managed runtimes follow evidence that the local workflow is reliable. |
-| Outside this release | Direct source editing, general team messaging, a provider marketplace and autonomous integration. |
+| Outside this release | Direct source editing, general team messaging, a public plugin SDK, third-party plugin execution inside Magenta, a marketplace and autonomous integration. |
 
 For a new proposal, identify the person blocked, the step that fails
 and the observable improvement. If it changes who can act, what data

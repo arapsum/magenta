@@ -10,8 +10,10 @@ should never have to press Enter again to find out whether it worked.
 The [functional requirements](functional-requirements.md) describe the
 Alpha. These requirements define how well the [proposed product](product-specification.md)
 must work. The owner prioritised the wait after Enter on small and medium
-projects. The numerical limits and fixture sizes below are proposed
-engineering budgets. Native measurements are pending.
+projects. [AR-01](../ARCHITECTURE.md#ar-01-extensibility) establishes
+extensibility as a requirement. NFR-23 defines its release test.
+The numerical limits and fixture sizes below are proposed engineering
+budgets. Native measurements are pending.
 
 ## How to decide whether a build passes
 
@@ -88,6 +90,7 @@ copy. Local deletion cannot determine a provider's retention policy.
 | NFR-20 · Diagnostics | Required | For each scripted slow or failed turn, identify the last confirmed stage and distinguish local preparation, provider wait and rendering. Zero prompt text, file contents, paths, keys, account details or stable session identifiers in timing records or shareable diagnostics. Preview any export. |
 | NFR-21 · Compatibility and rollback | Required | Install, upgrade, restart and rehearse rollback on Ubuntu 24.04 Wayland and X11. Restore a matching backup in a separate profile. Preserve saved work and leave newer or unreadable data untouched. Verify room access before reopening a restored room. |
 | NFR-22 · Maintainability | Required | Reproduce submission delays, cancellation races and S1–S7 with deterministic adapters without live credentials. Run the [workspace checks](../.github/workflows/ci.yml) and adapter contract tests on the same revision. Repeat qualification separately on the real supported execution path. |
+| NFR-23 · Extensibility | Required | Under [AR-01](../ARCHITECTURE.md#ar-01-extensibility), substitute a second implementation of an existing port without editing domain rules or application workflows. Both pass the same contract tests. Disable an optional integration and verify that ordinary chat and recovery still work within their budgets. Record [release evidence](stable-release.md#extensibility-evidence). |
 
 Use [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/) when applying the
 [design standard](design-language/README.md) to native controls. Review

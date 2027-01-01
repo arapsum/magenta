@@ -1,12 +1,10 @@
 # Would extensions make Magenta more useful?
 
-**Architecture study · 1 January 2027 · Decision open**
+**Architecture study · 1 January 2027 · [AR-01 accepted](../ARCHITECTURE.md#ar-01-extensibility)**
 
-**Recommendation.** Keep the application independent of individual agents
-and services through ports and adapters. Try a project task template in
-the brief editor. Defer a public plugin API, executable package loader
-and marketplace. The first stable workflow should work with every
-optional integration disabled.
+**Decision.** Extensibility through ports and adapters is required.
+The project task template below remains a proposed experiment. A public
+plugin API, executable package loader and marketplace are deferred.
 
 The developer benefits when their team can reuse a good brief, bring
 in an issue or choose another agent without leaving the workspace.
@@ -63,7 +61,7 @@ These examples establish feasibility. They do not establish that Magenta
 users would install extensions or that a runtime would meet our latency
 requirements.
 
-## A small experiment before committing
+## Proposed task template experiment
 
 Consider two teams adding `limit` to `GET /tasks`. One rejects zero with
 HTTP 400. The other treats zero as an empty result. A global default
