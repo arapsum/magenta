@@ -72,13 +72,13 @@ const currentReason = {
   unavailable:"Checks unavailable",private:"Ready to review","integrate-private":"Private review",share:"Ready to share",interrupted:"Check worker",
   applied:"Waiting for commit",commit:"Waiting for commit",verify:"Verify commit",done:"Integrated",moved:"Target changed"
 };
-function sidebar(active,session,person) {
+function sidebar(active,session,person,requested) {
   const labels = ["session","chat","context","side","split","compare","history"];
   const sandbox = ["empty","sandbox-send","sandbox-brief"].includes(active)?
     `<details open><summary>${glyph("down")}${projectMark("S")}<strong>sandbox</strong></summary>${to(active,glyph("chat")+by("clip",active==="sandbox-send"?"Hono backend":"New chat")+meta("now"),"thread chosen")}</details>`:"";
   const blocks = projectKeys.map((key,i)=>{
     const code=["H","O","R"][i];
-    const reason = currentReason[active] || "1 open finding";
+    const reason = requested?"Changes requested":currentReason[active] || "1 open finding";
     const rows = sessions.map(({title,model,time,project,pinned,task},j)=>key!==project?"":to(labels[j],
       `${modelMark(model)}<span class="clip">${title}</span><small>${pinned?glyph("pin"):""}${time}</small>${task?by("cue","#12 · "+reason):""}`,
       "thread"+(session===j?" chosen":""),`${title} · ${model}`)).join("");
@@ -100,11 +100,11 @@ const railItems = [
   ["files","code","Files"],["changes","changes","Changes"],["terminal","terminal","Terminal"],
   ["room","people","Project room"],["notes","edit","Notes"]
 ];
-function workspace(active,main,{rail=active,side="",session=-1,person="Simon",wide=false}={}) {
+function workspace(active,main,{rail=active,side="",session=-1,person="Simon",wide=false,requested=false}={}) {
   const icons = railItems.map(([route,symbol,name])=>ic(route,symbol,name,(route===rail?"on ":"")+(route==="inbox"?"ping":""))).join("");
   return `<div class="workspace ${side?"paired":""} ${wide?"wide":""}">
     <nav class="rail">${to("new",mark(),"icon","New chat")}${icons}<span></span>${ic("settings","gear","Configuration")}</nav>
-    ${sidebar(active,session,person)}
+    ${sidebar(active,session,person,requested)}
     <div class="stage">${main}${side}</div>
     <nav class="mobile">${ic("projects","folder","Projects")}${ic("inbox","inbox","Review inbox")}${ic("new","plus","New chat")}${ic("board","board","Tasks")}${ic("search","search","Search workspace")}${ic("settings","gear","Configuration")}</nav>
   </div>`;

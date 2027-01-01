@@ -26,17 +26,50 @@ function patchMain(index=0,focus=false,extra="",back="session",pending=false) {
     meta(pending?"Working copy":"f31b20d"))}${strip(fileLabel("src/"+files[index].name),totals(index))}${patchRows(index,focus)}${extra}</div>`;
   return pane(header,body);
 }
-const decisionContents=()=>taskTitle(tag("passed","Ready to review","positive"))+
-  stack(commitPath(),listOf(item("checks","passed","All three checks passed","f31b20d · After one correction"),item("log","branch","main · 61ad804","Clean · No conflicts")))+
-  stack(sectionTitle("1 open finding",meta("Current revision")),finding())+
-  notice("merge","Apply both files to main?","This updates your local files and leaves Maya’s finding open. Committing is a separate step.")+
-  actions(act("moved","Recheck target","retry"),act("private","Return to task","back"));
+// Keep the simulated owner decision local to this gallery tab and candidate.
+// The index and print layout always render their original, unsent samples.
+const revisionReceipt=(()=>{
+  const revision="f31b20d", recipient="Built-in agent";
+  const key="magenta:request:"+location.pathname+":hono-crud:12:"+revision+":src/app.js:17";
+  const example="Document GET /tasks?limit=0 in the README.\nInclude a curl example and the expected 400 response.";
+  let text="";
+  try { text=sessionStorage.getItem(key)||""; } catch { /* File previews may block storage. */ }
+  function submit(value) {
+    if(!value.trim()) return false;
+    text=value;
+    try { sessionStorage.setItem(key,text); } catch { /* Keep the in-memory receipt. */ }
+    return true;
+  }
+  function card() {
+    return `<section class="request-receipt" aria-label="Revision request">
+      ${strip(tag("retry","Changes requested","caution"),"<code>"+revision+"</code>")}
+      <p data-request-text></p>
+      ${strip(tag("agent","To "+recipient,"muted"),meta("src/app.js:17"))}
+    </section>`;
+  }
+  function mount(node) {
+    // A direct link to a requested state has a sample until the owner sends one.
+    text ||= example;
+    node.textContent=text;
+  }
+  return {revision,recipient,submit,card,mount,get active(){return !!text;}};
+})();
+function decisionContents(requested) {
+  const title=requested?taskTitle(commitPath())+revisionReceipt.card():taskTitle(tag("passed","Ready to review","positive"));
+  const evidence=listOf(item("checks","passed","All three checks passed","f31b20d · After one correction"),item("log","branch","main · 61ad804","Clean · No conflicts"));
+  return title+(requested?evidence:stack(commitPath(),evidence))+
+    stack(sectionTitle("1 open finding",meta("Current revision")),finding())+
+    (requested?meta("No files applied. No new run started."):
+      notice("merge","Apply both files to main?","This updates your local files and leaves Maya’s finding open. Committing is a separate step.")+
+      actions(act("moved","Recheck target","retry"),act("private","Return to task","back")));
+}
 const narrowPatch=(pending)=>`<div class="compact-only">${strip(fileLabel("src/app.js",pending?"src/app.js":"src/app.js · f31b20d"),totals(pending?0:undefined))}${patchRows(0,!pending)}${pending?"":act("tests","Review test file","code")}</div>`;
-const inspector = (id,details,bottom,focus=false)=>workspace(id,patchMain(0,focus,"","session",id==="edits"),{
-  side:dock(id==="integrate"?"Owner approval":"Review change",details+narrowPatch(id==="edits"),bottom,"changes"),rail:"changes",session:0});
+const inspector = (id,details,bottom,focus=false,requested=false)=>workspace(id,patchMain(0,focus,"","session",id==="edits"),{
+  side:dock(id==="integrate"?"Owner approval":"Review change",details+narrowPatch(id==="edits"),bottom,requested?"session":"changes"),
+  rail:"changes",session:0,requested});
 function revisionRequest() {
   const details=taskTitle(tag("edit","Draft","accent"))+
-    stack(speakerLine("ChatGPT","To Built-in agent","Revision f31b20d"),finding())+
+    stack(speakerLine("ChatGPT","To "+revisionReceipt.recipient,"Revision "+revisionReceipt.revision),finding())+
     `<label class="field">What would address this finding?
       <textarea data-request-note rows="5" required spellcheck="false" placeholder="Describe the revision and how to check it."></textarea>
       ${meta("This request won’t apply files or start another run.")}</label>`+
@@ -51,12 +84,13 @@ function mountRevisionRequest(note) {
   note.focus();
   note.oninput=()=>send.disabled=!note.value.trim();
   send.onclick=()=>{
-    if(!note.value.trim()) return;
+    if(!revisionReceipt.submit(note.value)) return;
     note.readOnly=true;
-    $(".field small",panel).textContent="No files applied or runs started.";
+    $(".field small",panel).textContent="Changes requested · No files applied or runs started.";
     $(".status",panel).outerHTML=tag("check","Sent · Simulation","positive");
-    $("footer",panel).innerHTML=act("saved","View brief","brief")+cta("integrate","Owner review","back");
+    $("footer",panel).innerHTML=act("saved","View brief")+act("session","View task")+cta("integrate","Owner review");
     $("footer .primary",panel).focus();
+    history.replaceState(null,"","#integrate/requested");
   };
 }
 const latest=()=>stack(sectionTitle("Latest run",meta("Node · Isolated runner")),reportCard(true),
@@ -118,7 +152,8 @@ group("Changes and Git","changes",[
     stack(sectionTitle("main"),listOf(item("files","branch","Add task routes and seed tests","Simon · Yesterday",meta("61ad804")),item("markdown","branch","Document the API","Simon · Monday",meta("17f0ec4"))),
     actions(act("changes","Compare branches","changes"))),{rail:"changes"})],
   ["integrate","Owner approval","Review the exact candidate and unresolved finding before local apply.",()=>inspector("integrate",decisionContents(),footer(act("integrate/request","Request changes"),cta("applied","Approve and apply","merge")),true),
-    {request:revisionRequest}],
+    {request:revisionRequest,requested:()=>inspector("integrate",decisionContents(true),
+      footer(act("saved","View brief","brief"),cta("session","View task","back")),true,true)}],
   ["integrate-private","Approve privately","Review a private change without publishing it to a room.",()=>inspector("integrate-private",
     taskTitle(tag("lock","Private","muted"))+commitPath()+latest()+notice("merge","Apply both files to main?","The target is clean at 61ad804. No revision has been published. A separate local commit will still be required."),
     footer(act("private","Go back"),cta("applied","Approve and apply","merge")))],

@@ -86,6 +86,18 @@ const request=screen("integrate/request").split('class="pane dock"')[1];
 for(const detail of ["#12 · Brief 2","Built-in agent","src/app.js:17","f31b20d","data-request-note",
   "data-send-request disabled",'href="#integrate"']) assert(request.includes(detail),detail);
 assert.doesNotMatch(request,/href="#applied"/);
+const requested=screen("integrate/requested");
+assert.match(requested,/Changes requested[\s\S]*data-request-text/);
+assert.doesNotMatch(requested,/Ready to review|href="#applied"|data-send-request/);
+const receipt=runInContext("revisionReceipt",context);
+assert(!receipt.active && !receipt.submit(" \n "));
+const message="Document the 400 response.\nKeep <script> and & as text.";
+assert(receipt.submit(message));
+const body={};
+receipt.mount(body);
+assert.equal(body.textContent,message);
+assert(!screen("integrate/requested").includes(message),"Never interpolate owner input into markup");
+assert.match(screen("integrate"),/Ready to review/,"The gallery sample remains independent");
 for(const [id,name,role] of [["revoke","Maya","Reviewer"],["revoke/ravi","Ravi","Viewer"]]) {
   for(const from of ["people","invite","revoke","revoke/ravi"]) {
     const row=screen(from).split('href="#'+id+'"')[1].split("</a>")[0];

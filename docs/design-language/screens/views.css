@@ -160,6 +160,10 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .dock .fresh-brief .paper { padding: 4px 16px 14px; gap: 12px }
 .dock .field textarea[data-request-note] { height: auto; min-height: 110px }
 .dock .btn[data-send-request]:disabled { background: var(--hover); color: var(--muted); box-shadow: none }
+.request-receipt { display: grid; gap: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-surface); padding: 14px 16px }
+.request-receipt .caution { font-weight: 620 }
+.request-receipt code { color: var(--muted) }
+.request-receipt p { white-space: pre-wrap; overflow-wrap: anywhere }
 .dock .paper:has(.suggestions) { gap: 12px; padding-block: 14px }
 .suggestions input { height: 32px }
 .suggestions .stack { padding-bottom: 7px }

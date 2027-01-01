@@ -101,6 +101,8 @@ function browse(scene,render=scene.view) {
   modelPicker.mount();
   const note=$(".app [data-request-note]");
   if(note) mountRevisionRequest(note);
+  const receipt=$(".app [data-request-text]");
+  if(receipt) revisionReceipt.mount(receipt);
   $(".settings-menu .current")?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function route() {
@@ -118,7 +120,7 @@ function route() {
     return;
   }
   const path=location.hash.slice(1);
-  const variant=variants.get(path);
+  const variant=variants.get(path) || (revisionReceipt.active?variants.get(path+"/requested"):undefined);
   selected=screens.get(variant?path.split("/")[0]:path);
   review.className=selected?"viewer":"index";
   narrow.hidden=!selected;
