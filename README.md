@@ -19,6 +19,8 @@ implementation and code review.
   in a browser or follow the [static walkthrough](docs/delegation-walkthrough.html).
 - [Architecture](ARCHITECTURE.md) maps that workflow to the current code
   and explains how local work could move to a persistent host.
+  The [extension study](docs/extension-study.md) weighs team templates,
+  service connections and third-party plugins before an architecture decision.
 - [Stable release plan](docs/stable-release.md) orders the proposed work
   and identifies what each step must demonstrate.
 - [Functional requirements](docs/functional-requirements.md) describe
