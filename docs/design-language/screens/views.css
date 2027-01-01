@@ -202,3 +202,35 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
   .code-lines code,.source pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px }
   .code-lines .highlight>svg { margin-left: 2px }
 }
+
+/* Shared room and account surfaces */
+.guest,.config,.welcome { display: grid; height: 100%; grid-template-rows: minmax(0,1fr) }
+.guest .pane,.welcome { background: radial-gradient(ellipse at top right,var(--sea),transparent 70%),var(--surface) }
+.welcome { grid-template-rows: auto minmax(0,1fr) auto; background: radial-gradient(ellipse at 95% 0%,var(--sea),transparent 64%),radial-gradient(ellipse at 10% 96%,var(--sky),transparent 65%),var(--surface) }
+.welcome>.scroll { display: flex; flex-direction: column }
+.welcome .paper { max-width: 600px; width: 100% }
+.welcome-intro { text-align: center }
+.welcome-intro .monogram { color: var(--accent); width: 56px; height: 44px; margin: 0 auto 16px }
+.welcome-intro h1 { font-size: 26px; line-height: 32px }
+.welcome-intro p { max-width: 355px; margin: 10px auto }
+.welcome .rows { box-shadow: var(--shadow) }
+.welcome .item { padding: 18px }
+.welcome .item>svg:first-child,.welcome .item>img { width: 20px; height: 20px; color: var(--accent) }
+.welcome .paper>.actions { justify-content: center }
+.config { grid-template-columns: 248px minmax(0,1fr) }
+.settings-menu { display: flex; flex-direction: column; padding-bottom: 16px; border-right: 1px solid var(--line); overflow: auto; background: var(--chrome) }
+.settings-menu nav { padding: 16px 12px; display: grid; gap: 4px; margin-bottom: auto }
+.settings-menu nav a { display: flex; align-items: center; padding: 10px 12px; gap: 10px; border-radius: 8px }
+.settings-menu nav a:hover { background: var(--hover) }
+.settings-menu nav a.current { font-weight: 600; background: var(--selected); color: var(--accent) }
+.config .pane { background: var(--raised) }
+.config .rows { background: var(--surface) }
+.small-settings { display: none }
+@container screen (max-width: 775px) {
+  .config { grid-template-columns: 100%; grid-template-rows: auto minmax(0,1fr) }
+  .settings-menu { overflow: hidden; border: none; padding: 0; border-bottom: 1px solid var(--line) }
+  .settings-menu>.bar,.settings-menu>.btn { display: none }
+  .settings-menu nav { display: flex; overflow: auto; padding: 7px; scrollbar-width: thin }
+  .settings-menu nav a { flex: none; padding: 7px 9px }
+  .small-settings { display: flex }
+}

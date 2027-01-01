@@ -65,7 +65,7 @@ group("Tasks and builds","board",[
     taskTitle(tag("pause","Your decision","caution"),"Plan 2")+stack(speakerLine("ChatGPT","Planner","Brief 2"),
       "<p>1. Read the optional query parameter.</p><p>2. Reject invalid or non-positive values before slicing.</p><p>3. Run the default-order test and two new cases.</p>")+
     stack(speakerLine("Claude","Independent critic","Fresh context"),notice("passed","Revision covers zero","The first version allowed zero. This revision rejects it and tests the response.","good"),
-      item("saved","clock","Revision 1","Show the earlier proposal")),field("Request changes","Include a negative-value case."),
+      item("saved","clock","Revision 1","Show the earlier proposal"))+field("Request changes","Include a negative-value case."),
     footer(act("saved","Return for changes"),cta("delegate","Review delegation")))],
   ["delegate","Authorize a checkout","Inspect the worker, checkout, checks and one-correction limit.",()=>taskDock("delegate",
     taskTitle(tag("lock","Owner decision","accent"))+listOf(item("saved","brief","Brief 2","Goal, constraints and three confirmed checks"),
