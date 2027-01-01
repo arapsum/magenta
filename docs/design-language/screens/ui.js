@@ -109,7 +109,7 @@ function workspace(active,main,{rail=active,side="",session=-1,person="Simon",wi
 function pageView(active,title,content,{tools="",bottom="",project="hono-crud",cls="",...options}={}) {
   return workspace(active,pane(bar(crumb(title,project),tools),paper(content,cls),bottom),options);
 }
-const taskFiles = (route="changes") => listOf(...files.map(({name},i)=>item(i && route==="changes"?"tests":route,"code","src/"+name,"",totals(i)+glyph("next"))));
+const taskFiles = (route="changes") => listOf(...files.map(({name},i)=>item(i && route==="changes"?"tests":route,fileIcons.icon(name),"src/"+name,"",totals(i)+glyph("next"))));
 const taskPrompt = "Add a limit to GET /tasks. Keep the default order and reject zero.";
 const checkRows = [
   ["GET /tasks","200 · a, b, c"], ["GET /tasks?limit=2","200 · a, b"], ["GET /tasks?limit=0","400"]

@@ -35,7 +35,7 @@ group("Library","book",[
   ["export","Export a conversation","Review the included material before making a local copy.",()=>pageView("export","Export chat",
     titleBlock("How the JVM works","ChatGPT · 4 messages · No project")+choice("Format",["Markdown","JSON"])+
     stack(tick("Include timestamps"),tick("Include reply details",false),notice("lock","Check the export before sharing","A saved copy can contain private questions and provider responses."))+
-    stack(sectionTitle("Preview",meta("jvm.md")),panel(stack("<h3>How the JVM works</h3>","<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>"))),
+    stack(sectionTitle("Preview",fileLabel("jvm.md")),panel(stack("<h3>How the JVM works</h3>","<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>"))),
     {project:"",bottom:footer(act("delete","Delete chat","","danger"),cta("plain","Save a copy","share")),cls:"reading"})],
   ["delete","Delete saved chat","Explain what remains before removing the conversation.",()=>chatPage("delete",jvm(),{project:false,name:"How the JVM works",side:dock("Delete chat",titleBlock("Delete “How the JVM works”?","All four saved messages will be removed from this device.")+
     notice("archive","Keep a copy instead","Archive hides this chat from the sidebar. You can restore it later.")+
@@ -64,7 +64,7 @@ group("Library","book",[
   ["once","Run once","Confirm the one-time request and its destination separately.",()=>chatPage("once",requestView(),{side:dock("Run once",titleBlock("Review a route","Fresh conversation · About 22 input tokens")+
     speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High")+panel("<p>"+promptText+"</p>")+choice("Access",["Chat only · No tools","Project review · Read-only · hono-crud"])+notice("lock","Chat only","This request starts a separate chat without attachments or tools. Your existing draft stays here."),
     footer(act("fill","Back"),cta("inbox","Run once","play")),"fill")})],
-  ["transfer","Transfer templates","Inspect duplicate names and choose what to import.",()=>pageView("transfer","Prompt library",titleBlock("Import templates","team-prompts.json · 2 templates")+
+  ["transfer","Transfer templates","Inspect duplicate names and choose what to import.",()=>pageView("transfer","Prompt library",titleBlock("Import templates",fileLabel("team-prompts.json","team-prompts.json · 2 templates"))+
     choice("Destination",["Personal library","hono-crud"])+listOf(item("",tick(""),"Review a route","New template · 2 variables",tag("passed","Ready","positive")),
     item("",tick("",false),"Write release notes","Already in your library",tag("pause","Skipped","caution")))+
     notice("lock","Only templates will be imported","Review the text before inserting a shared prompt."),{bottom:footer(act("prompts","Export library","share"),cta("prompts","Import 1 template")),cls:"reading"})]

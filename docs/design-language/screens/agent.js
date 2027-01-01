@@ -41,7 +41,7 @@ const cliSession=(id)=>workspace(id,pane(cliHead(id),id==="terminal"?cliText():
   id==="terminal"?"console":"dialogue"),{rail:"terminal"});
 const nativeSession=()=>pane(bar(crumb("Codex","hono-crud-12"),actions(act("handoff","Hand off","arrow"),ic("sessions","close","Fold session"))),
   `<div class="conversation">${me(cliDraft)}${stack(speakerLine("ChatGPT","Codex","Direct · App Server"),
-    listOf(item("files","code","Read src/app.js","Lines 8–27",tag("passed","Done","positive")),item("tests","code","Read src/app.test.js","3 cases",tag("passed","Done","positive"))),
+    listOf(item("files",fileIcons.icon("app.js"),"Read src/app.js","Lines 8–27",tag("passed","Done","positive")),item("tests",fileIcons.icon("app.test.js"),"Read src/app.test.js","3 cases",tag("passed","Done","positive"))),
     "<p>I found three cases. I can run the existing suite before I summarize the gaps.</p>",
     item("permission","lock","Run npm test?","Waiting for your permission",glyph("next"),"chosen"))}</div>`,agentCompose("Codex"),"dialogue");
 const questionPane=()=>dock("Question · Attempt 1",titleBlock("How should an empty list respond?","Built-in agent · hono-crud · #13")+

@@ -22,8 +22,8 @@ function patchRows(index=0,focus=false) {
 }
 function patchMain(index=0,focus=false,extra="",back="session",pending=false) {
   const header=bar(crumb(pending?"Pending edit":"Review #12"),actions(totals(pending?0:undefined),ic(back,"restore","Return to task")));
-  const body=`<div class="patch-view">${strip(pending?tag("edit","AgentFS"):tabs(index?"tests":"changes",[["changes","app.js","code"],["tests","app.test.js","passed"]]),
-    meta(pending?"Working copy":"f31b20d"))}${strip(tag("code","src/"+files[index].name),totals(index))}${patchRows(index,focus)}${extra}</div>`;
+  const body=`<div class="patch-view">${strip(pending?tag("edit","AgentFS"):fileTabs(index?"tests":"changes",[["changes","app.js"],["tests","app.test.js"]]),
+    meta(pending?"Working copy":"f31b20d"))}${strip(fileLabel("src/"+files[index].name),totals(index))}${patchRows(index,focus)}${extra}</div>`;
   return pane(header,body);
 }
 const decisionContents=()=>taskTitle(tag("passed","Ready to review","positive"))+
@@ -31,7 +31,7 @@ const decisionContents=()=>taskTitle(tag("passed","Ready to review","positive"))
   stack(sectionTitle("1 open finding",meta("Current revision")),finding())+
   notice("merge","Apply both files to main?","This updates your local files and leaves Maya’s finding open. Committing is a separate step.")+
   actions(act("moved","Recheck target","retry"),act("private","Return to task","back"));
-const narrowPatch=(pending)=>`<div class="compact-only">${strip(tag("code",pending?"src/app.js":"src/app.js · f31b20d"),totals(pending?0:undefined))}${patchRows(0,!pending)}${pending?"":act("tests","Review test file","code")}</div>`;
+const narrowPatch=(pending)=>`<div class="compact-only">${strip(fileLabel("src/app.js",pending?"src/app.js":"src/app.js · f31b20d"),totals(pending?0:undefined))}${patchRows(0,!pending)}${pending?"":act("tests","Review test file","code")}</div>`;
 const inspector = (id,details,bottom,focus=false)=>workspace(id,patchMain(0,focus,"","session",id==="edits"),{
   side:dock(id==="integrate"?"Owner approval":"Review change",details+narrowPatch(id==="edits"),bottom,"changes"),rail:"changes",session:0});
 const latest=()=>stack(sectionTitle("Latest run",meta("Node · Isolated runner")),reportCard(true),
@@ -80,7 +80,7 @@ group("Changes and Git","changes",[
     footer(act("inbox","Decline"),cta("edits","Allow selected")),"inbox")})],
   ["edits","Staged built-in edits","Review a recoverable proposal separately from Git staging.",()=>inspector("edits",
     titleBlock("Pending edit","Built-in agent · Stored in AgentFS")+notice("eye","Original file unchanged","Magenta rechecks the file before applying the edit to your project.")+
-    listOf(item("changes","code","src/app.js","One staged edit",totals(0)),item("edit-permission","lock","Permission","This edit only")),
+    listOf(item("changes",fileIcons.icon("app.js"),"src/app.js","One staged edit",totals(0)),item("edit-permission","lock","Permission","This edit only")),
     footer(act("inbox","Discard","","danger"),cta("git","Apply edit","check")))],
   ["worktrees","Worktrees","Identify each checkout, branch and writer before switching.",()=>pageView("worktrees","Local Git",gitTabs("worktrees")+
     titleBlock("Worktrees","hono-crud · 2 checkouts")+listOf(item("project","folder","~/code/hono-crud","main · 61ad804",tag("passed","Clean","positive")),
@@ -104,8 +104,8 @@ group("Changes and Git","changes",[
     notice("passed","Applied to your working tree","Review the staged set and commit locally. Dependent work waits for commit verification.","good")+taskFiles()+
     stack(sectionTitle("Discussion"),finding()),{rail:"changes",bottom:footer(act("uncertain","Inspect apply status"),cta("git","Review local changes","changes"))})],
   ["git","Stage a hunk","Distinguish index contents from working-tree changes.",()=>pageView("git","Local Git",gitTabs("git")+
-    strip(titleBlock("Changes","main · 2 files"),totals())+listOf(item("tests","passed","Staged · src/app.test.js","1 hunk",totals(1)),item("changes","code","Unstaged · src/app.js","1 hunk",totals(0),"chosen"))+
-    stack(strip(sectionTitle("src/app.js"),act("commit","Stage hunk","plus")),patchRows(0)),
+    strip(titleBlock("Changes","main · 2 files"),totals())+listOf(item("tests",fileIcons.icon("app.test.js"),"Staged · src/app.test.js","1 hunk",totals(1)),item("changes",fileIcons.icon("app.js"),"Unstaged · src/app.js","1 hunk",totals(0),"chosen"))+
+    stack(strip(sectionTitle(fileLabel("src/app.js")),act("commit","Stage hunk","plus")),patchRows(0)),
     {rail:"changes",bottom:footer(meta("1 file staged"),actions(act("git","Unstage tests"),cta("commit","Stage all and review","arrow")))})],
   ["commit","Confirm local commit","Show the exact staged set and keep publishing separate.",()=>pageView("commit","Commit to main",
     titleBlock("Review staged changes","main · 2 files · +26 −1")+taskFiles()+field("Commit summary","Support optional limits on the task list")+

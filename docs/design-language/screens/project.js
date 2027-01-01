@@ -3,11 +3,16 @@ const folderList=()=>listOf(item("project",projectMark(),"hono-crud","~/code/hon
   item("attach",projectMark("O"),"orbit-web","~/work/orbit-web",meta("fix/login")),
   item("attach",projectMark("R"),"relay","~/code/relay",meta("main")),
   item("empty","folder","sandbox","~/code/sandbox",meta("Empty")));
-const treeLinks=[["files","app.js","code"],["tests","app.test.js","passed"],["files","server.js","code"],["markdown","README.md","book"],["data","tasks.csv","grid"],["instructions","AGENTS.md","brief"]];
+const appFile=["files","app.js"], readmeFile=["markdown","README.md"], dataFile=["data","tasks.csv"];
+const editorTabs=[appFile,readmeFile,dataFile];
+const sourceFiles=[appFile,["tests","app.test.js"],["files","server.js"]];
+const rootFiles=[readmeFile,dataFile,["instructions","AGENTS.md"]];
+const treeEntries=(id,entries)=>entries.map(([route,name])=>
+  to(route,fileIcons.icon(name)+name,editorTabs.some(([tab,text])=>id===tab&&name===text)?"current":"")).join("");
 const fileTree=(id)=>`<div class="tree">${strip(meta("EXPLORER"),ic("quick","search","Quick open"))}
   <details open><summary>${glyph("down")}${glyph("folder")}src</summary>
-  ${treeLinks.slice(0,3).map(([route,text,icon],i)=>to(route,glyph(icon)+text,id===route&&i===0?"current":"")).join("")}</details>
-  ${treeLinks.slice(3).map(([route,text,icon])=>to(route,glyph(icon)+text,id===route?"current":"")).join("")}
+  ${treeEntries(id,sourceFiles)}</details>
+  ${treeEntries(id,rootFiles)}
   ${to("file-stars",glyph("star")+"Bookmarks")}</div>`;
 const fileTools=()=>actions(ic("quick","search","Quick open"),ic("code-search","list","Search project"),ic("file-stars","star","File bookmarks"));
 function codeLines(source,first,from,toLine) {
@@ -19,7 +24,7 @@ function codeLines(source,first,from,toLine) {
 const jsSource=files[0].lines.filter(l=>!l.startsWith("-")).map(l=>l.slice(1));
 function editor(id,content,name,bottom="") {
   return workspace(id,pane(bar(crumb("Files"),fileTools()),`<div class="editor">${fileTree(id)}
-    <div class="document">${bar(tabs(id,[["files","app.js","code"],["markdown","README.md","book"],["data","tasks.csv","grid"]]))}
+    <div class="document">${bar(fileTabs(id,editorTabs))}
     ${strip(meta(name),actions(ic("file-stars","star","Bookmark line"),ic("changes","changes","View changes")))}${content}</div></div>`,
     bottom||footer(tag("branch","main · Read only","muted"),act("context","Attach selection","plus"))),{rail:"files",wide:true});
 }
@@ -29,7 +34,7 @@ const readme = `<h1>Tasks API</h1><p>A small Hono service for managing an ordere
 const dataTable = `<table><thead><tr><th>ID</th><th>Task</th><th>Minutes</th><th>State</th></tr></thead><tbody>
   <tr><td>a</td><td>Seed fixtures</td><td>12</td><td>Done</td></tr><tr><td>b</td><td>Review route</td><td>24</td><td>Open</td></tr>
   <tr><td>c</td><td>Write tests</td><td>18</td><td>Open</td></tr></tbody></table>`;
-const excerpt=()=>stack(strip(tag("code","src/app.js · 10–14"),ic("files","expand","View source")),codeLines(jsSource.slice(2,7),10,10,14));
+const excerpt=()=>stack(strip(fileLabel("src/app.js","src/app.js · 10–14"),ic("files","expand","View source")),codeLines(jsSource.slice(2,7),10,10,14));
 const attachPanel=()=>dock("Attach project",searchBox("","Find a folder")+folderList()+act("empty","Choose local folder","folder")+
   notice("lock","Your draft stays here","Switching folders removes excerpts from the previous project."),
   footer(act("plain","Detach"),cta("chat","Attach hono-crud")),"plain");
@@ -72,23 +77,23 @@ group("Projects and files","folder",[
     footer(tag("branch","hono-crud-12 · f31b20d","muted"),cta("context","Attach lines 10–14","plus")))],
   ["quick","Quick open","Jump to a file or line with the keyboard.",()=>pageView("quick","Quick open",
     searchBox("app:17","Search filenames or enter path:line")+stack(sectionTitle("Matching files",meta("2 results")),
-    listOf(item("files","code","app.js","src · Line 17",meta("Enter"),"chosen"),item("tests","code","app.test.js","src")))+
+    listOf(item("files",fileIcons.icon("app.js"),"app.js","src · Line 17",meta("Enter"),"chosen"),item("tests",fileIcons.icon("app.test.js"),"app.test.js","src")))+
     stack(sectionTitle("Preview",meta("src/app.js")),codeLines(jsSource.slice(6,14),14,17,17)),
     {rail:"files",cls:"reading",tools:act("code-search","Search contents","search")})],
   ["code-search","Search project contents","Inspect matches in context before opening a file.",()=>pageView("code-search","Search project",
     searchBox("limit","Search files")+actions(act("code-search","Match case","check"),act("code-search","Whole word","filter"))+
-    stack(sectionTitle("src/app.js",meta("3 matches")),codeLines(jsSource.slice(3,10),11,12,12),act("files","Open at line 12","code"))+
-    stack(sectionTitle("src/app.test.js",meta("2 matches")),listOf(item("tests","code","returns the first two tasks in order","Line 29 · GET /tasks?limit=2"),
+    stack(sectionTitle(fileLabel("src/app.js"),meta("3 matches")),codeLines(jsSource.slice(3,10),11,12,12),act("files","Open at line 12","code"))+
+    stack(sectionTitle(fileLabel("src/app.test.js"),meta("2 matches")),listOf(item("tests","code","returns the first two tasks in order","Line 29 · GET /tasks?limit=2"),
       item("tests","code","rejects a zero limit","Line 37 · GET /tasks?limit=0"))),{rail:"files",tools:act("quick","Quick open","search")})],
   ["file-stars","File bookmarks","Name a line and return to it within the right checkout.",()=>pageView("file-stars","File bookmarks",
     field("Name this line","Reject invalid limits","hono-crud-12 · src/app.js:17")+actions(cta("files","Save bookmark","star"))+
-    stack(sectionTitle("Saved lines"),listOf(item("files","star","List handler","src/app.js:10"),item("tests","star","Default order test","src/app.test.js:22"))),{rail:"files",cls:"reading"})],
+    stack(sectionTitle("Saved lines"),listOf(item("files",fileIcons.icon("app.js"),"List handler","src/app.js:10",glyph("star")),item("tests",fileIcons.icon("app.test.js"),"Default order test","src/app.test.js:22",glyph("star")))),{rail:"files",cls:"reading"})],
   ["markdown","Markdown and annotations","Link feedback to the selected passage of a plan or document.",()=>editor("markdown",
-    paper(readme+panel(stack(tag("edit","README.md · Line 6","accent"),field("Annotation","Document the optional limit and the 400 response."),actions(cta("chat","Add to draft","plus")))),"reading"),"README.md · Preview")],
+    paper(readme+panel(stack(fileLabel("README.md","README.md · Line 6"),field("Annotation","Document the optional limit and the 400 response."),actions(cta("chat","Add to draft","plus")))),"reading"),"README.md · Preview")],
   ["data","Table preview","Scan a CSV as rows and columns or return to the source.",()=>editor("data",paper(
-    strip(sectionTitle("tasks.csv"),meta("3 rows · 4 columns"))+dataTable+actions(act("chart","View chart","changes"),act("files","Source","code"))),"tasks.csv · Table")],
+    strip(sectionTitle(fileLabel("tasks.csv")),meta("3 rows · 4 columns"))+dataTable+actions(act("chart","View chart","changes"),act("files","Source","code"))),"tasks.csv · Table")],
   ["chart","Chart from a table","Compare a numeric column and keep the original values visible.",()=>pageView("chart","Reply data",
-    strip(titleBlock("Time per task"),tag("grid","tasks.csv"))+choice("Column",["Minutes"])+panel(`<div class="chart">
+    strip(titleBlock("Time per task"),fileLabel("tasks.csv"))+choice("Column",["Minutes"])+panel(`<div class="chart">
     <div>Seed fixtures<meter min="0" max="24" value="12"></meter>12</div><div>Review route<meter min="0" max="24" value="24"></meter>24</div><div>Write tests<meter min="0" max="24" value="18"></meter>18</div></div>`)+dataTable,{rail:"files",tools:act("data","View table","grid")})],
   ["context","Next-turn context","Review the exact attachment, instructions and target folder.",()=>chatPage("context",requestView(),{folder:"hono-crud-12",draft:"Check how this guard handles zero.",side:dock("Project context",
     strip(tag("folder","hono-crud-12"),act("attach","Switch"))+item("instructions","brief","Project instructions","Included",glyph("next"))+
@@ -99,9 +104,9 @@ group("Projects and files","folder",[
     field("Guidance","Keep the JSON response shape stable. Use Node’s test runner. Avoid new dependencies unless the owner approves.","Saved with this project.",true)+
     item("context","eye","Preview next request","One excerpt and these instructions"),{bottom:footer(act("project","Cancel"),cta("context","Save instructions")),cls:"reading"})],
   ["attachments","File and image attachments","Check the contents and destination before adding an attachment.",()=>chatPage("attachments",requestView(),{side:dock("Attachments",
-    listOf(item("attachments","brief","request.txt","UTF-8 · 89 bytes",glyph("check"),"chosen"),item("image","image","list-layout.svg","Image preview"))+sectionTitle("Text preview")+panel("<p>Keep the response order stable. Reject a limit of zero and return a short JSON error.</p>")+meta("Review this text for private details before sending."),
+    listOf(item("attachments",fileIcons.icon("request.txt"),"request.txt","UTF-8 · 89 bytes",glyph("check"),"chosen"),item("image",fileIcons.icon("list-layout.svg"),"list-layout.svg","Image preview"))+sectionTitle("Text preview")+panel("<p>Keep the response order stable. Reject a limit of zero and return a short JSON error.</p>")+meta("Review this text for private details before sending."),
     footer(meta("Inserts unsent text"),cta("chat","Insert as text","plus")),"chat")})],
-  ["image","Image preview","Inspect a selected design attachment before including it.",()=>chatPage("image",requestView(),{side:dock("Image preview",titleBlock("list-layout.svg","Mock task list · 960 × 540")+
+  ["image","Image preview","Inspect a selected design attachment before including it.",()=>chatPage("image",requestView(),{side:dock("Image preview",titleBlock(fileLabel("list-layout.svg"),"Mock task list · 960 × 540")+
     `<div class="illustration"><svg viewBox="0 0 320 180" aria-label="Wireframe with a narrow toolbar and three task rows" role="img">
     <rect x="30" y="16" width="260" height="148" rx="8"/><path d="M30 46h260M46 31h54m144 0h26M88 70h138m-138 32h90m-90 32h120"/><circle cx="60" cy="70" r="7"/><circle cx="60" cy="102" r="7"/><circle cx="60" cy="134" r="7"/></svg></div>`+
     notice("eye","Visible to ChatGPT","Check the image for private details before sending."),footer(act("attachments","Back"),cta("chat","Attach image","plus")),"chat")})]

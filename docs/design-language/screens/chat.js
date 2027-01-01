@@ -83,7 +83,7 @@ group("Conversations","chat",[
   ["blocked","Attachment unavailable","Keep the exact draft, folder and selection when preparation fails.",()=>chatPage("blocked",notice("error","Couldn’t read src/app.js · lines 8–19","Nothing was sent. The file moved after you attached it.","bad")+actions(act("context","Choose excerpt","code"),act("receipt","Retry","retry")),
     {draft:taskPrompt,extra:tag("error","src/app.js · 8–19","negative")})],
   ["stream","Streaming reply","Follow tool activity and stop the current turn.",()=>chatPage("stream",me(taskPrompt)+stack(
-    speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High"),listOf(item("files","code","Read src/app.js","Lines 8–28",tag("passed","Done","positive")),
+    speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High"),listOf(item("files",fileIcons.icon("app.js"),"Read src/app.js","Lines 8–28",tag("passed","Done","positive")),
       item("activity","clock","Checking existing tests","src/app.test.js",meta("3s"))),
     `<p>The list currently returns the values in insertion order. I’m checking how the route handles invalid input…</p>`),{busy:true,stop:"retry"})],
   ["retry","Interrupted reply","Resume the conversation with the same provider after a network failure.",()=>chatPage("retry",me(taskPrompt)+stack(speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High"),"<p>The list currently returns the values in insertion order…</p>",

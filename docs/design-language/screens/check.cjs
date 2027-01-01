@@ -44,7 +44,7 @@ for (const [id,scene] of scenes) {
 }
 assert.deepEqual([...scenes.keys()].filter(id=>!destinations.has(id)),[]);
 const guide = read("screens/README.md");
-for (const [,id] of guide.matchAll(/screens\.html(?:\?tour=1)?#([a-z-]+)/g)) {
+for (const [,id] of guide.matchAll(/screens\.html(?:\?[\w=&-]+)?#([a-z-]+)/g)) {
   assert(id==="print" || scenes.has(id),"Broken screen map link "+id);
 }
 for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/gm)) {
@@ -53,6 +53,29 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages.at(-1),end,name);
 }
 const screen=id=>scenes.get(id).view();
+const fileIcons=runInContext("fileIcons",context);
+for (const [path,kind] of Object.entries({
+  "src/app.test.js":"javascript","src\\main.TS":"typescript","README.MD":"markdown",
+  "tasks.csv":"table","list-layout.svg":"vector","request.txt":"text",
+  "package.json":"nodejs","team-prompts.json":"json",".env.local":"config",
+  "dir.js/LICENSE":"file","sample.unknown":"file"
+})) {
+  assert.equal(fileIcons.type(path),kind,path);
+  const mark=fileIcons.icon(path);
+  assert.match(mark,/aria-hidden="true"/);
+  for (const [,src] of mark.matchAll(/src="([^"]+)"/g)) assert(existsSync(join(base,src)),path);
+}
+for (const id of ["files","markdown","data"]) {
+  const [tree,editor]=screen(id).split('<div class="document">');
+  const tabs=editor.split("</nav>")[0];
+  for (const path of ["app.js","README.md","tasks.csv"]) {
+    const name=fileIcons.icon(path)+path;
+    assert(tree.includes(name) && tabs.includes(name),id+" tree and tab for "+path);
+  }
+}
+for (const id of ["quick","code-search","changes","tests","git"]) {
+  assert(screen(id).includes(fileIcons.icon("app.js")),id+" needs the source file icon");
+}
 const picker=screen("models");
 assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
 assert.match(picker,/6\.2 Sol · Low/);

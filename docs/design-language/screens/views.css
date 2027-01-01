@@ -239,3 +239,20 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .dialogue>.scroll>.tabs .model-mark { width: 14px; height: 14px }
 .compose>.rows { margin-bottom: 12px }
 .compose>.rows .item { padding: 8px 10px }
+
+/* File identity stays visible when compact tabs hide decorative action icons. */
+.file-icon, .file-label { display: inline-flex; align-items: center; vertical-align: middle }
+.file-label { gap: 7px }
+.file-icon { flex: none; justify-content: center; width: 16px; height: 16px; color: var(--muted) }
+.file-icon img, .file-icon svg, .tree .file-icon svg, .tabs a .file-icon svg { display: block; width: 100%; height: 100%; color: inherit }
+.file-icon img { object-fit: contain }
+.file-icon:is([data-type=javascript],[data-type=typescript]) img { border-radius: 2px }
+.file-icon svg { stroke-width: 2 }
+.file-icon:is([data-type=markdown],[data-type=image]) { color: var(--accent) }
+.file-icon[data-type=table] { color: var(--positive) }
+.file-icon:is([data-type=json],[data-type=vector]) { color: var(--caution) }
+[data-theme=light] .file-icon[data-type=rust] img { filter: invert(1) }
+@container pane (max-width: 400px) {
+  .tabs .file-label { gap: 4px }
+  .tabs .file-icon { width: 14px; height: 14px }
+}

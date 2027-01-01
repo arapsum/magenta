@@ -1,5 +1,5 @@
 const roomTabs = id=>tabs(id,[["room","Shared","folder"],["messages","Messages","chat"],["finding","Review","changes"],["people","People","people"]]);
-const sharedExcerpt=()=>stack(strip(tag("code","src/app.js · Lines 15–20"),meta("f31b20d")),
+const sharedExcerpt=()=>stack(strip(fileLabel("src/app.js","src/app.js · Lines 15–20"),meta("f31b20d")),
   codeLines(jsSource.slice(7,13),15,17,17));
 const members=()=>listOf(item("",avatar("S"),"Simon","Owner · Hosting",tag("passed","Online","positive")),
   item("revoke",avatar("M"),"Maya","Reviewer",meta("Active now")),
@@ -63,7 +63,7 @@ group("Team review","people",[
     notice("pause","Hosting stopped","Members can’t reach the room. Resume hosting to let them reconnect.","warn")+
     listOf(item("","clock","Last shared revision","Limit task results · f31b20d"))+actions(cta("room","Resume hosting","play"),act("join","Join another room")))],
   ["import","Portable task handoff","Preview the brief and history without inheriting authority or claims.",()=>roomView("import",
-    titleBlock("Import task","limit-tasks.json · Destination hono-crud")+scopeSummary()+
+    titleBlock("Import task",fileLabel("limit-tasks.json","limit-tasks.json · Destination hono-crud"))+scopeSummary()+
     listOf(item("saved","brief","Brief 2","Three checks"),item("plan","list","Revision history","Two plans · One critique"))+
     notice("lock","Review the sender and contents","This creates a local brief. Approvals, build claims and execution permissions stay with the source."),
     "",{bottom:footer(act("board","Cancel"),cta("saved","Import as brief","plus")),cls:"reading"})]
