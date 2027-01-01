@@ -19,12 +19,15 @@ Object.assign(paths, {
   filter:"M3 5h18l-7 8v5l-4 2v-7z", merge:"M6 19V4m-3 3 3-3 3 3M18 16C18 8 6 13 6 6m15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"
 });
 const screens = new Map();
+// A selection can have a deep link while keeping its parent screen's number.
+const variants = new Map();
 const sections = new Map();
 function group(name, symbol, entries) {
   sections.set(name,symbol);
-  for (const [id,label,description,view] of entries) {
+  for (const [id,label,description,view,choices={}] of entries) {
     if (screens.has(id)) throw Error("Duplicate screen " + id);
     screens.set(id,{id,label,description,view,group:name,number:String(screens.size+1).padStart(2,"0")});
+    for (const [key,render] of Object.entries(choices)) variants.set(id+"/"+key,render);
   }
 }
 const to = (route,content,cls="",hint="") =>

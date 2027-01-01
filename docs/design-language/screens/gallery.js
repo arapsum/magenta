@@ -80,7 +80,7 @@ function catalogue() {
     previous.scrollIntoView({block:"nearest"});
   }
 }
-function browse(scene) {
+function browse(scene,render=scene.view) {
   if ($(".sheets")) lastScroll=$(".sheets").scrollTop;
   returnTo=scene.id;
   fit.disconnect();
@@ -96,7 +96,7 @@ function browse(scene) {
     ${ic(next,"arrow","Next screen")}${meta((tour?"Walkthrough · ":"")+(i+1)+" / "+options.length)}`;
   $("select",pager).onchange=e=>location.hash=e.target.value;
   $("#detail").textContent = scene.description;
-  review.innerHTML=`<div class="app" tabindex="-1" role="region" aria-label="${scene.label}">${scene.view()}</div>`;
+  review.innerHTML=`<div class="app" tabindex="-1" role="region" aria-label="${scene.label}">${render()}</div>`;
   $(".app").focus({preventScroll:true});
   modelPicker.mount();
   $(".settings-menu .current")?.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -115,11 +115,13 @@ function route() {
     </section>`).join("");
     return;
   }
-  selected=screens.get(location.hash.slice(1));
+  const path=location.hash.slice(1);
+  const variant=variants.get(path);
+  selected=screens.get(variant?path.split("/")[0]:path);
   review.className=selected?"viewer":"index";
   narrow.hidden=!selected;
   document.title=(selected?.label||"Screen review")+" · Magenta";
-  if(selected) browse(selected);
+  if(selected) browse(selected,variant);
   else catalogue();
 }
 narrow.onclick=()=>{

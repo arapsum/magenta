@@ -22,21 +22,24 @@ const scripts = [...page.matchAll(/<script defer src="([^"]+)"/g)].map(m=>m[1]);
 const viewer=read(scripts.pop());
 for (const file of scripts) runInContext(read(file),context,{filename:file});
 const scenes=runInContext("screens",context);
+const variants=runInContext("variants",context);
 const tour=JSON.parse(viewer.match(/const walkthrough = (\[.*?\]);/)[1]);
 assert.equal(tour.length,new Set(tour).size);
 for (const id of tour) assert(scenes.has(id),"Missing walkthrough step "+id);
 
 const destinations=new Set();
-for (const [id,scene] of scenes) {
-  assert.match(id,/^[a-z-]+$/);
-  const html=scene.view();
+for (const id of [...scenes.keys(),...variants.keys()]) {
+  assert.match(id,/^[a-z-]+(?:\/[a-z-]+)*$/);
+  const scene=scenes.get(id.split("/")[0]);
+  const html=(variants.get(id)||scene.view)();
   assert(!html.includes("[object Object]") && !html.includes('d="undefined"'),id);
   assert(!html.includes("<header class=\"bar\"><footer"),"Decision in header on "+id);
   assert(!/<(?:script|iframe|form)\b|https?:\/\//.test(html),id+" must be offline");
   assert(scene.label && scene.description && /class="(?:pane |welcome")/.test(html),id);
   for (const [,target] of html.matchAll(/href="([^"]+)"/g)) {
-    assert(target.startsWith("#") && scenes.has(target.slice(1)),id+" → "+target);
-    destinations.add(target.slice(1));
+    const route=target.slice(1);
+    assert(target.startsWith("#") && (scenes.has(route)||variants.has(route)),id+" → "+target);
+    destinations.add(route.split("/")[0]);
   }
   for (const [,src] of html.matchAll(/src="([^"]+)"/g)) {
     assert(existsSync(join(base,src)),id+" missing asset "+src);
@@ -52,7 +55,23 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages[0],start,name);
   assert.equal(pages.at(-1),end,name);
 }
-const screen=id=>scenes.get(id).view();
+const screen=id=>(variants.get(id)||scenes.get(id).view)();
+for(const [agent,name,path,transport,args] of [
+  ["codex","Codex","/usr/local/bin/codex","App Server","app-server"],
+  ["omp","Oh My Pi","/home/simon/.local/bin/omp","ACP","acp --approval-mode always-ask"]
+]) {
+  for(const [folder,cwd] of [["checkout","code/hono-crud-12"],["main","code/hono-crud"],["orbit","work/orbit-web"]]) {
+    const suffix=agent==="codex" && folder==="checkout"?"":"/"+agent+"/"+folder;
+    const launch=screen("launcher"+suffix);
+    const confirm=screen("trust"+suffix).split('class="pane dock"')[1];
+    for(const label of [name,"Native · "+transport,path,args,"/home/simon/"+cwd,'href="#launcher'+suffix+'"']) {
+      assert(confirm.includes(label),agent+" launch review missing "+label);
+    }
+    assert(launch.includes('href="#trust'+suffix+'"') && launch.includes("Review "+name));
+    assert.equal(confirm.includes('href="#native"'),!suffix);
+  }
+}
+assert(screen("agents").includes('href="#trust/omp/checkout"'));
 const fileIcons=runInContext("fileIcons",context);
 for (const [path,kind] of Object.entries({
   "src/app.test.js":"javascript","src\\main.TS":"typescript","README.MD":"markdown",
