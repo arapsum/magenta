@@ -76,6 +76,9 @@ assert.match(screen("moved"),/Current main<\/b><small>2b40c1d[\s\S]*href="#deleg
 assert.match(screen("delegate"),/main · 61ad804/);
 const fresh=screen("delegate/current");
 assert.match(fresh,/main · 2b40c1d[\s\S]*All 3 checks must run again/);
+const freshPanel=fresh.split('class="pane dock"')[1];
+assert.match(freshPanel,/<details[\s\S]*Brief 2[\s\S]*GET \/tasks\?limit=0[\s\S]*400[\s\S]*<\/details>/);
+assert(!freshPanel.includes('href="#saved"'),"Inspecting the brief must retain the new base");
 assert.doesNotMatch(fresh,/61ad804|href="#(?:active|checks|worktrees)"/);
 assert.match(screen("finding"),/href="#integrate"/);
 assert.match(screen("integrate"),/href="#integrate\/request"[^>]*>Request changes/);

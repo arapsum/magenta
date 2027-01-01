@@ -38,11 +38,18 @@ const taskDock=(id,content,bottom,top=taskTabs(id))=>chatPage(id,requestView(),{
 const reviewBase={reviewed:"61ad804",current:"2b40c1d"};
 function delegation(base) {
   const fresh=base!==reviewBase.reviewed;
+  // The standalone brief links to the original authorization. Inspect it here
+  // so the owner can check the scope without losing the rebased target.
+  const briefSummary="Goal, constraints and three confirmed checks";
+  const brief=fresh?`<details class="fresh-brief">
+    <summary class="item">${glyph("brief")}<span class="label"><b>Brief 2</b>${meta(briefSummary)}</span>${glyph("down")}</summary>
+    ${paper(scopeSummary()+stack(sectionTitle("Expected results"),checks("proposal")))}
+  </details>`:item("saved","brief","Brief 2",briefSummary);
   const details=taskTitle(tag("lock","Owner decision","accent"))+
-    listOf(item("saved","brief","Brief 2","Goal, constraints and three confirmed checks"),
-      item(fresh?"":"worktrees","branch","main · "+base,"New checkout · ~/code/hono-crud-12"),
-      item(fresh?"":"checks",fresh?"retry":"passed","Node test runner",
-        fresh?"All 3 checks must run again · No other commands":"3 confirmed cases · No other commands"))+
+    (fresh?listOf(item("","branch","main · "+base,"New checkout · ~/code/hono-crud-12"),
+      item("","retry","Node test runner","All 3 checks must run again · No other commands"),brief):
+      listOf(brief,item("worktrees","branch","main · "+base,"New checkout · ~/code/hono-crud-12"),
+        item("checks","passed","Node test runner","3 confirmed cases · No other commands")))+
     stack(speakerLine("ChatGPT","Built-in agent","Managed"),"<p>Read this project and edit the separate checkout. No protected files, publishing or edits to main.</p>",
       notice("retry","One correction allowed","Rerun all three checks once. Pause on another failure or any request outside the brief."));
   // The existing attempt and its report belong to the previous checkout.
