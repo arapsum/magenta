@@ -44,7 +44,7 @@ const revisionReceipt=(()=>{
     return `<section class="request-receipt" aria-label="Revision request">
       ${strip(tag("retry","Changes requested","caution"),"<code>"+revision+"</code>")}
       <p data-request-text></p>
-      ${strip(tag("agent","To "+recipient,"muted"),meta("src/app.js:17"))}
+      ${strip(tag("agent","Sent to "+recipient,"muted"),meta("src/app.js:17"))}
     </section>`;
   }
   function mount(node) {

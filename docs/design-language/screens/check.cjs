@@ -102,7 +102,7 @@ for(const id of ["session","saved","integrate","finding"]) {
   const original=screen(id),after=screen(id+"/requested").split('class="pane dock"')[1];
   assert(!original.includes("data-request-text"),id+" should start without a receipt");
   assert.equal(after.split("data-request-text").length,2,id+" should have one receipt");
-  for(const value of ["#12 · Brief 2","Changes requested","f31b20d","To Built-in agent","src/app.js:17"]) {
+  for(const value of ["#12 · Brief 2","Changes requested","f31b20d","Sent to Built-in agent","src/app.js:17"]) {
     assert(after.includes(value),id+" lost "+value);
   }
   assert.doesNotMatch(after,/Ready to review|Review and apply|href="#applied"|href="#delegate"/);
