@@ -159,3 +159,24 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .suggestions input { height: 32px }
 .suggestions .stack { padding-bottom: 7px }
 .suggestions { gap: 6px }
+
+/* Direct sessions */
+.console { background: var(--raised) }
+.term { padding: 28px; font: var(--code); display: flex; flex-direction: column; gap: 20px; min-height: 100% }
+.term>div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.term>div span { color: var(--muted) }
+.term pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.72 }
+.term pre span { color: var(--positive) }
+.prompt-line { margin-top: auto; padding: 16px 0; border-block: 1px solid var(--line) }
+.prompt-line i { display: inline-block; width: 8px; height: 17px; background: var(--accent) }
+@container pane (max-width: 520px) {
+  .term { padding: 16px; font-size: 12px }
+  .term pre { font-size: inherit }
+}
+
+@container pane (max-width: 400px) {
+  .dock .bar .tabs svg { display: none }
+  .tabs a svg { display: none }
+  .tabs a { padding: 5px 6px }
+  .bar>.tabs { flex: 1; min-width: 0 }
+}

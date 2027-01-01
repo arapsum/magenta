@@ -73,7 +73,7 @@ group("Projects and files","folder",[
     <div>Seed fixtures<meter min="0" max="24" value="12"></meter>12</div><div>Review route<meter min="0" max="24" value="24"></meter>24</div><div>Write tests<meter min="0" max="24" value="18"></meter>18</div></div>`)+dataTable,{rail:"files",tools:act("data","View table","grid")})],
   ["context","Next-turn context","Review the exact attachment, instructions and target folder.",()=>chatPage("context",requestView(),{folder:"hono-crud-12",draft:"Check how this guard handles zero.",side:dock("Project context",
     strip(tag("folder","hono-crud-12"),act("attach","Switch"))+item("instructions","brief","Project instructions","Included",glyph("next"))+
-    excerpt()+act("files","Remove excerpt","close")+meta("Detaching ends future file access. Earlier messages stay in this chat."),
+    excerpt()+actions(act("files","Remove excerpt","close"),act("blocked","Recheck file","retry"))+meta("Detaching ends future file access. Earlier messages stay in this chat."),
     footer(act("plain","Detach"),cta("chat","Keep selection","check")),"chat")})],
   ["instructions","Project instructions","Separate reusable project guidance from a one-off request.",()=>pageView("instructions","Instructions",
     titleBlock("Project instructions","hono-crud · Sent with project requests when enabled.")+tick("Include project instructions")+
