@@ -56,6 +56,13 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages.at(-1),end,name);
 }
 const screen=id=>(variants.get(id)||scenes.get(id).view)();
+for(const id of ["board","docked","task-list"]) {
+  const lane=screen(id).split("</section>").find(section=>section.includes("<b>Brief approved</b>"));
+  assert(lane,id+" must distinguish brief approval from integration");
+  for(const status of ["1 open finding","1 of 2 integrated","Integrated"]) {
+    assert(lane.includes(status),id+" lost delivery status "+status);
+  }
+}
 for(const [agent,name,path,transport,args] of [
   ["codex","Codex","/usr/local/bin/codex","App Server","app-server"],
   ["omp","Oh My Pi","/home/simon/.local/bin/omp","ACP","acp --approval-mode always-ask"]

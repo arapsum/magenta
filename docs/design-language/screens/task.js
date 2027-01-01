@@ -8,7 +8,7 @@ const lanes = [
   ["Your decision","pause",[
     [13,"Normalize task titles","Preserve meaningful whitespace.","Revised plan","plan"],
     [11,"Sort by due date","No change to the default order.","Brief ready","delegate"]]],
-  ["Approved","passed",[
+  ["Brief approved","passed",[
     [12,"Limit task results","GET /tasks · 3 checks passed","1 open finding","session"],
     [10,"Reject empty titles","Validate the request body.","1 of 2 integrated","queue"],
     [9,"List tasks","Keep insertion order.","Integrated","done"]]]
