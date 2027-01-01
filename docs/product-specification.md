@@ -9,6 +9,7 @@ qualification of that build.
 | Design question | Where to look |
 | --- | --- |
 | Who is this for, and what must work? | [People and scope](#people-and-responsibilities) and [seven release scenarios](#proposed-acceptance-criteria-for-the-local-release) |
+| How well must it work? | [Non-functional requirements](non-functional-requirements.md) and [project response measurements](performance-checks.md) |
 | What is the difference between a task, a session and a run? | [Domain model](../ARCHITECTURE.md#domain-model) |
 | Which component makes each decision? | [System architecture](../ARCHITECTURE.md) and [delegation contract](delegation-contract.md) |
 | Where does the developer go next? | [Workspace navigation](workspace-navigation.md), [wireframes](wireframes/README.md) and [offline walkthrough](delegation-walkthrough.html) |
@@ -47,6 +48,7 @@ votes on a change.
 | Decision | Direction | Standing |
 | --- | --- | --- |
 | Primary user | A developer coordinating agents and inviting teammates to review. | Chosen |
+| Responsiveness | Prioritise immediate visible acknowledgement of Enter in small and medium projects. | Chosen priority, numerical budgets proposed |
 | Planning | A short brief and checks are sufficient. A planner and independent critique are optional. | Chosen |
 | Preparing checks | Suggest checks from the request and existing tests. The owner can edit, remove or add checks and confirms the final set. | Chosen |
 | Delegation | Once authorized, implement and check the approved work in a separate checkout. Wait for the owner before integration. | Chosen |
@@ -130,6 +132,12 @@ These are views of the same work. For example, a permission request
 answered from a session must also disappear from the inbox. The Kanban
 board summarizes tasks. It must never become a second place to approve
 the same decision independently.
+
+On Enter, the developer should see the pending prompt in its conversation
+and be able to stop it while the project is being prepared. This local
+receipt makes no claim that a provider has received the request. Test
+[NFR-01–06](non-functional-requirements.md#1-sending-a-prompt) with a
+slow project and a slow provider independently.
 
 Simple requests stay simple. A question can end with an answer. A developer
 can inspect a folder without Git or run an interactive CLI without creating

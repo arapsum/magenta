@@ -10,7 +10,8 @@ can also start directly with a folder, a task or an installed coding agent.
 
 This document defines observable behavior in the current Alpha source.
 Use the [product specification](product-specification.md) for the proposed
-stable release and its acceptance criteria. The [Alpha guide](alpha.md)
+stable release and the [non-functional requirements](non-functional-requirements.md)
+for its timing, reliability, privacy and usability criteria. The [Alpha guide](alpha.md)
 covers support and privacy. The [roadmap](../ROADMAP.md) tracks Alpha
 qualification.
 

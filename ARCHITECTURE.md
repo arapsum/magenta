@@ -141,6 +141,21 @@ the built-in agent first. A managed CLI adapter would have to meet the
 same isolation and recovery tests. Terminal text cannot authorize work
 or mark a check as passed.
 
+### Project submission and latency
+
+The desktop owns [visible receipt](docs/non-functional-requirements.md#1-sending-a-prompt).
+Bind the pending prompt, project and cancellation to the originating
+session before scheduling file, database or provider work. Replace that
+same pending entry when the durable turn arrives. On failure, preserve
+the input for correction. A pending entry grants no tool access.
+
+The application must validate project access and explicit context,
+persist the turn and prepare any required review before sending.
+Move optional index refresh off the submission path. Recheck the selected
+project and authorization before using cached context. Prevent late
+results from resuming a cancelled request. [Measure these boundaries](docs/performance-checks.md#clocks-and-evidence)
+independently of provider activity.
+
 ## Execution contract
 
 ### 1. Agree on scope

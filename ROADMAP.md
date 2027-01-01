@@ -212,8 +212,10 @@ struct GenerationSettings {
 
 ## Milestone 6: Set performance and accessibility baselines
 
-- Define measurable Alpha budgets for startup time, idle memory, streaming
-  responsiveness, and composer input latency.
+- Record Alpha baselines against the proposed [quality budgets](docs/non-functional-requirements.md).
+  Start with [Enter to visible acknowledgement](docs/performance-checks.md)
+  in an empty folder, then small and medium projects. Measure startup,
+  idle memory, streaming and composer input latency separately.
 - Benchmark long Markdown and code responses, thousands of conversations,
   large repositories, large files and diffs, and extended agent sessions.
 - Preserve bounded memory behavior in conversation history, tool output, file

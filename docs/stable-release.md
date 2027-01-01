@@ -9,7 +9,9 @@ the experimental build. Qualification of the stable release is pending.
 ## Delivery order
 
 First review the [workspace wireframes](wireframes/README.md) against the
-Hono example. Then test the riskiest implementation assumption. Can Magenta
+Hono example. In parallel, establish the [native submission baseline](performance-checks.md#first-investigation)
+on the Alpha. Use a delayed project to verify the pending prompt design
+before adopting it. Then test the riskiest implementation assumption. Can Magenta
 reconnect a saved task to the right attempt and checkout after the window
 that launched it is gone? Prove that before connecting a real worker.
 
@@ -69,6 +71,12 @@ does not establish the proposed behavior.
 
 ## Release decision
 
+Evaluate the [non-functional requirements](non-functional-requirements.md)
+alongside S1–S7. Record a pass, failure or missing evidence for each ID on
+the candidate. A failed or unverified required row blocks qualification.
+Record target misses with a follow-up and keep live provider observations
+separate from the controlled results.
+
 Use a disposable profile and repository. Record the build and package
 identifier, machine, display backend, scenario, expected and observed
 outcome, evidence location and unresolved defects. Use synthetic data in
@@ -78,7 +86,7 @@ automation and review any shared logs for private content.
 | --- | --- |
 | Safety and recovery | No unauthorized launch, duplicate apply, private disclosure, lost work or false pass in the scenario trials. An unavailable worker leaves a clear explanation and a usable brief. |
 | Upgrade | Restore a backup in a separate profile. Compare projects, histories, claims, pending reviews and manual reports. Unreadable or newer data stays untouched. |
-| Responsiveness | With two active scripted runs, measure 50 submissions on a recorded reference machine. Proposed target for the 95th percentile is 100 ms or less from input to visible acknowledgement. Measure provider time separately. Validate this budget against the first baseline. |
+| Responsiveness | Attach [native results](performance-checks.md#recording-a-release-result) for NFR-01–11. Verify visible receipt while project preparation is deliberately held. Include cancellation and two concurrent streams. |
 | Access | Complete the [navigation review](workspace-navigation.md#review-with-a-developer) by keyboard at 360 px and desktop width in both themes. Announce status changes, preserve focus after resize and verify reduced motion. |
 | Regression and packaging | Pass [CI](../.github/workflows/ci.yml), preserve the [Alpha exit criteria](../ROADMAP.md#alpha-exit-criteria) and follow the [package rehearsal](releasing.md#rehearse-installation-and-rollback) on Ubuntu 24.04 Wayland and X11. |
 

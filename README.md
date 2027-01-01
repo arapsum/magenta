@@ -7,6 +7,9 @@ implementation and code review.
 
 - [Product specification](docs/product-specification.md) describes the
   proposed first stable release.
+- [Non-functional requirements](docs/non-functional-requirements.md)
+  define the proposed quality thresholds. The [measurement protocol](docs/performance-checks.md)
+  separates the wait after Enter from project preparation and model response time.
 - [Desktop design language](docs/design-language/README.md) sets out the
   proposed visual and interaction rules. Open the [live guide](docs/design-language/index.html)
   or [compare three workspaces](docs/design-language/compare.html) locally.

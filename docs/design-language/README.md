@@ -56,8 +56,10 @@ tests whether the developer would choose it again.
 3. **Make authority visible.** Put the scope and effect beside the decision.
    A check belongs to a candidate. A finding belongs to its author and
    revision. Only the task owner can apply a change.
-4. **Acknowledge input immediately.** A slow operation has a visible,
-   truthful state. Preserve the user's draft and place on failure.
+4. **Acknowledge input immediately.** On Enter, show the pending prompt
+   in the conversation with the selected project and Stop. Preserve the
+   user's draft and place on failure. [NFR-01–06](../non-functional-requirements.md#1-sending-a-prompt)
+   define what counts as visible feedback in the native app.
 5. **Reveal detail on demand.** Lead with the last reliable result. Expand
    to see the evidence. Keep consequential actions visible while folding
    routine output.
@@ -171,7 +173,7 @@ figures for changing counts and plain language for action labels.
 | Pointer, keyboard and focus | Distinguish idle, hover, pressed, selected, focused, unavailable and busy states. Draw a 2 px focus ring. Keep a reason visible for unavailable actions. A busy button retains its width and rejects repeats. |
 | Navigation | Tab follows reading order. Arrow keys move within a tab set. Enter or Space activates. Escape goes back one level and restores the trigger. F8 finds the next decision even with a folded panel. Never steal focus for background work. |
 | Draft and terminal | Input belongs to its session. A terminal owns ordinary typing and Tab. Ctrl+Tab moves to its controls and Shift+Esc hides it. Switching views never sends input or starts a process. |
-| Long operation | Show local receipt in the next paint. Target a visible response within 100 ms even if the provider is slow. Use **Starting** before a runner acknowledges work. Keep a stop or safe return route. |
+| Long operation | Show local receipt in the next paint. Use **Preparing project** during local setup and **Starting** before a runner acknowledges work. Explain a prolonged wait and keep a stop or safe return route. |
 | Feedback | A transient confirmation may fade. A failure, question or permission request persists in context and the inbox. Supply a route to the original work. Preserve last known data and label it when offline. |
 | Recovery | Distinguish empty, loading, unreadable and interrupted. Name the last saved step and checkout. Inspect first when a writer might still exist. Prevent a duplicate launch. |
 | Decisions | Prefer inline confirmation. Show audience before sharing and candidate, target, checks, findings and file count before applying. Default focus to Cancel. Esc never commits, publishes or delegates. Use a modal only when continuing elsewhere would be unsafe. |
