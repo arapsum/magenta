@@ -33,8 +33,15 @@ const taskTabs=id=>tabs(id,[["saved","Brief","brief"],["plan","Plan","list"],["q
 const scopeSummary=()=>stack(sectionTitle("Goal"),"<p>"+taskPrompt+"</p>",sectionTitle("Constraints"),"<p>Preserve the JSON array. Keep the existing order. No new dependencies.</p>");
 const checklist=()=>stack(sectionTitle("Confirmed checks",meta("3 cases")),
   listOf(...checkRows.map(([input,expected],i)=>item("brief","check",input,i?"Request · Suggested test":"src/app.test.js · lists tasks",meta(expected)))));
-const taskDock=(id,content,bottom,top=taskTabs(id))=>chatPage(id,requestView(),{
-  side:pane(bar(top,ic("board","close","Return to board")),paper(content),bottom,"dock"),rail:"board"});
+const taskDock=(id,content,bottom,top=taskTabs(id),requested=false)=>chatPage(id,requested?readyReply():requestView(),{
+  side:pane(bar(top,ic("board","close","Return to board")),paper(content),bottom,"dock"),rail:"board",requested});
+function savedTask(requested=false) {
+  const summary=requested?taskTitle(tag("brief","Approved brief","muted"))+revisionReceipt.card():
+    taskTitle(tag("brief","Brief","accent"));
+  const actions=requested?footer(act("session","View task","back"),cta("integrate","Owner review","arrow")):
+    footer(act("plan","Plan & review"),cta("delegate","Review delegation","arrow"));
+  return taskDock("saved",summary+scopeSummary()+checklist(),actions,taskTabs("saved"),requested);
+}
 const reviewBase={reviewed:"61ad804",current:"2b40c1d"};
 function delegation(base) {
   const fresh=base!==reviewBase.reviewed;
@@ -91,8 +98,8 @@ group("Tasks and builds","board",[
     field("Title","Limit task results")+field("Goal",taskPrompt,"",true)+field("Constraints","Preserve JSON. No dependencies.")+
     stack(sectionTitle("Acceptance checks",act("brief","Add","plus")),proposedChecks(),tick("I’ve reviewed these three checks.")),
     footer(meta("Saving starts no work."),cta("saved","Save brief","check")),"<b>Create task · From selection</b>")],
-  ["saved","Saved task","Choose direct delegation or request an optional plan and critique.",()=>taskDock("saved",taskTitle(tag("brief","Brief","accent"))+
-    scopeSummary()+checklist(),footer(act("plan","Plan & review"),cta("delegate","Review delegation","arrow")))],
+  ["saved","Saved task","Choose direct delegation or request an optional plan and critique.",savedTask,
+    {requested:()=>savedTask(true)}],
   ["plan","Plan and independent critique","Review a saved revision and its critic’s feedback together.",()=>taskDock("plan",
     taskTitle(tag("pause","Your decision","caution"),"Plan 2")+stack(speakerLine("ChatGPT","Planner","Brief 2"),
       "<p>1. Read the optional query parameter.</p><p>2. Reject invalid or non-positive values before slicing.</p><p>3. Run the default-order test and two new cases.</p>")+

@@ -34,6 +34,17 @@ clipboard transfer, model request, file edit, Git operation or invitation occurs
 Use the [earlier interactive studies](../compare.html) to test keeping a
 draft while switching layouts.
 
+One sample follows a sent request across screens. From the
+[line discussion](../screens.html#finding), choose **Owner review** and
+**Request changes**. Enter a sample explanation and select **Send request**.
+Reopen **Limit task results** from the board, then open **Approved brief** or
+**Owner review**. Each shows the same request for `f31b20d` at `src/app.js:17`.
+The finding remains open. No files change and no agent starts.
+
+The request stays in this tab, including on reload when session storage is
+available. Use a fresh tab to try the original example again. You can also
+[preview the returned task](../screens.html#session/requested) with sample text.
+
 ## Model picker and files
 
 - **13 · [Model and effort](../screens.html#models)** opens above the draft.

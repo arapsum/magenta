@@ -98,6 +98,18 @@ receipt.mount(body);
 assert.equal(body.textContent,message);
 assert(!screen("integrate/requested").includes(message),"Never interpolate owner input into markup");
 assert.match(screen("integrate"),/Ready to review/,"The gallery sample remains independent");
+for(const id of ["session","saved","integrate","finding"]) {
+  const original=screen(id),after=screen(id+"/requested").split('class="pane dock"')[1];
+  assert(!original.includes("data-request-text"),id+" should start without a receipt");
+  assert.equal(after.split("data-request-text").length,2,id+" should have one receipt");
+  for(const value of ["#12 · Brief 2","Changes requested","f31b20d","To Built-in agent","src/app.js:17"]) {
+    assert(after.includes(value),id+" lost "+value);
+  }
+  assert.doesNotMatch(after,/Ready to review|Review and apply|href="#applied"|href="#delegate"/);
+  if(id!=="session")assert(after.includes('href="#session"'));
+  if(id!=="integrate")assert(after.includes('href="#integrate"'));
+  if(id!=="saved")assert(after.includes("Maya") && after.includes("Open"));
+}
 for(const [id,name,role] of [["revoke","Maya","Reviewer"],["revoke/ravi","Ravi","Viewer"]]) {
   for(const from of ["people","invite","revoke","revoke/ravi"]) {
     const row=screen(from).split('href="#'+id+'"')[1].split("</a>")[0];

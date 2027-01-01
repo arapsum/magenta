@@ -27,6 +27,13 @@ document.addEventListener("click",e=>{
 });
 const threaded=()=>stack(finding(),panel(stack(strip(avatar("S")+"<b>Simon</b>",meta("10:42")),
   "<p>Yes. I’ll track the README example in a separate task.</p>")),field("Reply",""),actions(act("resolved","Resolve","check"),act("messages","Reply","chat")));
+function lineDiscussion(requested=false) {
+  const context=requested?taskTitle(tag("chat","Open · API team","caution"))+revisionReceipt.card():
+    strip(tag("chat","Open · API team","caution"),meta("f31b20d · Line 17"));
+  return inspector("finding",context+threaded()+
+    item("resolved","clock","Previous revision","8c05bf2 · 1 outdated comment"),
+    footer(requested?act("session","View task","back"):meta("1 open finding"),cta("integrate","Owner review","arrow")),true,requested);
+}
 const roomHome=()=>roomTabs("room")+strip(titleBlock("API team","hono-crud · Hosted on this device"),tag("people","3 people","positive"))+
   stack(sectionTitle("Shared with this room",act("share","Share revision","share")),listOf(
     item("finding","changes","Limit task results","f31b20d · Lines 15–20",tag("chat","1 open finding","accent")),
@@ -66,9 +73,8 @@ group("Team review","people",[
     paper(titleBlock("Limit task results","hono-crud · #12 · Shared by Simon")+sharedExcerpt()+
       stack(sectionTitle("Open finding",meta("Line 17")),panel("<p>Can we document the 400 response in the README?</p>"),
       notice("passed","Finding posted","Simon can now review this comment. No project files changed.","good")),"reading"))}</div>`],
-  ["finding","Line discussion","Keep the current finding beside the reviewed line and owner decision.",()=>inspector("finding",
-    strip(tag("chat","Open · API team","caution"),meta("f31b20d · Line 17"))+threaded()+
-    item("resolved","clock","Previous revision","8c05bf2 · 1 outdated comment"),footer(meta("1 open finding"),cta("integrate","Owner review","arrow")),true)],
+  ["finding","Line discussion","Keep the current finding beside the reviewed line and owner decision.",lineDiscussion,
+    {requested:()=>lineDiscussion(true)}],
   ["resolved","Resolved and outdated feedback","Keep older comments attached to the revision they refer to.",()=>roomView("resolved",roomTabs("finding")+
     stack(sectionTitle("Current revision",tag("passed","Resolved","positive")),sharedExcerpt(),panel(stack(strip(avatar("M")+"<b>Maya</b>",meta("Resolved by Simon")),
       "<p>Can we document the 400 response in the README?</p>",actions(act("finding","Reopen finding","retry")))))+

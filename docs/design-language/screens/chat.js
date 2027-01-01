@@ -32,18 +32,22 @@ function readyReply() {
     ${taskFiles()}${to("checks",tag("passed","3 checks passed","positive")+glyph("next"),"status")}
   </div>`;
 }
-function taskPane(shared=true) {
+function taskPane(shared=true,requested=false) {
   const head=bar(tabs("session",[["session","Task","brief"],["changes","Changes","changes"],["checks","Checks","passed"]]),
     actions(ic("integrate","expand","Expand review"),ic("chat","close","Close panel")));
-  return pane(head,paper(
+  const summary=requested?taskTitle(commitPath())+revisionReceipt.card():
     stack(strip(meta("hono-crud · #12"),tag("inbox","Ready to review","accent")),titleBlock("Limit task results"),
-      tag("branch","hono-crud-12 → main","muted"))+
-    item("approved","brief","Approved brief","","","divider")+
+      tag("branch","hono-crud-12 → main","muted"));
+  return pane(head,paper(
+    summary+item(requested?"saved":"approved","brief","Approved brief","","","divider")+
     stack(sectionTitle("Runner checks",meta("f31b20d")), checks(),to("failed",tag("clock","Passed after one correction")+" "+glyph("next"),"status muted"))+
     stack(sectionTitle("Review",meta(shared?"Shared excerpt only":"Private")),
       shared?finding():notice("lock","Only you can see this result","Share a revision to ask a teammate for feedback."))),
-    footer(shared?tag("chat","1 open finding"):act("share","Share revision","share"),cta(shared?"integrate":"integrate-private","Review and apply","arrow")),"dock");
+    footer(shared?tag("chat","1 open finding"):act("share","Share revision","share"),
+      cta(shared?"integrate":"integrate-private",requested?"Owner review":"Review and apply","arrow")),"dock");
 }
+const resultTask=(requested=false)=>chatPage("session",readyReply(),{
+  side:taskPane(true,requested),requested,placeholder:"Draft a private follow-up…"});
 const jvm = () => me("How does the JVM work?")+answer(`<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>
   <div class="flow">${["Source","Bytecode","Machine code"].join(glyph("arrow"))}</div>
   <h2>What happens as it runs?</h2><p>Frequently used methods can be compiled to native code by the just-in-time compiler. Other methods may stay interpreted.</p>
@@ -76,7 +80,8 @@ group("Conversations","chat",[
   ["new","New chat","Start with a question, a folder or an installed agent.",()=>workspace("new",home(),{rail:"session"})],
   ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(),{project:false,name:"How the JVM works",send:"plain",head:chatTabs("plain"),tools:actions(ic("slash","terminal","Typed commands"),ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
   ["chat","Project conversation","Turn a suggestion into a task without starting work.",()=>chatPage("chat",requestView(),{tools:actions(act("brief","Create task","brief"),ic("board","board","Board"),ic("files","context","Files"))})],
-  ["session","Result and task","Reopen the exact task, check report and finding from the session.",()=>chatPage("session",readyReply(),{side:taskPane(),placeholder:"Draft a private follow-up…"})],
+  ["session","Result and task","Reopen the exact task, check report and finding from the session.",resultTask,
+    {requested:()=>resultTask(true)}],
   ["receipt","Prompt received","Acknowledge Enter locally, before the project or provider is ready.",()=>chatPage("receipt",me(taskPrompt)+
     stack(strip(tag("clock","Preparing project · hono-crud","accent"),meta("Local · Waiting to send")),
     notice("folder","Checking attached context","The prompt is here. ChatGPT hasn’t received it yet.")),{busy:true,stop:"chat",placeholder:"Preparing your request…"})],
