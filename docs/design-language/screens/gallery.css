@@ -1,0 +1,59 @@
+body { height: 100vh; height: 100dvh; display: grid; grid-template-rows: 56px minmax(0,1fr) 40px; overflow: hidden }
+.guide { padding: 0 clamp(12px,2.5vw,46px); gap: 20px; justify-content: space-between; color: var(--muted) }
+header.guide { border-bottom: 1px solid var(--line); background: var(--raised) }
+.brand { color: var(--ink); font-size: 16px; letter-spacing: -.04em }
+.brand svg { width: 25px; height: 22px }
+.guide .tools { margin-left: auto; flex-wrap: nowrap; gap: 12px }
+#pager { gap: 5px }
+#pager>span { padding-left: 18px; border-left: 1px solid var(--edge) }
+#pager select { padding: 4px; width: auto; max-width: 36vw; border: none; font: var(--control); font-weight: 600 }
+#pager small { white-space: nowrap }
+#narrow { padding: 6px 10px; border-radius: 6px; white-space: nowrap }
+#narrow[aria-pressed=true], #narrow:hover { color: var(--accent); background: var(--selected) }
+footer.guide { font: var(--meta); background: var(--canvas); border-top: 1px solid var(--line) }
+footer.guide svg { height: 14px; width: 14px }
+footer.guide>a:hover { color: var(--accent) }
+.guide #detail { text-align: center }
+.viewer { display: grid; place-items: center; grid-template: minmax(0,1fr)/100%; background: radial-gradient(ellipse at 0% 100%,var(--sky),transparent 54%),radial-gradient(ellipse at 94% 0%,var(--sea),transparent 66%),var(--canvas); padding: 20px 2vw }
+.viewer>.app { border-radius: var(--radius-window); box-shadow: var(--shadow),0 0 0 1px var(--edge); outline: none }
+.narrow .viewer>.app { max-width: 360px }
+.index { display: grid; grid-template-columns: 244px minmax(0,1fr); grid-template-rows: minmax(0,1fr); background: var(--surface) }
+.index-nav { display: flex; gap: 20px; flex-direction: column; padding: 24px 15px; border-right: 1px solid var(--line); background: var(--raised); overflow: auto }
+.index-nav nav { display: grid; gap: 4px }
+.index-nav button, .hint { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-control) }
+.index-nav button small { margin-left: auto; font-variant-numeric: tabular-nums }
+.index-nav button:hover { background: var(--hover) }
+.index-nav button[aria-pressed=true] { background: var(--selected); color: var(--accent); font-weight: 620 }
+.hint { margin-top: auto; font: var(--meta); line-height: 1.9; color: var(--muted) }
+.sheets { overflow: auto; padding: 28px clamp(16px,2.8vw,56px) }
+.sheets .line { justify-content: flex-start; gap: 12px; margin-bottom: 24px }
+.sheets .line a { margin-left: auto }
+.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(310px,100%),1fr)); gap: 30px 22px }
+.preview { display: block; border-radius: 12px; outline-offset: 6px; max-width: 600px }
+.frame { width: 100%; aspect-ratio: 1360/816; overflow: hidden; border-radius: 10px; box-shadow: var(--lift),0 0 0 1px var(--line); pointer-events: none; background: var(--canvas) }
+.frame .app { width: 1360px; height: 816px; transform-origin: left top }
+.preview:hover .frame { box-shadow: var(--shadow),0 0 0 2px var(--focus) }
+.legend { display: flex; align-items: center; gap: 8px; margin: 13px 0 4px; font: var(--row) }
+.legend small { color: var(--accent); font: var(--code) }
+.legend svg { margin-left: auto; color: var(--muted) }
+.preview p { font: var(--control); color: var(--muted) }
+@media(max-width: 960px) {
+  .index { grid-template-columns: 100%; grid-template-rows: auto minmax(0,1fr) }
+  .index-nav { border: 0; padding: 8px 14px; gap: 6px; border-bottom: 1px solid var(--line) }
+  .index-nav nav { display: flex; overflow: auto; scrollbar-width: thin }
+  .index-nav button { flex: none }
+  .hint,.guide .brand b,footer.guide>a,footer.guide span,#pager small { display: none }
+  .guide, .guide .tools { gap: 6px }
+}
+@media(max-width: 640px) {
+  body { grid-template-rows: 48px minmax(0,1fr) 34px }
+  .viewer { padding: 0 }
+  .viewer>.app { border-radius: 0 }
+  .guide { padding: 0 8px }
+  #narrow,.guide #detail,body:has(.viewer) .brand { display: none }
+  .guide .segment button { padding: 4px }
+  #pager { gap: 2px }
+  .sheets { padding: 16px }
+  .sheets .line { margin-bottom: 16px }
+  .sheets .line a { margin: 0 }
+}

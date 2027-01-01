@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Screen review · Magenta</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="screens/base.css">
+  <link rel="stylesheet" href="screens/views.css">
+  <link rel="stylesheet" href="screens/gallery.css">
+  <script defer src="elements.js"></script>
+  <script defer src="../wireframes/patch.js"></script>
+  <script defer src="sample.js"></script>
+  <script defer src="screens/ui.js"></script>
+  <script defer src="screens/chat.js"></script>
+  <script defer src="screens/gallery.js"></script>
+</head>
+<body>
+  <header class="guide">
+    <a class="brand" href="#all" aria-label="Magenta screen index">
+      <svg aria-hidden="true" viewBox="0 0 32 24" class="monogram"><path d="M0 21 9 3h6l-9 18Zm10 0 9-18h5l8 18h-6l-5-11-5 11Z"/></svg>
+      <b>Magenta</b>
+    </a>
+    <div id="pager"></div>
+    <div class="tools">
+      <button type="button" id="narrow" aria-label="Preview at 360 pixels" aria-pressed="false" title="Preview at 360 pixels">360 px</button>
+      <div class="segment">
+        <button type="button" data-theme-choice="light" aria-label="Light theme" title="Light theme"><i data-icon="sun"></i></button>
+        <button type="button" data-theme-choice="dark" aria-label="Dark theme" title="Dark theme"><i data-icon="moon"></i></button>
+      </div>
+    </div>
+  </header>
+  <main id="review"><noscript>Enable JavaScript to view the offline screen designs.</noscript></main>
+  <footer class="guide"><div><i data-icon="lock"></i> Offline prototype <span>· All actions simulated</span></div>
+    <div id="detail" aria-live="polite"></div>
+    <a href="index.html">Design language <i data-icon="arrow"></i></a>
+  </footer>
+</body>
+</html>
