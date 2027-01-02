@@ -116,11 +116,13 @@ function mountPaneSwitch(twins) {
     button.setAttribute("aria-controls",pane.id);
     button.onclick=()=>reveal(i,true);
     pane.addEventListener("focusin",()=>mark(i));
-    // Wheel scrolling changes the reading pane without stealing focus. Resume
-    // keyboard navigation at a visible control in that pane on the next Tab.
-    pane.addEventListener("keydown",e=>{
-      if(e.key!=="Tab" || e.ctrlKey || e.metaKey || e.altKey ||
-         !control.offsetHeight || i===selected) return;
+  });
+  // A scroll can leave a live editor or action in the pane that just went
+  // out of view. Park focus on the switch, never on a different live action.
+  control.tabIndex=-1;
+  control.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey) return;
+    if(e.target===control && e.key==="Tab") {
       e.preventDefault();
       const targets=$$("a,button,textarea",panes[selected]);
       const next=(e.shiftKey?targets.reverse():targets).find(el=>{
@@ -129,10 +131,8 @@ function mountPaneSwitch(twins) {
       });
       if(next) next.focus({preventScroll:true});
       else reveal(selected,true);
-    });
-  });
-  control.onkeydown=e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey) return;
+      return;
+    }
     // The second button precedes the first pane in reading order.
     if(e.key==="Tab" && !e.shiftKey && e.target===buttons[1] && e.target.matches("[aria-pressed=true]")) {
       e.preventDefault();
@@ -159,11 +159,19 @@ function mountPaneSwitch(twins) {
       if(r.top>=top && r.bottom<=bottom) return mark(active);
     }
     mark(Number(panes[1].getBoundingClientRect().top<=(top+bottom)/2));
+    if(active>=0 && active!==selected && panes[active].contains(document.activeElement)) {
+      control.focus({preventScroll:true});
+    }
+    if(document.activeElement===control) destination=selected;
   }
-  scroller.addEventListener("scroll",sync);
+  let readingOffset=0;
+  scroller.addEventListener("scroll",()=>{
+    if(control.offsetHeight) readingOffset=scroller.scrollTop;
+    sync();
+  });
   // A switch button vanishes at desktop width. Hand focus to its own pane.
   let destination;
-  control.addEventListener("focusin",e=>destination=buttons.indexOf(e.target));
+  control.addEventListener("focusin",e=>destination=e.target===control?selected:buttons.indexOf(e.target));
   control.addEventListener("focusout",e=>{
     if(e.relatedTarget || control.offsetHeight) destination=undefined;
   });
@@ -181,10 +189,12 @@ function mountPaneSwitch(twins) {
       if(document.activeElement===document.body || control.contains(document.activeElement)) reveal(destination,true);
       destination=undefined;
     }
-    const focused=$(".pane :focus, .model-trigger[aria-expanded=true]",twins);
+    const focused=$(":scope>.pane :focus, .model-trigger[aria-expanded=true]",twins);
     if(!stacked && control.offsetHeight) {
       for(const [chat,offset] of offsets) chat.scrollTop=offset;
-      if(selected || focused) reveal(selected);
+      // A passive reader can be partway through either answer.
+      if(scroller!==twins && !focused) scroller.scrollTop=readingOffset;
+      else if(selected || focused) reveal(selected);
     }
     stacked=!!control.offsetHeight;
     // Align a heading below the sticky switch. A nearest-edge scroll alone

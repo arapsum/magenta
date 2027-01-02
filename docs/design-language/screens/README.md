@@ -82,9 +82,12 @@ available. Use a fresh tab to try the original example again. You can also
   Focus the switch above them. **←** and **→** move between panes here.
   **Enter** or **Space** moves focus into the chosen pane. Try editing
   both drafts on **11**, then widen the window to see them side by side.
-  Narrow it again to return to the selected pane. Scroll to the other pane
-  and press **Tab** to continue there. On **15**, each compact completion
-  label names its provider beside **Use in draft**.
+  Narrow it again to return to the selected pane. With a draft or answer
+  action focused, scroll to the other pane. Focus moves to the switch so
+  typing or pressing **Enter** cannot act on the hidden pane. **Tab** and
+  **Shift+Tab** continue in the visible pane. On **15**, each compact
+  completion label names its provider beside **Use in draft**. Resize
+  while reading to check that the same passage returns.
 - **13 · [Model and effort](../screens.html#models)** opens above the draft.
   Search, star a model or expand **Legacy models**. From the search field,
   **Tab** cycles providers and favorites. Use **↑** and **↓** to highlight a
