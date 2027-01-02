@@ -60,7 +60,7 @@ const runSession=()=>me(taskPrompt)+stack(speakerLine("","Built-in agent","Manag
   taskFiles("files"),runSteps(2),act("activity","View activity","list"));
 group("Tasks and builds","board",[
   ["board","Kanban board","Separate approval of the brief from delivery of the change.",()=>workspace("board",boardPane("board"),{wide:true})],
-  ["docked","Board beside chat","Stay in the session while opening cards from the project dock.",()=>chatPage("docked",readyReply(),{rail:"board",side:pane(
+  ["docked","Board beside chat","Stay in the session while opening cards from the project dock.",()=>chatPage("docked",readyReply(),{...dockedChat,side:pane(
     bar(`<b>Kanban · 8</b>`,actions(ic("brief","plus","New task"),ic("board","expand","Expand board"),
       `<button type="button" class="icon" data-close-board aria-label="Close board" title="Close board">${glyph("close")}</button>`)),
     `<div class="board-main">${searchBox("","Search tasks")}${boardBody("docked")}</div>`,"","dock")})],

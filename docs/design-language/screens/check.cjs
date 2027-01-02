@@ -32,6 +32,10 @@ for (const id of [...scenes.keys(),...variants.keys()]) {
   assert.match(id,/^[a-z-]+(?:\/(?:[a-z-]+|[1-9]\d*))*$/);
   const scene=scenes.get(id.split("/")[0]);
   const html=(variants.get(id)||scene.view)();
+  const privateChat="Private chat · #12 · Limit task results";
+  const docked=id==="docked" || id.endsWith("/docked");
+  assert.equal(html.includes(privateChat),docked,id+" private conversation scope");
+  if(docked) assert(html.includes(privateChat+'</span><textarea'),id+" must label the draft outside the placeholder");
   assert(!html.includes("[object Object]") && !html.includes('d="undefined"'),id);
   assert(!html.includes("<header class=\"bar\"><footer"),"Decision in header on "+id);
   assert(!/<(?:script|iframe|form)\b|https?:\/\//.test(html),id+" must be offline");

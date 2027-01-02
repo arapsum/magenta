@@ -77,13 +77,16 @@ const cardDetails={
       item("","branch","hono-crud-9 → main","Commit 8d27c1a · List tasks"),
       item("","passed","2 checks passed","An empty list returns an array. Saved tasks keep their original order.")))
 };
+// The conversation belongs to #12, even when a different card is open.
+const dockedChat={rail:"board",extra:tag("lock","Private chat · #12 · Limit task results","muted"),
+  placeholder:"Draft a follow-up…"};
 function openCard(origin,[id,title,,status,stage],symbol) {
   const back=act(origin,"Back to "+taskOrigins[origin],"back","board-return");
   const docked=origin==="docked";
   if(stage==="session") {
     const requested=revisionReceipt.active;
-    return chatPage("session",readyReply(),{rail:docked?"board":"session",requested,
-      side:taskPane(true,requested,back),placeholder:"Draft a private follow-up…"});
+    return chatPage("session",readyReply(),{requested,side:taskPane(true,requested,back),
+      ...(docked?dockedChat:{placeholder:"Draft a private follow-up…"})});
   }
   const heading={brief:"Brief",plan:id===13?"Plan 2":"Plan 1",delegate:"Delegation preview",queue:"Build queue",done:"Integration"};
   const tone=stage==="done"?"positive":stage==="brief"?"muted":stage==="delegate"||id===13?"caution":"accent";
@@ -91,7 +94,7 @@ function openCard(origin,[id,title,,status,stage],symbol) {
   const body=stack(headingRow,titleBlock(title))+cardDetails[id]();
   const preview=by("strip inspection-title","<b>"+heading[stage]+"</b>"+tag("eye","Read-only","muted"));
   const detail=pane(bar(back,preview),paper(body,"reading"),"",docked?"dock":"");
-  return docked?chatPage("docked",readyReply(),{rail:"board",side:detail}):
+  return docked?chatPage("docked",readyReply(),{...dockedChat,side:detail}):
     workspace(origin,detail,{rail:"board",wide:origin==="board"});
 }
 

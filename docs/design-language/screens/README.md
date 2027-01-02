@@ -42,7 +42,9 @@ that card. The search text, scroll position and adjacent chat draft are kept
 for the round trip within the page. Reloading a link reopens the example
 without restoring those edits. The seven tasks besides #12 are read-only.
 
-In the dock, type a draft, change the model and scroll the conversation.
+In the dock, start a private draft for #12. Open #16 alongside it and check
+that the composer still identifies #12 as you type. Return to Kanban,
+change the model and scroll the conversation.
 Choose **Close board**. Focus returns to the same draft, even if the narrow
 layout hid the chat. Select **Kanban** to return to the task search field.
 Both layouts stay on screen 54. The [standalone result](../screens.html#session)
