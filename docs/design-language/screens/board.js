@@ -95,6 +95,41 @@ function openCard(origin,[id,title,,status,stage],symbol) {
     workspace(origin,detail,{rail:"board",wide:origin==="board"});
 }
 
+// Compact docks hide the conversation. Keep its last visible offset even
+// when a card visit moves the hidden conversation into a new layout.
+const readingPosition=thread=>thread.clientHeight?thread.scrollTop:Number(thread.dataset.reading||0);
+function mountDockedConversation() {
+  const workspace=$(".viewer .workspace");
+  const thread=$(".dialogue .scroll",workspace);
+  thread.onscroll=()=>{if(thread.clientHeight) thread.dataset.reading=thread.scrollTop;};
+  const close=$("[data-close-board]",workspace);
+  if(!close) return;
+
+  // Closing the dock changes the layout in place. Preserve the live reply,
+  // composer selection and model throughout the transition.
+  const dock=close.closest(".dock");
+  const expand=$('.dialogue .bar [href="#board"]',workspace);
+  const reopen=document.createElement("button");
+  reopen.type="button";
+  reopen.className="btn quiet";
+  reopen.title="Reopen Kanban";
+  reopen.setAttribute("aria-label",reopen.title);
+  reopen.innerHTML=glyph("board")+"Kanban";
+  function showBoard(open) {
+    const top=readingPosition(thread);
+    dock.hidden=!open;
+    workspace.classList.toggle("paired",open);
+    $('.rail [href="#board"]',workspace).classList.toggle("on",open);
+    $('.rail [href="#session"]',workspace).classList.toggle("on",!open);
+    if(open) reopen.replaceWith(expand);
+    else expand.replaceWith(reopen);
+    thread.scrollTop=top;
+    $(open?".board-main input":".dialogue textarea",workspace).focus({preventScroll:true});
+  }
+  close.onclick=()=>showBoard(false);
+  reopen.onclick=()=>showBoard(true);
+}
+
 // Only a visit from a card and back shares state. A standalone gallery
 // example must never inherit the search or draft from another sample.
 const boardVisit=(()=>{
@@ -104,7 +139,7 @@ const boardVisit=(()=>{
     const previous=visit;
     visit=null;
     const returning=previous?.origin===path;
-    if(!origin && !returning) return;
+    if(!origin && !returning) return path==="docked"?mountDockedConversation:undefined;
     const board=$(".viewer .board");
     const fromCard=origin && board && $(`.ticket[href="#${path}"]`,board);
     if(origin) {
@@ -115,12 +150,13 @@ const boardVisit=(()=>{
     // Reuse the actual conversation, including its model, selection and draft.
     const keepChat=(fromCard && origin==="docked") || (returning && path==="docked");
     const chat=keepChat && $(".viewer .dialogue");
-    const scroll=chat && $(".scroll",chat).scrollTop;
+    const scroll=chat && readingPosition($(".scroll",chat));
     return ()=>{
       if(chat) {
         $(".viewer .dialogue").replaceWith(chat);
         $(".scroll",chat).scrollTop=scroll;
       }
+      if(origin==="docked" || path==="docked") mountDockedConversation();
       if(origin) {
         $(".viewer .board-return").focus({preventScroll:true});
         return;

@@ -42,6 +42,12 @@ that card. The search text, scroll position and adjacent chat draft are kept
 for the round trip within the page. Reloading a link reopens the example
 without restoring those edits. The seven tasks besides #12 are read-only.
 
+In the dock, type a draft, change the model and scroll the conversation.
+Choose **Close board**. Focus returns to the same draft, even if the narrow
+layout hid the chat. Select **Kanban** to return to the task search field.
+Both layouts stay on screen 54. The [standalone result](../screens.html#session)
+still opens its task inspector.
+
 Start at task search and use **Tab** and **Shift+Tab** through all eight
 tasks. In List, each focused row and its status should remain visible,
 including when you resize the window. In Board and the dock, narrow the

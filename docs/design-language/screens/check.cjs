@@ -56,6 +56,9 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages.at(-1),end,name);
 }
 const screen=id=>(variants.get(id)||scenes.get(id).view)();
+assert.match(screen("docked"),/<button [^>]*data-close-board [^>]*aria-label="Close board"/,
+  "Close board must act on the existing conversation");
+assert.match(screen("session"),/aria-label="Close panel"/,"The standalone task keeps its inspector");
 const cardRoutes=new Map();
 for(const id of ["board","docked","task-list"]) {
   const lane=screen(id).split("</section>").find(section=>section.includes("<b>Brief approved</b>"));
