@@ -83,6 +83,84 @@ const comparePane=(model,reply,n)=>pane(bar(modelLine(model),ic("pair","gear","C
     ${codeBox("JavaScript",syntax(n?"return c.json(items.slice(0, n))":"if (results.length === limit) break"))}
     <p>${n?"A zero or negative value should return a 400 response.":"Test the default order as well as a zero limit. Both cases should stay explicit."}</p></div>`),
   footer(tag("passed","Complete","positive"),act("chat","Use in draft","quote")));
+const paneSwitch=(label,...names)=>`<div class="pane-switch segment" role="group" aria-label="${label}">
+  ${names.map((name,i)=>`<button type="button" aria-pressed="${!i}">${name}</button>`).join("")}</div>`;
+function compareAnswers(...answers) {
+  const labels=answers.map(([name])=>{
+    const {agent}=modelPicker.lookup(name);
+    return modelMark(agent)+agent+" · "+name;
+  });
+  return `<div class="twins comparison">${paneSwitch("Answer",...labels)}${answers.map(a=>comparePane(...a)).join("")}</div>`;
+}
+function mountPaneSwitch(twins) {
+  const control=$(".pane-switch",twins), buttons=$$("button",control);
+  const panes=$$(".pane",twins), scroller=twins.closest(".scroll")||twins;
+  const mark=i=>buttons.forEach((button,j)=>button.setAttribute("aria-pressed",i===j));
+  function reveal(i,enter=false) {
+    mark(i);
+    if(control.offsetHeight) panes[i].scrollIntoView({block:"start",inline:"nearest"});
+    if(enter) {
+      const heading=$(".bar",panes[i]);
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+    }
+  }
+  buttons.forEach((button,i)=>{
+    const pane=panes[i];
+    pane.id="paired-pane-"+i;
+    pane.setAttribute("aria-label",button.textContent);
+    button.setAttribute("aria-controls",pane.id);
+    button.onclick=()=>reveal(i,true);
+    pane.addEventListener("focusin",()=>mark(i));
+  });
+  control.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey) return;
+    // The second button precedes the first pane in reading order.
+    if(e.key==="Tab" && !e.shiftKey && e.target===buttons[1] && e.target.matches("[aria-pressed=true]")) {
+      e.preventDefault();
+      reveal(1,true);
+      return;
+    }
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const i=Number(e.key==="ArrowRight"||e.key==="End");
+    buttons[i].focus({preventScroll:true});
+    reveal(i);
+  };
+  // Prefer the focused tool while visible. Manual scrolling follows the reading area.
+  function sync() {
+    if(!control.offsetHeight) return;
+    const top=control.getBoundingClientRect().bottom, bottom=scroller.getBoundingClientRect().bottom;
+    // In a tall view both headings may fit even at the end of the scroll.
+    const active=panes.findIndex((pane,i)=>pane.contains(document.activeElement)||
+      (buttons[i]===document.activeElement && buttons[i].matches("[aria-pressed=true]")));
+    if(active>=0) {
+      const el=buttons[active]===document.activeElement?$(".bar",panes[active]):document.activeElement;
+      const r=el.getBoundingClientRect();
+      if(r.top>=top && r.bottom<=bottom) return mark(active);
+    }
+    mark(Number(panes[1].getBoundingClientRect().top<=(top+bottom)/2));
+  }
+  scroller.addEventListener("scroll",sync);
+  // A switch button vanishes at desktop width. Hand focus to its own pane.
+  let destination;
+  control.addEventListener("focusin",e=>destination=buttons.indexOf(e.target));
+  control.addEventListener("focusout",e=>{
+    if(e.relatedTarget || control.offsetHeight) destination=undefined;
+  });
+  const follow=new ResizeObserver(()=>{
+    if(!twins.isConnected) return follow.disconnect();
+    if(!control.offsetHeight && destination!==undefined) {
+      if(document.activeElement===document.body || control.contains(document.activeElement)) reveal(destination,true);
+      destination=undefined;
+    }
+    const focused=$(".pane :focus, .model-trigger[aria-expanded=true]",twins);
+    focused?.scrollIntoView({block:"nearest",inline:"nearest"});
+    sync();
+  });
+  follow.observe(scroller);
+}
 group("Conversations","chat",[
   ["new","New chat","Start with a question, a folder or an installed agent.",()=>workspace("new",home(),{rail:"session"})],
   ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(modelLine("6.3 Astra",2)),{picker:{showProvider:true},project:false,name:"How the JVM works",send:"plain",head:chatTabs("plain"),tools:actions(ic("slash","terminal","Typed commands"),ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
@@ -105,7 +183,8 @@ group("Conversations","chat",[
     {project:false,temporary:true,name:"Temporary chat",tools:act("new","Discard","close"),send:"temporary"})],
   ["side","Quote and side chat","Read a formatted excerpt and bring a follow-up back to the main draft.",()=>chatPage("side",requestView(),{side:askSide()})],
   ["split","Branch and split","Compare a new direction with the original conversation.",()=>workspace("split",
-    `<div class="twins">${dialogue("Original",requestView(modelLine("6.3 Astra",2)),{picker:{showProvider:true},tools:ic("chat","restore","Return to original")})}
+    `<div class="twins">${paneSwitch("Conversation",glyph("chat")+"Original",glyph("branch")+"Branch")}
+    ${dialogue("Original",requestView(modelLine("6.3 Astra",2)),{picker:{showProvider:true},tools:ic("chat","restore","Return to original")})}
     ${dialogue("Branch · Cursor pagination",me("What if the list grows to a million tasks?")+answer("<p>Use a stable cursor. Return the last task ID with each page and start the next query after it.</p><blockquote>Keep insertion order across pages.</blockquote><p>That would change the response shape, so I’d propose it separately.</p>",modelLine("Sonnet",2)),{picker:{showProvider:true},tools:ic("chat","close","Close branch")})}</div>`,{wide:true,rail:"session",session:0})],
   ["tabs","Open tabs","Find a conversation, jump to a task or reopen a closed tab.",()=>chatPage("tabs",jvm(),{name:"How the JVM works",project:false,side:dock("Open tabs",
     searchBox("","Filter tabs")+stack(sectionTitle("Open",meta("3 tabs")),listOf(item("plain",modelMark("ChatGPT"),"How the JVM works","No project",meta("Current")),
@@ -121,7 +200,7 @@ group("Conversations","chat",[
   ["compare","Compare answers","Review the question once and set effort independently for each model.",()=>workspace("compare",pane(
     bar(crumb("Compare models",""),act("pair","Edit question","edit")),
     stack(panel(stack(tag("lock","Only this question goes to both providers","muted"),"<p>"+taskPrompt+"</p>")),
-    `<div class="twins comparison">${comparePane("6.3 Astra","Slice the result",2)}${comparePane("Sonnet","Stop at the limit",0)}</div>`)),
+    compareAnswers(["6.3 Astra","Slice the result",2],["Sonnet","Stop at the limit",0]))),
     {wide:true,rail:"session"})],
   ["details","Reply details","Inspect the provider, usage and recorded timing for one reply.",()=>chatPage("details",requestView(),{side:dock("Reply details",speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High")+
     listOf(item("","clock","First output","After sending",meta("1.8s")),item("","passed","Completed","Total generation",meta("14s")),

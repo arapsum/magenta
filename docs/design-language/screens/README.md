@@ -78,6 +78,10 @@ available. Use a fresh tab to try the original example again. You can also
   The control below the draft names the next destination. Try switching
   just the right pane and compare both drafts with their original replies.
   The [comparison result](../screens.html#compare) is a fixed sample.
+- On **11** and **15**, narrow the window until the two panes stack.
+  Focus the switch above them. **←** and **→** move between panes here.
+  **Enter** or **Space** moves focus into the chosen pane. Try editing
+  both drafts on **11**, then widen the window to see them side by side.
 - **13 · [Model and effort](../screens.html#models)** opens above the draft.
   Search, star a model or expand **Legacy models**. From the search field,
   **Tab** cycles providers and favorites. Use **↑** and **↓** to highlight a

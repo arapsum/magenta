@@ -197,6 +197,13 @@ for (const id of ["plain","split","models","pair","compare"]) {
     assert(visible.includes(">"+level+"</span>"),id+" visible effort");
   }
 }
+for(const [id,first,second] of [["split","Original","Branch"],["compare","ChatGPT · 6.3 Astra","Claude · Sonnet"]]) {
+  const html=screen(id);
+  const controls=html.match(/<div class="pane-switch segment" role="group".*?<\/div>/s)?.[0];
+  assert(controls,id+" should name both panes before the first pane");
+  assert(controls.includes('aria-pressed="true"') && controls.includes(first+"</button>"),id+" first pane");
+  assert(controls.includes('aria-pressed="false"') && controls.includes(second+"</button>"),id+" second pane");
+}
 const picker=screen("models");
 assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
 assert.match(picker,/6\.2 Sol · Low/);

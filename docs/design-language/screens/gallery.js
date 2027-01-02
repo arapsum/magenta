@@ -100,6 +100,8 @@ function browse(scene,render=scene.view) {
   $(".app").focus({preventScroll:true});
   const grid=$(".app .board");
   if(grid) mountBoard(grid);
+  const twins=$(".app .twins");
+  if(twins) mountPaneSwitch(twins);
   modelPicker.mount();
   const note=$(".app [data-request-note]");
   if(note) mountRevisionRequest(note);

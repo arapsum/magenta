@@ -51,6 +51,7 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
 .twins,.columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
 .twins { gap: 1px; background: var(--line); grid-template-rows: minmax(0,1fr); overflow: auto }
 .twins .pane { min-height: 0 }
+.pane-switch { display: none }
 .comparison { border-bottom: 1px solid var(--line); min-height: 485px }
 .comparison .pane { background: var(--raised) }
 .comparison .answer { margin-bottom: 10px }
@@ -62,8 +63,13 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
 .kw { color: var(--accent); font-weight: 600 }
 .fn { color: var(--ink) }
 @container screen (max-width: 843px) {
-  .twins { grid-template-columns: minmax(0,1fr); grid-template-rows: none; grid-auto-rows: 600px }
-  .comparison { grid-auto-rows: auto }
+  .twins,.scroll:has(>.stack>.comparison) { --switch-height: calc(var(--target) + 12px); scroll-padding-top: calc(var(--switch-height) + 1px) }
+  .twins { grid-template-columns: minmax(0,1fr); grid-template-rows: var(--switch-height); grid-auto-rows: calc(100% - var(--switch-height) - 1px); scroll-snap-type: y mandatory }
+  .twins>.pane { scroll-snap-align: start }
+  .comparison { grid-auto-rows: auto; overflow: visible }
+  .pane-switch { display: flex; position: sticky; top: 0; z-index: 1; border-radius: 0; padding: 6px; background: var(--chrome); box-shadow: 0 1px var(--line) }
+  .pane-switch button { flex: 1; padding-inline: 4px; font: var(--meta) }
+  .pane-switch button[aria-pressed=true] { color: var(--accent); font-weight: 620 }
 }
 @container pane (max-width: 600px) {
   .columns { grid-template-columns: 100% }
