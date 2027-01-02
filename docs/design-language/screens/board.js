@@ -100,11 +100,15 @@ function openCard(origin,[id,title,,status,stage],symbol) {
 
 // Compact docks hide the conversation. Keep its last visible offset even
 // when a card visit moves the hidden conversation into a new layout.
-const readingPosition=thread=>thread.clientHeight?thread.scrollTop:Number(thread.dataset.reading||0);
+function readingPosition(thread) {
+  // A layout change can hide the thread before the scroll event arrives.
+  if(thread.clientHeight) thread.dataset.reading=thread.scrollTop;
+  return Number(thread.dataset.reading||0);
+}
 function mountDockedConversation() {
   const workspace=$(".viewer .workspace");
   const thread=$(".dialogue .scroll",workspace);
-  thread.onscroll=()=>{if(thread.clientHeight) thread.dataset.reading=thread.scrollTop;};
+  thread.onscroll=()=>readingPosition(thread);
   const close=$("[data-close-board]",workspace);
   if(!close) return;
 
