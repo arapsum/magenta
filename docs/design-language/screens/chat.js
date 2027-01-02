@@ -82,7 +82,7 @@ const comparePane=(model,reply,n)=>pane(bar(modelLine(model),ic("pair","gear","C
     <p>${n?"Return all tasks when the parameter is absent. Validate the value before slicing the ordered list.":"Limit the iterator directly so the handler can stop as soon as it has enough results."}</p>
     ${codeBox("JavaScript",syntax(n?"return c.json(items.slice(0, n))":"if (results.length === limit) break"))}
     <p>${n?"A zero or negative value should return a 400 response.":"Test the default order as well as a zero limit. Both cases should stay explicit."}</p></div>`),
-  footer(tag("passed","Complete","positive"),act("chat","Use in draft","quote")));
+  footer(tag("passed",by("stacked-author",modelPicker.lookup(model).agent+" ·")+"Complete","positive"),act("chat","Use in draft","quote")));
 const paneSwitch=(label,...names)=>`<div class="pane-switch segment" role="group" aria-label="${label}">
   ${names.map((name,i)=>`<button type="button" aria-pressed="${!i}">${name}</button>`).join("")}</div>`;
 function compareAnswers(...answers) {
@@ -95,7 +95,11 @@ function compareAnswers(...answers) {
 function mountPaneSwitch(twins) {
   const control=$(".pane-switch",twins), buttons=$$("button",control);
   const panes=$$(".pane",twins), scroller=twins.closest(".scroll")||twins;
-  const mark=i=>buttons.forEach((button,j)=>button.setAttribute("aria-pressed",i===j));
+  let selected=0;
+  function mark(i) {
+    selected=i;
+    buttons.forEach((button,j)=>button.setAttribute("aria-pressed",i===j));
+  }
   function reveal(i,enter=false) {
     mark(i);
     if(control.offsetHeight) panes[i].scrollIntoView({block:"start",inline:"nearest"});
@@ -112,6 +116,20 @@ function mountPaneSwitch(twins) {
     button.setAttribute("aria-controls",pane.id);
     button.onclick=()=>reveal(i,true);
     pane.addEventListener("focusin",()=>mark(i));
+    // Wheel scrolling changes the reading pane without stealing focus. Resume
+    // keyboard navigation at a visible control in that pane on the next Tab.
+    pane.addEventListener("keydown",e=>{
+      if(e.key!=="Tab" || e.ctrlKey || e.metaKey || e.altKey ||
+         !control.offsetHeight || i===selected) return;
+      e.preventDefault();
+      const targets=$$("a,button,textarea",panes[selected]);
+      const next=(e.shiftKey?targets.reverse():targets).find(el=>{
+        const r=el.getBoundingClientRect();
+        return r.width && [r.top+1,r.bottom-1].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+      });
+      if(next) next.focus({preventScroll:true});
+      else reveal(selected,true);
+    });
   });
   control.onkeydown=e=>{
     if(e.altKey||e.ctrlKey||e.metaKey) return;
@@ -149,6 +167,14 @@ function mountPaneSwitch(twins) {
   control.addEventListener("focusout",e=>{
     if(e.relatedTarget || control.offsetHeight) destination=undefined;
   });
+  // Widening may make a whole transcript fit and clamp its scrollTop to 0.
+  const offsets=new Map();
+  for(const chat of $$(".dialogue>.scroll",twins)) {
+    chat.addEventListener("scroll",()=>{
+      if(control.offsetHeight && chat.scrollHeight>chat.clientHeight) offsets.set(chat,chat.scrollTop);
+    });
+  }
+  let stacked=!!control.offsetHeight;
   const follow=new ResizeObserver(()=>{
     if(!twins.isConnected) return follow.disconnect();
     if(!control.offsetHeight && destination!==undefined) {
@@ -156,7 +182,14 @@ function mountPaneSwitch(twins) {
       destination=undefined;
     }
     const focused=$(".pane :focus, .model-trigger[aria-expanded=true]",twins);
-    focused?.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(!stacked && control.offsetHeight) {
+      for(const [chat,offset] of offsets) chat.scrollTop=offset;
+      if(selected || focused) reveal(selected);
+    }
+    stacked=!!control.offsetHeight;
+    // Align a heading below the sticky switch. A nearest-edge scroll alone
+    // can snap back to the preceding conversation or show its answer instead.
+    focused?.scrollIntoView({block:stacked && focused.closest(".bar")?"start":"nearest",inline:"nearest"});
     sync();
   });
   follow.observe(scroller);

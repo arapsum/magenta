@@ -203,6 +203,10 @@ for(const [id,first,second] of [["split","Original","Branch"],["compare","ChatGP
   assert(controls,id+" should name both panes before the first pane");
   assert(controls.includes('aria-pressed="true"') && controls.includes(first+"</button>"),id+" first pane");
   assert(controls.includes('aria-pressed="false"') && controls.includes(second+"</button>"),id+" second pane");
+  if(id==="compare") {
+    const sources=[...html.matchAll(/<span class="stacked-author">([^<]+) ·<\/span>Complete/g)];
+    assert.deepEqual(sources.map(m=>m[1]),["ChatGPT","Claude"],"Identify each compact footer even between answers");
+  }
 }
 const picker=screen("models");
 assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
