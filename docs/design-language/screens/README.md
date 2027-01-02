@@ -82,6 +82,9 @@ available. Use a fresh tab to try the original example again. You can also
   model, **Enter** to select it and **Esc** to close. With the search cleared,
   **←** and **→** adjust effort. Each side of a [comparison](../screens.html#pair)
   has its own picker.
+- On **14**, try a 360 × 478 app area. Check both providers, models and
+  effort levels above **Compare answers**. The question shows two lines
+  at this size. Paste a longer draft and scroll inside the field to edit it.
 - Open the [reasoning menu](../screens.html?theme=dark&reasoning=1#models)
   or select **Low** in the picker. At **360 px**, the choices replace the
   list until you select a level or go back. [View the wide layout](picker.png).

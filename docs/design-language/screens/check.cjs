@@ -197,7 +197,10 @@ const picker=screen("models");
 assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
 assert.match(picker,/6\.2 Sol · Low/);
 assert.equal((picker.match(/data-star=/g)||[]).length,4,"Current model shortcuts");
-assert.equal((screen("pair").match(/class="model-trigger"/g)||[]).length,2,"Separate comparison pickers");
+const setup=screen("pair");
+assert.equal((setup.match(/class="model-trigger"/g)||[]).length,2,"Separate comparison pickers");
+assert.match(setup,/comparison-setup[\s\S]+<textarea[\s\S]+Only this text goes to each provider[\s\S]+First model[\s\S]+Second model[\s\S]+href="#compare"/,
+  "Keep the editable question, disclosure and both choices before the comparison action");
 for (const id of ["receipt","sandbox-send"]) {
   assert(screen(id).includes("Waiting to send") && screen(id).includes("Stop"));
 }

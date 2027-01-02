@@ -67,6 +67,7 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
 }
 @container pane (max-width: 600px) {
   .columns { grid-template-columns: 100% }
+  .scroll:has(>.comparison-setup) { container: pair / size }
   .home,.draft,.conversation,.resume { padding-inline: 14px }
   .home { min-height: 400px }
   .mine { max-width: 100% }
@@ -76,6 +77,24 @@ mark { background: var(--caution-surface); color: var(--caution); border-bottom:
   .resume .item { padding-block: 7px }
   .scope { padding: 5px }
   .dialogue .bar .btn { font: var(--meta) }
+}
+/* Available space between the header and Compare answers, excluding gallery chrome. */
+@container pair (max-height: 528px) {
+  .comparison-setup { padding-block: 12px; gap: 12px }
+  .comparison-setup .columns { gap: 8px }
+  .comparison-setup .panel { padding: 6px 10px }
+  .comparison-setup .stack { flex-direction: row; align-items: center; gap: 10px }
+  .comparison-setup .strip { flex-direction: column; align-items: flex-start; gap: 2px; flex: 0 0 7em }
+  .comparison-setup .model-control { flex: 1 }
+  .comparison-setup .model-trigger { width: 100%; border-radius: 9px }
+  .comparison-setup .model-name { display: grid; margin-right: auto; text-align: left; line-height: 1.2 }
+}
+@container pair (max-height: 404px) {
+  .comparison-setup { padding-block: 8px; gap: 8px }
+  .comparison-setup .field { gap: 4px }
+  .comparison-setup textarea { height: calc(2lh + 14px); padding-block: 6px }
+  .comparison-setup .notice { padding: 6px 10px; font: var(--meta) }
+  .comparison-setup .notice b+div { margin-top: 2px }
 }
 
 /* Source navigation and review */

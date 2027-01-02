@@ -116,7 +116,7 @@ group("Conversations","chat",[
     field("Question",taskPrompt,"Only this text goes to each provider. No project files, tools or history.",true)+
     `<div class="columns">${panel(modelChoice("First model","6.3 Astra",2))}${panel(modelChoice("Second model","Sonnet",0))}</div>`+
     notice("eye","Two separate requests","Each provider handles its own request. You can stop either answer separately."),
-    {project:"",rail:"session",bottom:footer(act("chat","Cancel"),cta("compare","Compare answers","split"))})],
+    {cls:"comparison-setup",project:"",rail:"session",bottom:footer(act("chat","Cancel"),cta("compare","Compare answers","split"))})],
   ["compare","Compare answers","Review the question once and set effort independently for each model.",()=>workspace("compare",pane(
     bar(crumb("Compare models",""),act("pair","Edit question","edit")),
     stack(panel(stack(tag("lock","Only this question goes to both providers","muted"),"<p>"+taskPrompt+"</p>")),
