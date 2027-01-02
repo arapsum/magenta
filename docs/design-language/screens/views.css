@@ -137,7 +137,11 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .board section:nth-child(4) .lane-head { color: var(--positive) }
 .ticket { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--lift) }
 .ticket:hover { border-color: var(--boundary) }
-.ticket.pick { border-color: var(--focus) }
+.ticket[aria-current] { position: relative }
+.ticket[aria-current]::before {
+  content: ""; position: absolute; inset-inline-start: 5px; inset-block: 12px;
+  border-inline-start: 3px solid var(--accent); border-radius: 2px; pointer-events: none
+}
 .ticket b { font: var(--row); font-weight: 620 }
 .ticket .label { gap: 6px }
 .ticket>div:last-child { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 23px }

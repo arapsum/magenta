@@ -72,7 +72,8 @@ for(const id of ["board","docked","task-list"]) {
   }
   const cards=[...screen(id).matchAll(/href="#([^"]+)" class="ticket[^"]*"[^>]*><small>#(\d+)<\/small>.*?<b>(.*?)<\/b>.*?class="status[^"]*">.*?<\/svg>([^<]+)/gs)];
   assert.deepEqual(cards.map(([,route,number])=>number),["16","15","14","13","11","12","10","9"]);
-  for(const [index,[,route,number,title,status]] of cards.entries()) {
+  for(const [index,[card,route,number,title,status]] of cards.entries()) {
+    assert.equal(card.includes('aria-current="true"'),number==="12",route+" current task");
     const stage=["brief","brief","plan","plan","delegate","session","queue","done"][index];
     assert.equal(route,stage+"/"+number+"/"+id);
     const panel=screen(route).split('class="pane ').at(-1).split('</section>')[0];

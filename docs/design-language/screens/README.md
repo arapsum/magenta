@@ -51,7 +51,9 @@ Both layouts stay on screen 54. The [standalone result](../screens.html#session)
 still opens its task inspector.
 
 Start at task search and use **Tab** and **Shift+Tab** through all eight
-tasks. In List, each focused row and its status should remain visible,
+tasks. A vertical bar marks the current task, #12. The ring shows which
+task **Enter** will open. Move to #9, open it and use **Back** to check
+that the ring returns to #9. In List, each focused row and its status should remain visible,
 including when you resize the window. In Board and the dock, narrow the
 window with the last card focused. Its focus ring and the **Brief approved**
 heading should both stay visible.

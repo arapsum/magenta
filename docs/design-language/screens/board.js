@@ -16,10 +16,11 @@ const lanes = [
 function boardBody(origin) {
   return `<div class="board ${origin==="task-list"?"as-list":""}">${lanes.map(([name,symbol,tasks],index)=>
     `<section><div class="lane-head">${glyph(symbol)}<b>${name}</b>${meta(tasks.length)}${!index?ic("brief","plus","Add a brief"):""}</div>
-      ${tasks.map(([id,title,sub,status,route])=>to(cardPath(route,id,origin),
-        `<small>#${id}</small><div class="label"><b>${title}</b>${meta(sub)}</div>
+      ${tasks.map(([id,title,sub,status,route])=>
+        `<a href="#${cardPath(route,id,origin)}" class="ticket${id===12?" pick":""}"${id===12?' aria-current="true"':""}><small>#${id}</small>
+        <div class="label"><b>${title}</b>${meta(sub)}</div>
         <div>${tag(id===12?"chat":symbol,status,id===12?"accent":id===9?"positive":index===2?"caution":"muted")}
-        ${id===12?avatar("M"):""}</div>`,"ticket"+(id===12?" pick":""))).join("")}</section>`
+        ${id===12?avatar("M"):""}</div></a>`).join("")}</section>`
   ).join("")}</div>`;
 }
 function boardPane(mode) {
