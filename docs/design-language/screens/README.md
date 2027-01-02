@@ -42,9 +42,11 @@ that card. The search text, scroll position and adjacent chat draft are kept
 for the round trip within the page. Reloading a link reopens the example
 without restoring those edits. The seven tasks besides #12 are read-only.
 
-In Board and the dock, start at task search and use **Tab** and **Shift Tab**
-through all eight cards. Try narrowing the window with the last card focused.
-Its focus ring and the **Brief approved** heading should both stay visible.
+Start at task search and use **Tab** and **Shift+Tab** through all eight
+tasks. In List, each focused row and its status should remain visible,
+including when you resize the window. In Board and the dock, narrow the
+window with the last card focused. Its focus ring and the **Brief approved**
+heading should both stay visible.
 
 One sample follows a sent request across screens. From the
 [line discussion](../screens.html#finding), choose **Owner review** and

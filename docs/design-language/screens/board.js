@@ -141,14 +141,16 @@ const boardVisit=(()=>{
 // A browser can stop scrolling as soon as a sliver of the next card appears.
 // Observe while focused to reveal it on the first layout and after a resize.
 function mountBoard(grid) {
-  grid.addEventListener("scroll",()=>grid.classList.toggle("scrolled",grid.scrollTop>0));
+  // List rows grow with their content, so the enclosing pane owns the viewport.
+  const viewport=grid.matches(".as-list")?grid.closest(".scroll"):grid;
+  if(viewport===grid) grid.addEventListener("scroll",()=>grid.classList.toggle("scrolled",grid.scrollTop>0));
   const follow=new ResizeObserver(()=>{
     const card=$(".ticket:focus-visible",grid);
     if(!card || !card.isConnected) return follow.disconnect();
     card.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
   });
   grid.addEventListener("focusin",({target})=>{
-    if(target.matches(".ticket")) follow.observe(grid);
+    if(target.matches(".ticket")) follow.observe(viewport);
   });
   grid.addEventListener("focusout",()=>follow.disconnect());
 }
