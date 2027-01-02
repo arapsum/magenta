@@ -2,13 +2,18 @@ const me = text => `<div class="mine">${text}</div>`;
 const speakerLine = (model,name,sub) => `<div class="speaker">${model?modelMark(model):mark()}<b>${name}</b>${meta(sub)}</div>`;
 const replyActions = () => actions(ic("side","quote","Quote in side chat"),ic("bookmarks","star","Bookmark reply"),
   ic("split","branch","Branch and compare"),ic("details","eye","Reply details"),ic("notes","edit","Save to notes"));
-const answer = (content,model="ChatGPT",details="GPT-6.3 · High") =>
-  `<div class="answer">${speakerLine(model,model,details)}${content}${replyActions()}</div>`;
-function composer({draft="",placeholder="Ask a question or describe a change…",project=true,folder="hono-crud",temporary=false,busy=false,send="receipt",openPicker=false,extra="",stop="new"}={}) {
+// A reply records its own model, independently of the next message.
+function modelLine(name,level) {
+  const model=modelPicker.lookup(name);
+  return speakerLine(model.agent,model.agent,model.name+(level==null?"":" · "+model.efforts[level]));
+}
+const answer = (content,author=speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High")) =>
+  `<div class="answer">${author}${content}${replyActions()}</div>`;
+function composer({draft="",placeholder="Ask a question or describe a change…",project=true,folder="hono-crud",temporary=false,busy=false,send="receipt",picker,extra="",stop="new"}={}) {
   return `<div class="compose">
     ${extra}<textarea rows="2" placeholder="${placeholder}" aria-label="Message" spellcheck="false">${draft}</textarea>
     <div class="compose-tools">
-      ${openPicker?modelPicker.trigger("6.2 Sol",0,true):modelPicker.trigger()}
+      ${modelPicker.trigger(picker)}
       ${actions(temporary?tag("lock","Temporary"):actions(ic("attachments","plus","Attach files"),ic("prompts","book","Prompt library"),
         project?to("context",glyph("folder")+by("optional",folder),"scope","Project context · "+folder):ic("attach","folder","Attach project")),
         busy?act(stop,"Stop","stop"):ic(send,"up","Send message","send"))}
@@ -22,8 +27,8 @@ function dialogue(name,body,options={}) {
 function chatPage(id,body,opts={}) {
   return workspace(id,dialogue(opts.name||"Limit task results",body,opts),{rail:"session",session:opts.project===false?-1:0,...opts});
 }
-const requestView = () => me(taskPrompt)+answer(`<p>Right now, <code>GET /tasks</code> returns every task in insertion order. The existing test covers the default response.</p>
-  <p>I’d keep that test and add two more cases.</p>${checks("proposal")}${actions(cta("brief","Create task","brief"),act("pair","Compare answers","split"))}`);
+const requestView = author => me(taskPrompt)+answer(`<p>Right now, <code>GET /tasks</code> returns every task in insertion order. The existing test covers the default response.</p>
+  <p>I’d keep that test and add two more cases.</p>${checks("proposal")}${actions(cta("brief","Create task","brief"),act("pair","Compare answers","split"))}`,author);
 function readyReply() {
   return me(taskPrompt)+`<div class="answer">${to("activity",glyph("next")+"Worked for 1m 42s · 2 files","status muted")}
     ${speakerLine("","Built-in agent","ChatGPT · #12")}
@@ -49,10 +54,10 @@ function taskPane(shared=true,requested=false,back="") {
 }
 const resultTask=(requested=false)=>chatPage("session",readyReply(),{
   side:taskPane(true,requested),requested,placeholder:"Draft a private follow-up…"});
-const jvm = () => me("How does the JVM work?")+answer(`<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>
+const jvm = author => me("How does the JVM work?")+answer(`<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>
   <div class="flow">${["Source","Bytecode","Machine code"].join(glyph("arrow"))}</div>
   <h2>What happens as it runs?</h2><p>Frequently used methods can be compiled to native code by the just-in-time compiler. Other methods may stay interpreted.</p>
-  <p>The garbage collector reclaims memory when objects are no longer reachable.</p>`);
+  <p>The garbage collector reclaims memory when objects are no longer reachable.</p>`,author);
 function home() {
   return pane(bar(crumb("New chat",""),actions(act("temporary","Temporary chat","lock"),ic("tabs","down","Open tabs"))),
     `<div class="home">${mark()}<h1>Good morning, Simon</h1><p>What would you like to work on?</p>
@@ -65,13 +70,13 @@ function home() {
 const chatTabs = selected=>tabs(selected,[["plain",modelMark("ChatGPT")+"JVM"],["session",modelMark("ChatGPT")+"Limit task results"],["new","New chat","chat"]]);
 const choice = (title,labels,index=0) => `<label class="field">${title}<select>${labels.map((l,i)=>`<option ${i===index?"selected":""}>${l}</option>`).join("")}</select></label>`;
 const modelChoice = (title,model,level) => stack(
-  strip("<b>"+title+"</b>",tag("passed","Connected","positive")),modelPicker.trigger(model,level));
+  strip("<b>"+title+"</b>",tag("passed","Connected","positive")),modelPicker.trigger({name:model,level,showProvider:true}));
 const codeBox = (file,code) => `<div class="source"><div>${tag("code",file)}${ic("attachments","expand","View source")}</div><pre>${code}</pre></div>`;
 const askSide = () => dock("Side chat",notice("lock","Temporary · ChatGPT","Only this excerpt and your side messages go to the provider.")+
   `<blockquote>Keep the <b>default order</b> when <code>limit</code> is missing.</blockquote>`+
   stack(me("What determines the order?"),answer("<p>A JavaScript <code>Map</code> iterates in insertion order. Updating an existing key keeps its position.</p>")),
   footer(meta("Outside local history"),act("chat","Quote in draft","quote")),"chat");
-const comparePane=(model,code,reply,n)=>pane(bar(speakerLine(model,model,code),ic("pair","gear","Change comparison")),
+const comparePane=(model,reply,n)=>pane(bar(modelLine(model),ic("pair","gear","Change comparison")),
   paper(tag("reasoning",n?"High effort":"Low effort","muted")+`<div class="answer"><h2>${reply}</h2>
     <p>${n?"Return all tasks when the parameter is absent. Validate the value before slicing the ordered list.":"Limit the iterator directly so the handler can stop as soon as it has enough results."}</p>
     ${codeBox("JavaScript",syntax(n?"return c.json(items.slice(0, n))":"if (results.length === limit) break"))}
@@ -79,7 +84,7 @@ const comparePane=(model,code,reply,n)=>pane(bar(speakerLine(model,model,code),i
   footer(tag("passed","Complete","positive"),act("chat","Use in draft","quote")));
 group("Conversations","chat",[
   ["new","New chat","Start with a question, a folder or an installed agent.",()=>workspace("new",home(),{rail:"session"})],
-  ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(),{project:false,name:"How the JVM works",send:"plain",head:chatTabs("plain"),tools:actions(ic("slash","terminal","Typed commands"),ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
+  ["plain","Standalone conversation","Keep personal chats independent of the last project.",()=>chatPage("plain",jvm(modelLine("6.3 Astra",2)),{picker:{showProvider:true},project:false,name:"How the JVM works",send:"plain",head:chatTabs("plain"),tools:actions(ic("slash","terminal","Typed commands"),ic("tabs","down","Open tabs"),ic("attach","folder","Attach project"),ic("export","more","Manage chat"))})],
   ["chat","Project conversation","Turn a suggestion into a task without starting work.",()=>chatPage("chat",requestView(),{tools:actions(act("brief","Create task","brief"),ic("board","board","Board"),ic("files","context","Files"))})],
   ["session","Result and task","Reopen the exact task, check report and finding from the session.",resultTask,
     {requested:()=>resultTask(true)}],
@@ -99,14 +104,14 @@ group("Conversations","chat",[
     {project:false,temporary:true,name:"Temporary chat",tools:act("new","Discard","close"),send:"temporary"})],
   ["side","Quote and side chat","Read a formatted excerpt and bring a follow-up back to the main draft.",()=>chatPage("side",requestView(),{side:askSide()})],
   ["split","Branch and split","Compare a new direction with the original conversation.",()=>workspace("split",
-    `<div class="twins">${dialogue("Original",requestView(),{tools:ic("chat","restore","Return to original")})}
-    ${dialogue("Branch · Cursor pagination",me("What if the list grows to a million tasks?")+answer("<p>Use a stable cursor. Return the last task ID with each page and start the next query after it.</p><blockquote>Keep insertion order across pages.</blockquote><p>That would change the response shape, so I’d propose it separately.</p>","Claude","Sonnet · High"),{tools:ic("chat","close","Close branch")})}</div>`,{wide:true,rail:"session",session:0})],
+    `<div class="twins">${dialogue("Original",requestView(modelLine("6.3 Astra",2)),{picker:{showProvider:true},tools:ic("chat","restore","Return to original")})}
+    ${dialogue("Branch · Cursor pagination",me("What if the list grows to a million tasks?")+answer("<p>Use a stable cursor. Return the last task ID with each page and start the next query after it.</p><blockquote>Keep insertion order across pages.</blockquote><p>That would change the response shape, so I’d propose it separately.</p>",modelLine("Sonnet",2)),{picker:{showProvider:true},tools:ic("chat","close","Close branch")})}</div>`,{wide:true,rail:"session",session:0})],
   ["tabs","Open tabs","Find a conversation, jump to a task or reopen a closed tab.",()=>chatPage("tabs",jvm(),{name:"How the JVM works",project:false,side:dock("Open tabs",
     searchBox("","Filter tabs")+stack(sectionTitle("Open",meta("3 tabs")),listOf(item("plain",modelMark("ChatGPT"),"How the JVM works","No project",meta("Current")),
       item("session",modelMark("ChatGPT"),"Limit task results","hono-crud · #12"),item("new","chat","New chat","Unsent draft")))+
     stack(sectionTitle("Recently closed"),item("split","branch","Cursor pagination","hono-crud",glyph("retry"))),footer(act("activity-view","Activity view","list"),act("new","New chat","plus")),"plain")})],
   ["models","Model and effort","Pick a model beside your draft. Open Low to compare reasoning levels.",()=>chatPage("models",
-    requestView(),{openPicker:true,tools:actions(act("pair","Compare models","split"),ic("providers","gear","Manage providers"))})],
+    requestView(modelLine("6.3 Astra",2)),{picker:{name:"6.2 Sol",level:0,preview:true,showProvider:true},tools:actions(act("pair","Compare models","split"),ic("providers","gear","Manage providers"))})],
   ["pair","Set up comparison","Inspect the shared question and choose independent effort for each answer.",()=>pageView("pair","Compare models",
     field("Question",taskPrompt,"Only this text goes to each provider. No project files, tools or history.",true)+
     `<div class="columns">${panel(modelChoice("First model","6.3 Astra",2))}${panel(modelChoice("Second model","Sonnet",0))}</div>`+
@@ -115,7 +120,7 @@ group("Conversations","chat",[
   ["compare","Compare answers","Review the question once and set effort independently for each model.",()=>workspace("compare",pane(
     bar(crumb("Compare models",""),act("pair","Edit question","edit")),
     stack(panel(stack(tag("lock","Only this question goes to both providers","muted"),"<p>"+taskPrompt+"</p>")),
-    `<div class="twins comparison">${comparePane("ChatGPT","GPT-6.3","Slice the result",2)}${comparePane("Claude","Sonnet","Stop at the limit",0)}</div>`)),
+    `<div class="twins comparison">${comparePane("6.3 Astra","Slice the result",2)}${comparePane("Sonnet","Stop at the limit",0)}</div>`)),
     {wide:true,rail:"session"})],
   ["details","Reply details","Inspect the provider, usage and recorded timing for one reply.",()=>chatPage("details",requestView(),{side:dock("Reply details",speakerLine("ChatGPT","ChatGPT","GPT-6.3 · High")+
     listOf(item("","clock","First output","After sending",meta("1.8s")),item("","passed","Completed","Total generation",meta("14s")),

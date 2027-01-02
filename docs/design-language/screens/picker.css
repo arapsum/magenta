@@ -2,6 +2,8 @@
 .app { position: relative }
 .model-control { position: relative; max-width: 100%; text-align: left }
 .model-trigger { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 9px; min-height: var(--target); background: var(--chrome); border-radius: 20px; color: var(--ink); font: var(--control); font-weight: 570 }
+.model-trigger .model-name { white-space: nowrap }
+.model-trigger .model-name .muted { font-weight: 500 }
 .model-trigger .muted { font: var(--meta) }
 .model-trigger svg { width: 13px; height: 13px; color: var(--muted) }
 .model-trigger:hover,.model-trigger[aria-expanded=true] { background: var(--hover) }
@@ -19,7 +21,7 @@
 .picker-providers,.picker-search,.picker-options,.picker-keys { display: flex; align-items: center; flex: none }
 .picker-providers,.picker-search { padding: 4px 6px; border-bottom: 1px solid var(--line) }
 .picker-providers { gap: 2px; background: var(--surface) }
-.picker-providers button,.picker-providers a { position: relative; width: 32px; height: 31px }
+.picker-providers button,.picker-providers a { position: relative; min-width: 32px; height: 31px; padding-inline: 7px }
 .picker-providers img { width: 17px; height: 17px }
 .picker-providers [aria-pressed=true]::after { content: ""; position: absolute; bottom: -4px; width: 20px; height: 2px; border-radius: 1px; background: var(--accent) }
 .picker-providers [data-tool="Favorites"] svg { fill: currentColor; stroke-width: 0 }
@@ -66,6 +68,10 @@
   .picker-keys { display: none }
   .picker-results { height: 188px }
   .picker-options button,.model-row,.picker-sub [data-option] { min-height: 36px }
+}
+@container pane (max-width: 490px) {
+  .compose .model-name { display: grid; text-align: left; line-height: 1.2 }
+  .compose .model-trigger[data-show-provider] { border-radius: 9px }
 }
 @container pane (max-width: 420px) {
   .compose .model-control { flex: 1; min-width: 95px }

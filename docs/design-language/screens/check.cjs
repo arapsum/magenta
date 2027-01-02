@@ -179,6 +179,19 @@ for (const id of ["files","markdown","data"]) {
 for (const id of ["quick","code-search","changes","tests","git"]) {
   assert(screen(id).includes(fileIcons.icon("app.js")),id+" needs the source file icon");
 }
+// A recorded reply and a future destination can legitimately differ.
+for (const id of ["plain","split","models","pair","compare"]) {
+  const html=screen(id);
+  assert(!html.includes("GPT-6.3"),id+" needs the catalog name for Astra");
+  if(id!=="pair") assert(html.includes("<b>ChatGPT</b><small>6.3 Astra"),id+" reply author");
+  if(id==="split" || id==="compare") assert(html.includes("<b>Claude</b><small>Sonnet"),id+" second author");
+  const choices=[...html.matchAll(/<button [^>]*class="model-trigger"[^>]*aria-label="Choose model · ([^·]+) · ([^·]+) · ([^"]+)"[^>]*>(.*?)<\/button>/gs)];
+  assert.equal(choices.length,({split:2,pair:2,compare:0})[id]??1,id+" named destinations");
+  for(const [,provider,name,level,visible] of choices) {
+    assert(visible.includes(">"+provider+"</span> "+name+"</span>"),id+" visible provider and model");
+    assert(visible.includes(">"+level+"</span>"),id+" visible effort");
+  }
+}
 const picker=screen("models");
 assert(picker.includes('class="picker"') && !picker.includes('class="pane dock"'));
 assert.match(picker,/6\.2 Sol · Low/);

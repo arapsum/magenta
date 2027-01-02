@@ -69,6 +69,11 @@ available. Use a fresh tab to try the original example again. You can also
 
 ## Model picker and files
 
+- In the [standalone chat](../screens.html#plain) and
+  [split conversation](../screens.html#split), the reply names its author.
+  The control below the draft names the next destination. Try switching
+  just the right pane and compare both drafts with their original replies.
+  The [comparison result](../screens.html#compare) is a fixed sample.
 - **13 · [Model and effort](../screens.html#models)** opens above the draft.
   Search, star a model or expand **Legacy models**. From the search field,
   **Tab** cycles providers and favorites. Use **↑** and **↓** to highlight a

@@ -18,28 +18,34 @@ const modelPicker = (() => {
     ["DeepSeek Chat","DeepSeek",0],["DeepSeek Reasoner","DeepSeek",3]
   ].map(([name,agent,count,legacy=false],id)=>({name,agent,efforts:levels.slice(0,count),legacy,id}));
   const favorites=new Set();
-  const description=m=>m.agent+" · "+m.name;
+  const lookup=name=>catalog.find(model=>model.name===name);
+  // Some catalog entries already include the provider in the model name.
+  const shortName=m=>m.name.startsWith(m.agent+" ")?m.name.slice(m.agent.length+1):m.name;
+  const description=(m,showProvider)=>m.agent+" · "+(showProvider?shortName(m):m.name);
   const effort=(m,level)=>m.efforts[Math.min(level,m.efforts.length-1)] || "Off";
-  function label(m,level) {
-    return modelMark(m.agent)+by("clip",m.name)+by("muted",effort(m,level))+glyph("down");
+  function label(m,level,showProvider) {
+    const name=showProvider?by("model-name",by("muted",m.agent)+" "+shortName(m)):by("clip",m.name);
+    return modelMark(m.agent)+name+by("muted",effort(m,level))+glyph("down");
   }
-  function trigger(name="6.3 Astra",level=2,preview=false) {
-    const m=catalog.find(model=>model.name===name);
-    const id=m.id;
+  function trigger({name="6.3 Astra",level=2,preview=false,showProvider=false}={}) {
+    const m=lookup(name);
     return `<div class="model-control">
-      <button type="button" class="model-trigger" data-choice="${id}" data-level="${level}"
-        aria-label="Choose model · ${description(m)} · ${effort(m,level)}" aria-haspopup="dialog"
-        aria-expanded="${preview}">${label(m,level)}</button>
-      ${preview?menu(initial(m,level)):""}</div>`;
+      <button type="button" class="model-trigger"${showProvider?" data-show-provider":""} data-choice="${m.id}" data-level="${level}"
+        aria-label="Choose model · ${description(m,showProvider)} · ${effort(m,level)}" aria-haspopup="dialog"
+        aria-expanded="${preview}">${label(m,level,showProvider)}</button>
+      ${preview?menu(initial(m,level,showProvider)):""}</div>`;
   }
-  function initial(m,level) {
-    return {agent:m.agent,model:m,level,legacy:false,mode:2,fast:false,plan:false,query:"",sub:""};
+  function initial(m,level,showProvider) {
+    return {agent:m.agent,model:m,level,showProvider,legacy:false,mode:2,fast:false,plan:false,query:"",sub:""};
   }
   const tool=(key,icon,hint,attrs="")=>`<button type="button" data-tool="${key}"
     title="${hint}" aria-label="${hint}" ${attrs}>${icon}</button>`;
   function providers(s) {
-    return agents.map(agent=>tool(agent,agent==="Favorites"?glyph("star"):modelMark(agent),
-      agent,`aria-pressed="${s.agent===agent}"`)).join("")+
+    return agents.map(agent=>{
+      const icon=agent==="Favorites"?glyph("star"):modelMark(agent);
+      const active=s.agent===agent;
+      return tool(agent,icon+(s.showProvider && active?agent:""),agent,`aria-pressed="${active}"`);
+    }).join("")+
       to("providers",glyph("plus"),"add-provider","Manage providers");
   }
   function matches(s) {
@@ -51,11 +57,13 @@ const modelPicker = (() => {
     if(!list.length) return `<div class="picker-empty">${s.query?"No matching models":"Star a model to find it here."}</div>`;
     const row=(m,index)=>{
       const saved=favorites.has(m.id);
+      const identity=description(m,s.showProvider);
+      const name=s.showProvider && s.agent==="Favorites"?identity:m.name;
       return `<div class="model-row ${s.model===m?"active":""}">
-        <button type="button" data-id="${m.id}" aria-pressed="${s.model===m}" aria-label="${description(m)}">
-          ${s.agent==="Favorites"?modelMark(m.agent):""}${m.name}
+        <button type="button" data-id="${m.id}" aria-pressed="${s.model===m}" aria-label="${identity}">
+          ${s.agent==="Favorites"?modelMark(m.agent):""}${name}
           ${index<9?meta("Alt "+(index+1)):""}</button>
-        ${tool("favorite",glyph("star"),(saved?"Unstar ":"Star ")+m.name,`data-star="${m.id}" aria-pressed="${saved}"`)}
+        ${tool("favorite",glyph("star"),(saved?"Unstar ":"Star ")+(s.showProvider?identity:m.name),`data-star="${m.id}" aria-pressed="${saved}"`)}
       </div>`;
     };
     const legacy=s.agent!=="Favorites" && !s.query ? list.filter(m=>m.legacy) : [];
@@ -108,7 +116,7 @@ const modelPicker = (() => {
   function open(button,expanded=false) {
     close(false);
     const app=button.closest(".app");
-    const s=initial(catalog[button.dataset.choice],Number(button.dataset.level));
+    const s=initial(catalog[button.dataset.choice],Number(button.dataset.level),button.hasAttribute("data-show-provider"));
     s.legacy=s.model.legacy;
     s.mode=Number(button.dataset.mode??2);
     s.fast=button.dataset.fast==="true";
@@ -151,8 +159,8 @@ const modelPicker = (() => {
     }
     function commit() {
       const m=s.model;
-      button.innerHTML=label(m,s.level);
-      button.setAttribute("aria-label","Choose model · "+description(m)+" · "+effort(m,s.level));
+      button.innerHTML=label(m,s.level,s.showProvider);
+      button.setAttribute("aria-label","Choose model · "+description(m,s.showProvider)+" · "+effort(m,s.level));
       Object.assign(button.dataset,{choice:m.id,level:s.level,mode:s.mode,fast:s.fast,plan:s.plan});
     }
     function updateControls() {
@@ -312,5 +320,5 @@ const modelPicker = (() => {
     preview.remove();
     open(button,new URLSearchParams(location.search).has("reasoning"));
   }
-  return {trigger,mount,close};
+  return {trigger,mount,close,lookup};
 })();
