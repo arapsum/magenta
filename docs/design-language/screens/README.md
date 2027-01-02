@@ -34,6 +34,14 @@ clipboard transfer, model request, file edit, Git operation or invitation occurs
 Use the [earlier interactive studies](../compare.html) to test keeping a
 draft while switching layouts.
 
+Open any of the eight cards from the [Board](../screens.html#board),
+[List](../screens.html#task-list) or [Kanban beside chat](../screens.html#docked).
+For example, #10 opens its two work items and #9 opens its integration record.
+The link includes the task and its starting view. **Back** returns focus to
+that card. The search text, scroll position and adjacent chat draft are kept
+for the round trip within the page. Reloading a link reopens the example
+without restoring those edits. The seven tasks besides #12 are read-only.
+
 One sample follows a sent request across screens. From the
 [line discussion](../screens.html#finding), choose **Owner review** and
 **Request changes**. Enter a sample explanation and select **Send request**.

@@ -29,7 +29,7 @@ for (const id of tour) assert(scenes.has(id),"Missing walkthrough step "+id);
 
 const destinations=new Set();
 for (const id of [...scenes.keys(),...variants.keys()]) {
-  assert.match(id,/^[a-z-]+(?:\/[a-z-]+)*$/);
+  assert.match(id,/^[a-z-]+(?:\/(?:[a-z-]+|[1-9]\d*))*$/);
   const scene=scenes.get(id.split("/")[0]);
   const html=(variants.get(id)||scene.view)();
   assert(!html.includes("[object Object]") && !html.includes('d="undefined"'),id);
@@ -56,11 +56,25 @@ for (const [,start,end,name] of guide.matchAll(/^\| (\d+)–(\d+) \| ([^|]+) \|/
   assert.equal(pages.at(-1),end,name);
 }
 const screen=id=>(variants.get(id)||scenes.get(id).view)();
+const cardRoutes=new Map();
 for(const id of ["board","docked","task-list"]) {
   const lane=screen(id).split("</section>").find(section=>section.includes("<b>Brief approved</b>"));
   assert(lane,id+" must distinguish brief approval from integration");
   for(const status of ["1 open finding","1 of 2 integrated","Integrated"]) {
     assert(lane.includes(status),id+" lost delivery status "+status);
+  }
+  const cards=[...screen(id).matchAll(/href="#([^"]+)" class="ticket[^"]*"[^>]*><small>#(\d+)<\/small>.*?<b>(.*?)<\/b>.*?class="status[^"]*">.*?<\/svg>([^<]+)/gs)];
+  assert.deepEqual(cards.map(([,route,number])=>number),["16","15","14","13","11","12","10","9"]);
+  for(const [index,[,route,number,title,status]] of cards.entries()) {
+    const stage=["brief","brief","plan","plan","delegate","session","queue","done"][index];
+    assert.equal(route,stage+"/"+number+"/"+id);
+    const panel=screen(route).split('class="pane ').at(-1).split('</section>')[0];
+    for(const text of ["#"+number,title,status,'href="#'+id+'" class="btn board-return"']) {
+      assert(panel.includes(text),route+" lost "+text);
+    }
+    if(number!=="12") assert(!panel.includes("#12") && !panel.includes("Limit task results"),route);
+    if(id==="docked") assert(screen(route).includes("ChatGPT · #12"),route+" lost the adjacent session");
+    cardRoutes.set(route,number);
   }
 }
 for(const [agent,name,path,transport,args] of [
@@ -100,6 +114,9 @@ const receipt=runInContext("revisionReceipt",context);
 assert(!receipt.active && !receipt.submit(" \n "));
 const message="Document the 400 response.\nKeep <script> and & as text.";
 assert(receipt.submit(message));
+for(const [route,number] of cardRoutes) {
+  assert.equal(screen(route).includes("data-request-text"),number==="12",route+" request belongs to #12 only");
+}
 const body={};
 receipt.mount(body);
 assert.equal(body.textContent,message);

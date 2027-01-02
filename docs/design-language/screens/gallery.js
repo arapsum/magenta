@@ -107,6 +107,8 @@ function browse(scene,render=scene.view) {
 }
 function route() {
   modelPicker.close(false);
+  const path=location.hash.slice(1);
+  const restoreBoard=boardVisit(path);
   if(location.hash==="#print") {
     selected=null;
     fit.disconnect();
@@ -119,7 +121,6 @@ function route() {
     </section>`).join("");
     return;
   }
-  const path=location.hash.slice(1);
   const variant=variants.get(path) || (revisionReceipt.active?variants.get(path+"/requested"):undefined);
   selected=screens.get(variant?path.split("/")[0]:path);
   review.className=selected?"viewer":"index";
@@ -127,6 +128,7 @@ function route() {
   document.title=(selected?.label||"Screen review")+" · Magenta";
   if(selected) browse(selected,variant);
   else catalogue();
+  restoreBoard?.();
 }
 narrow.onclick=()=>{
   const compact=root.classList.toggle("narrow");

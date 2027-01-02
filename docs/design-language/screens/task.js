@@ -1,33 +1,3 @@
-// A column describes the decision on a brief. Delivery is always separate.
-const lanes = [
-  ["Brief","brief",[
-    [16,"Document error responses","Capture the 400 example.","Draft","brief"],
-    [15,"Filter by completion","Add a query parameter.","Draft","brief"]]],
-  ["Plan review","eye",[
-    [14,"Import tasks","Validate a batch before writing.","Critique ready","plan"]]],
-  ["Your decision","pause",[
-    [13,"Normalize task titles","Preserve meaningful whitespace.","Revised plan","plan"],
-    [11,"Sort by due date","No change to the default order.","Brief ready","delegate"]]],
-  ["Brief approved","passed",[
-    [12,"Limit task results","GET /tasks · 3 checks passed","1 open finding","session"],
-    [10,"Reject empty titles","Validate the request body.","1 of 2 integrated","queue"],
-    [9,"List tasks","Keep insertion order.","Integrated","done"]]]
-];
-function boardBody(asList=false) {
-  return `<div class="board ${asList?"as-list":""}">${lanes.map(([name,symbol,tasks],index)=>
-    `<section><div class="lane-head">${glyph(symbol)}<b>${name}</b>${meta(tasks.length)}${!index?ic("brief","plus","Add a brief"):""}</div>
-      ${tasks.map(([id,title,sub,status,route])=>to(route,
-        `<small>#${id}</small><div class="label"><b>${title}</b>${meta(sub)}</div>
-        <div>${tag(id===12?"chat":symbol,status,id===12?"accent":id===9?"positive":index===2?"caution":"muted")}
-        ${id===12?avatar("M"):""}</div>`,"ticket"+(id===12?" pick":""))).join("")}</section>`
-  ).join("")}</div>`;
-}
-function boardPane(mode) {
-  return pane(bar(crumb("Tasks"),actions(ic("import","share","Import a handoff"),cta("brief","New task","plus"))),
-    `<div class="board-main">${strip(searchBox("","Search 8 tasks"),actions(ic("task-list","filter","Filter"),
-      tabs(mode,[["board","Board","board"],["task-list","List","list"]]),ic("docked","context","Show beside conversation")))}
-    ${boardBody(mode==="task-list")}</div>`);
-}
 const taskTitle=(state,revision="Brief 2")=>stack(strip(meta("hono-crud · #12 · "+revision),state),titleBlock("Limit task results"));
 const taskTabs=id=>tabs(id,[["saved","Brief","brief"],["plan","Plan","list"],["queue","Build","branch"],["checks","Checks","passed"]]);
 const scopeSummary=()=>stack(sectionTitle("Goal"),"<p>"+taskPrompt+"</p>",sectionTitle("Constraints"),"<p>Preserve the JSON array. Keep the existing order. No new dependencies.</p>");
@@ -92,7 +62,7 @@ group("Tasks and builds","board",[
   ["board","Kanban board","Separate approval of the brief from delivery of the change.",()=>workspace("board",boardPane("board"),{wide:true})],
   ["docked","Board beside chat","Stay in the session while opening cards from the project dock.",()=>chatPage("docked",readyReply(),{rail:"board",side:pane(
     bar(`<b>Kanban · 8</b>`,actions(ic("brief","plus","New task"),ic("board","expand","Expand board"),ic("session","close","Close board"))),
-    `<div class="board-main">${searchBox("","Search tasks")}${boardBody()}</div>`,"","dock")})],
+    `<div class="board-main">${searchBox("","Search tasks")}${boardBody("docked")}</div>`,"","dock")})],
   ["task-list","Task list","Scan the same work by saved stage in a narrow window.",()=>workspace("task-list",boardPane("task-list"),{rail:"board"})],
   ["brief","Capture a brief","Confirm suggested checks from the request and existing tests.",()=>taskDock("brief",
     field("Title","Limit task results")+field("Goal",taskPrompt,"",true)+field("Constraints","Preserve JSON. No dependencies.")+

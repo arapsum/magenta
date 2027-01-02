@@ -32,9 +32,10 @@ function readyReply() {
     ${taskFiles()}${to("checks",tag("passed","3 checks passed","positive")+glyph("next"),"status")}
   </div>`;
 }
-function taskPane(shared=true,requested=false) {
-  const head=bar(tabs("session",[["session","Task","brief"],["changes","Changes","changes"],["checks","Checks","passed"]]),
-    actions(ic("integrate","expand","Expand review"),ic("chat","close","Close panel")));
+function taskPane(shared=true,requested=false,back="") {
+  const head=back?bar(back,actions(act("changes","Changes"),act("checks","Checks"),ic("integrate","expand","Expand review"))):
+    bar(tabs("session",[["session","Task","brief"],["changes","Changes","changes"],["checks","Checks","passed"]]),
+      actions(ic("integrate","expand","Expand review"),ic("chat","close","Close panel")));
   const summary=requested?taskTitle(commitPath())+revisionReceipt.card():
     stack(strip(meta("hono-crud · #12"),tag("inbox","Ready to review","accent")),titleBlock("Limit task results"),
       tag("branch","hono-crud-12 → main","muted"));
