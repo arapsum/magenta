@@ -98,6 +98,8 @@ function browse(scene,render=scene.view) {
   $("#detail").textContent = scene.description;
   review.innerHTML=`<div class="app" tabindex="-1" role="region" aria-label="${scene.label}">${render()}</div>`;
   $(".app").focus({preventScroll:true});
+  const grid=$(".app .board:not(.as-list)");
+  if(grid) mountBoard(grid);
   modelPicker.mount();
   const note=$(".app [data-request-note]");
   if(note) mountRevisionRequest(note);

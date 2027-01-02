@@ -123,6 +123,15 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .board section { border: 1px solid var(--line); padding: 9px; border-radius: 12px; background: color-mix(in srgb,var(--sky) 44%,transparent) }
 .lane-head { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: 0 4px 8px; color: var(--muted) }
 .lane-head a { margin-left: auto }
+/* A single scroller keeps the lane title in view above the focused card. */
+.viewer .board-main:has(>.board:not(.as-list)) { height: 100%; grid-template-rows: auto minmax(224px,1fr) }
+.viewer .board:not(.as-list) { grid-template-rows: minmax(max-content,1fr) }
+.viewer .board:not(.as-list) .ticket { scroll-margin: 48px 10px 6px }
+.board.scrolled .lane-head { position: sticky; top: 9px; z-index: 1 }
+.board.scrolled .lane-head::before {
+  content: ""; position: absolute; z-index: -1; inset: -10px -13px -5px;
+  background: color-mix(in srgb,var(--sky) 44%,var(--surface)); border-bottom: 1px solid var(--line)
+}
 .board section:nth-child(2) .lane-head { color: var(--accent) }
 .board section:nth-child(3) .lane-head { color: var(--caution) }
 .board section:nth-child(4) .lane-head { color: var(--positive) }

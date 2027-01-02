@@ -109,7 +109,7 @@ const boardVisit=(()=>{
     if(origin) {
       visit={origin,path};
       if(fromCard) Object.assign(visit,{query:$(".board-main input").value,
-        left:board.scrollLeft,top:board.closest(".scroll").scrollTop});
+        left:board.scrollLeft,top:board.scrollTop,paneTop:board.closest(".scroll").scrollTop});
     }
     // Reuse the actual conversation, including its model, selection and draft.
     const keepChat=(fromCard && origin==="docked") || (returning && path==="docked");
@@ -128,7 +128,8 @@ const boardVisit=(()=>{
       if(previous.query!==undefined) {
         $(".board-main input").value=previous.query;
         grid.scrollLeft=previous.left;
-        grid.closest(".scroll").scrollTop=previous.top;
+        grid.scrollTop=previous.top;
+        grid.closest(".scroll").scrollTop=previous.paneTop;
       }
       const card=$(`.ticket[href="#${previous.path}"]`,grid);
       card.focus({preventScroll:true});
@@ -136,3 +137,18 @@ const boardVisit=(()=>{
     };
   };
 })();
+
+// A browser can stop scrolling as soon as a sliver of the next card appears.
+// Observe while focused to reveal it on the first layout and after a resize.
+function mountBoard(grid) {
+  grid.addEventListener("scroll",()=>grid.classList.toggle("scrolled",grid.scrollTop>0));
+  const follow=new ResizeObserver(()=>{
+    const card=$(".ticket:focus-visible",grid);
+    if(!card || !card.isConnected) return follow.disconnect();
+    card.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+  });
+  grid.addEventListener("focusin",({target})=>{
+    if(target.matches(".ticket")) follow.observe(grid);
+  });
+  grid.addEventListener("focusout",()=>follow.disconnect());
+}
