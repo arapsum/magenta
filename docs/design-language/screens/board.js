@@ -89,7 +89,8 @@ function openCard(origin,[id,title,,status,stage],symbol) {
   const tone=stage==="done"?"positive":stage==="brief"?"muted":stage==="delegate"||id===13?"caution":"accent";
   const headingRow=strip(meta("hono-crud · #"+id),tag(symbol,status,tone));
   const body=stack(headingRow,titleBlock(title))+cardDetails[id]();
-  const detail=pane(bar(back,"<b>"+heading[stage]+"</b>"),paper(body,"reading"),"",docked?"dock":"");
+  const preview=by("strip inspection-title","<b>"+heading[stage]+"</b>"+tag("eye","Read-only","muted"));
+  const detail=pane(bar(back,preview),paper(body,"reading"),"",docked?"dock":"");
   return docked?chatPage("docked",readyReply(),{rail:"board",side:detail}):
     workspace(origin,detail,{rail:"board",wide:origin==="board"});
 }

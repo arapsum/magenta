@@ -145,6 +145,7 @@ meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 
 .as-list { display: block }
 .as-list section { margin-bottom: 16px; background: none; border: none; padding: 0 }
 .as-list .ticket { flex-direction: row; align-items: center; gap: 16px; padding: 10px 16px; box-shadow: none; margin-bottom: 4px }
+.inspection-title { flex: 1; justify-content: flex-end; gap: 0 10px; text-align: right }
 .suggestions { display: grid; gap: 10px }
 .suggestions .stack { gap: 5px; border-bottom: 1px solid var(--line); padding-bottom: 12px }
 .suggestions .stack>div:last-child { display: grid; gap: 6px; grid-template-columns: 1.45fr 1fr }

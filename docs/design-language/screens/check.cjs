@@ -72,10 +72,15 @@ for(const id of ["board","docked","task-list"]) {
     for(const text of ["#"+number,title,status,'href="#'+id+'" class="btn board-return"']) {
       assert(panel.includes(text),route+" lost "+text);
     }
+    const header=panel.split("</header>")[0];
+    assert.equal(header.match(/Read-only/g)?.length||0,number==="12"?0:1,route+" inspection label");
     if(number!=="12") assert(!panel.includes("#12") && !panel.includes("Limit task results"),route);
     if(id==="docked") assert(screen(route).includes("ChatGPT · #12"),route+" lost the adjacent session");
     cardRoutes.set(route,number);
   }
+}
+for(const id of ["brief","plan","delegate","queue","done","session"]) {
+  assert(!screen(id).includes("inspection-title"),id+" should keep its standalone header");
 }
 for(const [agent,name,path,transport,args] of [
   ["codex","Codex","/usr/local/bin/codex","App Server","app-server"],
