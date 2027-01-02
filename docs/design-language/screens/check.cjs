@@ -36,6 +36,10 @@ for (const id of [...scenes.keys(),...variants.keys()]) {
   const docked=id==="docked" || id.endsWith("/docked");
   assert.equal(html.includes(privateChat),docked,id+" private conversation scope");
   if(docked) assert(html.includes(privateChat+'</span><textarea'),id+" must label the draft outside the placeholder");
+  if(docked || scene.id==="session") {
+    assert(html.includes("<b>Built-in agent</b><small>ChatGPT · #12</small>"),id+" recorded author");
+    assert(html.includes('<span class="model-name"><span class="muted">ChatGPT</span> 6.3 Astra</span>'),id+" next provider and model");
+  }
   assert(!html.includes("[object Object]") && !html.includes('d="undefined"'),id);
   assert(!html.includes("<header class=\"bar\"><footer"),"Decision in header on "+id);
   assert(!/<(?:script|iframe|form)\b|https?:\/\//.test(html),id+" must be offline");

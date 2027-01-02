@@ -79,7 +79,7 @@ const cardDetails={
       item("","passed","2 checks passed","An empty list returns an array. Saved tasks keep their original order.")))
 };
 // The conversation belongs to #12, even when a different card is open.
-const dockedChat={rail:"board",extra:tag("lock","Private chat · #12 · Limit task results","muted"),
+const dockedChat={...resultChat,rail:"board",extra:tag("lock","Private chat · #12 · Limit task results","muted"),
   placeholder:"Draft a follow-up…"};
 function openCard(origin,[id,title,,status,stage],symbol) {
   const back=act(origin,"Back to "+taskOrigins[origin],"back","board-return");
@@ -87,7 +87,7 @@ function openCard(origin,[id,title,,status,stage],symbol) {
   if(stage==="session") {
     const requested=revisionReceipt.active;
     return chatPage("session",readyReply(),{requested,side:taskPane(true,requested,back),
-      ...(docked?dockedChat:{placeholder:"Draft a private follow-up…"})});
+      ...(docked?dockedChat:resultChat)});
   }
   const heading={brief:"Brief",plan:id===13?"Plan 2":"Plan 1",delegate:"Delegation preview",queue:"Build queue",done:"Integration"};
   const tone=stage==="done"?"positive":stage==="brief"?"muted":stage==="delegate"||id===13?"caution":"accent";

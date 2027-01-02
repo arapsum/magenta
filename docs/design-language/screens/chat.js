@@ -52,8 +52,9 @@ function taskPane(shared=true,requested=false,back="") {
     footer(shared?tag("chat","1 open finding"):act("share","Share revision","share"),
       cta(shared?"integrate":"integrate-private",requested?"Owner review":"Review and apply","arrow")),"dock");
 }
+const resultChat={picker:{showProvider:true},placeholder:"Draft a private follow-up…"};
 const resultTask=(requested=false)=>chatPage("session",readyReply(),{
-  side:taskPane(true,requested),requested,placeholder:"Draft a private follow-up…"});
+  ...resultChat,side:taskPane(true,requested),requested});
 const jvm = author => me("How does the JVM work?")+answer(`<p>The JVM runs Java bytecode. It loads your classes, verifies the instructions, then starts executing them.</p>
   <div class="flow">${["Source","Bytecode","Machine code"].join(glyph("arrow"))}</div>
   <h2>What happens as it runs?</h2><p>Frequently used methods can be compiled to native code by the just-in-time compiler. Other methods may stay interpreted.</p>
